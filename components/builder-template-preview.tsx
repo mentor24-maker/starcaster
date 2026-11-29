@@ -121,12 +121,14 @@ import { resolveSessionProjectId, starcasterScopedHeaders } from "@/lib/adapters
 import type { CrmThemePalette } from "@/components/builder/builder-utils";
 import {
   buildSiteSearchIndex,
+  htmlToPlainText,
   searchSite,
   type SiteSearchMatch,
   type SiteSearchPageInput,
   type SiteSearchResult
 } from "@/lib/site-search";
 import { normalizeSocialIconBackgroundColor } from "@/lib/social-icon-background";
+import { buildIcs, calendarEntryForEvent, googleCalendarUrl, outlookCalendarUrl } from "../lib/calendarFile.js";
 import { BuilderConfettiRuntime } from "@/components/builder-confetti-runtime";
 import { TractorNavRuntime } from "@/components/builder-tractor-nav-module";
 import { GALAXY_REPLAY_EVENT, GalaxyRuntime } from "@/components/builder-galaxy-module";
@@ -7161,6 +7163,81 @@ function organizerContactHref(contact: string): string | undefined {
   return undefined;
 }
 
+/**
+ * "Add to calendar" on a public event page (SC-930): a button opening three
+ * choices — the .ics file, Google Calendar and Outlook — all built from ONE
+ * entry (lib/calendarFile.js, the same builder the booking emails attach), so
+ * the three cannot disagree about the time. The file is made here in the
+ * browser as a data: link; no server endpoint is involved.
+ */
+function EventAddToCalendar({ entry }: { entry: ReturnType<typeof calendarEntryForEvent> }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointer(e: Event) {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const links = useMemo(() => {
+    if (!entry) return null;
+    try {
+      const ics = buildIcs({ ...entry, product: "Events" });
+      return {
+        ics: `data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`,
+        google: googleCalendarUrl(entry),
+        outlook: outlookCalendarUrl(entry),
+      };
+    } catch {
+      return null;
+    }
+  }, [entry]);
+  if (!entry || !links) return null;
+
+  return (
+    <div className="builder-event-detail-add-calendar" ref={rootRef}>
+      <button
+        type="button"
+        className="builder-event-detail-add-calendar-button"
+        aria-expanded={open}
+        aria-controls={menuId}
+        onClick={() => setOpen((v) => !v)}
+      >
+        Add to calendar
+      </button>
+      <ul id={menuId} className="builder-event-detail-add-calendar-menu" hidden={!open}>
+        <li>
+          <a href={links.ics} download={entry.fileName} onClick={() => setOpen(false)}>
+            Download calendar file (.ics)
+          </a>
+        </li>
+        <li>
+          <a href={links.google} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>
+            Google Calendar
+          </a>
+        </li>
+        <li>
+          <a href={links.outlook} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>
+            Outlook
+          </a>
+        </li>
+      </ul>
+    </div>
+  );
+}
+
 function EventDetailPreview({
   settings,
   theme,
@@ -7356,6 +7433,22 @@ function EventDetailPreview({
   const hasLocation = showLocation && Boolean(event.locationName || event.locationAddress);
   const descriptionHtml = showDescription ? formatRichTextContent(event.description) : "";
 
+  /*
+   * What "Add to calendar" puts in the visitor's diary: the date this page is
+   * about (`focus`, with that date's own changed times) for a repeating event,
+   * the event itself for a one-off. Nothing to add — and no button — on a
+   * cancelled event or date, or a date the event does not run on.
+   */
+  const calendarEntry = cancelled || notOnThatDate || (repeating && !focus)
+    ? null
+    : calendarEntryForEvent({
+      event,
+      occurrence: repeating ? focus : null,
+      timeZone: zoneForEvent,
+      description: htmlToPlainText(event.description) || (event.excerpt || "").trim(),
+      pageUrl: typeof window !== "undefined" ? window.location.href : "",
+    });
+
   return (
     <article className="builder-event-detail" style={frameStyle}>
       {backLink}
@@ -7394,6 +7487,8 @@ function EventDetailPreview({
       {repeating ? (
         <p className="builder-event-detail-repeat">{describeRecurrence(event.recurrence)}</p>
       ) : null}
+
+      {calendarEntry ? <EventAddToCalendar entry={calendarEntry} /> : null}
 
       {instructorName ? (
         <p className="builder-event-detail-instructor">With {instructorName}</p>
