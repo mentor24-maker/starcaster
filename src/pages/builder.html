@@ -166,6 +166,9 @@
           </div>
         </div>
         <p class="page-heading-desc">Manage saved page definitions, filter the library, sort columns, and edit records in bulk.</p>
+        <!-- "No Page Not Found page" notice (SC-932): React, renders nothing
+             unless this project has no Public page at page-not-found. -->
+        <div id="builderReactRootNotFoundPage" class="builder-not-found-page-host"></div>
         <div class="table-wrap">
           <table class="builder-pages-crud-table">
             <colgroup>

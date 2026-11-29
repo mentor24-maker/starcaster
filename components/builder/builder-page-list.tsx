@@ -5,6 +5,8 @@ import { BuilderCollapseIcon, builderPanelToggleLoadingProps } from "./builder-c
 import { BuilderPreviewDeviceMenu } from "./builder-device-preview";
 import type { BuilderEditorStyleDevice } from "@/lib/builder-device-overrides";
 import { PAGE_SEARCH_PRIORITIES } from "@/lib/page-search-priority";
+import { decideNotFoundPageOffer } from "./not-found-page-template";
+import { NotFoundPageNotice } from "./not-found-page-notice";
 import { buildBuilderThemePaletteColors, builderThemeToCrmPalette, formatTemplateTimestamp, getThemeFormControlVars, getThemeShellBackgroundSeedColor } from "./builder-utils";
 
 type SortField = "name" | "slug" | "template" | "visibility" | "updatedAt";
@@ -82,6 +84,18 @@ type BuilderPageListProps = {
   onApplyTheme: (themeId: string) => void;
   onNewPage: () => void;
   onBulkCreate: () => void;
+  /**
+   * Make the ready-made Page Not Found page (SC-932). Resolves to the new
+   * page's id once created, or null when it failed (the editor shows why).
+   * Optional: without it the notice still explains, but offers no button.
+   */
+  onCreateNotFoundPage?: () => Promise<string | null>;
+  /**
+   * The page list came from a read that succeeded. Until then `pages` is []
+   * (not loaded yet, or the read failed), and the Page Not Found notice must
+   * not read that as "no page there" and offer a duplicate.
+   */
+  pagesReadOk?: boolean;
   /** Phone and Tablet open a pop-up at the real width; Desktop opens a tab (86bc3yyn0). */
   onPreviewDraft: (device: BuilderEditorStyleDevice) => void;
   onMakeTemplate: () => void;
@@ -131,6 +145,8 @@ export function BuilderPageList({
   onApplyTheme,
   onNewPage,
   onBulkCreate,
+  onCreateNotFoundPage,
+  pagesReadOk = false,
   onPreviewDraft,
   onMakeTemplate,
   onPageEditorFocus,
@@ -163,6 +179,8 @@ export function BuilderPageList({
   const [sortField, setSortField] = useState<SortField>("updatedAt");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [archiveView, setArchiveView] = useState<ArchiveView>("pages");
+  const [creatingNotFoundPage, setCreatingNotFoundPage] = useState(false);
+  const notFoundOffer = useMemo(() => decideNotFoundPageOffer(pages), [pages]);
 
   const linkedTheme = pageThemeId
     ? themes.find((theme) => theme.id === pageThemeId) ?? null
@@ -363,6 +381,17 @@ export function BuilderPageList({
     onSelectPage(pageId);
     onPageEditorFocus(true);
     openDetailsAndFocus(true);
+  }
+
+  async function handleCreateNotFoundPage() {
+    if (!onCreateNotFoundPage || creatingNotFoundPage) return;
+    setCreatingNotFoundPage(true);
+    try {
+      const pageId = await onCreateNotFoundPage();
+      if (pageId) handleEditPage(pageId);
+    } finally {
+      setCreatingNotFoundPage(false);
+    }
   }
 
   function handleNewPage() {
@@ -621,6 +650,16 @@ export function BuilderPageList({
             </button>
           </div>
         </div>
+
+        {pagesReadOk ? (
+        <NotFoundPageNotice
+          creating={creatingNotFoundPage}
+          disabled={isSaving}
+          offer={notFoundOffer}
+          onCreate={onCreateNotFoundPage ? () => void handleCreateNotFoundPage() : undefined}
+          onOpen={handleEditPage}
+        />
+        ) : null}
 
         {!collapsedPanels.pages ? (
           <div className="builder-pages-filter-bar">

@@ -14,6 +14,7 @@ import { SavedSectionEditorModal } from './components/builder/saved-section-edit
 import { BuilderThemeColorField } from './components/builder/builder-theme-color-field';
 import { BuilderSharedPageTemplatesIsland } from './components/builder/builder-shared-page-templates';
 import { BuilderSharedPagesIsland } from './components/builder/builder-shared-pages';
+import { BuilderNotFoundPageIsland } from './components/builder/not-found-page-notice';
 import { confirmPageDelete } from './components/builder/confirm-page-delete';
 import ContextManager from './components/context/context-manager';
 
@@ -541,6 +542,18 @@ function mountSharedPagesOnLoad() {
 }
 
 /**
+ * "This site has no Page Not Found page" on the Pages screen (SC-932). Same
+ * reasoning again: permanent markup, mounted once on load, and it renders
+ * nothing unless the project lacks a Public page at `page-not-found`.
+ */
+function mountNotFoundPageNoticeOnLoad() {
+  const host = document.getElementById('builderReactRootNotFoundPage');
+  if (!host || host.dataset.mounted === '1') return;
+  host.dataset.mounted = '1';
+  createRoot(host).render(<BuilderNotFoundPageIsland />);
+}
+
+/**
  * Assets › Context (ticket SC-808). Mounted from THIS bundle, not from
  * react-entry.js the way Fonts is, because it uses the Builder's rich-text
  * editor and this bundle already carries it: mounting from public/bundle.js
@@ -558,9 +571,11 @@ function mountContextManagerOnLoad() {
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', mountSharedPageTemplatesOnLoad, { once: true });
   document.addEventListener('DOMContentLoaded', mountSharedPagesOnLoad, { once: true });
+  document.addEventListener('DOMContentLoaded', mountNotFoundPageNoticeOnLoad, { once: true });
   document.addEventListener('DOMContentLoaded', mountContextManagerOnLoad, { once: true });
 } else {
   mountSharedPageTemplatesOnLoad();
   mountSharedPagesOnLoad();
+  mountNotFoundPageNoticeOnLoad();
   mountContextManagerOnLoad();
 }
