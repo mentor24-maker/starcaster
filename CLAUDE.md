@@ -320,8 +320,9 @@ sign-in window on the live site, unnoticed for two weeks. `sql:unapplied`
 runs on the relay's wake and posts each unapplied file to the bus once a day
 until production has it (task 86bcu8ftx). A gap that is deliberate goes in
 `EXPLAINED` in `lib/unappliedSql.js` with its reason.
-The same wake rewrites the ClickUp ticket **SQL waiting for you** and assigns
-Dane while anything is waiting, because he is the one who runs it and the bus
+The same wake rewrites the tracker ticket **SQL waiting for you** (SC-823 today,
+in the StarCaster project beside the bus's *Team chat*) and assigns Dane while
+anything is waiting, because he is the one who runs it and the bus
 never reaches him (task 86bcwam1k). Give every new docs/SQL file a
 `-- FEATURE: <what breaks without it, in plain words>` header line — that is
 what the ticket tells him — and a `-- RUN AFTER docs/SQL/<file>` line when it
@@ -332,7 +333,8 @@ needs another file first.
 `npm run broken-links` is the same shape for client sites (task 86bcxn69z): a
 read-only pass over every project's pages, saved sections and forms that names
 each link pointing at a page that no longer exists. Once a week on the relay's
-wake it rewrites the ticket **Broken links on client sites**, Dane assigned only
+wake it rewrites the tracker ticket **Broken links on client sites** (SC-824
+today, StarCaster project), Dane assigned only
 while it lists something; a project it could not read is named, never counted
 as clean. The scan is `lib/pageInboundLinks.js`, and the delete warning on
 Builder › Pages calls the same one — a setting that starts holding page links
@@ -435,8 +437,10 @@ success). A job that **never fires** writes nothing at all, and nothing is
 indistinguishable from a quiet week — so each job records a *beat* when it
 succeeds, and something notices when the beats stop.
 
-**The beats live where both machines can read them**, on a ClickUp ticket
-called *Node roll call* whose description is rewritten in place — no channel
+**The beats live where both machines can read them**, on a tracker ticket
+called **Node roll call** (SC-822 today, in the StarCaster project, the bus project
+`spirality.project.json` names as `busProject`) whose description is
+rewritten in place — no channel
 messages, so no "all is well" ×365. The bus only ever hears about a **miss**.
 
 **And the check runs from the machine that does NOT own the job.** This is the
@@ -464,8 +468,8 @@ npm run heartbeat -- --stale-check --check   the same, and post to the bus once 
 ```
 
 It runs on the relay's ten-minute wake, considers only roles this machine owns
-(the stamps exist nowhere else), and needs no ClickUp — deliberately, so a
-ClickUp outage cannot silence an alarm that never needed it. **The threshold is
+(the stamps exist nowhere else), and needs no tracker read — deliberately, so
+a tracker outage cannot silence an alarm that never needed it. **The threshold is
 per role and derived, six missed runs with a three-hour floor**: 3h for the
 relay and for `channel-steward`, 6h for the loops and the pulse, and 6 days for
 `librarian-sweep` — which runs daily, so six missed runs really is six days.
@@ -494,12 +498,12 @@ either way fails a test.
 
 **The Pulse pair beats from another repo, which is why there is a relay.** Their
 runner lives in `pulse`, and it writes only the LOCAL stamp — deliberately, so a
-beat needs no Doppler, no ClickUp token and no network call inside an unattended
+beat needs no Doppler, no tracker token and no network call inside an unattended
 pipeline runner. Nothing would then reach the shared row that `npm run heartbeat`
 actually reads, so the relay's wake carries it: **push the local stamp of any
 role this machine owns whose stamp is newer than its last push**, stated as one
 general rule rather than a special case, because a role whose own push could not
-reach ClickUp is in the same position. The instant pushed is the **stamp's, never
+reach the tracker is in the same position. The instant pushed is the **stamp's, never
 the clock** — that is what makes it safe, and it is the difference between a
 watchdog and a thing that silences one. It runs *before* `--check` on the same
 wake: the other way round, the first wake would announce two healthy jobs as
@@ -535,8 +539,8 @@ tightest threshold it measures is two hours, so a daily pass would report a
 stall a day late, which is a check that looks like it works. The Mini because
 check A1 reads the build loop's own log, which exists only where the loops run.
 
-The full report is rewritten in place on a ClickUp ticket called **Pipeline
-pulse**, and only **alarms and could-not-tells** reach the bus — once each per
+The full report is rewritten in place on a tracker ticket called **Pipeline
+pulse** (SC-821 today, StarCaster project, beside *Team chat*), and only **alarms and could-not-tells** reach the bus — once each per
 six hours, cleared when they clear. Notices stay on the ticket. That is the
 same shape the roll call uses, and for the same reason: a clean report posted
 daily is 365 messages a year and gets filtered.
@@ -570,8 +574,9 @@ each, cleared by the next run that is not stalled / that could take a reading �
 the same discipline the failure alert uses, so there is no "all is well"
 ×365. The UNKNOWN half was missing until 2026-09-01 (task 86bbr2jpq) and it
 was the quietest hole in the thing: the relay discards this check's exit code
-with `|| true`, so a rotated ClickUp token left the stall detector permanently
-dead while every other job on the board looked fine. A failed read also now
+with `|| true`, so a rotated ClickUp token (it read ClickUp then; it reads the
+tracker now) left the stall detector permanently dead while every other job on
+the board looked fine. A failed read also now
 costs the same hourly throttle a successful one does — it used to stamp the
 clock only on success, so a rate limit made the check retry every ten minutes
 and keep itself broken. `scripts/run_bus_relay.sh` runs it **before**
@@ -602,6 +607,13 @@ npm run pipeline -- resume --operator-asked --why "<his words>"   hand the deck 
                                               never an agent's). --why is required: quote him,
                                               on ONE line — a record keeps one line per field.
 ```
+
+**The switch is a tracker ticket, Pipeline pause switch** (SC-921 today), in
+the StarCaster project — never another project's same-named one. It is found
+by its name, not its id; if none exists, `pause` creates one, and until then
+`status` says no pause switch exists, which means running. The ClickUp-era
+copy is SC-155, renamed *Pipeline pause switch (ClickUp archive)*, and is not
+read.
 
 **Type the `--`.** It is not decoration: without it npm swallows every `--flag`
 before the command sees it. Leave it out and `resume --operator-asked` is
@@ -635,7 +647,7 @@ quietly rewrites the evidence is not evidence.
 would not have prevented the collision it was written for — the session that
 merged PR #432 was hand-driven and would never have looked. So: **before
 claiming a ticket, and before merging anything, run `npm run pipeline -- check`.**
-Exit 3 means claim nothing, merge nothing, write nothing to ClickUp; say so
+Exit 3 means claim nothing, merge nothing, write nothing to the tracker; say so
 once and stop. That is a normal outcome, exactly like `node:owns` saying
 another machine owns the job.
 
@@ -676,7 +688,8 @@ cost anything.**
   merge — and name that incident in the description.
 - **A theoretical gap noticed while building or reviewing is not a ticket.**
   It goes as one plain line in the parked-backlog doc, *The 31 parked tickets*
-  (`https://app.clickup.com/90141423066/docs/2kydhxeu-814`). A pass with no
+  (`https://app.clickup.com/90141423066/docs/2kydhxeu-814` — a ClickUp-era doc
+  that has no tracker home yet; it is still the place). A pass with no
   route to that doc says the line in its run report and as a plain comment on
   the ticket it was already working — it does not file it.
 - **Every ticket title says in plain words what breaks and who feels it**, so
@@ -749,8 +762,9 @@ incidents behind each step: `docs/LOOP_ENGINEERING.md`, "The fast-track lane".
    PR on its ticket**, waits for CI, merges and tidies; if it stops on a
    conflict, resolve by hand and run it again.
    You do not run `clickup pr-opened` by hand here — `ship` writes that trail
-   itself, from the branch's `clickup-task` stamp, which is why step 4 stamps
-   it even on an existing branch. Without the trail the review gate answers
+   itself, from the branch's `clickup-task` stamp (an old name kept from the
+   ClickUp days; it holds the tracker ticket id, e.g. `SC-12`), which is why
+   step 4 stamps it even on an existing branch. Without the trail the review gate answers
    CANNOT TELL and refuses the PR once branch protection is enforcing
    (`docs/LOOP_ENGINEERING.md`, "Who writes the PR trail"). A branch with no
    stamp still ships; it says out loud that nothing was recorded.
@@ -814,8 +828,8 @@ Four rules, in the order they matter:
    stages the other topic's edits into your commit (landmine 5). A session may
    drive several folders; a folder may not carry several topics.
 
-3. **Claim the ticket before building — hand-built work included.** ClickUp
-   status is the only surface where two sessions can see each other, and the
+3. **Claim the ticket before building — hand-built work included.** The
+   ticket's status in the tracker is the only surface where two sessions can see each other, and the
    atomic claim (`npm run clickup -- claim`, which fills in `--if-status` from
    the ticket itself) exists exactly for this. Hand-building is not an
    exemption; on 2026-08-20 two sessions built the same epic because neither
@@ -843,14 +857,15 @@ Give every thread its own worktree — a separate folder with its own branch,
 sharing the same repo history. **Use the command, not the raw git:**
 
 ```
-npm run thread <topic> <clickup-task-id>   # tidy first, branch off CURRENT origin/main, npm ci, build
+npm run thread <topic> <ticket-id>        # tidy first, branch off CURRENT origin/main, npm ci, build
 npm run ship               # catch up, verify, push, PR, wait for CI, merge, tidy
 npm run map                # what exists, what is shipped, what is still live work
 npm run tidy               # delete shipped branches, remove finished worktrees
 ```
 
-**A thread exists only while its ClickUp task is open** (Charter Q1,
-2026-08-18). The task id is required, not optional — `npm run thread` stamps
+**A thread exists only while its ticket is open** (Charter Q1,
+2026-08-18; the ticket was a ClickUp task then and is a tracker ticket now).
+The ticket id is required, not optional — `npm run thread` stamps
 it onto the branch (`git config branch.<topic>.clickup-task <id>`, the same
 `branch.<name>.*` namespace git/VS Code already use for per-branch metadata)
 and refuses to create a thread for a task that is not confirmed open. `npm
@@ -858,7 +873,7 @@ run tidy` reads the stamp back and cleans up a thread whose task has since
 closed — branch deleted, worktree removed, logged to `tidy-restore.log` —
 **even if its commits never shipped**, which the older shipped-only check
 could never reach (an abandoned thread's commits are legitimately "active" by
-`git cherry`, and would otherwise sit there forever). A branch whose ClickUp
+`git cherry`, and would otherwise sit there forever). A branch whose ticket
 status can't be determined (network, auth, rate limit) is never treated as
 closed — only a clean, confirmed read authorizes a delete.
 
@@ -887,12 +902,12 @@ to commit it BEFORE the feature (or fold it in) — otherwise the chore took the
 name, which is exactly how #304 landed titled after a `.gitattributes` line.
 
 **Since 2026-09-01 (task 86bbqwupk) that is only the fallback.** `ship` reads the
-branch's `clickup-task` stamp and titles the PR with the **ClickUp task name,
-verbatim** — because Dane pairs the ClickUp Closed list against the deploy list
-by name, and two freehand names for one piece of work do not pair up (two of
+branch's `clickup-task` stamp and titles the PR with the **ticket's name,
+verbatim** (read from the tracker) — because Dane pairs the tracker's Live
+tickets against the deploy list by name, and two freehand names for one piece of work do not pair up (two of
 the ten most recently merged PRs did not match their ticket; #481 was one word
 off, which reads as a match until you look twice). An unstamped branch, an
-unreachable ClickUp or an empty name all fall back to the commit subject and
+unreachable tracker or an empty name all fall back to the commit subject and
 **say out loud that they did, and why** — a silent fallback is how the rule gets
 lost again. Nothing here stops a ship. `npm run clickup -- task-name --task <id>`
 prints a task's name on its own if you need it by hand.
@@ -943,7 +958,7 @@ both use, from one shared module so they can never disagree.
 across worktrees, so `npm install` in one reinstalls hooks for all of them.
 
 **`npm run reconcile`** (Charter Q2, 2026-08-18) catches the drift the tools
-above can't see on their own: a Loop Queue task left in-flight after its PR
+above can't see on their own: a StarCaster ticket left in-flight after its PR
 already merged (moves it to Live), and a branch stamped with a task
 (`npm run thread`) that has since closed but is still on the Mac (flags it to
 the bus — `npm run tidy`'s own closed-task cleanup should have caught it).
@@ -1037,15 +1052,20 @@ Before reporting a task complete, run and state the results of:
 
 9. **`npm run check:shots` on every task, not only the visual-looking ones.**
    It builds `main`'s code and this branch's code, photographs six pages
-   through both, and attaches every pair that differs to the ClickUp ticket —
-   so a change to what a page renders reaches the operator as pictures rather
-   than as a branch to check out (charter Q5). Deciding for yourself that a
+   through both, and files every pair that differs on the ticket — so a change
+   to what a page renders reaches the operator as pictures rather than as a
+   branch to check out (charter Q5). **Today the filing half does not work:**
+   it posts its comment on the tracker ticket, then calls the door's `attach`
+   command, which the tracker's door does not have, so it exits 2 ("nothing
+   was filed") with the pictures left on disk in its run folder. Its own
+   messages still call that "ClickUp refusing the upload". Read the 2 as the
+   camera's, not your change's. Deciding for yourself that a
    change "is not visual" is the failure it exists to prevent, and it costs
    about ten seconds to say so and stop when no watched file changed.
 
    ```
    PORT=3058 node server.js
-   UI_HARNESS_BASE_URL=http://localhost:3058 npm run check:shots -- --task <clickup-id>
+   UI_HARNESS_BASE_URL=http://localhost:3058 npm run check:shots -- --task <ticket-id>
    ```
 
    Its comparison is exact — one differing pixel counts — which is only
@@ -1097,7 +1117,8 @@ with a visible surface, so is having looked at it.
 ## Session-close capture (binding)
 
 Before the window closes, get the keepers onto the shared record, unprompted:
-decisions to the party line (the ClickUp bus), artifacts and findings to the
+decisions to the party line (the bus: the tracker ticket *Team chat*, SC-820,
+in the StarCaster project), artifacts and findings to the
 docs of the repo that owns them, canon changes to the vault's
 `doctrine/_proposals/`. A standing instruction Dane gives verbatim is always a
 keeper. If the destination is somewhere CC-starcaster cannot write — vault
