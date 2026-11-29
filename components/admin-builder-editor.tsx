@@ -224,6 +224,9 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
   // State mirrors of the two "has the page arrived?" facts the refs hold, so
   // the four panel bars re-render when they change (task 86bczp0zy).
   const [pagesLoaded, setPagesLoaded] = useState(false);
+  // True only after a read that SUCCEEDED: a failed read leaves `pages` as [],
+  // which must not be mistaken for "this project has no pages" (SC-932).
+  const [pagesReadOk, setPagesReadOk] = useState(false);
   const [hydratedPageId, setHydratedPageId] = useState("");
   const [initialSelectionApplied, setInitialSelectionApplied] = useState(false);
   // The page's updatedAt as of the version currently on the canvas. Sent with
@@ -502,10 +505,12 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
       const data = await readAdminJson<{ pages?: BuilderPageRecord[]; error?: string }>(response, "Failed to load pages.");
       const nextPages = data.pages ?? [];
       setPages(nextPages);
+      setPagesReadOk(true);
       if (!nextPages.some((p) => p.id === selectedPageId)) setSelectedPageId("");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load pages.");
       setPages([]);
+      setPagesReadOk(false);
     } finally {
       // Come back either way: a failed load must stop the spinners, and the
       // error banner already says what went wrong.
@@ -3379,6 +3384,7 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
           onNewPage={startNewPage}
           onBulkCreate={() => setShowBulkCreate(true)}
           onCreateNotFoundPage={createNotFoundPage}
+          pagesReadOk={pagesReadOk}
 
           onPreviewDraft={previewDraftOn}
           onMakeTemplate={openTemplateNameDialog}

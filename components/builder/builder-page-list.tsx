@@ -90,6 +90,12 @@ type BuilderPageListProps = {
    * Optional: without it the notice still explains, but offers no button.
    */
   onCreateNotFoundPage?: () => Promise<string | null>;
+  /**
+   * The page list came from a read that succeeded. Until then `pages` is []
+   * (not loaded yet, or the read failed), and the Page Not Found notice must
+   * not read that as "no page there" and offer a duplicate.
+   */
+  pagesReadOk?: boolean;
   /** Phone and Tablet open a pop-up at the real width; Desktop opens a tab (86bc3yyn0). */
   onPreviewDraft: (device: BuilderEditorStyleDevice) => void;
   onMakeTemplate: () => void;
@@ -140,6 +146,7 @@ export function BuilderPageList({
   onNewPage,
   onBulkCreate,
   onCreateNotFoundPage,
+  pagesReadOk = false,
   onPreviewDraft,
   onMakeTemplate,
   onPageEditorFocus,
@@ -644,6 +651,7 @@ export function BuilderPageList({
           </div>
         </div>
 
+        {pagesReadOk ? (
         <NotFoundPageNotice
           creating={creatingNotFoundPage}
           disabled={isSaving}
@@ -651,6 +659,7 @@ export function BuilderPageList({
           onCreate={onCreateNotFoundPage ? () => void handleCreateNotFoundPage() : undefined}
           onOpen={handleEditPage}
         />
+        ) : null}
 
         {!collapsedPanels.pages ? (
           <div className="builder-pages-filter-bar">

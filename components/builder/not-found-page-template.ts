@@ -172,3 +172,35 @@ export function buildNotFoundPageCreateBody(
     layoutSections: buildNotFoundPageSections(pages),
   };
 }
+
+/**
+ * WHEN the notice on Builder › Pages reads the pages again (SC-932 rework).
+ *
+ * The vanilla table beside it announces nothing, but after every change to a
+ * page (publish, delete, visibility, create, clone) it re-reads its list from
+ * `/api/builder/landing-pages`, and it does NOT on a filter, a sort or a
+ * select-all, which redraw from memory. So a fresh read of that address is the
+ * signal, and a table redraw is not: watching redraws made typing "tennis" in
+ * the filter download every page twelve times.
+ *
+ * The notice reads the same address itself, so its own reads carry this tag
+ * (the server ignores the query) and are told apart here; otherwise each read
+ * would set off the next.
+ */
+export const NOT_FOUND_NOTICE_READ_TAG = "reader=not-found-notice";
+
+/** The notice's own read of the page list, tagged so it is never mistaken for the table's. */
+export const NOT_FOUND_NOTICE_PAGES_URL = `/api/admin/pages?${NOT_FOUND_NOTICE_READ_TAG}`;
+
+/** Is this fetched address the vanilla table re-reading its pages (not the notice, not another route)? */
+export function isPageListReread(url: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(url, "http://localhost");
+  } catch {
+    return false;
+  }
+  if (parsed.pathname !== "/api/builder/landing-pages") return false;
+  const [tagKey, tagValue] = NOT_FOUND_NOTICE_READ_TAG.split("=");
+  return parsed.searchParams.get(tagKey) !== tagValue;
+}

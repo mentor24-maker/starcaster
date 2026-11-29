@@ -10,7 +10,9 @@ import {
   NOT_FOUND_PAGE_NAME,
   buildNotFoundPageCreateBody,
   buildNotFoundPageSections,
+  NOT_FOUND_NOTICE_PAGES_URL,
   decideNotFoundPageOffer,
+  isPageListReread,
   notFoundHomeHref,
 } from "./not-found-page-template";
 
@@ -137,5 +139,25 @@ describe("the ready-made page (SC-932)", () => {
     const body = buildNotFoundPageCreateBody([], null);
     expect(body.themeId).toBeUndefined();
     expect(body.theme).toBeTruthy();
+  });
+});
+
+describe("isPageListReread (when the Pages-screen notice reads again)", () => {
+  it("counts the vanilla table re-reading its pages, relative or absolute", () => {
+    expect(isPageListReread("/api/builder/landing-pages")).toBe(true);
+    expect(isPageListReread("https://starcaster.pro/api/builder/landing-pages")).toBe(true);
+  });
+
+  it("never counts the notice's own read, so one read cannot set off the next", () => {
+    const own = NOT_FOUND_NOTICE_PAGES_URL.replace("/api/admin/pages", "/api/builder/landing-pages");
+    expect(isPageListReread(own)).toBe(false);
+    expect(isPageListReread(`https://starcaster.pro${own}`)).toBe(false);
+  });
+
+  it("ignores every other address, including the page routes beside it", () => {
+    expect(isPageListReread("/api/builder/themes")).toBe(false);
+    expect(isPageListReread("/api/builder/landing-pages/bulk-publish")).toBe(false);
+    expect(isPageListReread("/api/builder/landing-pages/123")).toBe(false);
+    expect(isPageListReread("/api/builder/page-snapshots")).toBe(false);
   });
 });

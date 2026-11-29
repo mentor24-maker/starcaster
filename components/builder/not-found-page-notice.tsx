@@ -14,11 +14,17 @@
  * WHEN it shows and WHAT the page holds are decided in
  * not-found-page-template.ts, where they are tested without a browser.
  */
-import { useCallback, useEffect, useReducer, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { readAdminJson } from "@/lib/admin-fetch";
 import { builderAdminFetch } from "@/lib/builder-admin-fetch";
 import type { BuilderPageRecord, BuilderThemeSummary } from "@/lib/builder-template";
-import { buildNotFoundPageCreateBody, decideNotFoundPageOffer, type NotFoundPageOffer } from "./not-found-page-template";
+import {
+  NOT_FOUND_NOTICE_PAGES_URL,
+  buildNotFoundPageCreateBody,
+  decideNotFoundPageOffer,
+  isPageListReread,
+  type NotFoundPageOffer,
+} from "./not-found-page-template";
 
 /**
  * Make the draft through the ordinary page-create route. Resolves to the new
@@ -98,53 +104,105 @@ function appBuilder() {
   return (window as unknown as AppBuilderBridge).App?.builder;
 }
 
-/** Wait this long after the vanilla table last redrew before reading again. */
-const TABLE_SETTLE_MS = 400;
+/**
+ * How long after a trigger to read. The table's own re-read replaces the
+ * screen-shown fallback, so showing the screen costs ONE read, not two: the
+ * vanilla screen re-reads its pages whenever it is shown, and that read
+ * arrives well inside the fallback's wait.
+ */
+const AFTER_TABLE_READ_MS = 300;
+const AFTER_SHOWN_FALLBACK_MS = 1500;
+
+function screenIsShown(screenId: string): boolean {
+  const screen = document.getElementById(screenId);
+  return Boolean(screen && !screen.classList.contains("hidden"));
+}
 
 /**
  * The notice as mounted on Builder › Pages. It reads the project's pages and
- * themes itself, and reads them again whenever the screen is shown, the table
- * beside it redraws (a publish, a delete, a visibility change) or the active
- * project changes — so it never describes a previous project, or a page that
- * has since gone live.
+ * themes itself, and ONLY when it could matter (SC-932 rework, after review
+ * measured twelve full page downloads for one word typed in the filter, and two
+ * on every app load):
+ *   - never while the screen is hidden — the island mounts at app load, and a
+ *     screen nobody opens costs nothing;
+ *   - when the screen is shown;
+ *   - when the table beside it re-reads its pages, which it does after every
+ *     change to a page and never on a filter, sort or select-all
+ *     (`isPageListReread`);
+ *   - when the project changes while the screen is shown.
  */
 export function BuilderNotFoundPageIsland({ screenId = "builderManagePagesPage" }: { screenId?: string }) {
-  const [generation, reload] = useReducer((n: number) => n + 1, 0);
+  const [generation, setGeneration] = useState(0);
   const [pages, setPages] = useState<BuilderPageRecord[] | null>(null);
   const [themes, setThemes] = useState<BuilderThemeSummary[]>([]);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
+  const timerRef = useRef<number | undefined>(undefined);
 
+  // One pending read at a time: a later trigger replaces an earlier one.
+  const scheduleRead = useCallback(
+    (delayMs: number) => {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => {
+        if (screenIsShown(screenId)) setGeneration((n) => n + 1);
+      }, delayMs);
+    },
+    [screenId]
+  );
+
+  useEffect(() => () => window.clearTimeout(timerRef.current), []);
+
+  // Another project: what is held describes the old one, so drop it now.
   useEffect(() => {
-    window.addEventListener("projectContext:session-changed", reload);
-    return () => window.removeEventListener("projectContext:session-changed", reload);
-  }, []);
+    const onProjectChanged = () => {
+      setPages(null);
+      setError("");
+      scheduleRead(AFTER_TABLE_READ_MS);
+    };
+    window.addEventListener("projectContext:session-changed", onProjectChanged);
+    return () => window.removeEventListener("projectContext:session-changed", onProjectChanged);
+  }, [scheduleRead]);
 
-  // The table is vanilla and announces nothing, so watch the screen: shown
-  // (its `hidden` class goes) or redrawn (rows replaced) means read again.
+  // Shown: watch ONLY the screen's own class, never what is inside it, so a
+  // table redraw is not a trigger.
   useEffect(() => {
     const screen = document.getElementById(screenId);
     if (!screen) return;
-    let timer: number | undefined;
-    const observer = new MutationObserver((records) => {
-      const ours = records.every((record) => (record.target as Element).closest?.(".builder-not-found-page-host"));
-      if (ours || screen.classList.contains("hidden")) return;
-      window.clearTimeout(timer);
-      timer = window.setTimeout(reload, TABLE_SETTLE_MS);
+    let wasShown = screenIsShown(screenId);
+    if (wasShown) scheduleRead(AFTER_SHOWN_FALLBACK_MS);
+    const observer = new MutationObserver(() => {
+      const shown = screenIsShown(screenId);
+      if (shown && !wasShown) scheduleRead(AFTER_SHOWN_FALLBACK_MS);
+      wasShown = shown;
     });
-    observer.observe(screen, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true });
-    return () => {
-      observer.disconnect();
-      window.clearTimeout(timer);
-    };
-  }, [screenId]);
+    observer.observe(screen, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, [scheduleRead, screenId]);
+
+  // The table re-read its pages: something about a page changed.
+  useEffect(() => {
+    if (typeof PerformanceObserver === "undefined") return;
+    let observer: PerformanceObserver;
+    try {
+      observer = new PerformanceObserver((list) => {
+        if (!screenIsShown(screenId)) return;
+        if (list.getEntries().some((entry) => isPageListReread(entry.name))) scheduleRead(AFTER_TABLE_READ_MS);
+      });
+      observer.observe({ type: "resource" });
+    } catch {
+      return; // No resource timing here: the screen-shown read still keeps it current.
+    }
+    return () => observer.disconnect();
+  }, [scheduleRead, screenId]);
 
   useEffect(() => {
+    if (generation === 0) return;
     let cancelled = false;
+    setError("");
     (async () => {
       try {
         const [pagesResponse, themesResponse] = await Promise.all([
-          builderAdminFetch("/api/admin/pages", { cache: "no-store" }),
+          builderAdminFetch(NOT_FOUND_NOTICE_PAGES_URL, { cache: "no-store" }),
           builderAdminFetch("/api/admin/themes", { cache: "no-store" }),
         ]);
         const pagesData = await readAdminJson<{ pages?: BuilderPageRecord[] }>(pagesResponse, "Could not read this site's pages.");
