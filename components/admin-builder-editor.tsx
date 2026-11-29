@@ -6,6 +6,7 @@ import { useGoogleFontLinks } from "./builder/use-google-font-links";
 import { useLibraryFontFaces } from "./builder/use-library-font-faces";
 import { resolveSessionProjectId } from "@/lib/adapters/starcaster-app";
 import { buildBulkCreatePageBody } from "@/lib/bulk-create-page-body";
+import { requestNotFoundPage } from "./builder/not-found-page-notice";
 import {
   ALREADY_UNDONE_MESSAGE,
   confirmUndoMessage,
@@ -2804,6 +2805,31 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
     await loadPages();
   }
 
+  /**
+   * The ready-made Page Not Found page (SC-932): a draft at `page-not-found`,
+   * through the same create route every other page uses, in the project's
+   * default theme. Returns the new page's id so the list can open it.
+   */
+  async function createNotFoundPage(): Promise<string | null> {
+    setIsSaving(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const page = await requestNotFoundPage(pages, builderThemes[0] ?? null);
+      hydratedPageSelectionRef.current = "";
+      setSelectedPageId(page.id);
+      setMessage('Created the draft page "Page Not Found". Set it to Public and publish it to put it live.');
+      setPublishRefreshKey((current) => current + 1);
+      await loadPages();
+      return page.id;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to create the Page Not Found page.");
+      return null;
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   async function clonePageById(pageId: string) {
     const source = pages.find((page) => page.id === pageId);
 
@@ -3352,6 +3378,7 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
           onApplyTheme={applyThemeToPage}
           onNewPage={startNewPage}
           onBulkCreate={() => setShowBulkCreate(true)}
+          onCreateNotFoundPage={createNotFoundPage}
 
           onPreviewDraft={previewDraftOn}
           onMakeTemplate={openTemplateNameDialog}

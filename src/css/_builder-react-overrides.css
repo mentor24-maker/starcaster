@@ -13812,3 +13812,35 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   font-weight: 700;
   margin-bottom: 4px;
 }
+
+/* "This site has no Page Not Found page" (SC-932). Shown on the vanilla
+   Builder › Pages screen and in the workspace page list, so it styles itself
+   rather than leaning on `.builder-react-root .notice`, which only reaches the
+   second. The host is empty (and takes no room) when there is nothing to say. */
+.builder-not-found-page-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 12px 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--border-light);
+  border-left: 4px solid var(--btn-blue);
+  border-radius: 8px;
+  background: var(--bg-surface);
+}
+
+.builder-not-found-page-notice p {
+  flex: 1 1 32rem;
+  margin: 0;
+}
+
+.builder-not-found-page-notice button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.builder-not-found-page-notice .builder-not-found-page-notice-error {
+  flex-basis: 100%;
+  color: var(--btn-danger-flat);
+}
