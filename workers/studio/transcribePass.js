@@ -444,7 +444,7 @@ async function transcribeJob({
 
   if (!sourceId) {
     return blockIt('this transcribe job names no source, so there is nothing to transcribe. '
-      + 'Fix: this should not be reachable from the proxy pass — report it, then delete the job.');
+      + 'Fix: this should not be reachable from the proxy pass — report it. This job stays as the record: retrying it will not help, because the job itself is malformed.');
   }
   if (!scope) {
     return blockIt('STUDIO_PROJECT_ID is not set, so the transcript cannot be written in its project '

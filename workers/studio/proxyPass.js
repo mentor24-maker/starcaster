@@ -173,7 +173,7 @@ async function proxyJob({
 
   if (!sourceId) {
     return blockIt('this proxy job names no source, so there is nothing to make copies of. '
-      + 'Fix: this should not be reachable from the probe pass — report it, then delete the job.');
+      + 'Fix: this should not be reachable from the probe pass — report it. This job stays as the record: retrying it will not help, because the job itself is malformed.');
   }
   if (!scope) {
     return blockIt('STUDIO_PROJECT_ID is not set, so the source row cannot be read or written in its project '

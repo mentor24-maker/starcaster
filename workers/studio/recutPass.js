@@ -228,7 +228,7 @@ async function recutJob({
     return { ...base, ...extra, outcome, jobAction: completed ? 'completed' : 'none', reason };
   };
 
-  if (!editId) return blockIt('this re-cut job names no edit. Fix: this should not be reachable from the watcher — report it, then delete the job.');
+  if (!editId) return blockIt('this re-cut job names no edit. Fix: this should not be reachable from the watcher — report it. This job stays as the record: retrying it will not help, because the job itself is malformed.');
   if (!scope) {
     return blockIt('STUDIO_PROJECT_ID is not set, so the edit cannot be read in its project (CLAUDE.md landmine 12). '
       + 'Fix: set STUDIO_PROJECT_ID to the project that owns the Studio.');

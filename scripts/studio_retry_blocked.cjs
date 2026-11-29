@@ -7,10 +7,14 @@
  * SC-935. A Studio job that hits something it cannot get past goes `blocked`
  * and keeps its reason. Until this command, the only way out was the one every
  * reason spelled out — "delete this blocked job" — which meant editing a live
- * program's work list by hand. So nobody did, and the job stayed blocked after
- * its cause was fixed: the 106-minute Zoom recording of 2026-11-01 had its
- * cut-marks job block on a transcript that was redone sixteen minutes later,
- * and three weeks on it still had no cuts.
+ * program's work list by hand. So nobody did: the 106-minute Zoom recording of
+ * 2026-11-01 had cut-marks job 193 block on a transcript that was redone
+ * sixteen minutes later. A fresh job (206) then found its cuts, but 193 sat
+ * blocked for three weeks, and read as the reason the recording had none.
+ *
+ * A blocked job whose work a NEWER job already finished is not retried: the
+ * dry run says ALREADY DONE and names that job, and --apply marks it done
+ * rather than running finished work a second time.
  *
  * WITHOUT --apply it lists every blocked job — stage, recording, reason, and
  * when it blocked — and writes nothing. The filters narrow the list.
@@ -35,7 +39,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const { checkRole } = require('../lib/nodeRoles.js');
-const { openQueue, STATES } = require('../workers/studio/queue.js');
+const { openQueue, STATES, finishedSiblings } = require('../workers/studio/queue.js');
 const { resolveQueueFile, ROLE } = require('../workers/studio/daemon.js');
 const { refuseHere } = require('./studio_backfill_transcripts.cjs');
 
@@ -96,7 +100,9 @@ function runRetry(queue, opts) {
   if (opts.apply) {
     for (const job of chosen) results.push({ ...queue.requeueBlocked(job.id), before: job });
   }
-  return { apply: Boolean(opts.apply), chosen, results, totalBlocked: queue.counts().blocked };
+  // Read BEFORE applying: once applied, the covered ones are `done` themselves.
+  const covered = finishedSiblings(queue, chosen);
+  return { apply: Boolean(opts.apply), chosen, covered, results, totalBlocked: queue.counts().blocked };
 }
 
 function describeJob(job) {
@@ -115,7 +121,14 @@ function report(result, opts = {}) {
   }
   if (!result.apply) {
     lines.push(`${result.chosen.length} blocked job(s)${filtered ? ` matching (of ${result.totalBlocked} in all)` : ''}:`);
-    for (const job of result.chosen) lines.push(`  ${describeJob(job)}`);
+    const covered = result.covered || new Map();
+    for (const job of result.chosen) {
+      lines.push(`  ${describeJob(job)}`);
+      if (covered.has(job.id)) {
+        lines.push(`    ALREADY DONE: job ${covered.get(job.id)} did the same work after this one blocked. `
+          + '--apply marks this one done; it does not run it again.');
+      }
+    }
     lines.push('Dry run — nothing was written. Fix the reason first, then add --apply with --stage, --subject '
       + 'or --job to put those back on the queue.');
     return lines.join('\n');
@@ -127,8 +140,11 @@ function report(result, opts = {}) {
       lines.push(`  RETRIED   ${describeJob(r.before)}`);
     } else if (r.outcome === 'superseded') {
       counts.superseded += 1;
-      lines.push(`  NOT NEEDED job ${r.job.id} (${r.job.stage} · ${r.job.subjectId}): job ${r.liveJobId} is already `
-        + 'queued for the same work, so this one was marked done instead.');
+      const why = r.doneJobId
+        ? `job ${r.doneJobId} already finished the same work`
+        : `job ${r.liveJobId} is already queued for the same work`;
+      lines.push(`  NOT NEEDED job ${r.job.id} (${r.job.stage} · ${r.job.subjectId}): ${why}, `
+        + 'so this one was marked done instead of run again.');
     } else {
       counts.other += 1;
       lines.push(`  SKIPPED   job ${r.job ? r.job.id : '?'}: ${r.outcome === 'missing' ? 'it is no longer on the queue' : `it is now ${r.job.state}, not blocked`}.`);

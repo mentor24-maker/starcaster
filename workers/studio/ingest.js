@@ -921,7 +921,7 @@ async function ingestJob({
   if (!facts.driveFileId) {
     return blockIt(
       'this job carries no Drive file id, so there is nothing to download. '
-      + 'Fix: this should not be reachable from the watcher — report it, then delete the job.'
+      + 'Fix: this should not be reachable from the watcher — report it. This job stays as the record: retrying it will not help, because the job itself is malformed.'
     );
   }
   const timeouts = resolveDriveTimeouts(options, env);

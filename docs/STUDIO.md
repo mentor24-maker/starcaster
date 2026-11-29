@@ -394,10 +394,13 @@ npm run studio:retry-blocked -- --stage cut_marks --apply   # every blocked cut-
 It writes nothing without `--apply`, and `--apply` needs `--job`, `--stage` or
 `--subject` (a recording's id) so retrying everything is never the default —
 some steps cost a paid AI call per job. A job whose step is already queued
-again for the same recording is marked done instead of doubled. The worker
-picks retried jobs up on its next pass. (SC-935: a cut-marks job blocked on a
-transcript that was redone sixteen minutes later sat for three weeks, because
-the only fix on offer was "delete this blocked job" by hand.)
+again for the same recording is marked done instead of doubled, and so is one
+whose work a newer job has already finished — the dry run marks those
+ALREADY DONE and names the job that did it. The worker picks retried jobs up
+on its next pass. (SC-935: cut-marks job 193 blocked on a transcript that was
+redone sixteen minutes later; job 206 then did the work, but 193 sat blocked
+for three weeks telling every reader to delete it by hand, and read as the
+reason the recording had no cuts when it had them.)
 
 ## Settings the pipeline reads
 

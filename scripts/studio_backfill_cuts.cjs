@@ -59,11 +59,11 @@ function text(value) {
  *                 pending, running or BLOCKED (jobsBySubject); a plain Set of
  *                 ids is read as live jobs
  *
- * A blocked job is NOT waiting (SC-935): it will never run until somebody acts,
- * so it is its own list with its reason. Counting it as "waiting" is how the
- * 106-minute recording sat with no cuts for three weeks while this script said
- * every finished transcript had cut marks or a job waiting. It is not re-queued
- * here either — `npm run studio:retry-blocked` does that, once the reason is fixed.
+ * A blocked job is NOT waiting (SC-935): it will never run until an agent session acts,
+ * so it is its own list with its reason, never hidden under "waiting". It is
+ * not re-queued here either — `npm run studio:retry-blocked` does that, once
+ * the reason is fixed. A recording that already has a cut-marks row is never
+ * listed as blocked, whatever the queue holds: the row is checked first.
  */
 function planBackfill({ sources, transcripts, marked, queued }) {
   const plan = { enqueue: [], skipped: [], blocked: [] };
@@ -169,7 +169,7 @@ function report(result) {
   const waiting = plan.skipped.filter((s) => /on the queue/.test(s.why));
   if (waiting.length) lines.push(`${waiting.length} already waiting on the queue.`);
   if (blocked.length) {
-    lines.push(`${blocked.length} BLOCKED — these will not get cut marks until somebody fixes the reason, then runs `
+    lines.push(`${blocked.length} BLOCKED — these will not get cut marks until an agent session fixes the reason, then runs `
       + `${RETRY_BLOCKED_COMMAND} -- --job <job number> --apply:`);
     for (const b of blocked) lines.push(`  ${b.name} (${b.id}) — job ${b.jobId}: ${b.why}`);
   }

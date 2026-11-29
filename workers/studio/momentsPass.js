@@ -330,7 +330,7 @@ async function momentsJob({
 
   if (!sourceId) {
     return blockIt('this moments job names no source, so there is nothing to score. '
-      + 'Fix: this should not be reachable from the cut-marks pass — report it, then delete the job.');
+      + 'Fix: this should not be reachable from the cut-marks pass — report it. This job stays as the record: retrying it will not help, because the job itself is malformed.');
   }
   if (!scope) {
     return blockIt('STUDIO_PROJECT_ID is not set, so the moments cannot be written in their project '

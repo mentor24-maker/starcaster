@@ -91,7 +91,13 @@ function planBackfill({ sources, pairs, queued }) {
     if (c.row) continue;
     const ids = [text(c.a.id), text(c.b.id)];
     if (ids.some((id) => chosen.has(id.toLowerCase()))) continue; // its job lines up every partner
-    const waiting = ids.find((id) => subjectJob(queued, id));
+    // A LIVE job on either recording lines the pair up, so it outranks a
+    // blocked one on the other: taking the first id with any job would call
+    // the pair BLOCKED while its partner's job is about to do it.
+    const waiting = ids.find((id) => {
+      const job = subjectJob(queued, id);
+      return job && job.state !== STATES.BLOCKED;
+    }) || ids.find((id) => subjectJob(queued, id));
     if (waiting) {
       const job = subjectJob(queued, waiting);
       const entry = { id: waiting, name: nameOf(byId.get(waiting.toLowerCase()) || { id: waiting }) };
@@ -168,7 +174,7 @@ function report(result) {
   if (!plan.enqueue.length && !blocked.length) lines.push('  (none — every candidate pair has a row or a job waiting)');
   if (plan.skipped.length) lines.push(`${plan.skipped.length} already waiting on the queue.`);
   if (blocked.length) {
-    lines.push(`${blocked.length} BLOCKED — these will not be lined up until somebody fixes the reason, then runs `
+    lines.push(`${blocked.length} BLOCKED — these will not be lined up until an agent session fixes the reason, then runs `
       + `${RETRY_BLOCKED_COMMAND} -- --job <job number> --apply:`);
     for (const b of blocked) lines.push(`  ${b.name} (${b.id}) — job ${b.jobId}: ${b.why}`);
   }

@@ -143,7 +143,7 @@ function report(result) {
     lines.push('  (none — every ready recording is transcribed, queued, or a plate)');
   }
   if (blocked.length) {
-    lines.push(`${blocked.length} BLOCKED — these will not be transcribed until somebody fixes the reason, then runs `
+    lines.push(`${blocked.length} BLOCKED — these will not be transcribed until an agent session fixes the reason, then runs `
       + `${RETRY_BLOCKED_COMMAND} -- --job <job number> --apply:`);
     for (const b of blocked) lines.push(`  ${b.name} (${b.id}) — job ${b.jobId}: ${b.why}`);
   }

@@ -564,7 +564,7 @@ test('backfill: a BLOCKED job is not "waiting" — it is listed on its own with 
   const said = report(dry);
   assert.doesNotMatch(said, /has a job waiting/);
   assert.doesNotMatch(said, /already waiting on the queue/);
-  assert.match(said, /1 BLOCKED — these will not be scored until somebody acts/);
+  assert.match(said, /1 BLOCKED — these will not be scored until an agent session acts/);
   assert.match(said, /rate limited/);
 });
 

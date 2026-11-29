@@ -6,9 +6,10 @@
  *
  * The incident: cut-marks job 193 blocked on 2026-11-09 because its transcript
  * read `failed`; sixteen minutes later the transcript was redone and saved
- * `done`. The job stayed blocked for three weeks, `studio:backfill-cuts` counted
- * it as "a job waiting" and queued nothing, and the only fix on offer was
- * "delete this blocked job" by hand.
+ * `done`, and job 206 found the recording's cuts. 193 stayed blocked for three
+ * weeks with "delete this blocked job" as the only fix on offer, and read as
+ * the reason the recording had no cuts — so retrying it must NOT re-run the
+ * work 206 already finished.
  */
 
 const test = require('node:test');
@@ -28,6 +29,15 @@ const SOURCE = '88a249f8-abb2-4f7c-8093-21b9302bbda2';
 
 function blockedCutMarks(q, subjectId = SOURCE, reason = 'its transcript is failed. Fix: re-run its transcription') {
   return q.block({ stage: STAGE_CUT_MARKS, subjectKind: 'video_source', subjectId, reason }).job;
+}
+
+/** A cut_marks job for the same recording that ran to `done` — job 206's shape. */
+function finishedCutMarks(q, subjectId = SOURCE) {
+  q.enqueue({ stage: STAGE_CUT_MARKS, subjectKind: 'video_source', subjectId });
+  const job = q.claim('w');
+  q.complete(job.id, 'w');
+  assert.equal(q.getJob(job.id).state, STATES.DONE, 'the fixture really finished');
+  return job;
 }
 
 // ── queue.requeueBlocked ────────────────────────────────────────────────────
@@ -73,6 +83,29 @@ test('requeueBlocked stands the blocked job down when the same work is already q
   q.close();
 });
 
+test('requeueBlocked does NOT re-run a blocked job whose work a newer job already finished (jobs 193 and 206)', () => {
+  const q = openQueue(':memory:');
+  const blocked = blockedCutMarks(q);          // 193: blocked on a failed transcript
+  const finished = finishedCutMarks(q);        // 206: queued once the transcript was redone, ran to done
+  assert.ok(finished.id > blocked.id);
+  const res = q.requeueBlocked(blocked.id);
+  assert.equal(res.outcome, 'superseded');
+  assert.equal(res.doneJobId, finished.id, 'it names the job that did the work');
+  assert.equal(res.liveJobId, undefined);
+  assert.equal(q.getJob(blocked.id).state, STATES.DONE, 'stood down, not put back to pending');
+  assert.equal(q.claim('w'), null, 'nothing is handed out to run the finished work again');
+  q.close();
+});
+
+test('requeueBlocked still retries a blocked job when the only finished job for it is OLDER', () => {
+  const q = openQueue(':memory:');
+  finishedCutMarks(q);                          // an earlier run, done
+  const blocked = blockedCutMarks(q);           // a later job for it blocked: that is new work
+  assert.equal(q.requeueBlocked(blocked.id).outcome, 'requeued');
+  assert.equal(q.getJob(blocked.id).state, STATES.PENDING);
+  q.close();
+});
+
 test('requeueBlocked leaves a job that is not blocked alone, and says so', () => {
   const q = openQueue(':memory:');
   const pending = q.enqueue({ stage: STAGE_CUT_MARKS, subjectKind: 'video_source', subjectId: SOURCE }).job;
@@ -106,6 +139,23 @@ test('a dry run lists blocked jobs with stage, recording, reason and when, and w
   assert.match(text, /Nov 8, 2026.*M[SD]T/, 'the time is shown in Mountain time');
   assert.match(text, /Dry run — nothing was written/);
   assert.equal(q.counts().blocked, 2, 'nothing moved');
+  q.close();
+});
+
+test('a dry run marks a blocked job ALREADY DONE when a newer job finished its work, and --apply does not re-run it', () => {
+  const q = openQueue(':memory:');
+  const blocked = blockedCutMarks(q);
+  const finished = finishedCutMarks(q);
+  const dry = retry.parseArgs(['--job', String(blocked.id)]);
+  const text = retry.report(retry.runRetry(q, dry), dry);
+  assert.match(text, new RegExp(`ALREADY DONE: job ${finished.id} did the same work`));
+  assert.equal(q.getJob(blocked.id).state, STATES.BLOCKED, 'the dry run wrote nothing');
+
+  const apply = retry.parseArgs(['--job', String(blocked.id), '--apply']);
+  const said = retry.report(retry.runRetry(q, apply), apply);
+  assert.match(said, /Retried 0 · not needed 1 · skipped 0/);
+  assert.match(said, new RegExp(`NOT NEEDED job ${blocked.id} [^\\n]*job ${finished.id} already finished the same work`));
+  assert.equal(q.claim('w'), null);
   q.close();
 });
 
@@ -153,6 +203,18 @@ test('jobsBySubject keeps a blocked job with its reason, and a live job outranks
   assert.equal(map.get('b').jobId, live.id);
   assert.equal(subjectJob(new Set(['x']), 'x').state, STATES.PENDING, 'a plain Set reads as live jobs');
   assert.equal(subjectJob(new Set(['x']), 'y'), null);
+  q.close();
+});
+
+test('jobsBySubject leaves out a blocked job that a newer job has since finished', () => {
+  const q = openQueue(':memory:');
+  blockedCutMarks(q, 'a');
+  finishedCutMarks(q, 'a');
+  finishedCutMarks(q, 'b');
+  blockedCutMarks(q, 'b');                      // blocked AFTER its last finish: still blocking
+  const map = jobsBySubject(q, STAGE_CUT_MARKS);
+  assert.equal(map.has('a'), false, 'the work is done, so nothing is blocking it');
+  assert.equal(map.get('b').state, STATES.BLOCKED);
   q.close();
 });
 
@@ -205,6 +267,25 @@ test('backfill-transcripts and backfill-align also keep blocked jobs out of "wai
     /1 BLOCKED[\s\S]*job \d+: no WAV/);
 });
 
+test('backfill-align: a live job on one recording of a pair outranks a blocked job on its partner', () => {
+  const T0 = Date.parse('2026-11-20T15:00:00Z');
+  const pair = [
+    { id: 'src_zoom', deviceLane: 'zoom', state: 'ready', durationS: 180, recordedAt: new Date(T0 + 210 * 1000).toISOString() },
+    { id: 'src_iphone', deviceLane: 'iphone', state: 'ready', durationS: 140, recordedAt: new Date(T0 + 20 * 1000).toISOString() },
+  ];
+  // Both orders, so the answer cannot come from which id the planner looks at first.
+  for (const [blockedId, liveId] of [['src_zoom', 'src_iphone'], ['src_iphone', 'src_zoom']]) {
+    const queued = new Map([[blockedId, { state: STATES.BLOCKED, jobId: 7, lastError: 'no WAV' }],
+      [liveId, { state: STATES.PENDING, jobId: 9, lastError: '' }]]);
+    const plan = align.planBackfill({ sources: pair, pairs: [], queued });
+    assert.equal(plan.candidates.length, 1);
+    assert.equal(plan.blocked.length, 0, `not BLOCKED: ${liveId}'s job will line the pair up`);
+    assert.equal(plan.skipped.length, 1);
+    assert.equal(plan.skipped[0].id, liveId);
+    assert.equal(plan.enqueue.length, 0);
+  }
+});
+
 // ── the fix texts ───────────────────────────────────────────────────────────
 
 test('no Studio block reason tells the reader to delete the blocked job by hand any more', () => {
@@ -214,7 +295,12 @@ test('no Studio block reason tells the reader to delete the blocked job by hand 
     const lines = fs.readFileSync(path.join(dir, name), 'utf8').split('\n');
     lines.forEach((line, i) => {
       if (/^\s*(\*|\/\/)/.test(line)) return; // comments may tell the history
-      if (/delete (this|the) blocked job|and this blocked job/i.test(line)) offenders.push(`${name}:${i + 1}`);
+      // Any instruction to delete a job by hand — "delete this blocked job",
+      // "report it, then delete the job", "delete the job" — is the fix path
+      // SC-935 retired. (Deleting a catalog ROW is a different thing and fine.)
+      if (/delete\s+(this|the|that)\s+(blocked\s+)?job\b|and this blocked job/i.test(line)) {
+        offenders.push(`${name}:${i + 1}`);
+      }
     });
   }
   assert.deepEqual(offenders, [], 'every fix text points at npm run studio:retry-blocked instead');
