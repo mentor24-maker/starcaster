@@ -694,6 +694,43 @@ function bookingCalendarContracts() {
   ];
 }
 
+/*
+ * "Add to calendar" on an event page (SC-930). The event page renders the
+ * event its ADDRESS names, so these contracts set `?event=` (and `&date=`)
+ * with `emulate.query` and answer the event read with `serve` — no database.
+ */
+const CAL_EVENT_URL = /\/api\/events\/contract-[a-z-]+\?by=slug/;
+function calendarEvent(overrides = {}) {
+  return {
+    id: 'evt_contract', title: 'Contract clinic', slug: 'contract-clinic', status: 'published',
+    description: '<p>Bring <strong>water</strong>.</p>', excerpt: '', imageUrl: '', imageAlt: '', url: '',
+    startsAt: '2026-12-01T17:00:00.000Z', endsAt: '2026-12-01T18:30:00.000Z', allDay: false,
+    timezone: 'America/New_York', locationName: 'Contract Courts', locationAddress: '1 Court Way',
+    locationUrl: '', organizerName: '', organizerContact: '', seoTitle: '', seoDescription: '',
+    recurrence: null, recurrenceOverrides: [],
+    ...overrides,
+  };
+}
+/** Tuesdays at 5:30pm New York, with 2027-03-02 moved to 6:00–7:30pm for that day only. */
+const CAL_REPEATING = calendarEvent({
+  slug: 'contract-weekly', title: 'Contract weekly',
+  startsAt: '2026-11-03T22:30:00.000Z', endsAt: '2026-11-04T00:00:00.000Z',
+  recurrence: { freq: 'weekly', interval: 1, weekdays: [2] },
+  recurrenceOverrides: [
+    { date: '2027-03-02', startTime: '18:00', endTime: '19:30' },
+    { date: '2027-03-09', cancelled: true },
+  ],
+});
+const CAL_SERVE = (event) => [{ url: CAL_EVENT_URL, json: { ok: true, data: event } }];
+const CAL_LINKS = {
+  count: 1, everyMs: 0, read: ['display'], attrs: ['href', 'download'],
+  selectors: {
+    ics: '.builder-event-detail-add-calendar-menu a[download]',
+    google: '.builder-event-detail-add-calendar-menu a[href*="calendar.google.com"]',
+    outlook: '.builder-event-detail-add-calendar-menu a[href*="outlook.live.com"]',
+  },
+};
+
 export const RENDER_CONTRACTS = [
 
   /*
@@ -3385,6 +3422,128 @@ export const RENDER_CONTRACTS = [
       }
       return null;
     },
+  },
+
+  {
+    id: 'event-add-to-calendar-on-a-one-off-event',
+    why:
+      'SC-930: a visitor puts a published event in their own calendar in one press. The three ' +
+      'choices (the .ics file, Google, Outlook) are built from one entry, and a wrong UTC conversion ' +
+      'sends people to the court an hour early — so this reads the times OUT OF the links the page ' +
+      'actually rendered, not out of a function that might not be the one wired in.',
+    emulate: { liveSite: true, query: 'event=contract-clinic' },
+    serve: CAL_SERVE(calendarEvent()),
+    module: { type: 'event-detail', settings: {} },
+    selector: '.builder-event-detail-add-calendar-button',
+    read: ['display'],
+    series: CAL_LINKS,
+    expect(sample) {
+      if (!/Add to calendar/.test(sample.text)) return `the button reads "${sample.text}", not "Add to calendar".`;
+      if (sample.box.height < 20) return `the Add to calendar button is ${sample.box.height}px tall — it is not visible.`;
+      const f = sample.series?.[0] || {};
+      const missing = ['ics', 'google', 'outlook'].filter((k) => !f[k]?.href);
+      if (missing.length) return `the ${missing.join(', ')} choice(s) did not render.`;
+      const ics = decodeURIComponent(f.ics.href.replace(/^data:text\/calendar;charset=utf-8,/, '')).replace(/\r\n /g, '');
+      if (!/DTSTART:20261201T170000Z/.test(ics) || !/DTEND:20261201T183000Z/.test(ics)) {
+        return `the .ics does not carry the event's own time (17:00–18:30 UTC): ${ics.slice(0, 300)}`;
+      }
+      if (!/LOCATION:Contract Courts\\, 1 Court Way/.test(ics)) return 'the .ics is missing the place.';
+      if (!/DESCRIPTION:Bring water/.test(ics)) return 'the .ics description is not the plain text of the event description.';
+      if (f.ics.download !== 'contract-clinic.ics') return `the file downloads as "${f.ics.download}", not contract-clinic.ics.`;
+      const g = new URL(f.google.href);
+      if (g.searchParams.get('dates') !== '20261201T170000Z/20261201T183000Z') return `Google's dates are ${g.searchParams.get('dates')}.`;
+      if (g.searchParams.get('text') !== 'Contract clinic') return `Google's title is ${g.searchParams.get('text')}.`;
+      const o = new URL(f.outlook.href);
+      if (o.searchParams.get('startdt') !== '2026-12-01T17:00:00Z') return `Outlook starts at ${o.searchParams.get('startdt')}.`;
+      return null;
+    },
+  },
+
+  {
+    id: 'event-add-to-calendar-carries-the-date-on-the-page',
+    why:
+      'SC-930: a repeating event\'s page is about the ONE date its address names, and a time changed ' +
+      'for that day only is the time people turn up at. The page heading already shows it; the file ' +
+      'and both links must carry the same date and the changed time, never the series\' usual one.',
+    emulate: { liveSite: true, query: 'event=contract-weekly&date=2027-03-02' },
+    serve: CAL_SERVE(CAL_REPEATING),
+    module: { type: 'event-detail', settings: {} },
+    selector: '.builder-event-detail-add-calendar-button',
+    read: ['display'],
+    series: CAL_LINKS,
+    expect(sample) {
+      const f = sample.series?.[0] || {};
+      if (!f.ics?.href || !f.google?.href) return 'the calendar choices did not render on a repeating event\'s date.';
+      const ics = decodeURIComponent(f.ics.href.replace(/^data:text\/calendar;charset=utf-8,/, '')).replace(/\r\n /g, '');
+      // 6:00pm New York on Mar 2 2027 (before the clock change) is 23:00 UTC.
+      if (!/DTSTART:20270302T230000Z/.test(ics) || !/DTEND:20270303T003000Z/.test(ics)) {
+        return `the .ics does not carry that date's changed time (23:00–00:30 UTC): ${(ics.match(/DT(START|END)[^\r\n]*/g) || []).join(' ')}`;
+      }
+      if (!/UID:event-evt_contract-2027-03-02@starcaster/.test(ics)) return 'the UID does not name the date, so two dates would overwrite each other.';
+      if (f.ics.download !== 'contract-weekly-2027-03-02.ics') return `the file downloads as "${f.ics.download}".`;
+      const g = new URL(f.google.href);
+      if (g.searchParams.get('dates') !== '20270302T230000Z/20270303T003000Z') return `Google's dates are ${g.searchParams.get('dates')}.`;
+      return null;
+    },
+  },
+
+  {
+    id: 'event-add-to-calendar-opens-its-three-choices',
+    why:
+      'SC-930: the three choices sit behind one button. A menu that never opens is a feature that ' +
+      'renders and does nothing — so the button is pressed and the open list is measured.',
+    emulate: { liveSite: true, query: 'event=contract-clinic' },
+    serve: CAL_SERVE(calendarEvent()),
+    module: { type: 'event-detail', settings: {} },
+    click: '.builder-event-detail-add-calendar-button',
+    selector: '.builder-event-detail-add-calendar-menu',
+    read: ['display'],
+    expect(sample) {
+      if (sample.styles.display === 'none' || sample.box.height < 60) {
+        return `after pressing Add to calendar the list is ${sample.styles.display}, ${sample.box.height}px tall — it did not open.`;
+      }
+      for (const label of ['Download calendar file (.ics)', 'Google Calendar', 'Outlook']) {
+        if (!sample.text.includes(label)) return `the open list is missing "${label}".`;
+      }
+      return null;
+    },
+  },
+
+  {
+    id: 'event-add-to-calendar-absent-on-a-cancelled-event',
+    why:
+      'SC-930: a cancelled event keeps its page so people learn it is off. Offering to put it in ' +
+      'their calendar there would be inviting them to something that is not happening.',
+    emulate: { liveSite: true, query: 'event=contract-clinic' },
+    serve: CAL_SERVE(calendarEvent({ status: 'cancelled' })),
+    module: { type: 'event-detail', settings: {} },
+    selector: '.builder-event-detail-add-calendar',
+    absent: true,
+  },
+
+  {
+    id: 'event-add-to-calendar-absent-on-a-cancelled-date',
+    why:
+      'SC-930: one cancelled date of a repeating event is off even though the series is not. The ' +
+      'button must go for that date — and the date-on-the-page contract above proves the same ' +
+      'event still offers it on a date that runs, so this absence is not the button never rendering.',
+    emulate: { liveSite: true, query: 'event=contract-weekly&date=2027-03-09' },
+    serve: CAL_SERVE(CAL_REPEATING),
+    module: { type: 'event-detail', settings: {} },
+    selector: '.builder-event-detail-add-calendar',
+    absent: true,
+  },
+
+  {
+    id: 'event-add-to-calendar-absent-on-a-date-the-event-does-not-run',
+    why:
+      'SC-930: an address naming a date the event does not run on (a Wednesday, for a Tuesday ' +
+      'series) says so on the page; there is nothing to add to a calendar.',
+    emulate: { liveSite: true, query: 'event=contract-weekly&date=2027-03-03' },
+    serve: CAL_SERVE(CAL_REPEATING),
+    module: { type: 'event-detail', settings: {} },
+    selector: '.builder-event-detail-add-calendar',
+    absent: true,
   },
 
   {
