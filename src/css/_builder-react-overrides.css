@@ -9806,6 +9806,72 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   filter: brightness(1.08);
 }
 
+/* "Add to calendar" (SC-930): an outlined button beside the event's own
+   accent, opening a small list of three choices under it. */
+.builder-react-root .builder-event-detail-add-calendar {
+  position: relative;
+  display: inline-block;
+  margin: 0 0 var(--space-4);
+}
+
+.builder-react-root .builder-event-detail-add-calendar-button {
+  display: inline-block;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--evt-accent, var(--accent));
+  border-radius: var(--radius-btn);
+  background: transparent;
+  color: var(--evt-accent, var(--accent));
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.builder-react-root .builder-event-detail-add-calendar-button:hover,
+.builder-react-root .builder-event-detail-add-calendar-button[aria-expanded="true"] {
+  background: var(--evt-accent, var(--accent));
+  color: var(--btn-text, #fff);
+}
+
+.builder-react-root .builder-event-detail-add-calendar-menu {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  z-index: 20;
+  min-width: 100%;
+  margin: 0;
+  padding: var(--space-1) 0;
+  list-style: none;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-btn);
+  background: var(--bg-surface);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+}
+
+.builder-react-root .builder-event-detail-add-calendar-menu[hidden] {
+  display: none;
+}
+
+.builder-react-root .builder-event-detail-add-calendar-menu li {
+  margin: 0;
+  padding: 0;
+}
+
+.builder-react-root .builder-event-detail-add-calendar-menu a {
+  display: block;
+  padding: var(--space-2) var(--space-4);
+  color: var(--ink-primary);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.builder-react-root .builder-event-detail-add-calendar-menu a:hover,
+.builder-react-root .builder-event-detail-add-calendar-menu a:focus-visible {
+  background: var(--bg-hover);
+}
+
 .builder-react-root .builder-event-detail-organizer {
   display: flex;
   flex-wrap: wrap;

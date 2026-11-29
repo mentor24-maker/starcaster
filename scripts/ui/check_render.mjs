@@ -327,7 +327,7 @@ function documentForSection({
   };
 }
 
-async function render(page, doc, previewDevice = 'desktop', liveSite = false) {
+async function render(page, doc, previewDevice = 'desktop', liveSite = false, query = '') {
   await page.evaluate(
     ([draftKey, draft, deviceKey, device]) => {
       window.localStorage.setItem(draftKey, draft);
@@ -341,7 +341,12 @@ async function render(page, doc, previewDevice = 'desktop', liveSite = false) {
    * control never reaches a visitor. Every other contract stays on the plain
    * URL, which is the Builder's view.
    */
-  const wanted = `${BASE_URL}/builder-preview.html${liveSite ? '?live=1' : ''}`;
+  /*
+   * `query` adds to the page's own address, for a module that reads it — the
+   * event page renders whichever event `?event=<slug>&date=` names (SC-930).
+   */
+  const params = [liveSite ? 'live=1' : '', String(query || '').replace(/^[?&]+/, '')].filter(Boolean).join('&');
+  const wanted = `${BASE_URL}/builder-preview.html${params ? `?${params}` : ''}`;
   // NOT `networkidle`: the page runs animations and never goes idle, so it
   // times out after 30s having rendered perfectly. Wait for the module.
   if (page.url() === wanted) await page.reload({ waitUntil: 'domcontentloaded' });
@@ -1068,7 +1073,8 @@ try {
         ...(contract.siteWideBugReport ? { siteWideBugReport: contract.siteWideBugReport } : {}),
       },
       contract.emulate?.storedDevice || contract.emulate?.previewDevice || 'desktop',
-      contract.emulate?.liveSite === true
+      contract.emulate?.liveSite === true,
+      contract.emulate?.query || ''
     );
 
     /*
