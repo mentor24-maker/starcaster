@@ -40,7 +40,7 @@ const path = require('node:path');
 
 const { checkRole } = require('../lib/nodeRoles.js');
 
-const { openQueue, STATES } = require('../workers/studio/queue.js');
+const { openQueue, STATES, jobsBySubject, subjectJob, RETRY_BLOCKED_COMMAND } = require('../workers/studio/queue.js');
 const { resolveQueueFile, ROLE } = require('../workers/studio/daemon.js');
 const { laneFor } = require('../workers/studio/proxyPass.js');
 const { enqueueTranscribe, STAGE_TRANSCRIBE } = require('../workers/studio/transcribePass.js');
@@ -61,10 +61,15 @@ function text(value) {
  *
  *   sources      — catalog rows (videoSourcesStore shape)
  *   transcribed  — the set of source ids (lower-cased) that HAVE a transcript row
- *   queued       — the set of source ids with a transcribe job pending, running or blocked
+ *   queued       — source id → { state, jobId, lastError } for each transcribe job
+ *                  pending, running or BLOCKED (jobsBySubject); a plain Set of
+ *                  ids is read as live jobs
+ *
+ * A blocked job is NOT waiting (SC-935): it is its own list with its reason,
+ * and `npm run studio:retry-blocked` puts it back once that reason is fixed.
  */
 function planBackfill({ sources, transcribed, queued }) {
-  const plan = { enqueue: [], skipped: [] };
+  const plan = { enqueue: [], skipped: [], blocked: [] };
   for (const row of sources) {
     const id = text(row.id);
     // The catalog keeps no filename; the downloaded file's name is the one a
@@ -76,7 +81,10 @@ function planBackfill({ sources, transcribed, queued }) {
       plan.skipped.push({ ...entry, why: 'a plate — plates are not transcribed' });
     } else if (transcribed.has(id.toLowerCase())) {
       plan.skipped.push({ ...entry, why: 'already has a transcript row' });
-    } else if (queued.has(id)) {
+    } else if (subjectJob(queued, id) && subjectJob(queued, id).state === STATES.BLOCKED) {
+      const job = subjectJob(queued, id);
+      plan.blocked.push({ ...entry, jobId: job.jobId, why: text(job.lastError) || 'no reason was recorded' });
+    } else if (subjectJob(queued, id)) {
       plan.skipped.push({ ...entry, why: 'a transcribe job is already on the queue' });
     } else {
       plan.enqueue.push(entry);
@@ -85,12 +93,9 @@ function planBackfill({ sources, transcribed, queued }) {
   return plan;
 }
 
-/** Ids with a transcribe job that is still live or blocked on this queue. */
+/** Source id → its transcribe job, for each one still live or blocked on this queue. */
 function queuedSourceIds(queue) {
-  const live = new Set([STATES.PENDING, STATES.RUNNING, STATES.BLOCKED]);
-  return new Set(queue.listJobs({ stage: STAGE_TRANSCRIBE })
-    .filter((job) => live.has(job.state))
-    .map((job) => text(job.subjectId)));
+  return jobsBySubject(queue, STAGE_TRANSCRIBE);
 }
 
 async function readCatalog(catalog, scope) {
@@ -133,7 +138,15 @@ function report(result) {
   for (const e of result.apply ? result.enqueued : plan.enqueue) {
     lines.push(`  ${e.name} (${e.id})${e.jobId ? ` — job ${e.jobId}${e.created ? '' : ', already there'}` : ''}`);
   }
-  if (!plan.enqueue.length) lines.push('  (none — every ready recording is transcribed, queued, or a plate)');
+  const blocked = plan.blocked || [];
+  if (!plan.enqueue.length && !blocked.length) {
+    lines.push('  (none — every ready recording is transcribed, queued, or a plate)');
+  }
+  if (blocked.length) {
+    lines.push(`${blocked.length} BLOCKED — these will not be transcribed until somebody fixes the reason, then runs `
+      + `${RETRY_BLOCKED_COMMAND} -- --job <job number> --apply:`);
+    for (const b of blocked) lines.push(`  ${b.name} (${b.id}) — job ${b.jobId}: ${b.why}`);
+  }
   if (plan.skipped.length) {
     lines.push(`Skipped ${plan.skipped.length} ready source(s):`);
     for (const s of plan.skipped) lines.push(`  ${s.name} (${s.id}) — ${s.why}`);

@@ -184,7 +184,7 @@ async function proxyJob({
   if (!row.ok) {
     if (row.status === 404) {
       return blockIt(`source ${sourceId} is not in the catalog any more, so its copies have nothing to belong to. `
-        + 'Fix: if the row was deleted on purpose, delete this blocked job.');
+        + 'Fix: if the row was deleted on purpose, nothing is needed — this job stays as the record; otherwise restore the row, then retry this job with npm run studio:retry-blocked.');
     }
     return releaseIt(`the catalog could not be asked for source ${sourceId}: ${row.error}`);
   }
@@ -251,7 +251,7 @@ async function proxyJob({
     // proxy.js promises the field is never empty on success (a skipped proxy
     // points at the original). If it ever is, `ready` would be a lie.
     return blockIt(`the copies for source ${sourceId} were reported made but name no proxy file. `
-      + 'Fix: read the manifest in the derived folder, then delete this blocked job.');
+      + 'Fix: read the manifest in the derived folder, then retry this job with npm run studio:retry-blocked.');
   }
 
   const updated = await catalog.updateSource(sourceId, { state: STATE_READY, proxyPath }, scope);
@@ -270,7 +270,7 @@ async function proxyJob({
   if (text(readBack.data.state) !== STATE_READY || text(readBack.data.proxyPath) !== proxyPath) {
     return blockIt(`source ${sourceId} was written as ready but reads back as state "${text(readBack.data.state)}" `
       + `with proxy "${text(readBack.data.proxyPath)}", so the catalog did not keep what was made. `
-      + `Fix: inspect row ${sourceId} by hand, then delete this blocked job.`);
+      + `Fix: inspect row ${sourceId} by hand, then retry this job with npm run studio:retry-blocked.`);
   }
 
   // Hand the source on to transcription BEFORE completing — the order ingest

@@ -37,7 +37,7 @@ const path = require('node:path');
 
 const { checkRole } = require('../lib/nodeRoles.js');
 
-const { openQueue, STATES } = require('../workers/studio/queue.js');
+const { openQueue, STATES, RETRY_BLOCKED_COMMAND } = require('../workers/studio/queue.js');
 const { resolveQueueFile, ROLE } = require('../workers/studio/daemon.js');
 const { enqueueMoments, STAGE_MOMENTS } = require('../workers/studio/momentsPass.js');
 const { scopeFor } = require('../workers/studio/ingest.js');
@@ -182,7 +182,7 @@ function report(result) {
   if (waiting.length) lines.push(`${waiting.length} already waiting on the queue.`);
   if (blocked.length) {
     lines.push(`${blocked.length} BLOCKED — these will not be scored until somebody acts on the reason, `
-      + 'then deletes the blocked job:');
+      + `then runs ${RETRY_BLOCKED_COMMAND} -- --job <job number> --apply:`);
     for (const b of blocked) lines.push(`  ${b.name} (${b.id}) — job ${b.jobId}: ${b.why}`);
   }
   if (result.truncated) {

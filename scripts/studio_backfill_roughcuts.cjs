@@ -33,7 +33,7 @@ const path = require('node:path');
 
 const { checkRole } = require('../lib/nodeRoles.js');
 
-const { openQueue, STATES } = require('../workers/studio/queue.js');
+const { openQueue, STATES, RETRY_BLOCKED_COMMAND } = require('../workers/studio/queue.js');
 const { resolveQueueFile, ROLE } = require('../workers/studio/daemon.js');
 const { enqueueRoughCut, STAGE_ROUGH_CUT } = require('../workers/studio/roughCutPass.js');
 const { scopeFor } = require('../workers/studio/ingest.js');
@@ -171,7 +171,8 @@ function report(result) {
   const waiting = plan.skipped.filter((s) => /on the queue/.test(s.why));
   if (waiting.length) lines.push(`${waiting.length} already waiting on the queue.`);
   if (plan.blocked.length) {
-    lines.push(`${plan.blocked.length} BLOCKED — these will not be cut until somebody acts on the reason, then deletes the blocked job:`);
+    lines.push(`${plan.blocked.length} BLOCKED — these will not be cut until somebody acts on the reason, `
+      + `then runs ${RETRY_BLOCKED_COMMAND} -- --job <job number> --apply:`);
     for (const b of plan.blocked) lines.push(`  ${b.name} (${b.id}) — job ${b.jobId}: ${b.why}`);
   }
   if (!counts.scored) lines.push('No recording has scored moments yet, so there is nothing to cut (npm run studio:backfill-moments scores them).');

@@ -1207,7 +1207,7 @@ async function ingestJob({
       return blockIt(
         `the download came to ${humanBytes(downloaded.bytes)} but Drive says the file is ${humanBytes(expectedBytes)}, `
         + 'so the bytes were discarded and nothing was registered. '
-        + 'Fix: the file most likely changed in Drive mid-download — check it, then delete this blocked job '
+        + 'Fix: the file most likely changed in Drive mid-download — check it, then retry this job with npm run studio:retry-blocked '
         + 'to try again.'
       );
     }
@@ -1227,7 +1227,7 @@ async function ingestJob({
       `the downloaded bytes do not match Drive's checksum for ${driveName || facts.driveFileId} `
       + `(Drive says ${expectedMd5}, what arrived hashes to ${digests.md5}), `
       + 'so the file was discarded and nothing was registered. '
-      + 'Fix: a corrupt part file is the usual cause and has now been deleted — delete this blocked job '
+      + 'Fix: a corrupt part file is the usual cause and has now been deleted — retry this job with npm run studio:retry-blocked '
       + 'to download it again.'
     );
   }
@@ -1241,7 +1241,7 @@ async function ingestJob({
       return blockIt(
         `source ${refetching.id} was fetched again from Drive, and Drive's md5 matches the row, but the bytes `
         + `hash to ${digests.sha256} where the row says ${refetching.contentHash}. Nothing was changed. `
-        + `Fix: inspect row ${refetching.id} and the file in Drive by hand, then delete this blocked job.`
+        + `Fix: inspect row ${refetching.id} and the file in Drive by hand, then retry this job with npm run studio:retry-blocked.`
       );
     }
     if (verifyPath !== paths.finalPath) await fsp.rename(verifyPath, paths.finalPath);
@@ -1266,7 +1266,7 @@ async function ingestJob({
       return blockIt(
         `source ${refetching.id} was fetched again but reads back as state "${text(readBackRefetched.data.state)}" `
         + `at "${text(readBackRefetched.data.localPath)}", so the catalog did not keep the update. `
-        + `Fix: inspect row ${refetching.id} by hand, then delete this blocked job.`
+        + `Fix: inspect row ${refetching.id} by hand, then retry this job with npm run studio:retry-blocked.`
       );
     }
     askForProbe(readBackRefetched.data, paths.finalPath, driveName);
@@ -1390,14 +1390,14 @@ async function ingestJob({
       return blockIt(
         `source ${replacing.id} has NO project id, so it belongs to nobody and no screen will ever show it `
         + '(CLAUDE.md landmine 12). Fix: check video_sources has both project_id and owner_user_id, '
-        + `then repair row ${replacing.id} and delete this blocked job.`
+        + `then repair row ${replacing.id} and retry this job with npm run studio:retry-blocked.`
       );
     }
     if (text(readBackUpdated.data.contentHash) !== digests.sha256) {
       return blockIt(
         `source ${replacing.id} still reads back with the OLD content hash after being updated, so the catalog `
         + 'and the file on disk disagree about what this footage is. Nothing downstream should trust it. '
-        + `Fix: inspect row ${replacing.id} by hand, then delete this blocked job.`
+        + `Fix: inspect row ${replacing.id} by hand, then retry this job with npm run studio:retry-blocked.`
       );
     }
     // New bytes, so the old probe describes a file that is gone.
@@ -1495,7 +1495,7 @@ async function ingestJob({
       `source ${created.data.id} was written with NO project id, so it belongs to nobody and no screen will ever `
       + 'show it (CLAUDE.md landmine 12 — a tenant-scoped table needs both project_id and owner_user_id, and '
       + 'scopedInsertRow silently stops stamping either when the probe fails). '
-      + `Fix: check video_sources has both columns, then delete row ${created.data.id} and this blocked job.`
+      + `Fix: check video_sources has both columns, then delete row ${created.data.id} and retry this job with npm run studio:retry-blocked.`
     );
   }
 

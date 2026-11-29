@@ -398,7 +398,7 @@ async function transcribeJob({
       await catalog.upsertTranscript(sourceId, { state: TRANSCRIPT_FAILED, reason: charged }, scope);
     }
     return blockIt(`${charged}${keptNote} Fix: find why this one save is refused (the cause is above), `
-      + 'then delete this blocked job and queue the source again.');
+      + 'then retry this job with npm run studio:retry-blocked.');
   };
 
   /** Write a transcript row, read it back, and complete — or say why not. */
@@ -421,7 +421,7 @@ async function transcribeJob({
     if (!row || text(row.state) !== data.state || text(row.text) !== text(data.text)) {
       return blockIt(`the transcript for source ${sourceId} was written as "${data.state}" but reads back as `
         + `"${text(row && row.state) || 'nothing'}", so the catalog did not keep it. `
-        + `Fix: inspect video_transcripts for source ${sourceId} by hand, then delete this blocked job.`);
+        + `Fix: inspect video_transcripts for source ${sourceId} by hand, then retry this job with npm run studio:retry-blocked.`);
     }
     saveRetry.noteSaveSucceeded(queue, { stage: STAGE_TRANSCRIBE, sourceId });
     saveRetry.dropUnsaved({ wavPath: audioWav, stage: STAGE_TRANSCRIBE });
@@ -455,7 +455,7 @@ async function transcribeJob({
   if (!row.ok) {
     if (row.status === 404) {
       return blockIt(`source ${sourceId} is not in the catalog any more, so its transcript has nothing to belong to. `
-        + 'Fix: if the row was deleted on purpose, delete this blocked job.');
+        + 'Fix: if the row was deleted on purpose, nothing is needed — this job stays as the record; otherwise restore the row, then retry this job with npm run studio:retry-blocked.');
     }
     return releaseIt(`the catalog could not be asked for source ${sourceId}: ${row.error}`);
   }
