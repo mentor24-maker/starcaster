@@ -133,6 +133,60 @@ export function pickPageRenderTheme(page: {
   );
 }
 
+/**
+ * The address a site's own Page Not Found page lives at (SC-929). A project
+ * has one when it has published a page with this slug; there is no setting.
+ */
+export const NOT_FOUND_PAGE_SLUG = "page-not-found";
+
+/**
+ * What one request for a page came back with. `not-found` is the server's
+ * 404 — the site has no page at that address. `unavailable` is everything
+ * else that produced no page (a server error, a network failure, a private
+ * page the visitor cannot see): not a wrong address, so never reported as one.
+ */
+export type PublicPageLoad<P> =
+  | { kind: "page"; page: P }
+  | { kind: "not-found" }
+  | { kind: "unavailable" };
+
+/** What the public site shows for one address. */
+export type PublicPageView<P> =
+  | { kind: "page"; page: P; notFound: boolean }
+  | { kind: "not-found-message" }
+  | { kind: "coming-soon" };
+
+/**
+ * Whether a wrong address should go on to ask for the site's not-found page.
+ * The home address never does (an empty site keeps "Coming soon."), and the
+ * not-found address itself never does — asking again would ask for the same
+ * missing page.
+ */
+export function wantsNotFoundPage(slug: string, requested: PublicPageLoad<unknown>): boolean {
+  return requested.kind === "not-found" && slug !== "" && slug !== NOT_FOUND_PAGE_SLUG;
+}
+
+/**
+ * Which of four things an address shows (SC-929): the page asked for; the
+ * site's own Page Not Found page; a plain "Page not found." when the site has
+ * none; or "Coming soon." — kept for a site with no home page and for a
+ * request that failed for some reason other than the page not existing.
+ *
+ * `slug` is the normalized address ("" for home). `notFoundPage` is the answer
+ * for NOT_FOUND_PAGE_SLUG, or null when it was not asked for.
+ */
+export function pickPublicPageView<P>(
+  slug: string,
+  requested: PublicPageLoad<P>,
+  notFoundPage: PublicPageLoad<P> | null
+): PublicPageView<P> {
+  if (requested.kind === "page") return { kind: "page", page: requested.page, notFound: false };
+  if (requested.kind === "unavailable") return { kind: "coming-soon" };
+  if (slug === "") return { kind: "coming-soon" };
+  if (notFoundPage?.kind === "page") return { kind: "page", page: notFoundPage.page, notFound: true };
+  return { kind: "not-found-message" };
+}
+
 function normalizePublicSlug(value: string): string {
   let path = String(value || "").trim().split("?")[0]?.split("#")[0] || "";
   path = path.replace(/\.html$/i, "");
@@ -164,20 +218,27 @@ function isHomeSlug(slug: string): boolean {
  * a results page; the search FIELD in a menu fetches nothing. So the whole-site
  * payload is now paid by the one page that actually uses it.
  */
-async function fetchPublicPage(projectId: string, slug: string): Promise<SitePage | null> {
+async function fetchPublicPage(projectId: string, slug: string): Promise<PublicPageLoad<SitePage>> {
   const res = await fetch(
     `/api/public/page?projectId=${encodeURIComponent(projectId)}&slug=${encodeURIComponent(slug)}`
   );
-  if (!res.ok) return null;
+  // Only a 404 means "this site has no page here". Anything else (a server
+  // error, a host that does not belong to the project) is not a wrong address,
+  // and must not tell a visitor the page does not exist (SC-929).
+  if (res.status === 404) return { kind: "not-found" };
+  if (!res.ok) return { kind: "unavailable" };
   const data = await res.json() as { page?: unknown; renditions?: unknown; pageAddresses?: unknown; siteWideBugReport?: unknown };
   // Registered before the page renders so the first paint already picks the
   // right image file rather than swapping it afterwards.
   registerImageRenditionMap(data.renditions);
-  if (!data.page || typeof data.page !== "object") return null;
+  if (!data.page || typeof data.page !== "object") return { kind: "not-found" };
   return {
-    ...mapSitePageRecord(data.page as Record<string, unknown>),
-    pageAddresses: readPageAddresses(data.pageAddresses),
-    siteWideBugReport: readSiteWideBugReport(data.siteWideBugReport),
+    kind: "page",
+    page: {
+      ...mapSitePageRecord(data.page as Record<string, unknown>),
+      pageAddresses: readPageAddresses(data.pageAddresses),
+      siteWideBugReport: readSiteWideBugReport(data.siteWideBugReport),
+    },
   };
 }
 
@@ -221,7 +282,8 @@ function findPageForPath(pages: SitePage[], pathname: string): SitePage | null {
 type Props = { projectId: string };
 
 export function BuilderPublicSitePage({ projectId }: Props) {
-  const [page, setPage] = useState<SitePage | null>(null);
+  const [view, setView] = useState<PublicPageView<SitePage>>({ kind: "coming-soon" });
+  const page = view.kind === "page" ? view.page : null;
   const [themePalette, setThemePalette] = useState<CrmThemePalette | undefined>(undefined);
   const [themeStyles, setThemeStyles] = useState<BuilderThemeStyles | undefined>(undefined);
   const [themeShellBackground, setThemeShellBackground] = useState<ThemeShellBackgroundSource>(null);
@@ -284,20 +346,27 @@ export function BuilderPublicSitePage({ projectId }: Props) {
 
     const isPrivate = isPrivateSiteSlug(slug);
 
-    const load = isPrivate
-      ? fetchPrivatePages(projectId).then((privatePages) => {
+    const load: Promise<PublicPageView<SitePage>> = isPrivate
+      ? fetchPrivatePages(projectId).then((privatePages): PublicPageView<SitePage> => {
           if (privatePages === "unauthorized") {
             setRedirecting(true);
             window.location.href = "/admin-login";
-            return null;
+            return { kind: "coming-soon" };
           }
-          return findPageForPath(privatePages, routingPath);
+          // Private pages keep their own flow, untouched by SC-929.
+          const found = findPageForPath(privatePages, routingPath);
+          return pickPublicPageView(slug, found ? { kind: "page", page: found } : { kind: "unavailable" }, null);
         })
-      : fetchPublicPage(projectId, slug);
+      : fetchPublicPage(projectId, slug).then(async (requested) => {
+          const notFoundPage = wantsNotFoundPage(slug, requested)
+            ? await fetchPublicPage(projectId, NOT_FOUND_PAGE_SLUG).catch((): PublicPageLoad<SitePage> => ({ kind: "unavailable" }))
+            : null;
+          return pickPublicPageView(slug, requested, notFoundPage);
+        });
 
     load
-      .then((found) => setPage(found))
-      .catch(() => setPage(null))
+      .then((next) => setView(next))
+      .catch(() => setView({ kind: "coming-soon" }))
       .finally(() => setLoaded(true));
   }, [projectId]);
 
@@ -359,6 +428,20 @@ export function BuilderPublicSitePage({ projectId }: Props) {
       });
   }, [page, projectId]);
 
+  // A wrong address is not a page: keep search engines from listing it
+  // (SC-929). The answer code is still 200 — the shell is sent before the
+  // browser knows which page this is — so the tag is what tells them.
+  const isNotFoundView = view.kind === "not-found-message" || (view.kind === "page" && view.notFound);
+  useEffect(() => {
+    if (!isNotFoundView) return;
+    const meta = document.createElement("meta");
+    meta.name = "robots";
+    meta.content = "noindex";
+    meta.setAttribute("data-site-not-found", "");
+    document.head.appendChild(meta);
+    return () => { meta.remove(); };
+  }, [isNotFoundView]);
+
   if (redirecting) {
     return (
       <div style={{ fontFamily: "sans-serif", padding: "4rem", textAlign: "center", color: "#333" }}>
@@ -371,6 +454,15 @@ export function BuilderPublicSitePage({ projectId }: Props) {
     return (
       <div style={{ fontFamily: "sans-serif", padding: "4rem", textAlign: "center", color: "#333" }}>
         <p>Loading…</p>
+      </div>
+    );
+  }
+
+  if (view.kind === "not-found-message") {
+    return (
+      <div style={{ fontFamily: "sans-serif", padding: "4rem", textAlign: "center" }}>
+        <p>Page not found.</p>
+        <p><a href="/">Go to the home page</a></p>
       </div>
     );
   }
