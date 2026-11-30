@@ -16,3 +16,14 @@ have told Google "this site has no articles". The new reads say "I could not
 read", and the sitemap then answers "try again later" instead of a shorter
 list. Checked against Brandon Marinoff's site on the local copy of the
 database: all 10 published articles listed, each matching its page's tag.
+
+**Fixed after review.** The reviewer found a quiet hole: if the database had a
+brief hiccup while a server was starting up, the post and event reads could
+mistake it for "this table does not exist", remember that, and from then on
+answer "no articles" with a normal 200 — so Google would be told every article
+was gone. The two reads now always ask the database when one is set up, and
+report a refusal as a failure (the sitemap then says "try again later"). They
+also give up with a failure, rather than looping forever, if the database ever
+keeps returning the same page. And a site with no blog post page (or no event
+page) no longer reads posts (or events) at all, so a hiccup there cannot take
+its sitemap down.

@@ -411,7 +411,7 @@ test('a slug with & is percent-encoded and the XML stays well-formed', () => {
 });
 
 test('a failed post or event read answers 503 with Retry-After, never a shorter sitemap', async () => {
-  const pages = async () => ({ ok: true, status: 200, data: [{ slug: '' }, { slug: 'blog-post-view' }] });
+  const pages = async () => ({ ok: true, status: 200, data: [{ slug: '' }, { slug: 'blog-post-view' }, EVENT_PAGE] });
   const bad = [
     async () => ({ ok: false, status: 500, error: 'boom' }),
     async () => { throw new Error('network'); },
@@ -429,6 +429,18 @@ test('a failed post or event read answers 503 with Retry-After, never a shorter 
       assert.ok(!res.body.includes('<urlset'));
     }
   }
+});
+
+test('a site with no post page or event page does not read them, so their failure cannot 503 it', async () => {
+  const boom = async () => ({ ok: false, status: 500, error: 'boom' });
+  const res = fakeRes();
+  await crawl.serveCrawlFile(res, '/sitemap.xml', WAVE, {
+    listPages: async () => ({ ok: true, status: 200, data: [{ slug: '' }, { slug: 'about' }] }),
+    listPosts: boom,
+    listEvents: boom,
+  });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(locs(res.body), ['https://wavecenter.com/', 'https://wavecenter.com/about']);
 });
 
 test('the handler reads posts and events for THIS project only, and lists them', async () => {
@@ -502,6 +514,45 @@ for (const [label, rel, fnName, row] of [
     const res = await store[fnName]('p-wave', { query, pageSize: 100 });
     assert.equal(res.ok, false);
     assert.equal(res.status, 503);
+  });
+
+  test(`${label}: with Supabase configured, a passing "schema cache" error is a failure, never the local file`, async () => {
+    // PostgREST answers this while Supabase restarts or is overloaded (PGRST002).
+    // The store's cached table probe reads it as "no such table"; the sitemap
+    // reader must not go through that probe, or it answers ok with no rows.
+    const supabaseId = require.resolve(path.join(ROOT, 'lib/supabase.js'));
+    const storeId = require.resolve(path.join(ROOT, rel));
+    const realSupabase = require(supabaseId);
+    const savedStore = require.cache[storeId];
+    let calls = 0;
+    delete require.cache[storeId];
+    try {
+      await withStubs({
+        'lib/supabase.js': {
+          ...realSupabase,
+          isConfigured: () => true,
+          tableConfig: () => ({ ...realSupabase.tableConfig(), blogPosts: 'blog_posts', events: 'events' }),
+          sbQuery: async () => {
+            calls += 1;
+            return { ok: false, status: 503, error: 'Could not query the database for the schema cache. Retrying.' };
+          },
+        },
+      }, async () => {
+        const fresh = require(storeId);
+        const res = await fresh[fnName]('p-wave');
+        assert.ok(calls >= 1, 'Supabase must be asked');
+        assert.equal(res.ok, false, 'a refused read must be reported, not answered from the local file');
+        assert.equal(res.status, 503);
+      });
+    } finally {
+      if (savedStore) require.cache[storeId] = savedStore; else delete require.cache[storeId];
+    }
+  });
+
+  test(`${label}: a reader that ignores the offset stops with a failure, never loops forever`, async () => {
+    const query = async () => ({ ok: true, status: 200, data: Array.from({ length: 10 }, (_, i) => row(i, 'p-wave')) });
+    const res = await store[fnName]('p-wave', { query, pageSize: 10 });
+    assert.equal(res.ok, false);
   });
 
   test(`${label}: no project id is refused, never "every project"`, async () => {
