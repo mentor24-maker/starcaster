@@ -20,7 +20,7 @@ const {
 const { isSystemHost, isPlatformPagePath } = require('../lib/publicSiteHosts');
 const { buildFaviconHeadTags, faviconVersionKey, writeProjectFaviconResponse } = require('../lib/projectFavicon');
 const { isCrawlFilePath, serveCrawlFile, rawRequestHost, sendTryLater } = require('../lib/publicSiteCrawlFiles');
-const { buildHeadInfo, applyHeadToShell, requestAddress } = require('../lib/publicSiteHead');
+const { buildHeadInfo, applyHeadToShell, requestAddress, postSlugFromSearch } = require('../lib/publicSiteHead');
 
 /**
  * How long the page lookup for the <head> may take before the shell goes out
@@ -59,6 +59,21 @@ async function lookupPageForHead(projectId, address) {
   }
 }
 
+/**
+ * The blog post a `?post=<slug>` address names, read in the site's own
+ * project (SC-938), or null. Whether a visitor may see it (published, this
+ * project's) is decided by buildHeadInfo, not here. Never throws.
+ */
+async function lookupPostForHead(projectId, slug) {
+  if (!projectId || !slug) return null;
+  try {
+    const { getPostBySlug } = require('../lib/blogPostsStore');
+    return (await getPostBySlug(slug, { projectId })) || null;
+  } catch {
+    return null;
+  }
+}
+
 function withTimeout(promise, ms, fallback) {
   let timer;
   const late = new Promise((resolve) => { timer = setTimeout(() => resolve(fallback), ms); });
@@ -84,6 +99,7 @@ function createPublicSitePageHandlers({
   isRegisteredApiPath,
   // Injectable so the tests can make the lookup hang or fail.
   lookupPage = lookupPageForHead,
+  lookupPost = lookupPostForHead,
   headLookupTimeoutMs = HEAD_LOOKUP_TIMEOUT_MS,
 } = {}) {
   function isPageRequestPath(pathname, req) {
@@ -170,17 +186,26 @@ function createPublicSitePageHandlers({
     const search = requestSearch(req);
     let headInfo;
     try {
-      const found = projectId
-        ? await withTimeout(
-          lookupPage(projectId, requestAddress(pathname, search)),
-          headLookupTimeoutMs,
-          { lookup: 'failed', page: null },
-        )
-        : { lookup: 'failed', page: null };
+      // The post (SC-938) is read alongside the page, under the same limit: a
+      // slow post read costs the post's head, never the page.
+      const postSlug = projectId ? postSlugFromSearch(search) : '';
+      const [found, post] = await Promise.all([
+        projectId
+          ? withTimeout(
+            lookupPage(projectId, requestAddress(pathname, search)),
+            headLookupTimeoutMs,
+            { lookup: 'failed', page: null },
+          )
+          : { lookup: 'failed', page: null },
+        postSlug
+          ? withTimeout(Promise.resolve().then(() => lookupPost(projectId, postSlug)), headLookupTimeoutMs, null)
+          : null,
+      ]);
       headInfo = buildHeadInfo({
         project,
         page: found.page,
         lookup: found.lookup,
+        post,
         pathname,
         search,
         requestHost: rawRequestHost(req),
@@ -189,7 +214,7 @@ function createPublicSitePageHandlers({
       headInfo = { title: projectName, description: '', canonical: '', noindex: false };
     }
     siteHtml = applyHeadToShell(siteHtml, headInfo);
-    res.setHeader('X-Site-Head', headInfo.canonical ? 'page' : 'site');
+    res.setHeader('X-Site-Head', headInfo.post ? 'post' : (headInfo.canonical ? 'page' : 'site'));
     const faviconTags = buildFaviconHeadTags(project);
     siteHtml = siteHtml.replace(
       '</head>',
