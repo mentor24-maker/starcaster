@@ -20,6 +20,50 @@ const {
 const { isSystemHost, isPlatformPagePath } = require('../lib/publicSiteHosts');
 const { buildFaviconHeadTags, faviconVersionKey, writeProjectFaviconResponse } = require('../lib/projectFavicon');
 const { isCrawlFilePath, serveCrawlFile, rawRequestHost, sendTryLater } = require('../lib/publicSiteCrawlFiles');
+const { buildHeadInfo, applyHeadToShell, requestAddress } = require('../lib/publicSiteHead');
+
+/**
+ * How long the page lookup for the <head> may take before the shell goes out
+ * without it (SC-937). The lookup is a nicety for crawlers; the shell is the
+ * page. Past this the visitor gets the site name as the title and the page
+ * still loads exactly as it did before.
+ */
+const HEAD_LOOKUP_TIMEOUT_MS = 1200;
+
+function requestSearch(req) {
+  const raw = String(req?.url || '');
+  const at = raw.indexOf('?');
+  return at === -1 ? '' : raw.slice(at);
+}
+
+/**
+ * The page a visitor's address means, read the way GET /api/public/page
+ * reads it: the published build first, the draft if there is none. Answers
+ * `{ lookup, page }` where lookup is 'found' | 'missing' | 'private' |
+ * 'failed'. Never throws.
+ */
+async function lookupPageForHead(projectId, address) {
+  const { isPrivateSiteSlug } = require('../lib/builder-client/public-site-page-slugs');
+  if (isPrivateSiteSlug(address)) return { lookup: 'private', page: null };
+  try {
+    const { getPublishedPage } = require('../lib/publishedPageRead');
+    const built = await getPublishedPage(projectId, address);
+    if (built) return { lookup: 'found', page: built };
+    const { getPublishedPageForProject } = require('../lib/builderPagesStore');
+    const result = await getPublishedPageForProject(projectId, address);
+    if (result && result.ok && result.data) return { lookup: 'found', page: result.data };
+    if (result && result.status === 404) return { lookup: 'missing', page: null };
+    return { lookup: 'failed', page: null };
+  } catch {
+    return { lookup: 'failed', page: null };
+  }
+}
+
+function withTimeout(promise, ms, fallback) {
+  let timer;
+  const late = new Promise((resolve) => { timer = setTimeout(() => resolve(fallback), ms); });
+  return Promise.race([Promise.resolve(promise).catch(() => fallback), late]).finally(() => clearTimeout(timer));
+}
 
 const MIME_MAP = {
   '.html': 'text/html; charset=utf-8',
@@ -36,7 +80,12 @@ const MIME_MAP = {
   '.json': 'application/json',
 };
 
-function createPublicSitePageHandlers({ isRegisteredApiPath }) {
+function createPublicSitePageHandlers({
+  isRegisteredApiPath,
+  // Injectable so the tests can make the lookup hang or fail.
+  lookupPage = lookupPageForHead,
+  headLookupTimeoutMs = HEAD_LOOKUP_TIMEOUT_MS,
+} = {}) {
   function isPageRequestPath(pathname, req) {
     const p = normalizeApiPathname(pathname);
     if (p === '/api') return true;
@@ -99,7 +148,7 @@ function createPublicSitePageHandlers({ isRegisteredApiPath }) {
     return { ok: false, lookupFailed };
   }
 
-  function servePublicSiteHtml(res, project) {
+  async function servePublicSiteHtml(res, project, req = null, pathname = '/') {
     let siteHtml;
     try {
       siteHtml = fs.readFileSync(path.join(__dirname, '../public/site.html'), 'utf8');
@@ -115,6 +164,32 @@ function createPublicSitePageHandlers({ isRegisteredApiPath }) {
       projectName,
       faviconVersion: faviconVersionKey(project),
     });
+    // The page's real title, description and canonical in the FIRST HTML
+    // (SC-937). Whatever goes wrong here, the shell still goes out: a failed
+    // or slow lookup leaves the site name as the title and nothing else.
+    const search = requestSearch(req);
+    let headInfo;
+    try {
+      const found = projectId
+        ? await withTimeout(
+          lookupPage(projectId, requestAddress(pathname, search)),
+          headLookupTimeoutMs,
+          { lookup: 'failed', page: null },
+        )
+        : { lookup: 'failed', page: null };
+      headInfo = buildHeadInfo({
+        project,
+        page: found.page,
+        lookup: found.lookup,
+        pathname,
+        search,
+        requestHost: rawRequestHost(req),
+      });
+    } catch {
+      headInfo = { title: projectName, description: '', canonical: '', noindex: false };
+    }
+    siteHtml = applyHeadToShell(siteHtml, headInfo);
+    res.setHeader('X-Site-Head', headInfo.canonical ? 'page' : 'site');
     const faviconTags = buildFaviconHeadTags(project);
     siteHtml = siteHtml.replace(
       '</head>',
@@ -189,7 +264,7 @@ function createPublicSitePageHandlers({ isRegisteredApiPath }) {
           });
           return;
         }
-        servePublicSiteHtml(res, result.data);
+        await servePublicSiteHtml(res, result.data, req, pathname);
         return;
       }
       res.setHeader('X-Site-Handler', 'bootstrap-miss');
@@ -232,7 +307,7 @@ function createPublicSitePageHandlers({ isRegisteredApiPath }) {
         });
         return;
       }
-      servePublicSiteHtml(res, result.data);
+      await servePublicSiteHtml(res, result.data, req, safePath);
       return;
     }
 
@@ -259,6 +334,7 @@ function createPublicSitePageHandlers({ isRegisteredApiPath }) {
     handlePageRequest,
     isPageRequestPath,
     pagePathnameForRequest,
+    servePublicSiteHtml,
   };
 }
 
