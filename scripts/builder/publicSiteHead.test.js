@@ -252,3 +252,82 @@ test('a lookup that throws still sends the shell', async () => {
   assert.equal(res.statusCode, 200);
   assert.ok(res.body.includes('<title>WaveCenter</title>'));
 });
+
+// ---------------------------------------------------------------- the status (SC-940)
+//
+// A wrong address used to answer 200, which tells Google a page exists there.
+// Only a lookup that clearly said "no such page" may turn that into a 404: a
+// wrong 404 on a real page pushes it out of Google.
+
+const NOINDEX_TAG = '<meta name="robots" content="noindex" />';
+
+test('an address with no page answers 404, with the site shell and noindex', async () => {
+  const h = handlers(async () => ({ lookup: 'missing', page: null }));
+  const res = fakeRes();
+  await h.servePublicSiteHtml(res, WAVE, fakeReq('/api/no-such-page'), '/no-such-page');
+  assert.equal(res.statusCode, 404);
+  const headPart = res.body.slice(0, res.body.indexOf('</head>'));
+  assert.ok(headPart.includes(NOINDEX_TAG), headPart);
+  assert.equal(res.body.split(NOINDEX_TAG).length - 1, 1, 'noindex written once');
+  // The body is the site itself, so the browser still draws its own Page Not Found page.
+  assert.ok(res.body.includes('window.__SITE_CONFIG__'));
+  assert.equal(res.headers['content-type'], 'text/html; charset=utf-8');
+});
+
+test('the bootstrap address with ?path= naming no page also answers 404', async () => {
+  const h = handlers(async () => ({ lookup: 'missing', page: null }));
+  const res = fakeRes();
+  await h.servePublicSiteHtml(res, WAVE, fakeReq('/_site/wavecenter.com?path=/gone'), '/_site/wavecenter.com');
+  assert.equal(res.statusCode, 404);
+});
+
+test('a real published page answers 200 with no noindex', async () => {
+  const h = handlers(async () => ({ lookup: 'found', page: page('about', 'About') }));
+  const res = fakeRes();
+  await h.servePublicSiteHtml(res, WAVE, fakeReq('/api/about'), '/about');
+  assert.equal(res.statusCode, 200);
+  assert.ok(!res.body.includes('noindex'));
+});
+
+test('the home page answers 200 whether or not the site has a home page', async () => {
+  for (const [url, pathname] of [['/api', '/'], ['/api/home', '/home']]) {
+    for (const answer of [{ lookup: 'missing', page: null }, { lookup: 'found', page: page('home', 'Home') }]) {
+      const h = handlers(async () => answer);
+      const res = fakeRes();
+      await h.servePublicSiteHtml(res, WAVE, fakeReq(url), pathname);
+      assert.equal(res.statusCode, 200, `${pathname} with lookup ${answer.lookup}`);
+    }
+  }
+});
+
+test('a failed, thrown or slow lookup never answers 404', async () => {
+  const cases = [
+    handlers(async () => ({ lookup: 'failed', page: null })),
+    handlers(() => { throw new Error('database down'); }),
+    handlers(() => new Promise(() => {}), 50),
+  ];
+  for (const h of cases) {
+    const res = fakeRes();
+    await h.servePublicSiteHtml(res, WAVE, fakeReq('/api/about'), '/about');
+    assert.equal(res.statusCode, 200);
+  }
+});
+
+test('a private page\'s address answers 200', async () => {
+  const h = handlers(async () => ({ lookup: 'private', page: null }));
+  const res = fakeRes();
+  await h.servePublicSiteHtml(res, WAVE, fakeReq('/api/admin-dashboard'), '/admin-dashboard');
+  assert.equal(res.statusCode, 200);
+});
+
+test('a ?post= address on a page that exists answers 200, even for a post that does not', async () => {
+  const { createPublicSitePageHandlers } = require('../../routes/publicSitePages');
+  const h = createPublicSitePageHandlers({
+    isRegisteredApiPath: () => false,
+    lookupPage: async () => ({ lookup: 'found', page: page('blog', 'Blog') }),
+    lookupPost: async () => null,
+  });
+  const res = fakeRes();
+  await h.servePublicSiteHtml(res, WAVE, fakeReq('/api/blog?post=no-such-post'), '/blog');
+  assert.equal(res.statusCode, 200);
+});

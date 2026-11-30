@@ -185,6 +185,12 @@ function createPublicSitePageHandlers({
     // or slow lookup leaves the site name as the title and nothing else.
     const search = requestSearch(req);
     let headInfo;
+    // Whether the address is a page that does not exist (SC-940). Only a
+    // lookup that clearly answered "no such page" earns a 404: a failed or
+    // slow lookup says nothing about the page, and a wrong 404 on a real page
+    // pushes it out of Google. The home page with no page is "coming soon",
+    // not an error, so it never 404s either.
+    let pageMissing = false;
     try {
       // The post (SC-938) is read alongside the page, under the same limit: a
       // slow post read costs the post's head, never the page.
@@ -201,6 +207,7 @@ function createPublicSitePageHandlers({
           ? withTimeout(Promise.resolve().then(() => lookupPost(projectId, postSlug)), headLookupTimeoutMs, null)
           : null,
       ]);
+      pageMissing = found.lookup === 'missing' && requestAddress(pathname, search) !== '';
       headInfo = buildHeadInfo({
         project,
         page: found.page,
@@ -212,6 +219,7 @@ function createPublicSitePageHandlers({
       });
     } catch {
       headInfo = { title: projectName, description: '', canonical: '', noindex: false };
+      pageMissing = false;
     }
     siteHtml = applyHeadToShell(siteHtml, headInfo);
     res.setHeader('X-Site-Head', headInfo.post ? 'post' : (headInfo.canonical ? 'page' : 'site'));
@@ -222,7 +230,9 @@ function createPublicSitePageHandlers({
     );
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    res.statusCode = 200;
+    // The body is the same site shell either way, so a visitor still sees the
+    // site's own Page Not Found page; the status is what tells a crawler.
+    res.statusCode = pageMissing ? 404 : 200;
     res.end(siteHtml);
     return true;
   }
