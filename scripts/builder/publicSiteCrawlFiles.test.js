@@ -122,6 +122,8 @@ test('robots.txt allows the site, blocks the admin addresses, and names the site
   assert.equal(txt.trim().split('\n').pop(), 'Sitemap: https://wavecenter.com/sitemap.xml');
 });
 
+const NO_ROWS = async () => ({ ok: true, status: 200, data: [] });
+
 test('a failed page read answers 503, never an empty sitemap', async () => {
   for (const listPages of [
     async () => ({ ok: false, status: 500, error: 'boom' }),
@@ -129,7 +131,7 @@ test('a failed page read answers 503, never an empty sitemap', async () => {
     async () => ({ ok: true, data: null }),
   ]) {
     const res = fakeRes();
-    await crawl.serveCrawlFile(res, '/sitemap.xml', WAVE, { listPages });
+    await crawl.serveCrawlFile(res, '/sitemap.xml', WAVE, { listPages, listPosts: NO_ROWS, listEvents: NO_ROWS });
     assert.equal(res.statusCode, 503);
     assert.ok(!res.body.includes('<urlset'), 'a failed read must not produce a sitemap');
     assert.equal(res.headers['retry-after'], '300');
@@ -143,6 +145,8 @@ test('a good read answers 200 XML with the pages', async () => {
       assert.equal(id, 'p-wave');
       return { ok: true, status: 200, data: [{ slug: '' }, { slug: 'about' }] };
     },
+    listPosts: NO_ROWS,
+    listEvents: NO_ROWS,
   });
   assert.equal(res.statusCode, 200);
   assert.match(res.headers['content-type'], /^application\/xml/);
@@ -187,6 +191,8 @@ test('on a client domain the page handler answers the sitemap and robots.txt', a
     'lib/builderPagesStore.js': {
       listPublishedPagesForProject: async () => ({ ok: true, status: 200, data: [{ slug: '' }, { slug: 'surf' }] }),
     },
+    'lib/blogPostsStore.js': { listPublishedPostsForProject: NO_ROWS },
+    'lib/eventsStore.js': { listPublishedEventsForProject: NO_ROWS },
   }, async () => {
     const { createPublicSitePageHandlers } = require('../../routes/publicSitePages');
     const { handlePageRequest } = createPublicSitePageHandlers({ isRegisteredApiPath: () => false });
@@ -275,3 +281,291 @@ test('a failed site lookup answers 503 on the crawl files, and keeps the 404 els
     });
   }
 });
+
+// ── blog posts and events in the sitemap (SC-939) ───────────────────────────
+
+const NOW = Date.parse('2026-11-30T12:00:00Z');
+const MARINOFF = { id: 'p-marinoff', name: 'Brandon Marinoff', domain: 'brandonmarinoff.com' };
+
+function post(slug, extra = {}) {
+  return { slug, status: 'published', projectId: 'p-wave', publishedAt: '2026-10-01T00:00:00Z', updatedAt: '2026-11-20T08:00:00Z', ...extra };
+}
+function event(slug, extra = {}) {
+  return { slug, status: 'published', projectId: 'p-wave', updatedAt: '2026-11-21T08:00:00Z', ...extra };
+}
+const EVENT_PAGE = {
+  slug: 'event',
+  layoutSections: [{ id: 's1', columns: [{ modules: [{ id: 'm1', type: 'event-detail', settings: {} }] }] }],
+};
+
+function urls(xml) {
+  return Array.from(xml.matchAll(/<url><loc>([^<]*)<\/loc>(?:<lastmod>([^<]*)<\/lastmod>)?<\/url>/g))
+    .map((m) => ({ loc: m[1], lastmod: m[2] || '' }));
+}
+
+test('published posts are listed on the blog-post-view page, each with a lastmod', () => {
+  const xml = crawl.buildSitemapXml(WAVE, [{ slug: '' }, { slug: 'blog-post-view' }, { slug: 'blog-post' }], 'wavecenter.com', {
+    posts: [post('waves'), post('boards'), post('tides', { updatedAt: '', publishedAt: '2026-09-09T00:00:00Z' })],
+    now: NOW,
+  });
+  const posts = urls(xml).filter((u) => u.loc.includes('?post='));
+  assert.deepEqual(posts, [
+    { loc: 'https://wavecenter.com/blog-post-view?post=boards', lastmod: '2026-11-20' },
+    { loc: 'https://wavecenter.com/blog-post-view?post=tides', lastmod: '2026-09-09' },
+    { loc: 'https://wavecenter.com/blog-post-view?post=waves', lastmod: '2026-11-20' },
+  ]);
+});
+
+test('a site with only a blog-post page (Delray) uses /blog-post', () => {
+  const xml = crawl.buildSitemapXml(WAVE, [{ slug: '' }, { slug: 'blog-post' }], 'wavecenter.com', { posts: [post('serve')], now: NOW });
+  assert.ok(locs(xml).includes('https://wavecenter.com/blog-post?post=serve'));
+});
+
+test('the post address is exactly the canonical the post page names (SC-938)', () => {
+  const { buildHeadInfo } = require('../../lib/publicSiteHead');
+  for (const host of ['wavecenter.com', 'www.wavecenter.com']) {
+    const p = post('Café & Surf');
+    const xmlLocs = locs(crawl.buildSitemapXml(WAVE, [{ slug: 'blog-post-view' }], host, { posts: [p], now: NOW }))
+      .filter((l) => l.includes('?post=')).map((l) => l.replace(/&amp;/g, '&'));
+    const head = buildHeadInfo({
+      project: WAVE,
+      page: { slug: 'blog-post-view', name: 'Post' },
+      lookup: 'found',
+      pathname: '/blog-post-view',
+      search: `?post=${encodeURIComponent(p.slug)}`,
+      requestHost: host,
+      post: p,
+    });
+    assert.ok(head.canonical, 'the head must name a canonical for a published post');
+    assert.deepEqual(xmlLocs, [head.canonical]);
+  }
+});
+
+test('the post page candidates match the post editor', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'lib/builder-client/blog-post-editor-meta.ts'), 'utf8');
+  const m = src.match(/POST_PAGE_SLUG_CANDIDATES\s*=\s*\[([^\]]*)\]/);
+  assert.ok(m, 'POST_PAGE_SLUG_CANDIDATES not found in blog-post-editor-meta.ts');
+  const ts = Array.from(m[1].matchAll(/"([^"]+)"|'([^']+)'/g)).map((x) => x[1] || x[2]);
+  assert.deepEqual(crawl.POST_PAGE_SLUG_CANDIDATES, ts);
+});
+
+test('drafts, scheduled posts, draft events and cancelled events never appear', () => {
+  const xml = crawl.buildSitemapXml(WAVE, [{ slug: 'blog-post-view' }, EVENT_PAGE], 'wavecenter.com', {
+    posts: [post('live'), post('draft', { status: 'draft' }), post('later', { publishedAt: '2026-12-25T00:00:00Z' })],
+    events: [event('open'), event('wip', { status: 'draft' }), event('off', { status: 'cancelled' })],
+    now: NOW,
+  });
+  const listed = locs(xml);
+  assert.ok(listed.includes('https://wavecenter.com/blog-post-view?post=live'));
+  assert.ok(listed.includes('https://wavecenter.com/event?event=open'));
+  for (const gone of ['draft', 'later', 'wip', 'off']) {
+    assert.ok(!listed.some((l) => l.endsWith(`=${gone}`)), `${gone} must not be listed`);
+  }
+});
+
+test('events appear only when a published page holds an event-detail module, at that page', () => {
+  const events = [event('swim-meet', { recurrence: { freq: 'weekly' } })];
+  const without = crawl.buildSitemapXml(WAVE, [{ slug: '' }, { slug: 'calendar' }], 'wavecenter.com', { events, now: NOW });
+  assert.ok(!without.includes('?event='), 'no event page, no events');
+
+  const privatePage = { ...EVENT_PAGE, isPrivate: true };
+  const hidden = crawl.buildSitemapXml(WAVE, [{ slug: '' }, privatePage], 'wavecenter.com', { events, now: NOW });
+  assert.ok(!hidden.includes('?event='), 'a private event page is not an event page');
+
+  const xml = crawl.buildSitemapXml(WAVE, [{ slug: '' }, EVENT_PAGE], 'wavecenter.com', { events, now: NOW });
+  const ev = urls(xml).filter((u) => u.loc.includes('?event='));
+  // A repeating event is ONE entry.
+  assert.deepEqual(ev, [{ loc: 'https://wavecenter.com/event?event=swim-meet', lastmod: '2026-11-21' }]);
+});
+
+test('posts and events use the same www.-or-bare origin as the pages', () => {
+  const pages = [{ slug: '' }, { slug: 'blog-post-view' }, EVENT_PAGE];
+  const xml = crawl.buildSitemapXml(MARINOFF, pages, 'www.brandonmarinoff.com', {
+    posts: [post('a')], events: [event('b')], now: NOW,
+  });
+  const all = locs(xml);
+  assert.ok(all.length === 5, all.join(', '));
+  for (const loc of all) assert.ok(loc.startsWith('https://www.brandonmarinoff.com/'), loc);
+});
+
+test('order: pages, then posts, then events, so an unchanged site gives an unchanged file', () => {
+  const pages = [{ slug: 'blog-post-view' }, EVENT_PAGE, { slug: '' }];
+  const xml = crawl.buildSitemapXml(WAVE, pages, 'wavecenter.com', {
+    posts: [post('z'), post('a')], events: [event('y'), event('b')], now: NOW,
+  });
+  assert.deepEqual(locs(xml), [
+    'https://wavecenter.com/',
+    'https://wavecenter.com/blog-post-view',
+    'https://wavecenter.com/event',
+    'https://wavecenter.com/blog-post-view?post=a',
+    'https://wavecenter.com/blog-post-view?post=z',
+    'https://wavecenter.com/event?event=b',
+    'https://wavecenter.com/event?event=y',
+  ]);
+});
+
+test('a slug with & is percent-encoded and the XML stays well-formed', () => {
+  const xml = crawl.buildSitemapXml(WAVE, [{ slug: 'blog-post-view' }], 'wavecenter.com', { posts: [post('a&b c')], now: NOW });
+  assert.ok(locs(xml).includes('https://wavecenter.com/blog-post-view?post=a%26b%20c'));
+  assert.ok(!/&(?!amp;|lt;|gt;|quot;|apos;)/.test(xml), 'a bare & would break the XML');
+});
+
+test('a failed post or event read answers 503 with Retry-After, never a shorter sitemap', async () => {
+  const pages = async () => ({ ok: true, status: 200, data: [{ slug: '' }, { slug: 'blog-post-view' }, EVENT_PAGE] });
+  const bad = [
+    async () => ({ ok: false, status: 500, error: 'boom' }),
+    async () => { throw new Error('network'); },
+    async () => ({ ok: true, data: null }),
+    undefined, // a reader that was never passed in
+  ];
+  for (const which of ['listPosts', 'listEvents']) {
+    for (const reader of bad) {
+      const res = fakeRes();
+      await crawl.serveCrawlFile(res, '/sitemap.xml', WAVE, {
+        listPages: pages, listPosts: NO_ROWS, listEvents: NO_ROWS, [which]: reader,
+      });
+      assert.equal(res.statusCode, 503, `${which} failing must answer 503`);
+      assert.equal(res.headers['retry-after'], '300');
+      assert.ok(!res.body.includes('<urlset'));
+    }
+  }
+});
+
+test('a site with no post page or event page does not read them, so their failure cannot 503 it', async () => {
+  const boom = async () => ({ ok: false, status: 500, error: 'boom' });
+  const res = fakeRes();
+  await crawl.serveCrawlFile(res, '/sitemap.xml', WAVE, {
+    listPages: async () => ({ ok: true, status: 200, data: [{ slug: '' }, { slug: 'about' }] }),
+    listPosts: boom,
+    listEvents: boom,
+  });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(locs(res.body), ['https://wavecenter.com/', 'https://wavecenter.com/about']);
+});
+
+test('the handler reads posts and events for THIS project only, and lists them', async () => {
+  const asked = [];
+  const posts = { 'p-wave': [post('wave-post')], 'p-other': [post('other-post', { projectId: 'p-other' })] };
+  const events = { 'p-wave': [event('wave-event')], 'p-other': [event('other-event', { projectId: 'p-other' })] };
+  await withStubs({
+    'lib/projectsStore.js': {
+      findProjectByDomain: async (d) => (d === 'wavecenter.com' ? { ok: true, status: 200, data: WAVE } : { ok: false, status: 404 }),
+    },
+    'lib/builderPagesStore.js': {
+      listPublishedPagesForProject: async () => ({ ok: true, status: 200, data: [{ slug: '' }, { slug: 'blog-post-view' }, EVENT_PAGE] }),
+    },
+    'lib/blogPostsStore.js': {
+      listPublishedPostsForProject: async (id) => { asked.push(['posts', id]); return { ok: true, status: 200, data: posts[id] || [] }; },
+    },
+    'lib/eventsStore.js': {
+      listPublishedEventsForProject: async (id) => { asked.push(['events', id]); return { ok: true, status: 200, data: events[id] || [] }; },
+    },
+  }, async () => {
+    const { createPublicSitePageHandlers } = require('../../routes/publicSitePages');
+    const { handlePageRequest } = createPublicSitePageHandlers({ isRegisteredApiPath: () => false });
+    const res = fakeRes();
+    await handlePageRequest(fakeReq('wavecenter.com', '/sitemap.xml'), res, '/sitemap.xml');
+    assert.equal(res.statusCode, 200);
+    const all = locs(res.body);
+    assert.ok(all.includes('https://wavecenter.com/blog-post-view?post=wave-post'));
+    assert.ok(all.includes('https://wavecenter.com/event?event=wave-event'));
+    assert.ok(!res.body.includes('other-'), 'another project\'s posts or events must never appear');
+    assert.deepEqual(asked.sort(), [['events', 'p-wave'], ['posts', 'p-wave']]);
+  });
+});
+
+// ── the store reads behind it ───────────────────────────────────────────────
+
+for (const [label, rel, fnName, row] of [
+  ['posts', 'lib/blogPostsStore.js', 'listPublishedPostsForProject', (i, project) => ({ id: `p${i}`, project_id: project, slug: `post-${i}`, status: 'published' })],
+  ['events', 'lib/eventsStore.js', 'listPublishedEventsForProject', (i, project) => ({ id: `e${i}`, project_id: project, slug: `event-${i}`, status: 'published' })],
+]) {
+  const store = require(path.join(ROOT, rel));
+
+  test(`${label}: every row is read, past the 100-row page`, async () => {
+    const total = 250;
+    const queries = [];
+    const query = async ({ query: q }) => {
+      queries.push(q);
+      const limit = Number(q.match(/limit=(\d+)/)[1]);
+      const offset = Number(q.match(/offset=(\d+)/)[1]);
+      const data = [];
+      for (let i = offset; i < Math.min(total, offset + limit); i += 1) data.push(row(i, 'p-wave'));
+      return { ok: true, status: 200, data };
+    };
+    const res = await store[fnName]('p-wave', { query, pageSize: 100 });
+    assert.equal(res.ok, true);
+    assert.equal(res.data.length, total);
+    assert.ok(queries.length >= 3);
+    for (const q of queries) {
+      assert.match(q, /project_id=eq\.p-wave/);
+      assert.match(q, /status=eq\.published/);
+    }
+  });
+
+  test(`${label}: a refused read is reported, never an empty list`, async () => {
+    let calls = 0;
+    const query = async () => {
+      calls += 1;
+      return calls === 1
+        ? { ok: true, status: 200, data: Array.from({ length: 100 }, (_, i) => row(i, 'p-wave')) }
+        : { ok: false, status: 503, error: 'disk IO budget' };
+    };
+    const res = await store[fnName]('p-wave', { query, pageSize: 100 });
+    assert.equal(res.ok, false);
+    assert.equal(res.status, 503);
+  });
+
+  test(`${label}: with Supabase configured, a passing "schema cache" error is a failure, never the local file`, async () => {
+    // PostgREST answers this while Supabase restarts or is overloaded (PGRST002).
+    // The store's cached table probe reads it as "no such table"; the sitemap
+    // reader must not go through that probe, or it answers ok with no rows.
+    const supabaseId = require.resolve(path.join(ROOT, 'lib/supabase.js'));
+    const storeId = require.resolve(path.join(ROOT, rel));
+    const realSupabase = require(supabaseId);
+    const savedStore = require.cache[storeId];
+    let calls = 0;
+    delete require.cache[storeId];
+    try {
+      await withStubs({
+        'lib/supabase.js': {
+          ...realSupabase,
+          isConfigured: () => true,
+          tableConfig: () => ({ ...realSupabase.tableConfig(), blogPosts: 'blog_posts', events: 'events' }),
+          sbQuery: async () => {
+            calls += 1;
+            return { ok: false, status: 503, error: 'Could not query the database for the schema cache. Retrying.' };
+          },
+        },
+      }, async () => {
+        const fresh = require(storeId);
+        const res = await fresh[fnName]('p-wave');
+        assert.ok(calls >= 1, 'Supabase must be asked');
+        assert.equal(res.ok, false, 'a refused read must be reported, not answered from the local file');
+        assert.equal(res.status, 503);
+      });
+    } finally {
+      if (savedStore) require.cache[storeId] = savedStore; else delete require.cache[storeId];
+    }
+  });
+
+  test(`${label}: a reader that ignores the offset stops with a failure, never loops forever`, async () => {
+    const query = async () => ({ ok: true, status: 200, data: Array.from({ length: 10 }, (_, i) => row(i, 'p-wave')) });
+    const res = await store[fnName]('p-wave', { query, pageSize: 10 });
+    assert.equal(res.ok, false);
+  });
+
+  test(`${label}: no project id is refused, never "every project"`, async () => {
+    let called = false;
+    const res = await store[fnName]('', { query: async () => { called = true; return { ok: true, data: [] }; } });
+    assert.equal(res.ok, false);
+    assert.equal(res.status, 400);
+    assert.equal(called, false);
+  });
+
+  test(`${label}: a row stamped with another project is dropped`, async () => {
+    const query = async () => ({ ok: true, status: 200, data: [row(1, 'p-wave'), row(2, 'p-other')] });
+    const res = await store[fnName]('p-wave', { query });
+    assert.deepEqual(res.data.map((x) => x.slug), [row(1).slug]);
+  });
+}
