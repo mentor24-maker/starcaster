@@ -31,12 +31,17 @@ function hasFileExtension(pathname) {
   return /\.[a-z0-9]+$/i.test(pathname);
 }
 
+// The two files a search engine asks every site for (SC-936). They carry an
+// extension, so without this they skipped the rewrite and answered Vercel's
+// 404 on every client site. Keep in sync with lib/publicSiteCrawlFiles.js.
+const CRAWL_FILE_PATHS = new Set(['/robots.txt', '/sitemap.xml']);
+
 export default async function middleware(request) {
   const url = new URL(request.url);
   const pathname = url.pathname || '/';
 
   if (pathname.startsWith('/api/')) return;
-  if (hasFileExtension(pathname)) return;
+  if (hasFileExtension(pathname) && !CRAWL_FILE_PATHS.has(pathname)) return;
 
   const host = normalizeHost(
     request.headers.get('x-forwarded-host') || request.headers.get('host')
@@ -60,6 +65,8 @@ export default async function middleware(request) {
 export const config = {
   matcher: [
     '/',
+    '/robots.txt',
+    '/sitemap.xml',
     '/((?!api/|images/|favicon.ico|.*\\..*).+)',
   ],
 };

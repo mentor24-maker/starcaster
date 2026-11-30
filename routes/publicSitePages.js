@@ -19,6 +19,7 @@ const {
 } = require('./http');
 const { isSystemHost, isPlatformPagePath } = require('../lib/publicSiteHosts');
 const { buildFaviconHeadTags, faviconVersionKey, writeProjectFaviconResponse } = require('../lib/projectFavicon');
+const { isCrawlFilePath, serveCrawlFile } = require('../lib/publicSiteCrawlFiles');
 
 const MIME_MAP = {
   '.html': 'text/html; charset=utf-8',
@@ -206,6 +207,15 @@ function createPublicSitePageHandlers({ isRegisteredApiPath }) {
         await writeProjectFaviconResponse(res, result.data, {
           cacheControl: 'public, max-age=3600, stale-while-revalidate=86400',
         });
+        return;
+      }
+      // robots.txt / sitemap.xml (SC-936). middleware.mjs forwards exactly
+      // these two file addresses here; everything else with an extension
+      // still never reaches this handler on a client domain.
+      if (isCrawlFilePath(safePath)) {
+        res.setHeader('X-Site-Handler', 'crawl-file');
+        const { listPublishedPagesForProject } = require('../lib/builderPagesStore');
+        await serveCrawlFile(res, safePath, result.data, { listPages: listPublishedPagesForProject });
         return;
       }
       servePublicSiteHtml(res, result.data);
