@@ -326,8 +326,12 @@ function createPublicSitePageHandlers({
       if (isCrawlFilePath(safePath)) {
         res.setHeader('X-Site-Handler', 'crawl-file');
         const { listPublishedPagesForProject } = require('../lib/builderPagesStore');
+        const { listPublishedPostsForProject } = require('../lib/blogPostsStore');
+        const { listPublishedEventsForProject } = require('../lib/eventsStore');
         await serveCrawlFile(res, safePath, result.data, {
           listPages: listPublishedPagesForProject,
+          listPosts: listPublishedPostsForProject,
+          listEvents: listPublishedEventsForProject,
           requestHost: rawRequestHost(req),
         });
         return;
