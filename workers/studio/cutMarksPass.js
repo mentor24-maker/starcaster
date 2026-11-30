@@ -215,7 +215,7 @@ async function cutMarksJob({
       await catalog.upsertCutMarks(sourceId, { state: CUTS_FAILED, reason: charged, rulesVersion: RULES_VERSION }, scope);
     }
     return blockIt(`${charged}${keptNote} Fix: find why this one save is refused (the cause is above), `
-      + 'then delete this blocked job and queue the source again.');
+      + 'then retry this job with npm run studio:retry-blocked.');
   };
 
   /** Write a cut-marks row, read it back, and complete — or say why not. */
@@ -241,7 +241,7 @@ async function cutMarksJob({
       return blockIt(`the cut marks for source ${sourceId} were written as "${data.state}" with ${marks.length} mark(s) `
         + `but read back as "${text(row && row.state) || 'nothing'}" with `
         + `${row && Array.isArray(row.marks) ? row.marks.length : 0}, so the catalog did not keep them. `
-        + `Fix: inspect video_cut_marks for source ${sourceId} by hand, then delete this blocked job.`);
+        + `Fix: inspect video_cut_marks for source ${sourceId} by hand, then retry this job with npm run studio:retry-blocked.`);
     }
     saveRetry.noteSaveSucceeded(queue, { stage: STAGE_CUT_MARKS, sourceId });
     saveRetry.dropUnsaved({ wavPath: audioWav, stage: STAGE_CUT_MARKS });
@@ -290,7 +290,7 @@ async function cutMarksJob({
 
   if (!sourceId) {
     return blockIt('this cut_marks job names no source, so there is nothing to look at. '
-      + 'Fix: this should not be reachable from the transcribe pass — report it, then delete the job.');
+      + 'Fix: this should not be reachable from the transcribe pass — report it. This job stays as the record: retrying it will not help, because the job itself is malformed.');
   }
   if (!scope) {
     return blockIt('STUDIO_PROJECT_ID is not set, so the cut marks cannot be written in their project '
@@ -301,7 +301,7 @@ async function cutMarksJob({
   if (!row.ok) {
     if (row.status === 404) {
       return blockIt(`source ${sourceId} is not in the catalog any more, so its cut marks have nothing to belong to. `
-        + 'Fix: if the row was deleted on purpose, delete this blocked job.');
+        + 'Fix: if the row was deleted on purpose, nothing is needed — this job stays as the record; otherwise restore the row, then retry this job with npm run studio:retry-blocked.');
     }
     return releaseIt(`the catalog could not be asked for source ${sourceId}: ${row.error}`);
   }
@@ -312,7 +312,7 @@ async function cutMarksJob({
     // Only a done transcript enqueues this job, so this is a transcript that
     // changed after it was queued. Nothing to compare against is not a cut.
     return blockIt(`source ${sourceId} has no finished transcript (it reads "${text(clean.data && clean.data.state) || 'none'}"), `
-      + 'so there are no clean words to compare against. Fix: re-run its transcription, then delete this blocked job.');
+      + 'so there are no clean words to compare against. Fix: re-run its transcription, then retry this job with npm run studio:retry-blocked.');
   }
   const cleanWords = Array.isArray(clean.data.words) ? clean.data.words : [];
 

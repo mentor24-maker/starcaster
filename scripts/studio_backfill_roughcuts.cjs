@@ -33,7 +33,7 @@ const path = require('node:path');
 
 const { checkRole } = require('../lib/nodeRoles.js');
 
-const { openQueue, STATES } = require('../workers/studio/queue.js');
+const { openQueue, STATES, jobsBySubject, RETRY_BLOCKED_COMMAND } = require('../workers/studio/queue.js');
 const { resolveQueueFile, ROLE } = require('../workers/studio/daemon.js');
 const { enqueueRoughCut, STAGE_ROUGH_CUT } = require('../workers/studio/roughCutPass.js');
 const { scopeFor } = require('../workers/studio/ingest.js');
@@ -60,7 +60,7 @@ function text(value) {
  *             pending, running or BLOCKED on this queue
  *
  * A blocked job is its own list with its reason, never "already waiting": it
- * will not run until somebody acts (landmine 17).
+ * will not run until an agent session acts (landmine 17).
  */
 function planBackfill({ sources, scored, edits, queued }) {
   const plan = { enqueue: [], skipped: [], blocked: [] };
@@ -88,15 +88,7 @@ function planBackfill({ sources, scored, edits, queued }) {
 
 /** Source id → its rough-cut job, for each one still live or blocked on this queue. */
 function queuedSourceIds(queue) {
-  const kept = new Set([STATES.PENDING, STATES.RUNNING, STATES.BLOCKED]);
-  const out = new Map();
-  for (const job of queue.listJobs({ stage: STAGE_ROUGH_CUT })) {
-    if (!kept.has(job.state)) continue;
-    const id = text(job.subjectId);
-    if (out.has(id) && out.get(id).state !== STATES.BLOCKED) continue;
-    out.set(id, { state: job.state, jobId: job.id, lastError: job.lastError });
-  }
-  return out;
+  return jobsBySubject(queue, STAGE_ROUGH_CUT);
 }
 
 async function readCatalog(catalog, scope) {
@@ -171,7 +163,8 @@ function report(result) {
   const waiting = plan.skipped.filter((s) => /on the queue/.test(s.why));
   if (waiting.length) lines.push(`${waiting.length} already waiting on the queue.`);
   if (plan.blocked.length) {
-    lines.push(`${plan.blocked.length} BLOCKED — these will not be cut until somebody acts on the reason, then deletes the blocked job:`);
+    lines.push(`${plan.blocked.length} BLOCKED — these will not be cut until an agent session acts on the reason, `
+      + `then runs ${RETRY_BLOCKED_COMMAND} -- --job <job number> --apply:`);
     for (const b of plan.blocked) lines.push(`  ${b.name} (${b.id}) — job ${b.jobId}: ${b.why}`);
   }
   if (!counts.scored) lines.push('No recording has scored moments yet, so there is nothing to cut (npm run studio:backfill-moments scores them).');

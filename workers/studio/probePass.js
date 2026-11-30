@@ -205,7 +205,7 @@ async function probeJob({
 
   if (!sourceId) {
     return blockIt('this probe job names no source, so there is nothing to probe. '
-      + 'Fix: this should not be reachable from ingest — report it, then delete the job.');
+      + 'Fix: this should not be reachable from ingest — report it. This job stays as the record: retrying it will not help, because the job itself is malformed.');
   }
   if (!scope) {
     return blockIt('STUDIO_PROJECT_ID is not set, so the source row cannot be read or written in its project '
@@ -216,7 +216,7 @@ async function probeJob({
   if (!row.ok) {
     if (row.status === 404) {
       return blockIt(`source ${sourceId} is not in the catalog any more, so its probe has nothing to write to. `
-        + 'Fix: if the row was deleted on purpose, delete this blocked job.');
+        + 'Fix: if the row was deleted on purpose, nothing is needed — this job stays as the record; otherwise restore the row, then retry this job with npm run studio:retry-blocked.');
     }
     return releaseIt(`the catalog could not be asked for source ${sourceId}: ${row.error}`);
   }
@@ -267,7 +267,7 @@ async function probeJob({
     || (patch.durationS !== undefined && readBack.data.durationS !== patch.durationS)) {
     return blockIt(`source ${sourceId} was written as probed but reads back as state "${text(readBack.data.state)}" `
       + `with duration ${readBack.data.durationS}, so the catalog did not keep what the probe found. `
-      + `Fix: inspect row ${sourceId} by hand, then delete this blocked job.`);
+      + `Fix: inspect row ${sourceId} by hand, then retry this job with npm run studio:retry-blocked.`);
   }
 
   // Hand the source on BEFORE completing, the order ingest uses for the same

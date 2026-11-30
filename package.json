@@ -23,6 +23,7 @@
     "studio:worker": "node workers/studio/daemon.js",
     "canon:sync": "doppler run --project starcaster --config prd --no-check-version -- node scripts/sync_canon.mjs",
     "studio:backfill-transcripts": "doppler run --scope \"$HOME/Studio\" --project starcaster --config prd --no-check-version -- node scripts/studio_backfill_transcripts.cjs",
+    "studio:retry-blocked": "doppler run --scope \"$HOME/Studio\" --project starcaster --config prd --no-check-version -- node scripts/studio_retry_blocked.cjs",
     "studio:backfill-cuts": "doppler run --scope \"$HOME/Studio\" --project starcaster --config prd --no-check-version -- node scripts/studio_backfill_cuts.cjs",
     "studio:music-shelf": "doppler run --scope \"$HOME/Studio\" --project starcaster --config prd --no-check-version -- node scripts/studio_build_music_shelf.cjs",
     "studio:backfill-moments": "doppler run --scope \"$HOME/Studio\" --project starcaster --config prd --no-check-version -- node scripts/studio_backfill_moments.cjs",

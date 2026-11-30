@@ -228,7 +228,7 @@ async function recutJob({
     return { ...base, ...extra, outcome, jobAction: completed ? 'completed' : 'none', reason };
   };
 
-  if (!editId) return blockIt('this re-cut job names no edit. Fix: this should not be reachable from the watcher — report it, then delete the job.');
+  if (!editId) return blockIt('this re-cut job names no edit. Fix: this should not be reachable from the watcher — report it. This job stays as the record: retrying it will not help, because the job itself is malformed.');
   if (!scope) {
     return blockIt('STUDIO_PROJECT_ID is not set, so the edit cannot be read in its project (CLAUDE.md landmine 12). '
       + 'Fix: set STUDIO_PROJECT_ID to the project that owns the Studio.');
@@ -275,7 +275,7 @@ async function recutJob({
   const picturePath = text(source.proxyPath);
   if (!picturePath || !exists(picturePath)) {
     return blockIt(`source ${sourceId} has no working copy on this disk (${picturePath || 'no proxy path in the catalog'}), `
-      + `so edit ${edit.id} cannot be re-cut. Fix: re-run its proxy step, then delete this blocked job; the watcher queues it again.`);
+      + `so edit ${edit.id} cannot be re-cut. Fix: re-run its proxy step, then retry this job with npm run studio:retry-blocked.`);
   }
   const transcript = await catalog.getTranscriptBySource(sourceId, scope);
   if (!transcript.ok) return releaseIt(`the transcript of source ${sourceId} could not be read: ${transcript.error}`);
@@ -308,7 +308,7 @@ async function recutJob({
     soundPath = text(other.data && other.data.proxyPath);
     if (!soundPath || !exists(soundPath)) {
       return blockIt(`edit ${edit.id} uses the sound of recording ${edit.audioSourceId}, whose working copy is not on this disk `
-        + `(${soundPath || 'no proxy path'}). Fix: re-run that recording's proxy step, then delete this blocked job.`);
+        + `(${soundPath || 'no proxy path'}). Fix: re-run that recording's proxy step, then retry this job with npm run studio:retry-blocked.`);
     }
     // The same rule rough.soundShift uses for the render: the line-up of THIS
     // recording with the sound's, never any line-up the sound is part of.

@@ -711,6 +711,116 @@ function openQueue(file, options = {}) {
 
 
   /**
+   * Put a blocked job back to work, because whatever blocked it has been fixed.
+   *
+   * This is the supported way out of `blocked` (SC-935). Before it existed the
+   * only way was the one every block reason spelled out — "delete this blocked
+   * job" — which meant editing a live program's work list by hand with raw SQL.
+   * A cut-marks job (193) blocked on 2026-11-09 because its transcript read
+   * `failed`; sixteen minutes later the transcript was redone, a fresh job
+   * (206) did the work, and 193 sat there blocked for three weeks telling
+   * every reader to delete it by hand — which made it look like the longest
+   * recording had no cuts when it had them all along.
+   *
+   * It REUSES the row rather than deleting it and enqueueing a new one: the
+   * row's id and creation time are what anyone tracing the job already holds.
+   * Both counters go back to zero, because the job is getting a fresh go at a
+   * fixed problem, not a continuation of the attempts that hit the old one.
+   * The old reason goes too — a pending job still displaying an error it no
+   * longer has is the bug `complete` and `clearBlock` already guard against.
+   *
+   * ONE LIVE JOB PER SUBJECT is held by `jobs_live_subject_idx`. When the same
+   * (stage, subject) is already pending or running — somebody queued it again
+   * since — this job is not needed: it is stood down to `done` (as
+   * `clearBlock` does) and the live job's id is returned, rather than hitting
+   * the index and throwing. The same holds when a NEWER job for it has already
+   * finished (`done`, higher id): that work is done, and retrying would redo
+   * it. Read and write sit in one IMMEDIATE transaction so an enqueue cannot
+   * land between them.
+   *
+   * Answers `{ outcome, job, liveJobId?, doneJobId? }`, where outcome is
+   * `requeued`, `superseded` (a live job will do it — `liveJobId` — or a newer
+   * job already did — `doneJobId`), `not-blocked` (its state moved, or it was
+   * never blocked) or `missing` (no such job).
+   */
+  function requeueBlocked(id) {
+    const at = clock();
+    const jobId = Number(id);
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const row = db.prepare('SELECT * FROM jobs WHERE id = ?').get(jobId);
+      if (!row) {
+        db.exec('COMMIT');
+        return { outcome: 'missing', job: null };
+      }
+      if (String(row.state) !== STATES.BLOCKED) {
+        db.exec('COMMIT');
+        return { outcome: 'not-blocked', job: shape(row) };
+      }
+      const live = db
+        .prepare(
+          `SELECT id FROM jobs
+            WHERE stage = ? AND subject_kind = ? AND subject_id = ?
+              AND state IN ('${STATES.PENDING}', '${STATES.RUNNING}')
+            ORDER BY id LIMIT 1`
+        )
+        .get(row.stage, row.subject_kind, row.subject_id);
+      // A NEWER job for the same work that already FINISHED covers this one
+      // too. `enqueue` allows a fresh job beside a blocked one and `complete`
+      // does not clear blocked siblings, so "blocked, then a later job did the
+      // work" is the ordinary shape, not a corner case: cut-marks job 193
+      // blocked on 2026-11-09 and job 206 finished the same recording 41
+      // minutes later. Re-running 193 would redo finished work and rewrite a
+      // good row (SC-935 review).
+      const finished = live ? null : db
+        .prepare(
+          `SELECT id FROM jobs
+            WHERE stage = ? AND subject_kind = ? AND subject_id = ?
+              AND state = '${STATES.DONE}' AND id > ?
+            ORDER BY id DESC LIMIT 1`
+        )
+        .get(row.stage, row.subject_kind, row.subject_id, jobId);
+      if (live || finished) {
+        const stood = db
+          .prepare(
+            `UPDATE jobs
+                SET state = '${STATES.DONE}', last_error = '', lease_owner = '', lease_expires_at = 0,
+                    updated_at = ?
+              WHERE id = ? AND state = '${STATES.BLOCKED}'
+              RETURNING *`
+          )
+          .get(at, jobId);
+        db.exec('COMMIT');
+        return live
+          ? { outcome: 'superseded', job: shape(stood), liveJobId: Number(live.id) }
+          : { outcome: 'superseded', job: shape(stood), doneJobId: Number(finished.id) };
+      }
+      const updated = db
+        .prepare(
+          `UPDATE jobs
+              SET state = '${STATES.PENDING}',
+                  attempts = 0,
+                  recoveries = 0,
+                  lease_owner = '',
+                  lease_expires_at = 0,
+                  run_after = 0,
+                  progress_pct = 0,
+                  last_error = '',
+                  updated_at = ?
+            WHERE id = ? AND state = '${STATES.BLOCKED}'
+            RETURNING *`
+        )
+        .get(at, jobId);
+      db.exec('COMMIT');
+      return { outcome: 'requeued', job: shape(updated) };
+    } catch (err) {
+      rollbackQuietly(db);
+      throw err;
+    }
+  }
+
+
+  /**
    * Return every job whose lease has expired to pending. Answers with how many.
    *
    * EXACTLY ONCE is the property that matters: the update is conditioned on the
@@ -868,7 +978,7 @@ function openQueue(file, options = {}) {
   }
 
   return {
-    enqueue, claim, heartbeat, complete, fail, release, block, clearBlock, reap,
+    enqueue, claim, heartbeat, complete, fail, release, block, clearBlock, requeueBlocked, reap,
     getJob, listJobs, waiting, counts,
     getCursor, setCursor, cacheGet, cacheSet,
     close, db,
@@ -896,6 +1006,78 @@ function shape(row) {
   };
 }
 
+/**
+ * Subject id -> its job on one stage, for each job still live or BLOCKED.
+ *
+ * The backfill scripts each asked "is there a job for this already?" and
+ * counted a blocked job as "waiting" — work in hand — when it will never run
+ * until an agent session fixes the reason and retries it (SC-935). So the map
+ * keeps its state and reason and the caller can list it as BLOCKED.
+ * A live job outranks a blocked one for the same subject: that one will run.
+ */
+function jobsBySubject(queue, stage) {
+  const kept = new Set([STATES.PENDING, STATES.RUNNING, STATES.BLOCKED]);
+  const jobs = queue.listJobs({ stage });
+  // A blocked job that a NEWER job has since finished is not blocking
+  // anything: the work is done (job 193 / 206). Leave it out, so a backfill
+  // does not call a finished recording BLOCKED.
+  const newestDone = coveredBy(jobs);
+  const out = new Map();
+  for (const job of jobs) {
+    if (!kept.has(job.state)) continue;
+    if (job.state === STATES.BLOCKED && newestDone.get(subjectKey(job)) > job.id) continue;
+    const id = text(job.subjectId);
+    if (out.has(id) && out.get(id).state !== STATES.BLOCKED) continue;
+    out.set(id, { state: job.state, jobId: job.id, lastError: job.lastError, updatedAt: job.updatedAt });
+  }
+  return out;
+}
+
+function subjectKey(job) {
+  return `${text(job.subjectKind)}\u0000${text(job.subjectId)}`;
+}
+
+/** (subject kind, subject id) -> the highest id of a `done` job, over one stage's jobs. */
+function coveredBy(jobs) {
+  const out = new Map();
+  for (const job of jobs) {
+    if (job.state !== STATES.DONE) continue;
+    const key = subjectKey(job);
+    if (!(out.get(key) > job.id)) out.set(key, job.id);
+  }
+  return out;
+}
+
+/**
+ * The newer finished job that covers each of these blocked jobs, as
+ * job id -> done job id. A dry run of `studio:retry-blocked` says so, rather
+ * than inviting a retry of work already done.
+ */
+function finishedSiblings(queue, blockedJobs) {
+  const out = new Map();
+  const byStage = new Map();
+  for (const job of blockedJobs) {
+    if (!byStage.has(job.stage)) byStage.set(job.stage, coveredBy(queue.listJobs({ stage: job.stage })));
+    const done = byStage.get(job.stage).get(subjectKey(job));
+    if (done > job.id) out.set(job.id, done);
+  }
+  return out;
+}
+
+/**
+ * The job a planner was handed for one subject, or null. Accepts the map
+ * `jobsBySubject` returns, or a plain Set of ids (read as live jobs), so a
+ * planner's tests can stay as small as they were.
+ */
+function subjectJob(queued, id) {
+  if (!queued) return null;
+  if (queued instanceof Map) return queued.get(id) || null;
+  return queued.has(id) ? { state: STATES.PENDING, jobId: null, lastError: '' } : null;
+}
+
+/** What every block reason tells the reader to run once the cause is fixed. */
+const RETRY_BLOCKED_COMMAND = 'npm run studio:retry-blocked';
+
 module.exports = {
   openQueue,
   // Exported for their own tests. Both are one-line guards against a race that
@@ -905,6 +1087,10 @@ module.exports = {
   addColumnIfMissing,
   rollbackQuietly,
   backoffMs,
+  jobsBySubject,
+  subjectJob,
+  finishedSiblings,
+  RETRY_BLOCKED_COMMAND,
   STATES,
   DEFAULT_MAX_ATTEMPTS,
   DEFAULT_MAX_RECOVERIES,

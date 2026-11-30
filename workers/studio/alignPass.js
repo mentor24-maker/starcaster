@@ -223,7 +223,7 @@ async function alignJob({
 
   if (!sourceId) {
     return blockIt('this align job names no source, so there is nothing to line up. '
-      + 'Fix: this should not be reachable from the proxy pass — report it, then delete the job.');
+      + 'Fix: this should not be reachable from the proxy pass — report it. This job stays as the record: retrying it will not help, because the job itself is malformed.');
   }
   if (!scope) {
     return blockIt('STUDIO_PROJECT_ID is not set, so the pairs cannot be written in their project '
@@ -234,7 +234,7 @@ async function alignJob({
   if (!row.ok) {
     if (row.status === 404) {
       return blockIt(`source ${sourceId} is not in the catalog any more, so it has nothing to be paired with. `
-        + 'Fix: if the row was deleted on purpose, delete this blocked job.');
+        + 'Fix: if the row was deleted on purpose, nothing is needed — this job stays as the record; otherwise restore the row, then retry this job with npm run studio:retry-blocked.');
     }
     return releaseIt(`the catalog could not be asked for source ${sourceId}: ${row.error}`);
   }
@@ -307,7 +307,7 @@ async function alignJob({
     const problem = readBackProblem({ wrote, row: after.data, before: before.data, firstId: source.id });
     if (problem) {
       return blockIt(`the pair of ${source.id} and ${other.id} was written but ${problem}, so the catalog did not keep `
-        + `the line-up. Fix: inspect video_audio_pairs for these two by hand, then delete this blocked job.`);
+        + `the line-up. Fix: inspect video_audio_pairs for these two by hand, then retry this job with npm run studio:retry-blocked.`);
     }
     pairs.push({
       partnerId: other.id,

@@ -33,7 +33,7 @@ const path = require('node:path');
 
 const { checkRole } = require('../lib/nodeRoles.js');
 
-const { openQueue, STATES } = require('../workers/studio/queue.js');
+const { openQueue, STATES, jobsBySubject, subjectJob, RETRY_BLOCKED_COMMAND } = require('../workers/studio/queue.js');
 const { resolveQueueFile, ROLE } = require('../workers/studio/daemon.js');
 const { enqueueAlign, partnersFor, isPairable, STAGE_ALIGN, SOURCE_LIMIT } = require('../workers/studio/alignPass.js');
 const { scopeFor } = require('../workers/studio/ingest.js');
@@ -61,7 +61,10 @@ function nameOf(row) {
  *
  *   sources — catalog rows (videoSourcesStore shape)
  *   pairs   — video_audio_pairs rows (videoAudioPairsStore shape)
- *   queued  — the set of source ids with an align job pending, running or blocked
+ *   queued  — source id → { state, jobId, lastError } for each align job pending,
+ *             running or BLOCKED (jobsBySubject); a plain Set of ids is read
+ *             as live jobs. A blocked one is listed in `blocked` with its
+ *             reason, never counted as waiting (SC-935).
  *
  * Returns `{ candidates, enqueue, skipped }`: every candidate pair with
  * whether it has a row, the recordings to queue, and why the rest were not.
@@ -82,16 +85,27 @@ function planBackfill({ sources, pairs, queued }) {
     }
   }
 
-  const plan = { candidates: [...candidates.values()], enqueue: [], skipped: [] };
+  const plan = { candidates: [...candidates.values()], enqueue: [], skipped: [], blocked: [] };
   const chosen = new Set();
   for (const c of plan.candidates) {
     if (c.row) continue;
     const ids = [text(c.a.id), text(c.b.id)];
     if (ids.some((id) => chosen.has(id.toLowerCase()))) continue; // its job lines up every partner
-    const waiting = ids.find((id) => queued.has(id));
+    // A LIVE job on either recording lines the pair up, so it outranks a
+    // blocked one on the other: taking the first id with any job would call
+    // the pair BLOCKED while its partner's job is about to do it.
+    const waiting = ids.find((id) => {
+      const job = subjectJob(queued, id);
+      return job && job.state !== STATES.BLOCKED;
+    }) || ids.find((id) => subjectJob(queued, id));
     if (waiting) {
-      plan.skipped.push({ id: waiting, name: nameOf(byId.get(waiting.toLowerCase()) || { id: waiting }),
-        why: 'an align job is already on the queue' });
+      const job = subjectJob(queued, waiting);
+      const entry = { id: waiting, name: nameOf(byId.get(waiting.toLowerCase()) || { id: waiting }) };
+      if (job.state === STATES.BLOCKED) {
+        plan.blocked.push({ ...entry, jobId: job.jobId, why: text(job.lastError) || 'no reason was recorded' });
+      } else {
+        plan.skipped.push({ ...entry, why: 'an align job is already on the queue' });
+      }
       chosen.add(waiting.toLowerCase());
       continue;
     }
@@ -114,12 +128,9 @@ function tally(plan) {
   return counts;
 }
 
-/** Ids with an align job that is still live or blocked on this queue. */
+/** Source id → its align job, for each one still live or blocked on this queue. */
 function queuedSourceIds(queue) {
-  const live = new Set([STATES.PENDING, STATES.RUNNING, STATES.BLOCKED]);
-  return new Set(queue.listJobs({ stage: STAGE_ALIGN })
-    .filter((job) => live.has(job.state))
-    .map((job) => text(job.subjectId)));
+  return jobsBySubject(queue, STAGE_ALIGN);
 }
 
 async function runBackfill({ queue, catalog, scope, apply = false }) {
@@ -159,8 +170,14 @@ function report(result) {
   for (const e of result.apply ? result.enqueued : plan.enqueue) {
     lines.push(`  ${e.name} (${e.id}), with ${e.partner}${e.jobId ? ` — job ${e.jobId}${e.created ? '' : ', already there'}` : ''}`);
   }
-  if (!plan.enqueue.length) lines.push('  (none — every candidate pair has a row or a job waiting)');
+  const blocked = plan.blocked || [];
+  if (!plan.enqueue.length && !blocked.length) lines.push('  (none — every candidate pair has a row or a job waiting)');
   if (plan.skipped.length) lines.push(`${plan.skipped.length} already waiting on the queue.`);
+  if (blocked.length) {
+    lines.push(`${blocked.length} BLOCKED — these will not be lined up until an agent session fixes the reason, then runs `
+      + `${RETRY_BLOCKED_COMMAND} -- --job <job number> --apply:`);
+    for (const b of blocked) lines.push(`  ${b.name} (${b.id}) — job ${b.jobId}: ${b.why}`);
+  }
   if (!counts.candidates) {
     lines.push('No iPhone take and Zoom recording overlap in time, so there is nothing to pair: record one session on both at once.');
   }

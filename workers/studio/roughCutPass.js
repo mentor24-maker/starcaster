@@ -501,7 +501,7 @@ async function roughCutJob({
 
   if (!sourceId) {
     return blockIt('this rough-cut job names no source, so there is nothing to cut. '
-      + 'Fix: this should not be reachable from the moments pass — report it, then delete the job.');
+      + 'Fix: this should not be reachable from the moments pass — report it. This job stays as the record: retrying it will not help, because the job itself is malformed.');
   }
   if (!scope) {
     return blockIt('STUDIO_PROJECT_ID is not set, so the edits cannot be written in their project '
@@ -512,7 +512,7 @@ async function roughCutJob({
   if (!row.ok) {
     if (row.status === 404) {
       return blockIt(`source ${sourceId} is not in the catalog any more, so its edits have nothing to belong to. `
-        + 'Fix: if the row was deleted on purpose, delete this blocked job.');
+        + 'Fix: if the row was deleted on purpose, nothing is needed — this job stays as the record; otherwise restore the row, then retry this job with npm run studio:retry-blocked.');
     }
     return releaseIt(`the catalog could not be asked for source ${sourceId}: ${row.error}`);
   }
@@ -520,7 +520,7 @@ async function roughCutJob({
   const picturePath = text(source.proxyPath);
   if (!picturePath || !exists(picturePath)) {
     return blockIt(`source ${sourceId} has no working copy on this disk (${picturePath || 'no proxy path in the catalog'}), `
-      + 'so there is nothing to render from. Fix: re-run its proxy step, then delete this blocked job.');
+      + 'so there is nothing to render from. Fix: re-run its proxy step, then retry this job with npm run studio:retry-blocked.');
   }
 
   const moments = await catalog.getMomentsBySource(sourceId, scope);
@@ -535,7 +535,7 @@ async function roughCutJob({
   if (!cuts.ok) return releaseIt(`the cut marks of source ${sourceId} could not be read: ${cuts.error}`);
   if (!transcript.data || text(transcript.data.state) !== EDIT_DONE || !cuts.data || text(cuts.data.state) !== EDIT_DONE) {
     return blockIt(`source ${sourceId} has no finished transcript or cut marks, so nothing says what to cut. `
-      + 'Fix: re-run its transcription and cut marks, then delete this blocked job.');
+      + 'Fix: re-run its transcription and cut marks, then retry this job with npm run studio:retry-blocked.');
   }
   const pairsRes = await catalog.listAudioPairsForSource(sourceId, scope);
   if (!pairsRes.ok) return releaseIt(`the line-ups of source ${sourceId} could not be read: ${pairsRes.error}`);
@@ -566,7 +566,7 @@ async function roughCutJob({
   }, { config: options.editConfig });
 
   const ensured = await ensureEdits({ catalog, sourceId, plan, moments: momentList, scope });
-  if (!ensured.ok) return ensured.outage ? releaseIt(ensured.error) : blockIt(`${ensured.error}. Fix: inspect video_edits for source ${sourceId}, then delete this blocked job.`);
+  if (!ensured.ok) return ensured.outage ? releaseIt(ensured.error) : blockIt(`${ensured.error}. Fix: inspect video_edits for source ${sourceId}, then retry this job with npm run studio:retry-blocked.`);
   base.created = ensured.created.length;
 
   const ffmpegCheck = ffmpeg(['-hide_banner', '-version'], { timeoutMs: 30 * 1000 });
