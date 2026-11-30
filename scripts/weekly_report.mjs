@@ -558,6 +558,9 @@ async function publish(reportPath, jsonPath) {
     result = await uploadEdition({
       files,
       preserveExisting: [reportPath],
+      // SC-945: the page also becomes a Google Doc, because Drive shows an
+      // .html file as its source code. The Doc is where the narrative goes.
+      docs: [reportPath],
       indexFrom: (editions) => R.renderIndexHtml(editions.map((e) => (
         e.date === AS_OF ? { ...e, window: `${WINDOW.from} to ${WINDOW.to}` } : e
       ))),
@@ -581,7 +584,18 @@ async function publish(reportPath, jsonPath) {
   for (const f of result.uploaded) {
     console.error(`  uploaded ${f.name} (${f.bytes} bytes, read back from Drive)`);
   }
-  for (const f of result.preserved || []) {
+  for (const f of result.docs || []) {
+    console.error(`  made Google Doc "${f.name}" (${f.chars} characters of text, read back from Drive)`);
+  }
+  for (const f of (result.preserved || []).filter((p) => p.kind === 'doc')) {
+    console.error(`  LEFT ALONE — the Google Doc "${f.name}" is already in Drive and was not rewritten:`);
+    console.error('    it is where the narrative gets written. To remake it from this run, delete or rename');
+    console.error(`    "${f.name}" in Drive and run again.`);
+  }
+  for (const f of result.docsNotMade || []) {
+    console.error(`  NO GOOGLE DOC "${f.name}": ${f.reason}`);
+  }
+  for (const f of (result.preserved || []).filter((p) => p.kind !== 'doc')) {
     // SAY IT, and say what to do about it. A file quietly not uploaded is the
     // same defect as a file quietly overwritten, one direction along.
     console.error(`  LEFT ALONE — ${f.name} is already in Drive and was not overwritten.`);
@@ -601,7 +615,10 @@ async function publish(reportPath, jsonPath) {
   const editionPage = [...result.uploaded, ...(result.preserved || [])]
     .find((f) => f.name.endsWith('.html') && f.name !== 'index.html');
   const pageLink = (editionPage || {}).link || result.folderLink;
-  fileNarrativeTicket(pageLink, result.folderLink);
+  // The narrative ticket links the DOC (SC-945): it is what opens as a report.
+  const editionDoc = [...(result.docs || []), ...(result.preserved || []).filter((p) => p.kind === 'doc')]
+    .find((f) => f.name === AS_OF);
+  fileNarrativeTicket({ docLink: editionDoc ? editionDoc.link : null, pageLink, folderLink: result.folderLink });
   return { published: true, folder: result.folderLink };
 }
 
@@ -612,25 +629,34 @@ async function publish(reportPath, jsonPath) {
  * the second half only actually happens if something remembers it. A ticket is
  * that something; a line in a log is not.
  */
-function fileNarrativeTicket(pageLink, folderLink) {
+function fileNarrativeTicket({ docLink, pageLink, folderLink }) {
+  const where = docLink
+    ? `*   the report (a Google Doc — write in this): ${docLink}
+*   the same figures as an HTML page: ${pageLink}
+*   the folder: ${folderLink}`
+    : `*   the page: ${pageLink}
+*   the folder: ${folderLink}
+*   **no Google Doc was made this run** — the run's log says why. Make one from the
+    finished page (upload it to Drive converted to a Google Doc, named \`${AS_OF}\`).`;
   const body = `## What this is
 
 The figures for **${WINDOW.from} to ${WINDOW.to}** are generated and in Google Drive,
 in Projects › Starcaster › ${driveConfig().subfolder}:
 
-*   the page: ${pageLink}
-*   the folder: ${folderLink}
+${where}
 
-Every number on the page is also in \`${AS_OF}.data.json\` beside it, so this pass needs
-no re-gathering at all. Download the page, write on it, and put it back in the same
-folder under the same name — **your writing is safe there.** If this week's report is
-ever run a second time (a Monday that failed halfway does get run again), it will find
-\`${AS_OF}.html\` already in Drive and leave it exactly as you left it, saying so in its
-log; only the figures file and the index are rewritten.
+Every number is also in \`${AS_OF}.data.json\` beside it, so this pass needs no
+re-gathering at all. **Write the narrative in the Google Doc \`${AS_OF}\`** — it opens as
+a formatted report, where the \`.html\` opens as code. If you would rather write on the
+HTML page, finish it and then re-make the Doc from it (delete the Doc and upload the
+finished page converted to a Google Doc under the same name). Either way your writing
+is safe: a second run of this week's report (a Monday that failed halfway does get run
+again) finds \`${AS_OF}\` and \`${AS_OF}.html\` already in Drive and leaves both exactly
+as you left them, saying so in its log; only the figures file and the index are rewritten.
 
 ## What to do
 
-Write the narrative sections onto the page — the parts a script must not invent:
+Write the narrative sections into the Doc — the parts a script must not invent:
 
 *   the ranked five (what mattered most this week, in order, and why)
 *   a plain-language summary for each area group
@@ -639,7 +665,7 @@ Write the narrative sections onto the page — the parts a script must not inven
 
 ## Acceptance
 
-The page reads as a report rather than a dashboard, and no figure was changed —
+The Doc reads as a report rather than a dashboard, and no figure was changed —
 the numbers are the script's, the words are yours.`;
 
   const scratch = scratchFile('ticket.md', body);
