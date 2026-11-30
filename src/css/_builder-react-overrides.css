@@ -9429,6 +9429,111 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   .builder-react-root .builder-event-calendar-chip-time {
     display: none;
   }
+
+  /* A dot is a link too small to aim at; the tap goes to the day button that
+   * lies over the cell instead, which lists the day under the grid (SC-931). */
+  .builder-react-root .builder-event-calendar-day--has-events .builder-event-calendar-chip {
+    pointer-events: none;
+  }
+
+}
+
+/* ── Event Calendar: a phone's tapped day, listed under the grid (SC-931) ──
+ * The button and the list are drawn ONLY inside the phone query above; on a
+ * desktop each cell already shows titles and times, so nothing here may
+ * change what a desktop visitor sees. */
+.builder-react-root .builder-event-calendar-day {
+  position: relative;
+}
+
+.builder-react-root .builder-event-calendar-daybtn {
+  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.builder-react-root .builder-event-calendar-daybtn:focus-visible {
+  outline: 2px solid var(--evt-accent, var(--accent));
+  outline-offset: -2px;
+}
+
+.builder-react-root .builder-event-calendar-daylist {
+  display: none;
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-container);
+  background: var(--bg-surface);
+}
+
+.builder-react-root .builder-event-calendar-daylist-heading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.builder-react-root .builder-event-calendar-daylist-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.builder-react-root .builder-event-calendar-daylist-row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+  padding: var(--space-2) var(--space-3);
+  border-left: 4px solid var(--evt-venue, transparent);
+  border-radius: var(--radius-input);
+  background: color-mix(in srgb, var(--evt-venue, transparent) 10%, transparent);
+  color: inherit;
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.builder-react-root a.builder-event-calendar-daylist-row:hover .builder-event-calendar-daylist-title {
+  text-decoration: underline;
+}
+
+.builder-react-root .builder-event-calendar-daylist-time {
+  flex: 0 0 auto;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.builder-react-root .builder-event-calendar-daylist-title {
+  min-width: 0;
+  font-weight: 600;
+}
+
+.builder-react-root .builder-event-calendar-daylist-item.is-cancelled .builder-event-calendar-daylist-title {
+  text-decoration: line-through;
+  color: var(--ink-muted);
+}
+
+/* After the base rules above, so these win on a phone. */
+@media (max-width: 700px) {
+  .builder-react-root .builder-event-calendar-daybtn {
+    display: block;
+  }
+
+  .builder-react-root .builder-event-calendar-day.is-selected {
+    box-shadow: inset 0 0 0 2px var(--evt-accent, var(--accent));
+  }
+
+  .builder-react-root .builder-event-calendar-daylist {
+    display: block;
+  }
 }
 
 /* ── Event Calendar: repeats, venues, weekly schedule (task 86bbzt25j) ────
