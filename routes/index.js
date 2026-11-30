@@ -21,7 +21,9 @@
  *   for expensive operations (acquire, openclaw, import).
  */
 
-const { sendJson, sendErr, setCors, getUrlObj, normalizeApiPathname } = require('./http');
+const { sendJson, sendErr, setCors, getUrlObj, normalizeApiPathname, getClientHost } = require('./http');
+const { isSystemHost } = require('../lib/publicSiteHosts');
+const clientDomainApiFence = require('../lib/clientDomainApiFence');
 const { handleProjectDelete } = require('../lib/projectDeleteHandler');
 const { checkLimit } = require('../lib/rateLimiter');
 const { getProviderValues } = require('../lib/apiSettings');
@@ -277,6 +279,27 @@ async function handleRequest(req, res) {
     });
   }
 
+  // ── Client-domain API fence (SC-943) ─────────────────────────────────────
+  // On a client's own web address only the public site's API calls answer,
+  // and the client's own admin pages with their project-admin sign-in. Every
+  // other /api/ path is refused here, BEFORE any sign-in is read, so a valid
+  // StarCaster session cannot reach admin routes through a client's domain.
+  // Page requests are not API calls and pass untouched (on Vercel a page
+  // arrives as /api/<page path>, which isPageRequestPath recognises).
+  // lib/clientDomainApiFence.js holds the list and the reasoning.
+  let clientDomainAdminOnly = false;
+  if (
+    pathnameEarly.startsWith('/api/')
+    && !isSystemHost(getClientHost(req))
+    && !isPageRequestPath(pathnameEarly, req)
+  ) {
+    if (!clientDomainApiFence.isApiPathAllowedOnClientDomain(pathnameEarly, methodEarly, req)) {
+      return sendClientDomainFence(res);
+    }
+    clientDomainAdminOnly = clientDomainApiFence.classifyClientDomainApiRequest(pathnameEarly, methodEarly, req)
+      === clientDomainApiFence.PROJECT_ADMIN;
+  }
+
   if (pathnameEarly === '/api/assets/import-drive-folder' && methodEarly === 'GET') {
     let importModuleOk = false;
     try {
@@ -338,16 +361,18 @@ async function handleRequest(req, res) {
   // not '/api/builder/'.) '/api/tasks' keeps its exemption; routes/tasks.js
   // stays.
   const isWebhookRoute = pathname.startsWith('/api/tasks');
-  const isPublicContactSubmit = pathname === '/api/contact' && method === 'POST';
+  // These four predicates are shared with the client-domain fence
+  // (lib/clientDomainApiFence.js), so its allowlist cannot drift from them.
+  const isPublicContactSubmit = clientDomainApiFence.isPublicContactSubmit(pathname, method);
   const isPublicCrmRoute = isPublicCrmRouteForAuth(pathname, method);
   const isPublicTenantReadRoute = isPublicTenantContentReadRoute(pathname, method, req);
-  const isPublicSiteRoute = pathname.startsWith('/api/public/');
+  const isPublicSiteRoute = clientDomainApiFence.isPublicSiteRoute(pathname);
   // SECURITY EXEMPTION: the Spirality Tasks module runs on a client's public
   // site, where a visitor has no StarCaster login. routes/spirality.js grants
   // nothing by itself: every call but sign-in and the emailed-link calls
   // forwards the visitor's own Spirality session, and the tracker checks it.
   // The project comes from the site's host binding, never the page alone.
-  const isSpiralityRoute = pathname === '/api/spirality' || pathname.startsWith('/api/spirality/');
+  const isSpiralityRoute = clientDomainApiFence.isSpiralityRoute(pathname);
   // SECURITY EXEMPTION: an invited person has no account yet, so checking
   // their invitation link cannot require a session. Read-only, token-keyed,
   // and answers only with the invited email and project name — the same
@@ -390,7 +415,10 @@ async function handleRequest(req, res) {
     pathname === assets.IMPORT_DRIVE_FOLDER_PATH && method === 'GET';
   const isCronAuthorized = isAuthorizedCronRequest(req, pathname);
   const sessionToken = auth.readSessionToken(req);
-  const authSession = await getAuthSession(sessionToken);
+  // On a client's domain a project-admin path answers only to the client's
+  // own admin sign-in: the StarCaster session is not even looked up, so it
+  // can neither stand in for one nor outrank one sent alongside it.
+  const authSession = clientDomainAdminOnly ? null : await getAuthSession(sessionToken);
   let authUser = authSession?.user || null;
 
   req.authSession = authSession || null;
@@ -420,6 +448,12 @@ async function handleRequest(req, res) {
         };
       }
     }
+  }
+
+  if (clientDomainAdminOnly && !authUser?.isProjectAdmin) {
+    // It carried something that looked like a project-admin credential, but
+    // it is not a live project-admin session.
+    return sendClientDomainFence(res);
   }
 
   // Public tenant pages: scoped read-only content (blog list, themes, etc.)
@@ -621,6 +655,10 @@ async function handleRequest(req, res) {
 // Non-API page requests (custom domain public sites + StarCaster admin shell)
 // See docs/CUSTOM_DOMAIN_PUBLIC_SITES.md
 // ---------------------------------------------------------------------------
+
+function sendClientDomainFence(res) {
+  return sendErr(res, 403, clientDomainApiFence.FENCE_MESSAGE, { code: clientDomainApiFence.FENCE_CODE });
+}
 
 function isRegisteredApiPath(pathname) {
   const p = normalizeApiPathname(pathname);
