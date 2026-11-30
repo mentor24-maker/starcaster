@@ -19,7 +19,7 @@ const {
 } = require('./http');
 const { isSystemHost, isPlatformPagePath } = require('../lib/publicSiteHosts');
 const { buildFaviconHeadTags, faviconVersionKey, writeProjectFaviconResponse } = require('../lib/projectFavicon');
-const { isCrawlFilePath, serveCrawlFile } = require('../lib/publicSiteCrawlFiles');
+const { isCrawlFilePath, serveCrawlFile, rawRequestHost, sendTryLater } = require('../lib/publicSiteCrawlFiles');
 
 const MIME_MAP = {
   '.html': 'text/html; charset=utf-8',
@@ -78,14 +78,25 @@ function createPublicSitePageHandlers({ isRegisteredApiPath }) {
     if (domainParam) candidates.push(domainParam);
     if (host && !isSystemHost(host)) candidates.push(host);
     const seen = new Set();
+    // A 404 (no project has this domain) and a 400 (no domain) are real
+    // misses; anything else means the database did not answer (SC-936). Most
+    // callers treat both as a miss, but the crawl files must not: a 404 on
+    // /sitemap.xml during an outage tells Google the site is gone.
+    let lookupFailed = false;
     for (const domain of candidates) {
       const key = String(domain || '').trim();
       if (!key || seen.has(key)) continue;
       seen.add(key);
-      const result = await findProjectByDomain(key);
-      if (result.ok) return result;
+      let result;
+      try {
+        result = await findProjectByDomain(key);
+      } catch {
+        result = { ok: false, status: 0 };
+      }
+      if (result && result.ok) return result;
+      if (!result || (result.status !== 404 && result.status !== 400)) lookupFailed = true;
     }
-    return { ok: false };
+    return { ok: false, lookupFailed };
   }
 
   function servePublicSiteHtml(res, project) {
@@ -215,10 +226,19 @@ function createPublicSitePageHandlers({ isRegisteredApiPath }) {
       if (isCrawlFilePath(safePath)) {
         res.setHeader('X-Site-Handler', 'crawl-file');
         const { listPublishedPagesForProject } = require('../lib/builderPagesStore');
-        await serveCrawlFile(res, safePath, result.data, { listPages: listPublishedPagesForProject });
+        await serveCrawlFile(res, safePath, result.data, {
+          listPages: listPublishedPagesForProject,
+          requestHost: rawRequestHost(req),
+        });
         return;
       }
       servePublicSiteHtml(res, result.data);
+      return;
+    }
+
+    if (result.lookupFailed && isCrawlFilePath(safePath)) {
+      res.setHeader('X-Site-Handler', 'crawl-file-lookup-failed');
+      sendTryLater(res, 'This site could not be looked up');
       return;
     }
 

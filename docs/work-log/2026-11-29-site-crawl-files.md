@@ -20,3 +20,19 @@ no pages at all.
 
 Still to come: real page titles, descriptions and the "official address" tag
 in the first HTML Google reads (SC-937).
+
+**Rework after review (same day).** Two fixes:
+
+- **The addresses now match the site's real main address.** Some sites live
+  at `www.` (brandonmarinoff.com) and some at the bare name (wavecenter.com).
+  The first version always used the bare name, so Marinoff's sitemap listed 35
+  addresses that each bounce to `www.`, and Google does not index a page from a
+  sitemap address that bounces. Vercel does the bounce before our code runs, so
+  the address the request arrived on is the real one; the files now use it,
+  but only if it is this site's own name with or without `www.`. Any other
+  address falls back to the stored one, so the file can never name someone
+  else's site.
+- **A database hiccup now says "try again later" (503), not "no such site"
+  (404).** Before, if the database could not be reached while looking up which
+  site a request was for, `/sitemap.xml` answered 404, which tells Google the
+  site is gone. Only these two files changed; ordinary pages behave as before.

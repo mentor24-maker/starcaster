@@ -82,12 +82,35 @@ test('an address with & is escaped, so the XML still parses', () => {
   assert.equal(crawl.xmlEscape('a&b<c>'), 'a&amp;b&lt;c&gt;');
 });
 
-test('the origin is the stored domain, never www., never the request host', () => {
+test('with no usable request host, the origin is the stored domain without www.', () => {
   assert.equal(crawl.siteOrigin({ domain: 'www.WaveCenter.com' }), 'https://wavecenter.com');
   assert.equal(crawl.siteOrigin({ domain: 'https://brandonmarinoff.com/' }), 'https://brandonmarinoff.com');
   assert.equal(crawl.siteOrigin({ domain: '' }), '');
+  assert.equal(crawl.siteOrigin({ domain: '' }, 'www.wavecenter.com'), '');
   const xml = crawl.buildSitemapXml({ domain: 'brandonmarinoff.com' }, [{ slug: '' }, { slug: 'books' }]);
   for (const loc of locs(xml)) assert.ok(loc.startsWith('https://brandonmarinoff.com/'), loc);
+});
+
+// Vercel's www/bare redirect runs before our function, so the Host that
+// reaches us is the address the site really serves from. Every sitemap
+// address must be that one: a redirecting address is "Page with redirect".
+test('a www-primary site (brandonmarinoff.com) lists www. addresses', () => {
+  const marinoff = { domain: 'brandonmarinoff.com' };
+  const xml = crawl.buildSitemapXml(marinoff, [{ slug: '' }, { slug: 'books' }], 'www.brandonmarinoff.com');
+  assert.deepEqual(locs(xml), ['https://www.brandonmarinoff.com/', 'https://www.brandonmarinoff.com/books']);
+  const txt = crawl.buildRobotsTxt(marinoff, 'www.brandonmarinoff.com:443');
+  assert.equal(txt.trim().split('\n').pop(), 'Sitemap: https://www.brandonmarinoff.com/sitemap.xml');
+});
+
+test('a bare-primary site (wavecenter.com) lists bare addresses', () => {
+  const xml = crawl.buildSitemapXml(WAVE, [{ slug: '' }, { slug: 'surf' }], 'wavecenter.com');
+  assert.deepEqual(locs(xml), ['https://wavecenter.com/', 'https://wavecenter.com/surf']);
+});
+
+test('a host that is not this site never becomes the origin', () => {
+  for (const host of ['evil.example', 'wavecenter.com.evil.example', 'starcaster.vercel.app', 'm.wavecenter.com']) {
+    assert.equal(crawl.siteOrigin(WAVE, host), 'https://wavecenter.com', host);
+  }
 });
 
 test('robots.txt allows the site, blocks the admin addresses, and names the sitemap last', () => {
@@ -175,9 +198,14 @@ test('on a client domain the page handler answers the sitemap and robots.txt', a
     assert.deepEqual(locs(sitemap.body), ['https://wavecenter.com/', 'https://wavecenter.com/surf']);
 
     const robots = fakeRes();
-    await handlePageRequest(fakeReq('www.wavecenter.com', '/robots.txt'), robots, '/robots.txt');
+    await handlePageRequest(fakeReq('wavecenter.com', '/robots.txt'), robots, '/robots.txt');
     assert.equal(robots.statusCode, 200);
     assert.match(robots.body, /Sitemap: https:\/\/wavecenter\.com\/sitemap\.xml/);
+
+    // The handler passes the Host through as it arrived, www. included.
+    const wwwSitemap = fakeRes();
+    await handlePageRequest(fakeReq('www.wavecenter.com', '/sitemap.xml'), wwwSitemap, '/sitemap.xml');
+    assert.deepEqual(locs(wwwSitemap.body), ['https://www.wavecenter.com/', 'https://www.wavecenter.com/surf']);
 
     // An ordinary page is untouched: still the site shell.
     const page = fakeRes();
@@ -219,4 +247,31 @@ test('the middleware forwards robots.txt and sitemap.xml on a client domain, and
   // Vercel only runs the middleware on addresses its matcher names.
   const matcher = mod.config.matcher;
   assert.ok(matcher.includes('/robots.txt') && matcher.includes('/sitemap.xml'), 'matcher must name both files');
+});
+
+test('a failed site lookup answers 503 on the crawl files, and keeps the 404 elsewhere', async () => {
+  for (const findProjectByDomain of [
+    async () => ({ ok: false, status: 500, error: 'supabase down' }),
+    async () => ({ ok: false, status: 0, error: 'fetch failed' }),
+    async () => { throw new Error('network'); },
+  ]) {
+    await withStubs({
+      'lib/projectsStore.js': { findProjectByDomain },
+      'lib/builderPagesStore.js': { listPublishedPagesForProject: async () => ({ ok: true, data: [] }) },
+    }, async () => {
+      const { createPublicSitePageHandlers } = require('../../routes/publicSitePages');
+      const { handlePageRequest } = createPublicSitePageHandlers({ isRegisteredApiPath: () => false });
+      for (const p of ['/sitemap.xml', '/robots.txt']) {
+        const res = fakeRes();
+        await handlePageRequest(fakeReq('wavecenter.com', p), res, p);
+        assert.equal(res.statusCode, 503, p);
+        assert.equal(res.headers['retry-after'], '300', p);
+        assert.ok(!res.body.includes('<urlset'), p);
+      }
+      // An ordinary page is not changed by this ticket.
+      const page = fakeRes();
+      await handlePageRequest(fakeReq('wavecenter.com', '/surf'), page, '/surf');
+      assert.equal(page.headers['x-site-handler'], 'domain-miss');
+    });
+  }
 });
