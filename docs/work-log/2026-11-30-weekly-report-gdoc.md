@@ -15,3 +15,20 @@ that it really became a Doc and has words in it. If not, the run counts as
 failed rather than reporting success. The weekly "write the narrative" ticket
 now points at the Doc. This was tried against real Drive in a scratch folder
 before the pull request went up.
+
+### Round 2 — after review sent it back
+
+Review found that a Monday where the Google Doc step hiccupped would go wrong
+on the re-run: the page had already been uploaded, the re-run's page was a few
+bytes different (the live figures move), and the script decided "somebody has
+written on it" — blaming a person for a machine's half-finished run, and never
+making that week's Doc. Now the Doc is made *before* the page, and a Doc the
+run made but could not check is moved to Drive's trash (recoverable for 30
+days), so a failed run leaves nothing behind and the re-run starts clean. Tried
+for real in a scratch Drive folder: a forced failure, then a re-run, gave one
+Doc and one page.
+
+Three smaller fixes: the script only treats an actual Google Doc as "the Doc"
+(a stray file with the same name is ignored); the index Doc must show every
+week it lists, so a rewrite that did not land is caught; and every failure
+answer carries the same fields.
