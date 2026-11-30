@@ -178,7 +178,11 @@ function fakeDrive(overrides = {}) {
       if (id === 'PARENT') return { ok: true, data: { id, name: 'Starcaster', mimeType: 'application/vnd.google-apps.folder' } };
       const f = state.files.get(id);
       if (!f) return { ok: false, error: `no such file ${id}` };
-      return { ok: true, data: { id, name: f.name, size: String(f.bytes), webViewLink: `https://drive/${id}` } };
+      if (f.mimeType === 'application/vnd.google-apps.document') {
+        // A Google Doc has no size in Drive — the reason its read-back differs.
+        return { ok: true, data: { id, name: f.name, mimeType: f.mimeType, webViewLink: `https://docs/${id}` } };
+      }
+      return { ok: true, data: { id, name: f.name, mimeType: f.mimeType, size: String(f.bytes), webViewLink: `https://drive/${id}` } };
     },
     async findFolderByName(token, parentId, name) {
       state.calls.push(`findFolder:${name}`);
@@ -191,28 +195,54 @@ function fakeDrive(overrides = {}) {
       state.folders.set(id, { name, parent: parentId });
       return { ok: true, data: { id, name } };
     },
-    async findFileByName(token, parentId, name) {
+    async findFileByName(token, parentId, name, options = {}) {
       state.calls.push(`findFile:${name}`);
-      const hit = [...state.files.entries()].find(([, f]) => f.name === name && f.parent === parentId);
-      return { ok: true, data: hit ? { id: hit[0], name } : null };
+      // Like the real query: `options.mimeType` narrows it to that type.
+      const hit = [...state.files.entries()].find(([, f]) => f.name === name && f.parent === parentId
+        && (!options.mimeType || f.mimeType === options.mimeType));
+      if (!hit) return { ok: true, data: null };
+      const isDoc = hit[1].mimeType === 'application/vnd.google-apps.document';
+      return { ok: true, data: { id: hit[0], name, mimeType: hit[1].mimeType, ...(isDoc ? {} : { size: String(hit[1].bytes) }) } };
     },
-    async uploadFile({ folderId, fileName, fileBuffer }) {
+    async uploadFile({ folderId, fileName, mimeType, driveMimeType, fileBuffer }) {
       state.calls.push(`upload:${fileName}`);
       const id = `file-${state.files.size + 1}`;
-      state.files.set(id, { name: fileName, parent: folderId, bytes: fileBuffer.length });
+      state.files.set(id, {
+        name: fileName, parent: folderId, bytes: fileBuffer.length,
+        mimeType: driveMimeType || mimeType, text: fileBuffer.toString('utf8'),
+      });
       return { ok: true, data: { id } };
     },
     async updateFileMedia({ fileId, fileBuffer }) {
       state.calls.push(`update:${fileId}`);
       const f = state.files.get(fileId);
       f.bytes = fileBuffer.length;
+      f.text = fileBuffer.toString('utf8');
       return { ok: true, data: { id: fileId } };
+    },
+    async exportFileAsText(token, id) {
+      state.calls.push(`export:${id}`);
+      const f = state.files.get(id);
+      if (!f) return { ok: false, error: `no such file ${id}` };
+      return { ok: true, data: { text: String(f.text || '').replace(/<[^>]*>/g, ' ') } };
+    },
+    async trashFile(token, id) {
+      state.calls.push(`trash:${id}`);
+      // Trashed files drop out of every listing and lookup, as in Drive.
+      const f = state.files.get(id);
+      if (!f) return { ok: false, error: `no such file ${id}` };
+      state.files.delete(id);
+      state.trashed = [...(state.trashed || []), { id, ...f }];
+      return { ok: true, data: { id, trashed: true } };
     },
     async listFilesInFolder(token, folderId) {
       state.calls.push(`list:${folderId}`);
       const files = [...state.files.entries()]
         .filter(([, f]) => f.parent === folderId)
-        .map(([id, f]) => ({ id, name: f.name, webViewLink: `https://drive/${id}`, size: f.bytes }));
+        .map(([id, f]) => ({
+          id, name: f.name, mimeType: f.mimeType || '', size: f.bytes,
+          webViewLink: f.mimeType === 'application/vnd.google-apps.document' ? `https://docs/${id}` : `https://drive/${id}`,
+        }));
       return { ok: true, data: files };
     },
   };
@@ -515,6 +545,270 @@ test('no index is written at all when none was asked for', async () => {
     assert.equal(res.index, null);
     assert.ok(!d.state.calls.some((c) => c.startsWith('list:')),
       'and it did not spend a Drive call working out an index nobody wanted');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+
+// ── SC-945: each edition, and the index, as a Google Doc ───────────────────
+//
+// Drive cannot show an .html file as a page: opened there it is its own source
+// code. Dane, 2026-11-30: "These pages are rendered as HTML markup in Google
+// docs." So the page is also made into a Google Doc, and these tests hold the
+// Doc to the same rules as the page: a person's once it exists, and read back.
+
+const DOC = 'application/vnd.google-apps.document';
+const fileNamed = (d, name) => [...d.state.files.entries()].find(([, f]) => f.name === name);
+
+test('a new week makes a Google Doc of the edition, and the index links the Doc', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-doc-new-'));
+  try {
+    const [page, json] = editionFiles(tmp, ['2026-11-29']);
+    const d = fakeDrive();
+    const res = await drive.uploadEdition({ files: [page, json], preserveExisting: [page], docs: [page], indexFrom: listIndex, env: ENV }, d);
+    assert.equal(res.ok, true, res.error);
+
+    const [docId, doc] = fileNamed(d, '2026-11-29');
+    assert.equal(doc.mimeType, DOC, 'the edition was stored as a Google Doc, not as another .html');
+    assert.deepEqual(res.docs.map((f) => f.name).sort(), ['2026-11-29', 'index']);
+    assert.ok(res.docs.every((f) => f.chars > 0), 'and each Doc was exported and found to have text');
+    assert.ok(fileNamed(d, '2026-11-29.html'), 'the .html stays beside it — the re-run protection reads it');
+    assert.ok(fileNamed(d, '2026-11-29.data.json'), 'and so does the figures file');
+
+    const [, indexDoc] = fileNamed(d, 'index');
+    assert.equal(indexDoc.mimeType, DOC, 'the index is a Google Doc too');
+    assert.match(indexDoc.text, new RegExp(`https://docs/${docId}`), 'and it links the edition DOC, not the code page');
+    assert.equal(res.index.editions, 1, 'a page and its Doc are ONE edition, not two');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('a re-run leaves an existing edition Doc untouched and names it; the index Doc is rewritten in place', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-doc-rerun-'));
+  try {
+    const [page, json] = editionFiles(tmp, ['2026-11-29']);
+    const d = fakeDrive();
+    const args = { files: [page, json], preserveExisting: [page], docs: [page], indexFrom: listIndex, env: ENV };
+    assert.equal((await drive.uploadEdition(args, d)).ok, true);
+
+    const [docId, doc] = fileNamed(d, '2026-11-29');
+    doc.text = '<h1>Dane wrote the narrative here</h1>';   // the Doc is where he writes now
+    const [indexId] = fileNamed(d, 'index');
+    const filesBefore = d.state.files.size;
+
+    const again = await drive.uploadEdition(args, d);
+    assert.equal(again.ok, true, again.error);
+    assert.equal(d.state.files.get(docId).text, '<h1>Dane wrote the narrative here</h1>',
+      'the re-run rewrote the Doc somebody had written in');
+    assert.ok(again.preserved.some((f) => f.name === '2026-11-29' && f.kind === 'doc'),
+      'and a Doc quietly not rewritten must be NAMED');
+    assert.ok(!d.state.calls.includes(`update:${docId}`), 'not a single write reached it');
+    assert.equal(d.state.files.size, filesBefore, 'nothing was duplicated');
+    assert.equal(fileNamed(d, 'index')[0], indexId, 'the index Doc kept its id, so its link still works');
+    assert.deepEqual(again.docs.map((f) => f.name), ['index']);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('a conversion Drive did not do is a FAILURE — a Doc stored as text/html opens as code', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-doc-noconv-'));
+  try {
+    const [page, json] = editionFiles(tmp, ['2026-11-29']);
+    const d = fakeDrive();
+    const honest = d.uploadFile;
+    d.uploadFile = async (args) => honest({ ...args, driveMimeType: '' });   // Drive ignores the conversion
+    const res = await drive.uploadEdition({ files: [page, json], preserveExisting: [page], docs: [page], env: ENV }, d);
+    assert.equal(res.ok, false, 'an unconverted "Doc" was reported as a success');
+    assert.match(res.error, /conversion did not happen/);
+    assert.match(res.error, /text\/html/, 'and it says what Drive stored instead');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('a Doc that exports as nothing is a failure too', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-doc-empty-'));
+  try {
+    const [page, json] = editionFiles(tmp, ['2026-11-29']);
+    const d = fakeDrive({ async exportFileAsText() { return { ok: true, data: { text: '  \n' } }; } });
+    const res = await drive.uploadEdition({ files: [page, json], docs: [page], env: ENV }, d);
+    assert.equal(res.ok, false);
+    assert.match(res.error, /has no text in it/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('a page somebody wrote on in Drive does NOT become a Doc of the bare figures', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-doc-written-'));
+  try {
+    const [page, json] = editionFiles(tmp, ['2026-11-29']);
+    const d = fakeDrive();
+    // The week as it stood before SC-945: the page in Drive, written on, no Doc.
+    await drive.uploadEdition({ files: [page, json], preserveExisting: [page], env: ENV }, d);
+    fileNamed(d, '2026-11-29.html')[1].bytes = 9999;
+
+    const res = await drive.uploadEdition({ files: [page, json], preserveExisting: [page], docs: [page], env: ENV }, d);
+    assert.equal(res.ok, true, res.error);
+    assert.equal(fileNamed(d, '2026-11-29'), undefined, 'a Doc of the bare figures was made beside his writing');
+    assert.match(res.docsNotMade[0].reason, /may carry writing this run does not have/, 'and the missing Doc is named, with why');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('a half-failed run (page in Drive, unchanged, no Doc yet) still gets its Doc on the re-run', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-doc-halfway-'));
+  try {
+    const [page, json] = editionFiles(tmp, ['2026-11-29']);
+    const d = fakeDrive();
+    await drive.uploadEdition({ files: [page, json], preserveExisting: [page], env: ENV }, d);
+    const res = await drive.uploadEdition({ files: [page, json], preserveExisting: [page], docs: [page], env: ENV }, d);
+    assert.equal(res.ok, true, res.error);
+    assert.equal(fileNamed(d, '2026-11-29')[1].mimeType, DOC);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('an edition with a Doc is listed once, by its Doc; a hand-made Doc alone is an edition too', () => {
+  const editions = drive.editionsFromListing([
+    { id: 'p1', name: '2026-11-29.html', mimeType: 'text/html', webViewLink: 'https://drive/p1' },
+    { id: 'd1', name: '2026-11-29', mimeType: DOC, webViewLink: 'https://docs/d1' },
+    { id: 'p2', name: '2026-11-22.html', mimeType: 'text/html', webViewLink: 'https://drive/p2' },
+    { id: 'd3', name: '2026-11-15', mimeType: DOC },
+    { id: 'x', name: '2026-11-08', mimeType: 'text/plain' },
+    { id: 'i', name: 'index', mimeType: DOC },
+  ]);
+  assert.deepEqual(editions.map((e) => e.date), ['2026-11-29', '2026-11-22', '2026-11-15']);
+  assert.equal(editions[0].link, 'https://docs/d1', 'the Doc is what opens as a report, so it is the link');
+  assert.equal(editions[0].pageLink, 'https://drive/p1');
+  assert.equal(editions[1].link, 'https://drive/p2', 'no Doc yet: the page is still linked');
+  assert.equal(editions[2].link, 'https://docs.google.com/document/d/d3/edit');
+});
+
+test('the Doc name is the page name without .html', () => {
+  assert.equal(drive.docNameFor('/tmp/x/2026-11-29.html'), '2026-11-29');
+});
+
+
+// ── SC-945 round 2: the review's send-back ─────────────────────────────────
+
+test('a Doc step that failed, then a re-run with a different-size page, still makes that week\'s Doc', async () => {
+  // The exact sequence review named: Monday's Doc step fails on a Drive hiccup;
+  // the re-run regenerates the page from live data ("Pull requests open now"
+  // moves), so it is a few bytes different. Page-first, that read as "somebody
+  // has written on it" and the week never got its Doc.
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-doc-retry-'));
+  try {
+    const [page, json] = editionFiles(tmp, ['2026-12-07']);
+    const d = fakeDrive();
+    const honest = d.exportFileAsText;
+    d.exportFileAsText = async () => ({ ok: false, error: 'Drive hiccup (503)' });
+    const args = { files: [page, json], preserveExisting: [page], docs: [page], indexFrom: listIndex, env: ENV };
+
+    const first = await drive.uploadEdition(args, d);
+    assert.equal(first.ok, false, 'a failed Doc step is a failure');
+    assert.match(first.error, /moved to Drive's trash/, 'the half-made Doc was cleared, and the failure says so');
+    assert.equal(fileNamed(d, '2026-12-07'), undefined, 'a Doc this run could not prove was left for the re-run to keep');
+    assert.equal(fileNamed(d, '2026-12-07.html'), undefined,
+      'the failed Doc step left a page behind — the re-run would read it as somebody\'s');
+
+    d.exportFileAsText = honest;
+    fs.appendFileSync(page, '<p>one more open pull request</p>\n');   // the re-run's live data moved
+    const again = await drive.uploadEdition(args, d);
+    assert.equal(again.ok, true, again.error);
+    assert.deepEqual(again.docsNotMade, [], 'the re-run blamed a person for a machine\'s half-run');
+    const docs = [...d.state.files.values()].filter((f) => f.name === '2026-12-07' && f.mimeType === DOC);
+    assert.equal(docs.length, 1, 'exactly one Doc for the week — the failed attempt and the re-run did not leave two');
+    assert.match(docs[0].text, /one more open pull request/, 'and it is made from the re-run\'s page');
+    assert.ok(fileNamed(d, '2026-12-07.html'), 'and the page is there now too');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('a non-Doc file named like the Doc is not kept or linked as the report', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-doc-impostor-'));
+  try {
+    const [page, json] = editionFiles(tmp, ['2026-12-07']);
+    const d = fakeDrive();
+    const folder = await drive.uploadEdition({ files: [json], env: ENV }, d);   // makes the folder
+    d.state.files.set('impostor', { name: '2026-12-07', parent: folder.folderId, bytes: 3, mimeType: 'text/plain', text: 'pdf' });
+    d.state.files.set('impostor-index', { name: 'index', parent: folder.folderId, bytes: 3, mimeType: 'text/plain', text: 'old' });
+
+    const res = await drive.uploadEdition({ files: [page, json], preserveExisting: [page], docs: [page], indexFrom: listIndex, env: ENV }, d);
+    assert.equal(res.ok, true, res.error);
+    assert.ok(!res.preserved.some((f) => f.id === 'impostor'), 'a plain file was kept as if it were the edition Doc');
+    const made = res.docs.find((f) => f.name === '2026-12-07');
+    assert.ok(made && made.id !== 'impostor', 'a real Google Doc was made');
+    assert.equal(d.state.files.get(made.id).mimeType, DOC);
+    assert.notEqual(res.index.doc.id, 'impostor-index', 'a plain file named "index" was rewritten as the index Doc');
+    assert.equal(d.state.files.get('impostor').text, 'pdf', 'and the plain file itself was left alone');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('an index Doc rewrite that did not land is a failure, even though the old Doc has words', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-doc-staleindex-'));
+  try {
+    const [p1, j1] = editionFiles(path.join(tmp, 'a'), ['2026-11-29']);
+    const [p2, j2] = editionFiles(path.join(tmp, 'b'), ['2026-12-07']);
+    const d = fakeDrive();
+    assert.equal((await drive.uploadEdition({ files: [p1, j1], preserveExisting: [p1], docs: [p1], indexFrom: listIndex, env: ENV }, d)).ok, true);
+    const [indexId] = fileNamed(d, 'index');
+    const honest = d.updateFileMedia;
+    d.updateFileMedia = async (args) => (args.fileId === indexId ? { ok: true, data: { id: indexId } } : honest(args));
+
+    const res = await drive.uploadEdition({ files: [p2, j2], preserveExisting: [p2], docs: [p2], indexFrom: listIndex, env: ENV }, d);
+    assert.equal(res.ok, false, 'an index Doc still showing last week was reported as rewritten');
+    assert.match(res.error, /2026-12-07/, 'and it names what is missing from it');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('an early failure still carries docs and docsNotMade', async () => {
+  const res = await drive.uploadEdition({ files: ['/nowhere/2026-12-07.html'], docs: ['/nowhere/2026-12-07.html'], env: ENV }, fakeDrive());
+  assert.equal(res.ok, false);
+  assert.deepEqual(res.docs, []);
+  assert.deepEqual(res.docsNotMade, []);
+});
+
+test('a Doc that could not be trashed either says so, and tells whoever reads it what to delete', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-doc-notrash-'));
+  try {
+    const [page, json] = editionFiles(tmp, ['2026-12-07']);
+    const d = fakeDrive({
+      async exportFileAsText() { return { ok: false, error: 'Drive hiccup (503)' }; },
+      async trashFile() { return { ok: false, error: 'forbidden' }; },
+    });
+    const res = await drive.uploadEdition({ files: [page, json], docs: [page], env: ENV }, d);
+    assert.equal(res.ok, false);
+    assert.match(res.error, /could not be moved to Drive's trash either \(forbidden\)/);
+    assert.match(res.error, /delete "2026-12-07"/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('a Doc that was ALREADY there is never trashed when its rewrite cannot be proved', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'weekly-doc-keepold-'));
+  try {
+    const [p1, j1] = editionFiles(path.join(tmp, 'a'), ['2026-11-29']);
+    const [p2, j2] = editionFiles(path.join(tmp, 'b'), ['2026-12-07']);
+    const d = fakeDrive();
+    await drive.uploadEdition({ files: [p1, j1], docs: [p1], indexFrom: listIndex, env: ENV }, d);
+    const [indexId] = fileNamed(d, 'index');
+    const honest = d.updateFileMedia;
+    d.updateFileMedia = async (args) => (args.fileId === indexId ? { ok: true, data: { id: indexId } } : honest(args));
+    const res = await drive.uploadEdition({ files: [p2, j2], docs: [p2], indexFrom: listIndex, env: ENV }, d);
+    assert.equal(res.ok, false);
+    assert.ok(!d.state.calls.includes(`trash:${indexId}`), 'the existing index Doc was trashed');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
