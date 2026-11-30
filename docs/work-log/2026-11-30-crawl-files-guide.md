@@ -1,0 +1,5 @@
+## 2026-11-30 — Document robots.txt, sitemap and search setup in the custom-domain guide (#1129)
+
+Every client site now answers the two files Google asks for first: robots.txt (what it may look at) and sitemap.xml (the list of the site's pages). That landed in #1125, but the only explanation of how it works lived in the code. The custom-domain guide now has a section on it: how those two files get through the forwarding rule that skips every address ending in a file extension, which form of the site's address they use (with or without `www.`), what the sitemap lists and leaves out, why a database hiccup answers "try again later" instead of "not found" (a "not found" tells Google the site is gone), and that a newly published page can take up to an hour to show up. The checklist for adding a new client domain gained two steps: redirect the `www.` address to the main one in Vercel, and submit the sitemap in Google Search Console, each with a check you can run.
+
+While writing it: the live brandonmarinoff.com still answers "not found" for both files, so they are not reaching the app there yet even though the code is on `main`.

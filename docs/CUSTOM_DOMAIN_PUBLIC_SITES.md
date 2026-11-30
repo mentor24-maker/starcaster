@@ -1,6 +1,6 @@
 # Custom Domain Public Sites
 
-**Last updated:** 2026-06-25  
+**Last updated:** 2026-11-30  
 **Status:** Production (e.g. `benvin.org` → Marinoff Builder site)
 
 This document describes how StarCaster maps a custom hostname to a tenant’s published Builder pages and serves them at clean URLs (`https://example.com/`, `https://example.com/about`).
@@ -90,6 +90,7 @@ flowchart TB
 | `lib/publicSiteHostBinding.js` | Host ↔ project binding for public APIs |
 | `lib/publicSitePageFilter.js` | Excluded admin/editor slugs for public pages API |
 | `routes/publicSitePages.js` | HTML routing: public site vs admin shell |
+| `lib/publicSiteCrawlFiles.js` | `/robots.txt` and `/sitemap.xml` for client sites (see §11) |
 | `routes/publicSite.js` | JSON API: `/api/public/site`, `/api/public/pages` |
 | `routes/http.js` | `getClientHost()`, domain path/param helpers |
 | `public/site.html` | Public site shell (React mount + styles) |
@@ -194,6 +195,8 @@ links, where the browser lands after a sign-in) is `https://app.starcaster.pro`.
 | `X-Site-Handler: bootstrap-resolved` | Legacy `/api/_site/...` path worked |
 | `X-Site-Handler: domain-miss` | Custom domain, no `app_projects.domain` match |
 | `X-Site-Handler: app-shell` | System host → admin SPA |
+| `X-Site-Handler: crawl-file` | `/robots.txt` or `/sitemap.xml` answered for a site that was found (the status is still 404 if the project has no domain set, 503 if its page list could not be read — see §11) |
+| `X-Site-Handler: crawl-file-lookup-failed` | `/robots.txt` or `/sitemap.xml`, but the database did not answer the site lookup: 503, try again later |
 
 ### curl examples
 
@@ -268,6 +271,20 @@ curl -sI "https://benvin.org/api/_site/benvin.org?path=%2F"
 4. Vercel: add `client.com` as domain alias; configure DNS.
 5. Deploy latest `main`.
 6. Verify: `curl -s -o /dev/null -w '%header{x-site-handler}' https://client.com/` prints `resolved` (`domain-miss` means step 2 was skipped), then look at it in a browser.
+7. **One main address.** In Vercel, add the `www.` form too (`www.client.com`)
+   and set it to redirect to the bare domain, so the site has one main
+   address. Some live sites go the other way (bare → `www.`, e.g.
+   brandonmarinoff.com); robots.txt and the sitemap follow whichever one
+   serves (§11). Check that the redirect form answers 3xx:
+   `curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' https://www.client.com/`
+   prints `301` or `308` and the main address.
+8. **Search engines.** Check the two files from the main address:
+   `curl -s https://client.com/robots.txt` ends with
+   `Sitemap: https://client.com/sitemap.xml`, and
+   `curl -s -o /dev/null -w '%{http_code} %header{x-site-handler}\n' https://client.com/sitemap.xml`
+   prints `200 crawl-file`. Then, once the domain is verified in Google
+   Search Console, submit `https://client.com/sitemap.xml` there
+   (Sitemaps → Add a new sitemap).
 
 ---
 
@@ -329,7 +346,87 @@ System hosts (`starcaster.pro`, localhost, …) skip host binding so Builder pre
 
 ---
 
-## 11. Related docs
+## 11. Search engines: robots.txt and sitemap.xml
+
+Every client site answers the two files a search engine asks for first:
+`/robots.txt` (which addresses it may crawl, and where the sitemap is) and
+`/sitemap.xml` (the list of the site's pages). Both are built on request, per
+site, by `lib/publicSiteCrawlFiles.js`. Until PR #1125 (SC-936, 2026-11-29)
+both answered Vercel's plain 404 on every client site.
+
+### How they reach the app
+
+`middleware.mjs` skips any address with a file extension (`.css`, `.png`, …),
+so those are served as static files and never reach the app. `/robots.txt` and
+`/sitemap.xml` have extensions too, so the middleware lets exactly those two
+through: the `CRAWL_FILE_PATHS` set, plus two entries in its `matcher` list.
+`routes/publicSitePages.js` then looks the site up by domain as usual and, for
+these two addresses, hands the request to `serveCrawlFile()` instead of serving
+the page shell. Every other file address still never reaches the app on a
+client domain.
+
+**The list lives in two places and they must agree:** `CRAWL_FILE_PATHS` and
+the `matcher` in `middleware.mjs`, and `ROBOTS_PATH` / `SITEMAP_PATH` in
+`lib/publicSiteCrawlFiles.js`. Adding a third file (say `/llms.txt`) means
+changing both, or it 404s exactly as these two did.
+
+### Which address they use
+
+The project's stored domain (the **Domain** field) is kept without `www.`. A
+site's main address can be either form: brandonmarinoff.com lives on
+`www.brandonmarinoff.com`, while other sites redirect `www.` to the bare
+domain. Vercel's domain redirect runs before the app does, so the address a
+request arrives on is already the site's main one. So the files use:
+
+- the address the request came in on, **when** it is the stored domain or
+  `www.` plus the stored domain;
+- the stored domain for any other host (a preview address, a made-up `Host`
+  header), so the files can never name somebody else's site.
+
+Every address in the sitemap uses that same form. That matters: Google reports
+a sitemap address that redirects as "Page with redirect" and does not index it.
+
+A project with no stored domain has no address to put in either file, so both
+answer **404 "This site has no domain set."**
+
+### What robots.txt says
+
+Crawl everything (`Allow: /`) except the private addresses: `/admin`, every
+`/admin-…` address, and the private editor slugs (`PRIVATE_SITE_SLUGS_EXACT`),
+each matched exactly. Then a `Sitemap:` line with the full sitemap address.
+
+### What the sitemap lists
+
+The site's **published, public** pages (the same read as `/api/public/pages`,
+`listPublishedPagesForProject`, which reads at most 200 pages), one entry per
+address, the home page as `/`, home first and the rest alphabetical, each with
+the date it was last updated. It leaves out:
+
+- private and unpublished pages;
+- the site's own **Page Not Found** page (`page-not-found`);
+- anything robots.txt blocks (so the public sign-in page `admin-login` is not
+  listed — listing a blocked page is an error Search Console reports).
+
+### The 503 rule
+
+If the database could not be read — the page list, or the domain lookup itself
+— these two addresses answer **503** ("try again later") with
+`Retry-After: 300`, **never** a 404 and never an empty sitemap. A 404 or an
+empty list tells Google the site or its pages are gone, and Google acts on it;
+a 503 only means "not now". (A domain that simply matches no project is a real
+miss and still answers `domain-miss`.)
+
+### Caching
+
+A normal answer is cached for an hour
+(`Cache-Control: public, max-age=3600, s-maxage=3600`), so a newly published
+page can take up to an hour to appear in the sitemap. The 503 answer is
+`Cache-Control: no-store`, so an outage is never cached and served after the
+site has recovered.
+
+---
+
+## 12. Related docs
 
 - `docs/Markdown Files/AI_AGENT_HANDOFF.md` — project overview
 - `docs/builder-port.md` — Builder React / CSS scoping (`.builder-react-root`)
