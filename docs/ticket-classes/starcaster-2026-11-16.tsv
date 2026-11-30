@@ -1,7 +1,7 @@
 # StarCaster ticket classes, back-filled 2026-11-16 (SC-813). One row per ticket.
-# Columns: id, kind, started_by, outcome (blank = still open), title. Values as lib/ticketClass.js in Spirality defines them.
+# Columns: id, type, started_by, outcome (blank = still open), title. Values as lib/ticketClass.js in Spirality defines them.
 # Applied by scripts/backfill_ticket_class.mjs; the tracker is the record, this file is how each value was chosen.
-id	kind	started_by	outcome	title
+id	type	started_by	outcome	title
 SC-1	feature	agent	test	Test: isLocalDevHost() in local-dev-host.ts
 SC-2	feature	agent	test	Test: getPollDoneMessage() in poll-done-copy.ts
 SC-3	feature	operator	done	Test: gallery-media-topic.ts (normalize + build options)
