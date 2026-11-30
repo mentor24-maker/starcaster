@@ -1,0 +1,109 @@
+# Inbound email: receiving mail for our domains
+
+**Last updated:** 2026-11-30 · **Live since:** 2026-11-28 (admin@alphire.agency)
+
+StarCaster can receive email sent to an address on one of our domains and pass
+it on to a real inbox, attachments included, with Reply going back to whoever
+wrote. A domain with no mail service of its own can therefore still have a
+working contact address. The first one is **admin@alphire.agency**, which
+forwards to Dane's Gmail. That address is the public contact on Alphire's
+privacy policy, Cassidy's privacy policy and the terms of service.
+
+Built by SC-926 (the receiving code), SC-927 (switching it on for
+alphire.agency) and SC-928 (the settings screen). The table definitions are in
+`docs/SQL/inbound_email_setup.sql`.
+
+## 1. How a message travels
+
+1. The domain's **MX record** points at Resend. MX is the DNS record that says
+   which server takes the domain's mail.
+2. Resend receives the message and calls
+   `POST https://www.starcaster.pro/api/webhooks/resend/inbound` with an
+   `email.received` event. A webhook is a web address one service calls to tell
+   another that something happened.
+3. `routes/inboundEmail.js` refuses the call unless it carries Resend's
+   signature, made with `RESEND_WEBHOOK_SECRET`. `lib/resendInbound.js` then
+   looks up the address's **route** (where it forwards to), fetches the body
+   and attachments from Resend, and sends the message on.
+4. Each delivery is written to `inbound_email_deliveries`, keyed by the
+   delivery's own id. Resend re-sends a delivery under the same id, so a repeat
+   never forwards twice. A forward that fails is posted to the bus and refused
+   back to Resend, which tries again. Mail is not dropped silently.
+
+**One secret covers every domain.** All domains share one webhook, so adding a
+domain later needs no new secret and no Vercel change.
+
+## 2. Adding a domain: who does each step
+
+Each step names who does it. Dane's steps need his browser login (DNS host,
+Gmail) or a secret value. An agent session does the rest.
+
+1. **Agent session, Resend:** add the domain with **receiving and sending both
+   on**, and read off the exact records Resend asks for. For alphire.agency
+   that was five records: MX `@` (receiving), a DKIM TXT, an MX and an SPF TXT
+   on `send`, and a CNAME `rsend`. Check `dig MX <domain> +short` first. If the
+   domain already receives mail somewhere, a new root MX takes that mail away.
+2. **Dane, the domain's DNS host** (GoDaddy for alphire.agency): add the
+   records exactly as listed, and press Save on each one. The agent session
+   then reads them from the host's own nameserver (`dig @<ns> ...`) and asks
+   Resend to re-check. The sending (SPF) side can show *pending* for a few
+   hours after the records are already correct, so read it again later rather
+   than re-adding records.
+3. **Only once, already done:** the webhook in Resend
+   (`email.received` only, endpoint above) and `RESEND_WEBHOOK_SECRET` in
+   **both** Doppler `prd` and Vercel Production, followed by a redeploy.
+   Doppler does not copy secrets into Vercel (`docs/DOCTRINE.md` §4.5).
+4. **Agent session:** add the route (address → destination inbox) on
+   **Settings › Projects › (the project) › Email**, and read it back.
+5. **Dane, Gmail, only if he wants to reply *as* the address:** first make a
+   Resend API key with **Sending access** for that domain. Then in Gmail go to
+   Settings › See all settings › Accounts and Import › Send mail as › Add
+   another email address. SMTP server `smtp.resend.com`, port `465`, SSL,
+   username `resend`, password the key. Gmail mails a confirmation to the new
+   address. Clicking its link is enough; the code in the same email is an
+   alternative, not a second step. That email arriving is itself the first real
+   test of receiving.
+6. **Agent session with Dane, the round-trip test** (section 4).
+
+## 3. Is it working? Reading it from outside
+
+**The live route says whether it has its secret.** Post to it with no
+signature:
+
+```
+curl -s -X POST https://www.starcaster.pro/api/webhooks/resend/inbound \
+  -H 'content-type: application/json' -d '{}'
+```
+
+| Answer | Meaning |
+|---|---|
+| `503 SECRET_MISSING` | The running build has no `RESEND_WEBHOOK_SECRET`. Either Vercel does not have it, or it was added after the build started. Every real email is refused (Resend keeps retrying, so nothing is lost yet). |
+| `503` naming missing tables | `docs/SQL/inbound_email_setup.sql` has not been run on production. |
+| `401 BAD_SIGNATURE` | **Healthy.** The secret is loaded and the route is checking signatures; it refused the probe only because the probe was unsigned. |
+
+**The delivery log is `inbound_email_deliveries`.** It has one row per message:
+who, to whom, the subject, `outcome` and `error`, but never the body.
+`forwarded` is success. `no_route` means no switched-on route for that address.
+`refused` means it would have looped back into one of our own addresses.
+`failed` means Resend will retry. An agent session reads it through the
+Supabase REST API under `doppler run -p starcaster -c prd`, selecting only those
+columns.
+
+## 4. The round-trip test
+
+The test needs a **second account** Dane can read, not the Gmail the address
+forwards to. Gmail hides mail you send to yourself, so a self-test proves
+nothing.
+
+1. From the second account, send a message with a small attachment to the
+   address.
+2. It should arrive in Dane's Gmail within a minute, attachment intact, and
+   Reply should address the second account.
+3. Reply, choosing the domain address on the **From** line.
+4. The second account should receive it from the domain address, not in spam.
+5. The delivery log should show exactly one `forwarded` row for the message.
+
+Passed for admin@alphire.agency on 2026-11-28 at 2:55 PM MT.
+
+**First forwards from a new domain sometimes land in Gmail's Spam.** Mark one
+"Not spam" and Gmail learns.

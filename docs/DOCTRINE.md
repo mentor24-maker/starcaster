@@ -653,6 +653,37 @@ Verification is 20/minute, reveal 10/minute. A human clicking needs a handful;
 anything enumerating needs many. Hammering a provider's API can also trip
 *their* limits and make a working integration look broken.
 
+### 4.5 Doppler does not reach Vercel; a live secret goes in both
+
+**Doppler `prd` and Vercel Production are two separate stores on this project.
+Nothing syncs one into the other.** A secret the live site reads has to be
+added in Vercel as well as Doppler. Then the site has to be redeployed, because
+Vercel only reads a variable when it builds (§1.1, landmine 10). Doppler being
+correct says nothing about whether the live site has the value.
+
+On SC-927 (2026-11-27) Dane put `RESEND_WEBHOOK_SECRET` into Doppler prd as
+asked. The live mail route went on answering `503 SECRET_MISSING`, and admin@alphire.agency
+refused all mail, until he added the same value in Vercel the next afternoon.
+
+**Moving it is Dane's, through the Vercel form, for now.** §4.1 would have the
+agent pipe the value from `doppler secrets get --plain` into `vercel env add`.
+The session's safety classifier refuses the `vercel` command line on this
+machine, even a read like `vercel env ls`. It refused the overnight loop pass on
+2026-11-27 and the hand session on 2026-11-28. So say that in one line and hand
+over the form, warning him that the **Key** box is never masked
+(§4.1, the GitHub Name-box incident).
+
+**The agent checks the result without seeing a value:**
+
+- the Vercel MCP `filter_project_envs` with `decrypt: false` gives the key, its
+  targets, its type and when it was saved;
+- `list_deployments` gives the newest production build's start time, which
+  must be **after** that save;
+- a probe of the route that reads it tells you what the running build actually
+  has (for inbound mail, `docs/INBOUND_EMAIL.md` §3);
+- whether Doppler holds a value is checked by its length and prefix inside a
+  shell variable, never by printing it.
+
 ---
 
 ## 5. This codebase

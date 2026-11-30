@@ -3,6 +3,8 @@
 Read this file plus the `CLAUDE.md` nearest the files you are editing
 (`components/`, `src/css/`, `routes/`, `public/js/`, `lib/builder-client/`).
 Architecture, known issues, and roadmap: `docs/FABLE_OVERHAUL_PLAN.md`.
+Every prompt Dane has given in a thread, verbatim, with what it produced:
+`docs/OPERATOR_PROMPTS.md` (written by `/doc-it`).
 **Hard-won rules, each with the incident that produced it: `docs/DOCTRINE.md`.**
 Read it before diagnosing a "it worked yesterday" failure, writing an error
 message, adding a check that could silently not run, or reporting that
