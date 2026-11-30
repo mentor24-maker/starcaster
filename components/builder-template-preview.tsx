@@ -7619,6 +7619,11 @@ function localDateKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+/** "Thursday, December 4" — the day a phone visitor tapped, in their own locale. */
+function formatDayHeading(date: Date): string {
+  return date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+}
+
 function EventCalendarPreview({
   settings,
   theme,
@@ -7660,6 +7665,12 @@ function EventCalendarPreview({
   // rather than a date, so "this week" is worked out in the calendar's zone
   // once the events (and so the zone) have loaded.
   const [weekOffset, setWeekOffset] = useState(0);
+  // The month-grid day a phone visitor tapped (a date key like "2026-12-04"),
+  // whose events are listed under the grid (SC-931). Phone width only: the
+  // button that sets it is not drawn on a desktop, where each cell already
+  // shows its events' titles and times.
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const dayListId = useId();
 
   useEffect(() => {
     let live = true;
@@ -7913,10 +7924,15 @@ function EventCalendarPreview({
       .toLocaleDateString(undefined, { month: "long", year: "numeric" });
     const today = new Date();
     const dayNames = Array.from({ length: 7 }, (_, i) => WEEKDAY_LABELS[(i + weekStartsOn) % 7]);
-    const step = (by: number) => setCursor((c) => {
-      const d = new Date(c.year, c.month + by, 1);
-      return { year: d.getFullYear(), month: d.getMonth() };
-    });
+    const step = (by: number) => {
+      // A listed day belongs to the month it was tapped in; moving month
+      // clears it so the list never names a day no longer on screen.
+      setSelectedDay(null);
+      setCursor((c) => {
+        const d = new Date(c.year, c.month + by, 1);
+        return { year: d.getFullYear(), month: d.getMonth() };
+      });
+    };
     const cellDates = weeks.flat().map((cell) => localDateKey(cell.date));
     // A day either side of the grid, so an evening program in a zone behind
     // the viewer's still lands on the grid's first and last cells.
@@ -7944,20 +7960,39 @@ function EventCalendarPreview({
             </div>
           ))}
           {weeks.flat().map((cell) => {
-            const onThisDay = byDate.get(localDateKey(cell.date)) || [];
+            const dayKey = localDateKey(cell.date);
+            const onThisDay = byDate.get(dayKey) || [];
             const isToday = isSameDay(cell.date, today);
+            const isSelected = selectedDay === dayKey && onThisDay.length > 0;
             return (
               <div
                 key={cell.date.toISOString()}
                 role="gridcell"
+                data-date={dayKey}
                 className={[
                   "builder-event-calendar-day",
                   cell.inMonth ? "" : "builder-event-calendar-day--outside",
                   isToday ? "builder-event-calendar-day--today" : "",
                   onThisDay.length ? "builder-event-calendar-day--has-events" : "",
+                  isSelected ? "is-selected" : "",
                 ].filter(Boolean).join(" ")}
               >
                 <span className="builder-event-calendar-daynum">{cell.date.getDate()}</span>
+                {onThisDay.length ? (
+                  /* On a phone the chips are dots, too small to tap and too
+                   * small to say what is on. This button lies over the whole
+                   * cell and opens the day's list under the grid; the stylesheet
+                   * draws it only below 700px, so on a desktop it is neither
+                   * seen nor in the Tab order. */
+                  <button
+                    type="button"
+                    className="builder-event-calendar-daybtn"
+                    aria-expanded={isSelected}
+                    aria-controls={isSelected ? dayListId : undefined}
+                    aria-label={`${formatDayHeading(cell.date)}, ${onThisDay.length} ${onThisDay.length === 1 ? "event" : "events"}`}
+                    onClick={() => setSelectedDay((cur) => (cur === dayKey ? null : dayKey))}
+                  />
+                ) : null}
                 {onThisDay.map((item) => {
                   const href = hrefFor(item.event, item);
                   const label = item.event.title || "Untitled event";
@@ -7984,6 +8019,49 @@ function EventCalendarPreview({
             );
           })}
         </div>
+        {(() => {
+          // Read from the same byDate the dots come from, so the list shares
+          // their time-zone grouping and the venue filter. A day with nothing
+          // on (or nothing at the chosen venue) shows no panel at all.
+          const items = selectedDay ? byDate.get(selectedDay) || [] : [];
+          if (!selectedDay || !items.length) return null;
+          const [y, m, d] = selectedDay.split("-").map(Number);
+          const dayHeading = formatDayHeading(new Date(y, m - 1, d));
+          return (
+            <section id={dayListId} className="builder-event-calendar-daylist" aria-label={`Events on ${dayHeading}`}>
+              <h3 className="builder-event-calendar-daylist-heading">{dayHeading}</h3>
+              <ul className="builder-event-calendar-daylist-items">
+                {items.map((item) => {
+                  const href = hrefFor(item.event, item);
+                  const label = item.event.title || "Untitled event";
+                  const cancelled = item.occurrence.cancelled;
+                  const when = cancelled
+                    ? "Cancelled"
+                    : item.occurrence.allDay
+                      ? "All day"
+                      : formatTimeRange(item.occurrence.startsAt, null, item.timeZone);
+                  const body = (
+                    <>
+                      <span className="builder-event-calendar-daylist-time">{when}</span>
+                      <span className="builder-event-calendar-daylist-title">{label}</span>
+                    </>
+                  );
+                  return (
+                    <li
+                      key={item.occurrence.key}
+                      className={`builder-event-calendar-daylist-item${cancelled ? " is-cancelled" : ""}`}
+                      style={colorStyle(item.event)}
+                    >
+                      {href
+                        ? <a className="builder-event-calendar-daylist-row" href={href}>{body}</a>
+                        : <span className="builder-event-calendar-daylist-row">{body}</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })()}
         {shown.length === 0 ? (
           <p className="builder-event-calendar-empty">
             {filterName ? `Nothing scheduled at ${filterName}.` : emptyMessage}

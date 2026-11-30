@@ -731,6 +731,33 @@ const CAL_LINKS = {
   },
 };
 
+/*
+ * The phone month grid's tapped-day list (SC-931). The grid opens on the month
+ * the browser is IN, so the sample events are dated in the current month —
+ * the 15th, at times that fall on the 15th in every US zone — and the list
+ * read is served with `serve`, no database. The 20th carries a third event so
+ * a list that showed the whole month instead of the tapped day would fail.
+ */
+const DAYLIST_NOW = new Date();
+const DAYLIST_MONTH = `${DAYLIST_NOW.getFullYear()}-${String(DAYLIST_NOW.getMonth() + 1).padStart(2, '0')}`;
+const DAYLIST_DAY = `${DAYLIST_MONTH}-15`;
+const DAYLIST_VENUE = '#c0392b';
+const DAYLIST_EVENTS = [
+  calendarEvent({ id: 'evt_dl_1', slug: 'contract-morning-drill', title: 'Contract morning drill', categoryId: 'cat_dl',
+    startsAt: `${DAYLIST_DAY}T14:00:00.000Z`, endsAt: `${DAYLIST_DAY}T15:00:00.000Z` }),
+  calendarEvent({ id: 'evt_dl_2', slug: 'contract-evening-social', title: 'Contract evening social',
+    startsAt: `${DAYLIST_DAY}T23:00:00.000Z`, endsAt: `${DAYLIST_MONTH}-16T00:30:00.000Z` }),
+  calendarEvent({ id: 'evt_dl_3', slug: 'contract-other-day', title: 'Contract other day',
+    startsAt: `${DAYLIST_MONTH}-20T16:00:00.000Z`, endsAt: `${DAYLIST_MONTH}-20T17:00:00.000Z` }),
+];
+const DAYLIST_SERVE = [
+  { url: /\/api\/events\?status=published/, json: { ok: true, events: DAYLIST_EVENTS } },
+  { url: /\/api\/event-categories/, json: { ok: true, categories: [{ id: 'cat_dl', name: 'North Courts', color: DAYLIST_VENUE }] } },
+];
+const DAYLIST_MODULE = { type: 'event-calendar', settings: { layout: 'month', eventPageUrl: '/event' } };
+const DAYLIST_PHONE = { viewport: { width: 390, height: 844 } };
+const DAYLIST_TAP = `.builder-event-calendar-day[data-date="${DAYLIST_DAY}"] .builder-event-calendar-daybtn`;
+
 export const RENDER_CONTRACTS = [
 
   /*
@@ -3567,6 +3594,89 @@ export const RENDER_CONTRACTS = [
       }
       return null;
     },
+  },
+
+  {
+    id: 'event-calendar-phone-tap-lists-the-day',
+    why:
+      'SC-931: below 700px the month grid shrinks each event to a dot, which says that something is ' +
+      'on but not what. Tapping a dotted day lists that day — and only that day — under the grid, ' +
+      'each event with its time and title, so a phone visitor can read the calendar at all.',
+    emulate: DAYLIST_PHONE,
+    serve: DAYLIST_SERVE,
+    module: DAYLIST_MODULE,
+    click: DAYLIST_TAP,
+    selector: '.builder-event-calendar-daylist',
+    read: ['display'],
+    expect(sample) {
+      for (const title of ['Contract morning drill', 'Contract evening social']) {
+        if (!sample.text.includes(title)) return `the day list reads "${sample.text.slice(0, 120)}" — "${title}", on the tapped day, is missing.`;
+      }
+      if (sample.text.includes('Contract other day')) {
+        return 'the day list includes an event from a different day — it is listing more than the day that was tapped.';
+      }
+      if (!/\d:\d\d|\d\s?(am|pm)/i.test(sample.text)) {
+        return `the day list reads "${sample.text.slice(0, 120)}" with no start time on any row.`;
+      }
+      return null;
+    },
+  },
+
+  {
+    id: 'event-calendar-phone-day-list-row-links-in-venue-colour',
+    why:
+      "SC-931: each row of the tapped day's list is a link to that event's page, edged in its venue's " +
+      'colour — the same colour as the dot the visitor tapped, so the list reads as that dot spelled out.',
+    emulate: DAYLIST_PHONE,
+    serve: DAYLIST_SERVE,
+    module: DAYLIST_MODULE,
+    click: DAYLIST_TAP,
+    selector: '.builder-event-calendar-daylist a.builder-event-calendar-daylist-row',
+    read: ['borderLeftColor', 'borderLeftWidth'],
+    expect(sample) {
+      if (sample.styles.borderLeftColor !== 'rgb(192, 57, 43)') {
+        return `the first row's edge is ${sample.styles.borderLeftColor}, not the venue colour ${DAYLIST_VENUE}.`;
+      }
+      if (parseFloat(sample.styles.borderLeftWidth) < 2) {
+        return `the first row's venue edge is ${sample.styles.borderLeftWidth} wide — the colour cannot be seen.`;
+      }
+      return null;
+    },
+  },
+
+  {
+    id: 'event-calendar-phone-day-list-absent-before-a-tap',
+    why:
+      'SC-931: the phone grid opens with no day chosen, so there is no list under it — an empty or ' +
+      'unasked-for panel under every calendar would push the page down for nothing.',
+    emulate: DAYLIST_PHONE,
+    serve: DAYLIST_SERVE,
+    module: DAYLIST_MODULE,
+    selector: '.builder-event-calendar-daylist',
+    absent: true,
+  },
+
+  {
+    id: 'event-calendar-phone-day-list-closes-on-a-second-tap',
+    why: 'SC-931: tapping the listed day again closes its list.',
+    emulate: DAYLIST_PHONE,
+    serve: DAYLIST_SERVE,
+    module: DAYLIST_MODULE,
+    click: [DAYLIST_TAP, DAYLIST_TAP],
+    selector: '.builder-event-calendar-daylist',
+    absent: true,
+  },
+
+  {
+    id: 'event-calendar-day-button-hidden-on-a-desktop',
+    why:
+      'SC-931: on a desktop each day already shows its events by name, so the tap-to-list button is ' +
+      'not drawn — not seen, not in the Tab order, and the desktop grid behaves exactly as before.',
+    serve: DAYLIST_SERVE,
+    module: DAYLIST_MODULE,
+    selector: DAYLIST_TAP,
+    read: ['display'],
+    hidden: true,
   },
 
   {

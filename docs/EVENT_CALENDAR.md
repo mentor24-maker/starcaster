@@ -199,6 +199,26 @@ when the rule does not run that day, the rule in words, and the next six dates.
 `event-calendar-weekly-schedule-draws-a-whole-week` — broken on purpose twice
 (days in a row; Week Starts ignored) and watched to fail.
 
+## A phone's month grid lists a tapped day (SC-931, 2026-11-29)
+
+Below 700px the month grid shrinks each event to a dot, which says *that*
+something is on but not *what*. So on a phone a day with dots is a button
+(it lies over the whole cell; the dots themselves stop taking taps): tapping it
+lists that day under the grid — a heading naming the day, then one row per
+event with its start time (or *All day*, or *Cancelled*), its title and its
+venue colour, each row linking to the same page the desktop chip links to (plain
+text when there is none). Tapping the day again closes the list, another dotted
+day switches it, an empty day shows nothing, and moving month clears it.
+
+**The list reads the same `byDate` the dots do**, so it shares their club-zone
+grouping and the venue-key filter; a filter that empties the chosen day closes
+the list rather than showing an empty panel. **On a desktop the button and the
+list are not drawn at all** (CSS, `display: none` above 700px), so the desktop
+grid is unchanged and Tab skips them. Keyboard: Tab to a day, Enter or Space;
+the button is named like "Thursday, December 4, 3 events" and carries
+`aria-expanded`. `check:render` contracts `event-calendar-phone-*` and
+`event-calendar-day-button-hidden-on-a-desktop`.
+
 ## Harvest PDF — reading a flyer into programs (task 86bbztj0e, 2026-09-12)
 
 A **Harvest PDF** button on the Event Manager takes a club's printed schedule
@@ -330,9 +350,6 @@ be controls an operator fills in that render nowhere at all (Standard 13).
 - **"Add to calendar"** (an `.ics` download, and Google/Outlook links). The
   single most-expected control on an event page, and deliberately left out of
   this slice to keep it shippable. Everything it needs is already on the row.
-- **A month grid that lists a day's events on tap** at phone width. Today the
-  grid degrades to dots per day below 700px, which says *that* something is on
-  but not *what*.
 
 ## Things worth knowing
 
