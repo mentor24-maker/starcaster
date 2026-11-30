@@ -304,7 +304,7 @@ async function momentsJob({
       return blockIt(`the moments for source ${sourceId} were written as "${data.status}" with ${moments.length} moment(s) `
         + `but read back as "${text(got && got.status) || 'nothing'}" with ${got && Array.isArray(got.moments) ? got.moments.length : 0}, `
         + 'so the catalog did not keep them. '
-        + `Fix: inspect video_moments for source ${sourceId} by hand, then delete this blocked job.`);
+        + `Fix: inspect video_moments for source ${sourceId} by hand, then retry this job with npm run studio:retry-blocked.`);
     }
     if (typeof queue.cacheSet === 'function') queue.cacheSet(unsavedKey(sourceId), '', { ttlMs: 1 });
     // Done moments are what the rough cut (Reel Spinner 4b) waits on. Queued
@@ -330,7 +330,7 @@ async function momentsJob({
 
   if (!sourceId) {
     return blockIt('this moments job names no source, so there is nothing to score. '
-      + 'Fix: this should not be reachable from the cut-marks pass — report it, then delete the job.');
+      + 'Fix: this should not be reachable from the cut-marks pass — report it. This job stays as the record: retrying it will not help, because the job itself is malformed.');
   }
   if (!scope) {
     return blockIt('STUDIO_PROJECT_ID is not set, so the moments cannot be written in their project '
@@ -353,7 +353,7 @@ async function momentsJob({
   if (!row.ok) {
     if (row.status === 404) {
       return blockIt(`source ${sourceId} is not in the catalog any more, so its moments have nothing to belong to. `
-        + 'Fix: if the row was deleted on purpose, delete this blocked job.');
+        + 'Fix: if the row was deleted on purpose, nothing is needed — this job stays as the record; otherwise restore the row, then retry this job with npm run studio:retry-blocked.');
     }
     return releaseIt(`the catalog could not be asked for source ${sourceId}: ${row.error}`);
   }
@@ -362,7 +362,7 @@ async function momentsJob({
   if (!transcript.ok) return releaseIt(`the transcript of source ${sourceId} could not be read: ${transcript.error}`);
   if (!transcript.data || text(transcript.data.state) !== TRANSCRIPT_DONE) {
     return blockIt(`source ${sourceId} has no finished transcript (it reads "${text(transcript.data && transcript.data.state) || 'none'}"), `
-      + 'so there are no words to score. Fix: re-run its transcription, then delete this blocked job.');
+      + 'so there are no words to score. Fix: re-run its transcription, then retry this job with npm run studio:retry-blocked.');
   }
   const cuts = await catalog.getCutMarksBySource(sourceId, scope);
   if (!cuts.ok) return releaseIt(`the cut marks of source ${sourceId} could not be read: ${cuts.error}`);
@@ -370,7 +370,7 @@ async function momentsJob({
     // Only a done cut-marks row queues this job: a moment must not start or
     // end inside a cut, and with no cuts that cannot be checked.
     return blockIt(`source ${sourceId} has no finished cut marks (they read "${text(cuts.data && cuts.data.state) || 'none'}"), `
-      + 'so a moment could start inside an "um". Fix: re-run its cut marks (npm run studio:backfill-cuts), then delete this blocked job.');
+      + 'so a moment could start inside an "um". Fix: re-run its cut marks (npm run studio:backfill-cuts), then retry this job with npm run studio:retry-blocked.');
   }
 
   const brief = await readBrief({ projectId: scope.projectId, use: 'reel-spinner' });

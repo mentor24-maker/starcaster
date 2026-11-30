@@ -35,7 +35,7 @@ const path = require('node:path');
 
 const { checkRole } = require('../lib/nodeRoles.js');
 
-const { openQueue, STATES } = require('../workers/studio/queue.js');
+const { openQueue, STATES, jobsBySubject, subjectJob, RETRY_BLOCKED_COMMAND } = require('../workers/studio/queue.js');
 const { resolveQueueFile, ROLE } = require('../workers/studio/daemon.js');
 const { enqueueCutMarks, STAGE_CUT_MARKS } = require('../workers/studio/cutMarksPass.js');
 const { scopeFor } = require('../workers/studio/ingest.js');
@@ -55,10 +55,18 @@ function text(value) {
  *   sources     — catalog rows (videoSourcesStore shape)
  *   transcripts — source id (lower-cased) → transcript state
  *   marked      — source id (lower-cased) → cut-marks state, for those that have a row
- *   queued      — the set of source ids with a cut_marks job pending, running or blocked
+ *   queued      — source id → { state, jobId, lastError } for each cut_marks job
+ *                 pending, running or BLOCKED (jobsBySubject); a plain Set of
+ *                 ids is read as live jobs
+ *
+ * A blocked job is NOT waiting (SC-935): it will never run until an agent session acts,
+ * so it is its own list with its reason, never hidden under "waiting". It is
+ * not re-queued here either — `npm run studio:retry-blocked` does that, once
+ * the reason is fixed. A recording that already has a cut-marks row is never
+ * listed as blocked, whatever the queue holds: the row is checked first.
  */
 function planBackfill({ sources, transcripts, marked, queued }) {
-  const plan = { enqueue: [], skipped: [] };
+  const plan = { enqueue: [], skipped: [], blocked: [] };
   for (const row of sources) {
     const id = text(row.id);
     const name = (text(row.localPath) && path.basename(text(row.localPath))) || id;
@@ -66,7 +74,10 @@ function planBackfill({ sources, transcripts, marked, queued }) {
     if (transcripts.get(id.toLowerCase()) !== 'done') continue; // only a finished transcript has words to compare
     if (marked.has(id.toLowerCase())) {
       plan.skipped.push({ ...entry, why: `already has a cut-marks row (${marked.get(id.toLowerCase())})` });
-    } else if (queued.has(id)) {
+    } else if (subjectJob(queued, id) && subjectJob(queued, id).state === STATES.BLOCKED) {
+      const job = subjectJob(queued, id);
+      plan.blocked.push({ ...entry, jobId: job.jobId, why: text(job.lastError) || 'no reason was recorded' });
+    } else if (subjectJob(queued, id)) {
       plan.skipped.push({ ...entry, why: 'a cut_marks job is already on the queue' });
     } else {
       plan.enqueue.push(entry);
@@ -75,12 +86,9 @@ function planBackfill({ sources, transcripts, marked, queued }) {
   return plan;
 }
 
-/** Ids with a cut_marks job that is still live or blocked on this queue. */
+/** Source id → its cut_marks job, for each one still live or blocked on this queue. */
 function queuedSourceIds(queue) {
-  const live = new Set([STATES.PENDING, STATES.RUNNING, STATES.BLOCKED]);
-  return new Set(queue.listJobs({ stage: STAGE_CUT_MARKS })
-    .filter((job) => live.has(job.state))
-    .map((job) => text(job.subjectId)));
+  return jobsBySubject(queue, STAGE_CUT_MARKS);
 }
 
 async function statesOf(list, ids, scope, what) {
@@ -154,9 +162,17 @@ function report(result) {
   for (const e of result.apply ? result.enqueued : plan.enqueue) {
     lines.push(`  ${e.name} (${e.id})${e.jobId ? ` — job ${e.jobId}${e.created ? '' : ', already there'}` : ''}`);
   }
-  if (!plan.enqueue.length) lines.push('  (none — every finished transcript has cut marks or a job waiting)');
+  const blocked = plan.blocked || [];
+  if (!plan.enqueue.length && !blocked.length) {
+    lines.push('  (none — every finished transcript has cut marks or a job waiting)');
+  }
   const waiting = plan.skipped.filter((s) => /on the queue/.test(s.why));
   if (waiting.length) lines.push(`${waiting.length} already waiting on the queue.`);
+  if (blocked.length) {
+    lines.push(`${blocked.length} BLOCKED — these will not get cut marks until an agent session fixes the reason, then runs `
+      + `${RETRY_BLOCKED_COMMAND} -- --job <job number> --apply:`);
+    for (const b of blocked) lines.push(`  ${b.name} (${b.id}) — job ${b.jobId}: ${b.why}`);
+  }
   if (result.truncated) {
     lines.push(`CANNOT TELL about the rest: the catalog returned its ceiling of ${SOURCE_LIMIT} sources, `
       + 'so older ones were not looked at. Raise the limit or page the read before trusting "none".');

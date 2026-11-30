@@ -377,6 +377,30 @@ worktree: the schedule points at the folder it was installed from, and
 | Files stop at `downloading` | The Mini's disk is below the safety floor (50 GB), or the disk the cache lives on is not plugged in | Free space or plug the drive in; the pipeline resumes on its own |
 | The Footage screen says "No footage yet" but files are in Drive | The worker files into ONE project, named by `STUDIO_PROJECT_ID`. You may be looking at a different project | Switch project, or an agent session corrects the setting |
 | A file shows "No preview yet" for a day | Drive never drew a preview for it — some formats it cannot preview | Nothing; the file itself is fine |
+| A backfill lists a recording as **BLOCKED** | One step hit something it could not get past and stopped for good, with the reason beside it | Fix the reason, then an agent session retries the job (below) |
+
+### Retrying a blocked job
+
+A job that cannot go on goes **blocked** and keeps its reason; it never runs
+again by itself. Once the reason is fixed, put it back on the queue — on the
+Mini, never by editing the queue file by hand:
+
+```
+npm run studio:retry-blocked                          # list every blocked job: step, recording, reason, when
+npm run studio:retry-blocked -- --job 193 --apply     # put job 193 back on the queue
+npm run studio:retry-blocked -- --stage cut_marks --apply   # every blocked cut-marks job
+```
+
+It writes nothing without `--apply`, and `--apply` needs `--job`, `--stage` or
+`--subject` (a recording's id) so retrying everything is never the default —
+some steps cost a paid AI call per job. A job whose step is already queued
+again for the same recording is marked done instead of doubled, and so is one
+whose work a newer job has already finished — the dry run marks those
+ALREADY DONE and names the job that did it. The worker picks retried jobs up
+on its next pass. (SC-935: cut-marks job 193 blocked on a transcript that was
+redone sixteen minutes later; job 206 then did the work, but 193 sat blocked
+for three weeks telling every reader to delete it by hand, and read as the
+reason the recording had no cuts when it had them.)
 
 ## Settings the pipeline reads
 
@@ -615,7 +639,8 @@ is a dry run until you add `-- --apply` (each job is one paid AI call), and a
 second `--apply` queues nothing.
 A recording whose scoring job is **blocked** is listed separately with the
 job's reason: it is not waiting and will not be scored until somebody fixes
-that reason and deletes the blocked job.
+that reason and retries the job with
+`npm run studio:retry-blocked` (see "Retrying a blocked job" below).
 
 ## Matching iPhone and Zoom recordings (Reel Spinner step 3)
 

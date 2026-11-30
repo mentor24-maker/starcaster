@@ -37,7 +37,7 @@ const path = require('node:path');
 
 const { checkRole } = require('../lib/nodeRoles.js');
 
-const { openQueue, STATES } = require('../workers/studio/queue.js');
+const { openQueue, STATES, jobsBySubject, RETRY_BLOCKED_COMMAND } = require('../workers/studio/queue.js');
 const { resolveQueueFile, ROLE } = require('../workers/studio/daemon.js');
 const { enqueueMoments, STAGE_MOMENTS } = require('../workers/studio/momentsPass.js');
 const { scopeFor } = require('../workers/studio/ingest.js');
@@ -60,7 +60,7 @@ function text(value) {
  *   queued  — source id → { state, jobId, lastError } for each moments job that
  *             is pending, running or BLOCKED on this queue
  *
- * A blocked job is NOT waiting: it will never run until somebody acts, so it
+ * A blocked job is NOT waiting: it will never run until an agent session acts, so it
  * is its own list with its reason (landmine 17), never "already waiting". It is
  * not re-queued either — each job is one paid AI call, and whatever blocked it
  * (no cut marks, a refused write, retries run out) is still there.
@@ -89,16 +89,7 @@ function planBackfill({ sources, cuts, scored, queued }) {
 
 /** Source id → its moments job, for each one still live or blocked on this queue. */
 function queuedSourceIds(queue) {
-  const kept = new Set([STATES.PENDING, STATES.RUNNING, STATES.BLOCKED]);
-  const out = new Map();
-  for (const job of queue.listJobs({ stage: STAGE_MOMENTS })) {
-    if (!kept.has(job.state)) continue;
-    const id = text(job.subjectId);
-    // A live job outranks a blocked one for the same source: that one will run.
-    if (out.has(id) && out.get(id).state !== STATES.BLOCKED) continue;
-    out.set(id, { state: job.state, jobId: job.id, lastError: job.lastError });
-  }
-  return out;
+  return jobsBySubject(queue, STAGE_MOMENTS);
 }
 
 async function statesOf(list, ids, scope, what, field) {
@@ -181,8 +172,8 @@ function report(result) {
   const waiting = plan.skipped.filter((s) => /on the queue/.test(s.why));
   if (waiting.length) lines.push(`${waiting.length} already waiting on the queue.`);
   if (blocked.length) {
-    lines.push(`${blocked.length} BLOCKED — these will not be scored until somebody acts on the reason, `
-      + 'then deletes the blocked job:');
+    lines.push(`${blocked.length} BLOCKED — these will not be scored until an agent session acts on the reason, `
+      + `then runs ${RETRY_BLOCKED_COMMAND} -- --job <job number> --apply:`);
     for (const b of blocked) lines.push(`  ${b.name} (${b.id}) — job ${b.jobId}: ${b.why}`);
   }
   if (result.truncated) {
