@@ -9,7 +9,12 @@
  *   - Everything else is unchanged
  *
  * For production (Vercel): environment variables are set in the Vercel dashboard
- * or via `vercel env add`.  This file is NOT used in production.
+ * or via `vercel env add`.
+ *
+ * This file IS what production runs. Vercel's build log reads "Using
+ * server.js as the root entrypoint" (measured 2026-11-30, SC-946), so the
+ * page-vs-static decision below is the one every client custom domain meets;
+ * middleware.mjs and vercel.json's `routes` do not decide live requests.
  */
 
 // ── Load .env FIRST — must be before any lib that reads process.env ─────────
@@ -135,10 +140,13 @@ const server = http.createServer(async (req, res) => {
   try {
     const { getClientHost, normalizeApiPathname } = require('./routes/http');
     const { isSystemHost } = require('./lib/publicSiteHosts');
+    const { nonApiRequestRoute } = require('./lib/nonApiRequestRoute');
     const pageUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const pagePath = normalizeApiPathname(pageUrl.pathname);
     const host = getClientHost(req);
-    if (!isSystemHost(host) && !/\.[a-z0-9]+$/i.test(pagePath)) {
+    // robots.txt and sitemap.xml carry an extension but are built per site by
+    // the page handler, not read from public/ (SC-946). lib/nonApiRequestRoute.js.
+    if (nonApiRequestRoute(host, pagePath, isSystemHost) === 'page') {
       // Mirror the edge middleware's previous-site redirects, so a local run
       // against a tenant host behaves the way production does.
       const { resolveSiteRedirect } = await import('./lib/siteRedirects.mjs');
