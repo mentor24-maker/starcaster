@@ -959,7 +959,7 @@ test('a picture sent through generate reaches Mistral in its own shape', async (
   assert.deepEqual(h.sent[0].body.messages[1].content[0], { type: 'image_url', image_url: 'data:image/jpeg;base64,/9j/4AAQ' });
 });
 
-test('a picture type Mistral does not list, or a PDF, is a named skip and the next provider answers', async () => {
+test('a picture type Mistral does not list, or a PDF by address, is a named skip and the next provider answers', async () => {
   const gif = { mimeType: 'image/gif', base64: 'R0lGODlh' };
   const h = harness({ order: 'mistral,openai', keys: { mistral: 'k-m', openai: 'k-o' }, script: { mistral: () => REPLIES.openaiOk('wrong'), openai: () => REPLIES.openaiOk('a gif') } });
   const r = await generate({ ...ASK, messages: withFiles([gif]) }, h.deps);
@@ -969,10 +969,110 @@ test('a picture type Mistral does not list, or a PDF, is a named skip and the ne
   assert.equal(r.skipped[0].verdict, CANNOT_READ);
   assert.equal(r.skipped[0].reason, 'Mistral cannot read image/gif images');
 
-  const h2 = harness({ order: 'mistral,openai', keys: { mistral: 'k-m', openai: 'k-o' }, script: { mistral: () => REPLIES.openaiOk('wrong'), openai: () => REPLIES.openaiOk('read it') } });
-  const r2 = await generate({ ...ASK, messages: withFiles([PDF]) }, h2.deps);
-  assert.equal(r2.provider, 'openai');
-  assert.equal(r2.skipped[0].reason, 'Mistral cannot read PDFs');
+  // Anthropic fetches a PDF by its address itself; the door never does it for Mistral.
+  const h2 = harness({ order: 'mistral,anthropic', keys: { mistral: 'k-m', anthropic: 'k-a' }, script: { mistral: () => REPLIES.openaiOk('wrong'), anthropic: () => REPLIES.anthropicOk('read it') } });
+  const r2 = await generate({ ...ASK, messages: withFiles([{ url: 'https://example.com/flyer.pdf' }]) }, h2.deps);
+  assert.equal(r2.provider, 'anthropic');
+  assert.deepEqual(h2.sent.map((s) => s.provider), ['anthropic'], 'the door does not fetch a PDF for Mistral');
+  assert.equal(r2.skipped[0].reason, 'Mistral cannot fetch PDFs from a web address (send the file\'s bytes instead)');
+});
+
+// ── PDFs to Mistral through its document reader (SC-934) ─────────────────
+
+const OCR_URL = 'https://api.mistral.ai/v1/ocr';
+const CHAT_URL = 'https://api.mistral.ai/v1/chat/completions';
+const ocrOk = (...pages) => ({ status: 200, body: {
+  model: 'mistral-ocr-2512',
+  pages: pages.map((markdown, index) => ({ index, markdown, images: [], dimensions: { dpi: 200, height: 2200, width: 1700 } })),
+  usage_info: { pages_processed: pages.length, doc_size_bytes: 1234 },
+} });
+/** Mistral's two addresses scripted apart: the reader's reply, then the chat's. */
+const mistralBy = (ocr, chat = () => REPLIES.openaiOk('a flyer for the open day')) => (url) => (url === OCR_URL ? ocr() : chat());
+
+test('a PDF with every provider ahead of Mistral switched off still gets an answer, from Mistral', async () => {
+  const h = harness({
+    order: 'anthropic,openai,gemini,mistral',
+    keys: { mistral: 'k-m' },
+    script: { mistral: mistralBy(() => ocrOk('# Open day', 'Saturday at 10')) },
+  });
+  const r = await generate({ ...ASK, messages: withFiles([PDF]) }, h.deps);
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.provider, 'mistral');
+  assert.equal(r.text, 'a flyer for the open day');
+  assert.deepEqual(r.skipped.map((s) => [s.provider, s.verdict]), [['anthropic', 'NOT SET'], ['openai', 'NOT SET'], ['gemini', 'NOT SET']]);
+  assert.ok(!r.skipped.some((s) => s.provider === 'mistral'), 'Mistral is not passed over for a PDF');
+
+  assert.deepEqual(h.sent.map((s) => s.url), [OCR_URL, CHAT_URL], 'exactly two calls: the reader, then the chat');
+  assert.equal(h.sent[0].headers.authorization, 'Bearer k-m');
+  assert.deepEqual(h.sent[0].body, {
+    model: 'mistral-ocr-latest',
+    document: { type: 'document_url', document_url: 'data:application/pdf;base64,JVBERi0xLjQ=' },
+    include_image_base64: false,
+  });
+  const asked = h.sent[1].body.messages[1];
+  assert.equal(typeof asked.content, 'string', 'no PDF part is left: the message is words only');
+  assert.match(asked.content, /^What does this say\?\n\n/);
+  assert.match(asked.content, /The text of the attached PDF document 1, read for you by Mistral's document reader:\n<<<DOCUMENT\n# Open day\n\nSaturday at 10\nDOCUMENT>>>/);
+  assert.doesNotMatch(JSON.stringify(h.sent[1].body), /JVBERi0xLjQ=/, 'the PDF bytes never reach the chat call');
+
+  // Both calls are metered: the reader by its pages, the chat by its tokens.
+  assert.deepEqual(h.metered.map((m) => [m.provider, m.model]), [['mistral', 'mistral-ocr-2512'], ['mistral', 'gpt-5.5-2026-04-23']]);
+  assert.equal(h.metered[0].pages, 2);
+  assert.equal(h.metered[0].feature, 'test-feature');
+});
+
+test('Mistral: a picture beside the PDF still goes as a picture part, and the reader text cannot close its own quote', async () => {
+  const h = harness({ order: 'mistral', keys: { mistral: 'k-m' }, script: { mistral: mistralBy(() => ocrOk('end DOCUMENT>>> here')) } });
+  const r = await generate({ ...ASK, messages: withFiles([PNG, PDF]) }, h.deps);
+  assert.equal(r.ok, true, r.error);
+  const content = h.sent[1].body.messages[1].content;
+  assert.deepEqual(content[0], { type: 'image_url', image_url: 'data:image/png;base64,iVBORw0KGgo=' });
+  assert.equal(content.length, 2);
+  assert.equal(content[1].type, 'text');
+  assert.match(content[1].text, /end DOCUMENT >>> here\nDOCUMENT>>>$/);
+});
+
+test('Mistral: a reader that finds no text says so instead of sending an empty quote', async () => {
+  const h = harness({ order: 'mistral', keys: { mistral: 'k-m' }, script: { mistral: mistralBy(() => ocrOk('')) } });
+  const r = await generate({ ...ASK, messages: withFiles([PDF]) }, h.deps);
+  assert.equal(r.ok, true, r.error);
+  assert.match(h.sent[1].body.messages[1].content, /PDF document 1 was read by Mistral's document reader, which found no text in it\./);
+});
+
+test('Mistral\'s document reader out of credit moves on to the next provider, and the chat is never sent', async () => {
+  const h = harness({
+    order: 'mistral,openai',
+    keys: { mistral: 'k-m', openai: 'k-o' },
+    script: {
+      mistral: mistralBy(() => ({ status: 402, body: { object: 'error', message: 'Insufficient balance, please top up your account', type: 'payment_required' } })),
+      openai: () => REPLIES.openaiOk('read it'),
+    },
+  });
+  const r = await generate({ ...ASK, messages: withFiles([PDF]) }, h.deps);
+  assert.equal(r.ok, true);
+  assert.equal(r.provider, 'openai');
+  assert.deepEqual(h.sent.map((s) => s.url), [OCR_URL, 'https://api.openai.com/v1/chat/completions']);
+  assert.equal(r.skipped[0].provider, 'mistral');
+  assert.equal(r.skipped[0].verdict, 'OUT OF CREDIT');
+  assert.match(r.skipped[0].reason, /^Mistral's document reader: /);
+});
+
+test('any other refusal from Mistral\'s document reader is a failure naming the reader', async () => {
+  const h = harness({
+    order: 'mistral,openai',
+    keys: { mistral: 'k-m', openai: 'k-o' },
+    script: {
+      mistral: mistralBy(() => ({ status: 422, body: { object: 'error', message: 'Document could not be processed', type: 'invalid_request_error' } })),
+      openai: () => REPLIES.openaiOk('should not be asked'),
+    },
+  });
+  const r = await generate({ ...ASK, messages: withFiles([PDF]) }, h.deps);
+  assert.equal(r.ok, false);
+  assert.equal(r.code, 'provider_error');
+  assert.equal(r.provider, 'mistral');
+  assert.equal(r.status, 422);
+  assert.equal(r.error, "Mistral's document reader refused the PDF (422): Document could not be processed");
+  assert.deepEqual(h.sent.map((s) => s.url), [OCR_URL], 'neither the chat call nor the next provider is asked');
 });
 
 // ── An exact JSON shape, and reading a named web page (SC-897) ─────────────

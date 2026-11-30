@@ -172,6 +172,27 @@ test('recordAiUsage accepts a pre-extracted usage object', async () => {
   assert.equal(res.totalTokens, 14);
 });
 
+test('recordAiUsage keeps the page count of a call billed per page (SC-934), and adds nothing otherwise', async () => {
+  reset();
+  const res = await recordAiUsage({
+    provider: 'mistral',
+    model: 'mistral-ocr-2512',
+    feature: 'test-feature',
+    usage: { promptTokens: 0, completionTokens: 0, cachedTokens: 0, totalTokens: 0 },
+    pages: 3,
+  });
+  assert.equal(res.recorded, true, 'a zero-token reader call is still a row');
+  assert.equal(logged.length, 1);
+  assert.equal(logged[0][0], 'mistral');
+  assert.equal(logged[0][2], 0);
+  assert.equal(logged[0][4].ocr_pages, 3);
+  assert.equal(logged[0][4].model, 'mistral-ocr-2512');
+
+  reset();
+  await recordAiUsage({ provider: 'anthropic', model: 'm', feature: 'f', usage: { input_tokens: 1, output_tokens: 1 } });
+  assert.equal('ocr_pages' in logged[0][4], false);
+});
+
 // ---------------------------------------------------------------------------
 // observeStore.logUsage — the zero-token regression this slice had to fix
 // ---------------------------------------------------------------------------
