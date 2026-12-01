@@ -19,10 +19,16 @@ const {
   CAPTURE,
   EXCLUDED,
   STALE_AFTER_MS,
+  PUSH_FAILURE_ALARM_AFTER,
   backupDue,
+  classifyPushFailure,
   freshnessReport,
   humanBytes,
   nodeFolder,
+  pushFailureAlarmDue,
+  pushRetryDelayMs,
+  pushRetryWait,
+  recordPushFailure,
   renderManifest,
   scanForSecrets,
   tailWithNotice,
@@ -413,3 +419,127 @@ test('tailWithNotice survives nothing at all', () => {
     assert.equal(MIN_FREE_BYTES, 10 * GB);
   });
 }
+
+// --- a push that failed (SC-950) --------------------------------------------
+
+test('a failed push backs off 1h, 2h, 4h, then never longer than 6h', () => {
+  assert.equal(pushRetryDelayMs(0), 0);
+  assert.equal(pushRetryDelayMs(1), 1 * HOUR);
+  assert.equal(pushRetryDelayMs(2), 2 * HOUR);
+  assert.equal(pushRetryDelayMs(3), 4 * HOUR);
+  assert.equal(pushRetryDelayMs(4), 6 * HOUR);
+  assert.equal(pushRetryDelayMs(40), 6 * HOUR);
+  assert.equal(pushRetryDelayMs('nonsense'), 0);
+});
+
+test('a scheduled run ten minutes after a failed push is NOT due, and says when it will be', () => {
+  // 11/30: every ten-minute wake retried for eleven hours, because the success
+  // stamp was old and nothing remembered the push had just failed.
+  const now = Date.now();
+  const failure = { count: 1, lastAt: new Date(now - 10 * 60 * 1000).toISOString(), reason: 'too large — x is 560 MB' };
+  const r = backupDue({ lastAt: new Date(now - 30 * HOUR).toISOString(), now, failure });
+  assert.equal(r.due, false);
+  assert.ok(r.why.startsWith('last push failed at'), r.why);
+  assert.ok(r.why.includes('too large'), 'the reason is named');
+  assert.ok(r.why.includes('next try after'), 'a wait always names its end');
+  assert.equal(r.nextAt, Date.parse(failure.lastAt) + HOUR);
+});
+
+test('once the back-off has passed, a stale backup is due again', () => {
+  const now = Date.now();
+  const failure = { count: 1, lastAt: new Date(now - 61 * 60 * 1000).toISOString(), reason: 'r' };
+  assert.equal(backupDue({ lastAt: new Date(now - 30 * HOUR).toISOString(), now, failure }).due, true);
+});
+
+test('an unreadable failure record is ignored, never obeyed forever', () => {
+  const now = Date.now();
+  assert.equal(pushRetryWait({ failure: { count: 2, lastAt: 'garbage' }, now }), null);
+  assert.equal(pushRetryWait({ failure: { lastAt: new Date(now).toISOString() }, now }), null);
+  assert.equal(backupDue({ lastAt: null, now, failure: 'not an object' }).due, true);
+});
+
+test('a failure stamped in the future is ignored, so a clock jump cannot park the backup', () => {
+  const now = Date.now();
+  const failure = { count: 3, lastAt: new Date(now + 4 * DAY).toISOString(), reason: 'r' };
+  // The review's reproduction: at +0h, +4h, +24h and +96h the old code said
+  // WAIT, with a "next try after" that slid forward each time. (At +96h the
+  // stamp is simply "now", and waiting after a real failure is right.)
+  for (const later of [0, 4 * HOUR, 24 * HOUR, 95 * HOUR]) {
+    assert.equal(pushRetryWait({ failure, now: now + later }), null, `may run at +${later / HOUR}h`);
+  }
+  assert.equal(backupDue({ lastAt: null, now, failure }).due, true);
+});
+
+test('the wait it prints is the wait it keeps: due again one minute after "next try after"', () => {
+  const now = Date.now();
+  const failure = { count: 2, lastAt: new Date(now - 30 * 60 * 1000).toISOString(), reason: 'r' };
+  const w = pushRetryWait({ failure, now });
+  assert.ok(w, 'still inside the back-off');
+  assert.equal(w.nextAt, now - 30 * 60 * 1000 + 2 * HOUR);
+  assert.equal(pushRetryWait({ failure, now: w.nextAt - 60 * 1000 }) !== null, true, 'waits until then');
+  assert.equal(pushRetryWait({ failure, now: w.nextAt + 60 * 1000 }), null, 'runs after');
+});
+
+test('failures count up in a row and keep when the run of them began', () => {
+  const a = recordPushFailure(null, { at: '2026-12-01T01:00:00Z', code: 'too-large', reason: 'r1' });
+  assert.equal(a.count, 1);
+  const b = recordPushFailure(a, { at: '2026-12-01T02:00:00Z', code: 'auth', reason: 'r2' });
+  const c = recordPushFailure(b, { at: '2026-12-01T04:00:00Z', code: 'auth', reason: 'r3' });
+  assert.equal(c.count, 3);
+  assert.equal(c.firstAt, '2026-12-01T01:00:00Z');
+  assert.equal(c.lastAt, '2026-12-01T04:00:00Z');
+  assert.equal(c.reason, 'r3', 'the newest reason is the one reported');
+});
+
+test('the bus hears about it at the third failure in a row, not before', () => {
+  assert.equal(PUSH_FAILURE_ALARM_AFTER, 3);
+  assert.equal(pushFailureAlarmDue(null), false);
+  assert.equal(pushFailureAlarmDue({ count: 2 }), false);
+  assert.equal(pushFailureAlarmDue({ count: 3 }), true);
+  assert.equal(pushFailureAlarmDue({ count: 4 }), true);
+});
+
+test("GitHub's file-size refusal is named as too large, with the file — not as the remote moving", () => {
+  // The real 12/1 message: it ALSO contains "failed to push some refs", which
+  // alone would read as "rejected"; the specific shape has to win.
+  const stderr = [
+    'remote: error: Trace: 0123abcd',
+    'remote: error: See https://gh.io/lfs for more information.',
+    'remote: error: File nodes/mac-mini/files/loop-logs/spirality-tracker.log is 560.69 MB; this exceeds GitHub\'s file size limit of 100.00 MB',
+    'remote: error: GH001: Large files detected.',
+    ' ! [remote rejected] HEAD -> main (pre-receive hook declined)',
+    "error: failed to push some refs to 'https://github.com/x/y.git'",
+  ].join('\n');
+  const r = classifyPushFailure(stderr);
+  assert.equal(r.code, 'too-large');
+  assert.ok(r.reason.includes('spirality-tracker.log'));
+  assert.ok(r.reason.includes('560.69 MB'));
+});
+
+test('the other ways a push fails each get their own plain reason', () => {
+  assert.equal(classifyPushFailure("remote: Repository not found.\nfatal: repository 'https://github.com/does-not-exist/nope.git/' not found").code, 'not-found');
+  assert.equal(classifyPushFailure('fatal: could not read Username for \'https://github.com\': terminal prompts disabled').code, 'auth');
+  assert.equal(classifyPushFailure('fatal: unable to access \'https://github.com/x/y.git/\': Could not resolve host: github.com').code, 'unreachable');
+  assert.equal(classifyPushFailure(' ! [rejected]        HEAD -> main (fetch first)\nerror: failed to push some refs').code, 'rejected');
+  assert.equal(classifyPushFailure('', { timedOut: true }).code, 'timed-out');
+});
+
+test("an unrecognised failure quotes git's own words rather than guessing", () => {
+  const r = classifyPushFailure('\nfatal: something nobody has seen before\nmore detail\n');
+  assert.equal(r.code, 'unknown');
+  assert.ok(r.reason.includes('fatal: something nobody has seen before'));
+  assert.ok(classifyPushFailure('').reason.includes('nothing at all'));
+});
+
+test('a text that is already only the END of a big file is labelled with the real size', () => {
+  // backup_node.mjs now reads just the last bytes of a big log (a 560 MB file
+  // cannot be read into one string at all); the notice must still say how big
+  // the original was, and the cut must still start on a line.
+  const tail = 'partial line\nline A\nline B\n';
+  const r = tailWithNotice(tail, Buffer.byteLength(tail), { name: 'big.log', originalBytes: 560 * 1024 * 1024 });
+  assert.equal(r.truncated, true);
+  assert.equal(r.originalBytes, 560 * 1024 * 1024);
+  assert.ok(r.text.includes('560'), r.text.slice(0, 200));
+  assert.ok(!r.text.includes('partial line'), 'the torn first line is dropped');
+  assert.ok(r.text.includes('line B'));
+});

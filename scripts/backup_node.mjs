@@ -33,6 +33,15 @@
  * not start. On 12/1 a push failing overnight left 58 copies (34 GB) and filled
  * the Mini's disk, which took the tracker down.
  *
+ * A FAILED PUSH SAYS WHY, AND BACKS OFF (SC-950)
+ * git's own error is kept and turned into a plain reason (too large, cannot
+ * sign in, cannot reach GitHub, rejected). The failure is recorded beside the
+ * success stamp, and a --scheduled run waits 1h, 2h, 4h, then 6h between tries
+ * instead of retrying on every ten-minute wake. After three failures in a row —
+ * or at once, when the disk is too full to start — one alarm goes to the bus
+ * (scripts/report_job_failure.mjs, throttled to once per 6h); the next good
+ * push clears both. A run started by hand always tries.
+ *
  * EXIT CODES, the harness convention (docs/DOCTRINE.md §5.33):
  *   0  a backup was taken (or, with --scheduled, was correctly not due)
  *   1  something the inventory requires could not be captured, or the disk
@@ -53,6 +62,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const nodeBackup = require(path.join(ROOT, 'lib', 'nodeBackup.js'));
 const nodeRoles = require(path.join(ROOT, 'lib', 'nodeRoles.js'));
 const nodeProvision = require(path.join(ROOT, 'lib', 'nodeProvision.js'));
+const nodeHeartbeat = require(path.join(ROOT, 'lib', 'nodeHeartbeat.js'));
+
+// The job name the bus alarm is filed under, and so the name of its 6-hour
+// suppression stamp (`failed-<job>.stamp`, written by report_job_failure.mjs).
+const ALARM_JOB = 'node-backup';
 
 const argv = process.argv.slice(2);
 const DRY = argv.includes('--dry-run');
@@ -96,6 +110,64 @@ function run(cmd, args, opts = {}) {
   }
 }
 
+/**
+ * `run` for the commands whose FAILURE is the reading: it keeps git's stderr
+ * instead of discarding it. The push used to go through `run`, so on 11/30 the
+ * only thing a failed push ever said was "has not left this machine" — while
+ * git was saying, in plain English, that one file was over GitHub's limit.
+ */
+function runCapture(cmd, args, opts = {}) {
+  try {
+    const stdout = execFileSync(cmd, args, {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: opts.timeoutMs || 120000,
+      cwd: opts.cwd,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: 'echo' },
+    });
+    return { ok: true, stdout, stderr: '', timedOut: false };
+  } catch (err) {
+    const str = (v) => (typeof v === 'string' ? v : (v ? String(v) : ''));
+    return {
+      ok: false,
+      stdout: str(err && err.stdout),
+      stderr: str(err && err.stderr) || str(err && err.message),
+      // Only node's own timeout counts. A SIGTERM from anything else (a
+      // shutdown, launchd stopping the job) is not "GitHub was too slow".
+      timedOut: Boolean(err && err.code === 'ETIMEDOUT'),
+    };
+  }
+}
+
+/**
+ * Hand one alarm to the bus reporter. Through npm, because the reporter needs
+ * the tracker token Doppler supplies (scripts/run_weekly_report.sh explains).
+ * The reporter throttles itself to one post per 6 hours and always exits 0;
+ * if it cannot even be started, that is said here rather than swallowed.
+ */
+function raiseAlarm(reason) {
+  if (DRY) return;
+  // git's output is quoted into the reason, and the bus is a shared surface.
+  const safe = nodeBackup.scanForSecrets(reason).length
+    ? 'the backup failed, and the reason was held back because it looked like it contained a credential — read the relay log on this machine'
+    : reason;
+  flush();
+  try {
+    execFileSync('npm', ['run', '--silent', 'report:failure', '--', '--job', ALARM_JOB, '--reason', safe], {
+      cwd: ROOT,
+      stdio: ['ignore', 'inherit', 'inherit'],
+      timeout: 120000,
+    });
+  } catch (err) {
+    say(`NOTE: could not hand the alarm to the bus reporter (${err.code || err.message}), so nobody was told.`);
+  }
+}
+
+function alarmStampFile() {
+  return path.join(nodeHeartbeat.heartbeatDir(HOME), `failed-${ALARM_JOB}.stamp`);
+}
+
 function exists(p) {
   try { fs.accessSync(p); return true; } catch (_) { return false; }
 }
@@ -136,10 +208,48 @@ function stageFile({ from, to, scan, tailBytes }) {
 
   // A file that is going to be TAILED has to be read anyway, so the tail and
   // the scan share the one read rather than each doing their own.
-  const needsText = Boolean(scan) || (Number.isFinite(tailBytes) && tailBytes > 0);
+  //
+  // A file over the tail limit is read FROM ITS END ONLY (SC-950). It used to
+  // be read whole and cut afterwards — and a file past ~512 MB is longer than
+  // the longest string node allows, so the read threw, the tail step was
+  // skipped without a word, and the code fell through to copying the file
+  // whole. That is how a 560 MB log reached the backup repo and every push
+  // after it was refused by GitHub's 100 MB limit.
+  const tailing = Number.isFinite(tailBytes) && tailBytes > 0;
+  const needsText = Boolean(scan) || tailing;
   let text = null;
+  let originalBytes = null;
+  let readError = null;
   if (needsText) {
-    try { text = fs.readFileSync(from, 'utf8'); } catch (_) { text = null; }
+    try {
+      // Size and read come from ONE open handle, so a log rotated between the
+      // two still reads its own end rather than an empty slice of a new file.
+      const fd = fs.openSync(from, 'r');
+      try {
+        const size = fs.fstatSync(fd).size;
+        originalBytes = size;
+        if (tailing && size > tailBytes) {
+          const buf = Buffer.alloc(tailBytes);
+          const got = fs.readSync(fd, buf, 0, tailBytes, size - tailBytes);
+          text = buf.subarray(0, got).toString('utf8');
+        } else {
+          text = fs.readFileSync(fd, 'utf8');
+        }
+      } finally {
+        fs.closeSync(fd);
+      }
+    } catch (err) {
+      text = null;
+      readError = err;
+    }
+  }
+
+  // A file that had to be scanned or cut and could not be read is NOT copied
+  // whole as a fallback: unscanned, it might carry a credential; uncut, it can
+  // be too big for GitHub to take at all. It is named instead.
+  if (needsText && text === null) {
+    const why = readError ? (readError.code || readError.message) : 'unknown reason';
+    return { ok: false, why: `could not be read (${why}), so it was not copied — it ${tailing ? 'had to be cut to its recent end' : 'had to be checked for credentials'} first` };
   }
 
   if (scan && text !== null) {
@@ -150,7 +260,7 @@ function stageFile({ from, to, scan, tailBytes }) {
   }
 
   if (Number.isFinite(tailBytes) && tailBytes > 0 && text !== null) {
-    const tail = nodeBackup.tailWithNotice(text, tailBytes, { name: path.basename(from) });
+    const tail = nodeBackup.tailWithNotice(text, tailBytes, { name: path.basename(from), originalBytes });
     try {
       fs.writeFileSync(to, tail.text);
       return { ok: true, bytes: fs.statSync(to).size, truncated: tail.truncated, originalBytes: tail.originalBytes };
@@ -242,8 +352,14 @@ const stampFile = nodeBackup.backupStampFile(HOME);
 let lastStamp = null;
 try { lastStamp = JSON.parse(fs.readFileSync(stampFile, 'utf8')); } catch (_) { lastStamp = null; }
 
+// The failed-push record (SC-950): its own file, so a failure can never be
+// read as a success. Absent means the last push that was tried worked.
+const failureFile = nodeBackup.pushFailureFile(HOME);
+let lastFailure = null;
+try { lastFailure = JSON.parse(fs.readFileSync(failureFile, 'utf8')); } catch (_) { lastFailure = null; }
+
 if (SCHEDULED) {
-  const due = nodeBackup.backupDue({ lastAt: lastStamp && lastStamp.at });
+  const due = nodeBackup.backupDue({ lastAt: lastStamp && lastStamp.at, failure: lastFailure });
   if (!due.due) {
     say(`backup:node — not due: ${due.why}.`);
     flush();
@@ -277,6 +393,9 @@ say('');
     say(`SKIPPED — not enough free disk: ${room.why}.`);
     say('Nothing was staged and no stamp was written, so the next wake will check again.');
     say('Free some space on this machine (the loops\' logs in ~/loop-logs are the usual culprit).');
+    // The relay runs this with `|| true`, so an exit code alone reaches nobody
+    // (SC-949 review). A disk this low needs somebody, so the bus hears now.
+    raiseAlarm(`skipped — not enough free disk: ${room.why}. Nothing was backed up; free some space on this machine.`);
     flush();
     process.exit(1);
   }
@@ -577,6 +696,29 @@ if (LOCAL_ONLY) {
 // conflict ever being possible.
 // ---------------------------------------------------------------------------
 
+/**
+ * Record a failed push or clone, say why, and raise the alarm once enough of
+ * them are in a row. Never writes the success stamp.
+ */
+function pushFailed(what, res) {
+  const { code, reason } = nodeBackup.classifyPushFailure(res.stderr, { timedOut: res.timedOut });
+  const record = nodeBackup.recordPushFailure(lastFailure, { at: new Date().toISOString(), code, reason });
+  try {
+    fs.mkdirSync(path.dirname(failureFile), { recursive: true });
+    fs.writeFileSync(failureFile, JSON.stringify(record, null, 2));
+  } catch (err) {
+    say(`NOTE: the failure could not be recorded (${err.code || err.message}), so the next wake will not back off.`);
+  }
+  const wait = nodeBackup.pushRetryDelayMs(record.count);
+  say(`This is failure ${record.count} in a row. A scheduled run waits ${nodeBackup.ageText(wait)} before trying again;`
+    + ' a run started by hand tries straight away.');
+  if (nodeBackup.pushFailureAlarmDue(record)) {
+    raiseAlarm(`could not ${what} ${record.count} times in a row since ${nodeBackup.mountainTime(Date.parse(record.firstAt))}: ${reason}. `
+      + 'Nothing from this machine has reached the backup repo since.');
+  }
+  return reason;
+}
+
 const cache = path.join(HOME, 'Library', 'Application Support', 'starcaster', 'backup', 'repo');
 const remote = `https://github.com/${nodeBackup.BACKUP_REPO}.git`;
 
@@ -584,9 +726,11 @@ if (!exists(path.join(cache, '.git'))) {
   fs.mkdirSync(path.dirname(cache), { recursive: true });
   say('');
   say(`Cloning the backup repo (first run on this machine)…`);
-  if (run('git', ['clone', '--quiet', remote, cache], { timeoutMs: 300000 }) === null) {
+  const cloned = runCapture('git', ['clone', '--quiet', remote, cache], { timeoutMs: 300000 });
+  if (!cloned.ok) {
     say('');
-    say(`COULD NOT REACH THE BACKUP REPO — ${nodeBackup.BACKUP_REPO}.`);
+    const why = nodeBackup.classifyPushFailure(cloned.stderr, { timedOut: cloned.timedOut }).reason;
+    say(`COULD NOT REACH THE BACKUP REPO — ${nodeBackup.BACKUP_REPO}: ${why}.`);
     say('The backup was taken but has not left this machine, and nothing of it was kept:');
     say(`the clone at ${cache.replace(HOME, '~')} could not be made, and the temporary copy is`);
     say('removed so it cannot fill the disk. The next run takes a fresh one.');
@@ -594,13 +738,35 @@ if (!exists(path.join(cache, '.git'))) {
     say('Either the repo does not exist yet or this machine cannot authenticate to GitHub.');
     say(`  Create it:       gh repo create ${nodeBackup.BACKUP_REPO} --private`);
     say('  Authenticate:    gh auth login && gh auth setup-git');
+    pushFailed('reach the backup repo', cloned);
     flush();
     process.exit(2);
   }
 }
 
-run('git', ['-C', cache, 'fetch', '--quiet', 'origin'], { timeoutMs: 120000 });
+// The fetch is what makes origin/HEAD current. If it fails and we carry on,
+// the reset lands on a stale tip and the push is then refused as
+// non-fast-forward — reported as "the backup repo moved on GitHub" when the
+// real cause was never reaching it (SC-950 review). So it says why and stops.
+const fetched = runCapture('git', ['-C', cache, 'fetch', '--quiet', 'origin'], { timeoutMs: 120000 });
+if (!fetched.ok) {
+  const why = nodeBackup.classifyPushFailure(fetched.stderr, { timedOut: fetched.timedOut }).reason;
+  say('');
+  say(`COULD NOT PUSH — could not fetch the backup repo first: ${why}.`);
+  say('Nothing was committed; the temporary copy is removed and the next try takes a fresh one.');
+  pushFailed('fetch the backup repo', fetched);
+  flush();
+  process.exit(1);
+}
 run('git', ['-C', cache, 'reset', '--hard', '--quiet', 'origin/HEAD'], { timeoutMs: 60000 });
+// After a failed push, the commit that could not leave is still in the clone's
+// object store, and the reset above has just orphaned it — ~600 MB a try on
+// 11/30 (SC-949 review). Expire and prune it, only on a run that follows a
+// failure, so an ordinary night pays nothing for this.
+if (lastFailure) {
+  run('git', ['-C', cache, 'reflog', 'expire', '--expire=now', '--all'], { timeoutMs: 60000 });
+  run('git', ['-C', cache, 'gc', '--quiet', '--prune=now'], { timeoutMs: 600000 });
+}
 
 const folder = path.join(cache, nodeBackup.nodeFolder(node.name));
 fs.rmSync(folder, { recursive: true, force: true });
@@ -623,17 +789,30 @@ if (!staged.trim()) {
     flush();
     process.exit(1);
   }
-  if (run('git', ['-C', cache, 'push', '--quiet', 'origin', 'HEAD'], { timeoutMs: 300000 }) === null) {
+  const pushed = runCapture('git', ['-C', cache, 'push', '--quiet', 'origin', 'HEAD'], { timeoutMs: 300000 });
+  if (!pushed.ok) {
+    const why = nodeBackup.classifyPushFailure(pushed.stderr, { timedOut: pushed.timedOut }).reason;
     say('');
-    say('COULD NOT PUSH — the backup is committed in the local clone but has not left this machine:');
+    say(`COULD NOT PUSH — ${why}.`);
+    say('The backup is committed in the local clone but has not left this machine:');
     say(`  ${folder}`);
     say('  Retry with: git -C "$HOME/Library/Application Support/starcaster/backup/repo" push origin HEAD');
+    pushFailed('push the backup', pushed);
     flush();
     process.exit(1);
   }
   say('');
   say(`Pushed to ${nodeBackup.BACKUP_REPO} under ${nodeBackup.nodeFolder(node.name)}/.`);
 }
+
+// The repo has everything this machine has, so whatever failed before is over:
+// the back-off ends and a standing alarm is closed, so the next fault is
+// announced straight away rather than swallowed by this one's 6-hour window.
+if (lastFailure) {
+  try { fs.rmSync(failureFile, { force: true }); } catch (_) { /* the next success retries */ }
+  say(`The earlier push failure (${lastFailure.reason || 'reason not recorded'}) is over: this run reached the backup repo.`);
+}
+try { fs.rmSync(alarmStampFile(), { force: true }); } catch (_) { /* harmless: it only throttles */ }
 
 // ---------------------------------------------------------------------------
 // The stamp. Written LAST and only on a real success, for the same reason
