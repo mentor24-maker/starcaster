@@ -107,7 +107,7 @@ test('another project\'s post gets the post page\'s head', () => {
 
 test('no post found: the post page\'s head, as SC-937 gives it', () => {
   const out = info(null, '?post=no-such-post');
-  assert.deepEqual(out, { title: 'Blog Post | WaveCenter', description: '', canonical: '', noindex: false });
+  assert.deepEqual(out, { siteName: 'WaveCenter', ogType: 'website', image: '', title: 'Blog Post | WaveCenter', description: '', canonical: '', noindex: false });
 });
 
 test('a post title cannot break out of the head', () => {
@@ -179,4 +179,34 @@ test('a post read that throws still sends the page with the post page\'s head', 
   await h.servePublicSiteHtml(res, WAVE, fakeReq('/api/blog-post?post=x'), '/blog-post');
   assert.equal(res.statusCode, 200);
   assert.ok(res.body.includes('<title>Blog Post | WaveCenter</title>'));
+});
+
+// ---------------------------------------------------------------- share card (SC-941)
+
+const LOGO = 'https://cdn.example.com/wave-logo.png';
+
+test('a published post is an article with its featured image; the logo when it has none', () => {
+  const project = { ...WAVE, logoDataUrl: LOGO };
+  const withImage = info(post('p', { featuredImageUrl: 'https://blob.example/p.jpg' }), '?post=p', { project });
+  assert.equal(withImage.ogType, 'article');
+  assert.equal(withImage.image, 'https://blob.example/p.jpg');
+  const lines = head.renderShareTags(withImage).join('\n');
+  assert.ok(lines.includes('<meta property="og:type" content="article" />'), lines);
+  assert.ok(lines.includes('<meta property="og:image" content="https://blob.example/p.jpg" />'), lines);
+  assert.ok(lines.includes('<meta property="og:url" content="https://wavecenter.com/blog-post?post=p" />'), lines);
+  const noImage = info(post('p'), '?post=p', { project });
+  assert.equal(noImage.ogType, 'article');
+  assert.equal(noImage.image, LOGO);
+  const dataImage = info(post('p', { featuredImageUrl: 'data:image/png;base64,AA' }), '?post=p', { project });
+  assert.equal(dataImage.image, LOGO, 'an unusable featured image falls back to the logo');
+});
+
+test('a draft or another project\'s post never lends its picture or the article type', () => {
+  const project = { ...WAVE, logoDataUrl: LOGO };
+  for (const p of [post('p', { status: 'draft', featuredImageUrl: 'https://blob.example/d.jpg' }),
+    post('p', { projectId: 'p-other', featuredImageUrl: 'https://blob.example/o.jpg' })]) {
+    const out = info(p, '?post=p', { project });
+    assert.equal(out.ogType, 'website');
+    assert.equal(out.image, LOGO);
+  }
 });

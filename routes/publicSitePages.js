@@ -218,7 +218,7 @@ function createPublicSitePageHandlers({
         requestHost: rawRequestHost(req),
       });
     } catch {
-      headInfo = { title: projectName, description: '', canonical: '', noindex: false };
+      headInfo = { title: projectName, siteName: projectName, ogType: 'website', image: '', description: '', canonical: '', noindex: false };
       pageMissing = false;
     }
     siteHtml = applyHeadToShell(siteHtml, headInfo);

@@ -137,12 +137,12 @@ test('tracking tags do not stop the canonical; a content query (a blog post) doe
 
 test('a made-up address: site name, no canonical, noindex', () => {
   const missing = head.buildHeadInfo({ project: WAVE, page: null, lookup: 'missing', pathname: '/no-such-page' });
-  assert.deepEqual(missing, { title: 'WaveCenter', description: '', canonical: '', noindex: true });
+  assert.deepEqual(missing, { siteName: 'WaveCenter', ogType: 'website', image: '', title: 'WaveCenter', description: '', canonical: '', noindex: true });
 });
 
 test('a failed or slow lookup is not a missing page: site name only, and no noindex', () => {
   const failed = head.buildHeadInfo({ project: WAVE, page: null, lookup: 'failed', pathname: '/about' });
-  assert.deepEqual(failed, { title: 'WaveCenter', description: '', canonical: '', noindex: false });
+  assert.deepEqual(failed, { siteName: 'WaveCenter', ogType: 'website', image: '', title: 'WaveCenter', description: '', canonical: '', noindex: false });
 });
 
 test('a private page gets the site name and no canonical', () => {
@@ -330,4 +330,96 @@ test('a ?post= address on a page that exists answers 200, even for a post that d
   const res = fakeRes();
   await h.servePublicSiteHtml(res, WAVE, fakeReq('/api/blog?post=no-such-post'), '/blog');
   assert.equal(res.statusCode, 200);
+});
+
+// ---------------------------------------------------------------- share tags (SC-941)
+//
+// A chat app or social post draws a link preview from the first HTML. The card
+// must name the same page the page names, so every value comes from the head
+// above, never worked out again.
+
+const LOGO = 'https://cdn.example.com/wave-logo.png';
+const WAVE_LOGO = { ...WAVE, logoDataUrl: LOGO };
+
+function metaContent(html, attr, key) {
+  const m = html.match(new RegExp(`<meta ${attr}="${key.replace(/[.:]/g, '\\$&')}" content="([^"]*)" />`));
+  return m ? m[1] : null;
+}
+
+test('a normal page carries the share tags, and og:title / og:url match <title> and the canonical byte for byte', () => {
+  const p = page('about', 'About & "Us"', [{ modules: [textModule('<p>We teach <surf> & more.</p>')] }]);
+  const html = head.applyHeadToShell(SHELL, info(WAVE_LOGO, p, '/about'));
+  const titleText = html.match(/<title>([^<]*)<\/title>/)[1];
+  const canonical = html.match(/<link rel="canonical" href="([^"]*)" \/>/)[1];
+  assert.equal(metaContent(html, 'property', 'og:title'), titleText);
+  assert.equal(metaContent(html, 'property', 'og:url'), canonical);
+  assert.equal(metaContent(html, 'property', 'og:description'), metaContent(html, 'name', 'description'));
+  assert.equal(metaContent(html, 'property', 'og:site_name'), 'WaveCenter');
+  assert.equal(metaContent(html, 'property', 'og:type'), 'website');
+  assert.equal(metaContent(html, 'property', 'og:image'), LOGO);
+  assert.equal(metaContent(html, 'name', 'twitter:image'), LOGO);
+  assert.equal(metaContent(html, 'name', 'twitter:card'), 'summary_large_image');
+});
+
+test('a title or description with " < & comes out escaped in the share tags', () => {
+  const p = page('x', 'Tom & "Jerry" <b>', [{ modules: [textModule('<p>&lt;script&gt; "q" &amp; co</p>')] }]);
+  const html = head.applyHeadToShell(SHELL, info(WAVE, p, '/x'));
+  assert.equal(metaContent(html, 'property', 'og:title'), 'Tom &amp; &quot;Jerry&quot; &lt;b&gt; | WaveCenter');
+  assert.equal(metaContent(html, 'property', 'og:description'), '&lt;script&gt; &quot;q&quot; &amp; co');
+  assert.ok(!/<script>/i.test(html), html);
+  assert.ok(!/<b>/.test(html), html);
+});
+
+test('a site name or image address with " < & is escaped too', () => {
+  const odd = { ...WAVE, name: 'A&B "<Co>"', logoDataUrl: 'https://x.example/l.png?a=1&b="2"' };
+  const lines = head.renderShareTags(head.buildHeadInfo({ project: odd, page: page('', 'Home'), lookup: 'found', pathname: '/' }));
+  const joined = lines.join('\n');
+  assert.ok(joined.includes('content="A&amp;B &quot;&lt;Co&gt;&quot;"'), joined);
+  assert.ok(!/content="[^"]*"[^ /]/.test(joined), joined);
+  assert.ok(!joined.includes('<Co>'), joined);
+});
+
+test('no canonical means no og:url; no description means no og:description', () => {
+  const cases = [
+    head.buildHeadInfo({ project: WAVE_LOGO, page: null, lookup: 'private', pathname: '/admin-dashboard' }),
+    head.buildHeadInfo({ project: WAVE_LOGO, page: null, lookup: 'failed', pathname: '/about' }),
+    info(WAVE_LOGO, page('blog-post', 'Blog Post', [{ modules: [textModule('<p>Generic.</p>')] }]), '/blog-post', { search: '?event=x' }),
+  ];
+  for (const c of cases) {
+    const html = head.applyHeadToShell(SHELL, c);
+    assert.equal(metaContent(html, 'property', 'og:url'), null, html);
+    assert.equal(metaContent(html, 'property', 'og:description'), null, html);
+    assert.ok(metaContent(html, 'property', 'og:title'), 'the card still has a title');
+  }
+});
+
+test('a data: logo gives no og:image, and the card is then "summary"', () => {
+  const dataLogo = { ...WAVE, logoDataUrl: 'data:image/png;base64,iVBORw0KGgo=' };
+  const html = head.applyHeadToShell(SHELL, info(dataLogo, page('about', 'About'), '/about'));
+  assert.equal(metaContent(html, 'property', 'og:image'), null);
+  assert.equal(metaContent(html, 'name', 'twitter:image'), null);
+  assert.equal(metaContent(html, 'name', 'twitter:card'), 'summary');
+});
+
+test('picture addresses: absolute kept, site-relative made absolute, /api/ and data: dropped', () => {
+  const origin = 'https://wavecenter.com';
+  assert.equal(head.shareImageUrl('https://cdn.x/a.png', origin), 'https://cdn.x/a.png');
+  assert.equal(head.shareImageUrl('/images/logo.png', origin), 'https://wavecenter.com/images/logo.png');
+  assert.equal(head.shareImageUrl('/images/logo.png', ''), '', 'no origin, no way to make it absolute');
+  assert.equal(head.shareImageUrl('/api/assets/abc/file', origin), '', 'signed-in only, fenced off client domains');
+  assert.equal(head.shareImageUrl('//evil.example/x.png', origin), '');
+  assert.equal(head.shareImageUrl('data:image/png;base64,AAAA', origin), '');
+  assert.equal(head.shareImageUrl('javascript:alert(1)', origin), '');
+  assert.equal(head.shareImageUrl('', origin), '');
+});
+
+test('the page handler writes the share tags in the first HTML', async () => {
+  const h = handlers(async () => ({ lookup: 'found', page: page('about', 'About') }));
+  const res = fakeRes();
+  await h.servePublicSiteHtml(res, WAVE_LOGO, fakeReq('/api/about', 'www.wavecenter.com'), '/about');
+  const headPart = res.body.slice(0, res.body.indexOf('</head>'));
+  assert.equal(metaContent(headPart, 'property', 'og:url'), 'https://www.wavecenter.com/about');
+  assert.equal(metaContent(headPart, 'property', 'og:title'), 'About | WaveCenter');
+  assert.equal(metaContent(headPart, 'property', 'og:image'), LOGO);
+  assert.equal(headPart.split('og:title').length - 1, 1, 'written once');
 });
