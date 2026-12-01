@@ -458,12 +458,26 @@ test('an unreadable failure record is ignored, never obeyed forever', () => {
   assert.equal(backupDue({ lastAt: null, now, failure: 'not an object' }).due, true);
 });
 
-test('a failure stamped in the future cannot park the backup past one delay', () => {
+test('a failure stamped in the future is ignored, so a clock jump cannot park the backup', () => {
   const now = Date.now();
-  const failure = { count: 1, lastAt: new Date(now + 3 * DAY).toISOString(), reason: 'r' };
+  const failure = { count: 3, lastAt: new Date(now + 4 * DAY).toISOString(), reason: 'r' };
+  // The review's reproduction: at +0h, +4h, +24h and +96h the old code said
+  // WAIT, with a "next try after" that slid forward each time. (At +96h the
+  // stamp is simply "now", and waiting after a real failure is right.)
+  for (const later of [0, 4 * HOUR, 24 * HOUR, 95 * HOUR]) {
+    assert.equal(pushRetryWait({ failure, now: now + later }), null, `may run at +${later / HOUR}h`);
+  }
+  assert.equal(backupDue({ lastAt: null, now, failure }).due, true);
+});
+
+test('the wait it prints is the wait it keeps: due again one minute after "next try after"', () => {
+  const now = Date.now();
+  const failure = { count: 2, lastAt: new Date(now - 30 * 60 * 1000).toISOString(), reason: 'r' };
   const w = pushRetryWait({ failure, now });
-  assert.ok(w);
-  assert.equal(w.nextAt, now + HOUR);
+  assert.ok(w, 'still inside the back-off');
+  assert.equal(w.nextAt, now - 30 * 60 * 1000 + 2 * HOUR);
+  assert.equal(pushRetryWait({ failure, now: w.nextAt - 60 * 1000 }) !== null, true, 'waits until then');
+  assert.equal(pushRetryWait({ failure, now: w.nextAt + 60 * 1000 }), null, 'runs after');
 });
 
 test('failures count up in a row and keep when the run of them began', () => {

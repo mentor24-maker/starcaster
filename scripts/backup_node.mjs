@@ -133,7 +133,9 @@ function runCapture(cmd, args, opts = {}) {
       ok: false,
       stdout: str(err && err.stdout),
       stderr: str(err && err.stderr) || str(err && err.message),
-      timedOut: Boolean(err && (err.code === 'ETIMEDOUT' || (err.signal === 'SIGTERM' && !err.status))),
+      // Only node's own timeout counts. A SIGTERM from anything else (a
+      // shutdown, launchd stopping the job) is not "GitHub was too slow".
+      timedOut: Boolean(err && err.code === 'ETIMEDOUT'),
     };
   }
 }
@@ -220,19 +222,21 @@ function stageFile({ from, to, scan, tailBytes }) {
   let readError = null;
   if (needsText) {
     try {
-      const size = fs.statSync(from).size;
-      originalBytes = size;
-      if (tailing && size > tailBytes) {
-        const fd = fs.openSync(from, 'r');
-        try {
+      // Size and read come from ONE open handle, so a log rotated between the
+      // two still reads its own end rather than an empty slice of a new file.
+      const fd = fs.openSync(from, 'r');
+      try {
+        const size = fs.fstatSync(fd).size;
+        originalBytes = size;
+        if (tailing && size > tailBytes) {
           const buf = Buffer.alloc(tailBytes);
           const got = fs.readSync(fd, buf, 0, tailBytes, size - tailBytes);
           text = buf.subarray(0, got).toString('utf8');
-        } finally {
-          fs.closeSync(fd);
+        } else {
+          text = fs.readFileSync(fd, 'utf8');
         }
-      } else {
-        text = fs.readFileSync(from, 'utf8');
+      } finally {
+        fs.closeSync(fd);
       }
     } catch (err) {
       text = null;
@@ -740,7 +744,20 @@ if (!exists(path.join(cache, '.git'))) {
   }
 }
 
-run('git', ['-C', cache, 'fetch', '--quiet', 'origin'], { timeoutMs: 120000 });
+// The fetch is what makes origin/HEAD current. If it fails and we carry on,
+// the reset lands on a stale tip and the push is then refused as
+// non-fast-forward — reported as "the backup repo moved on GitHub" when the
+// real cause was never reaching it (SC-950 review). So it says why and stops.
+const fetched = runCapture('git', ['-C', cache, 'fetch', '--quiet', 'origin'], { timeoutMs: 120000 });
+if (!fetched.ok) {
+  const why = nodeBackup.classifyPushFailure(fetched.stderr, { timedOut: fetched.timedOut }).reason;
+  say('');
+  say(`COULD NOT PUSH — could not fetch the backup repo first: ${why}.`);
+  say('Nothing was committed; the temporary copy is removed and the next try takes a fresh one.');
+  pushFailed('fetch the backup repo', fetched);
+  flush();
+  process.exit(1);
+}
 run('git', ['-C', cache, 'reset', '--hard', '--quiet', 'origin/HEAD'], { timeoutMs: 60000 });
 // After a failed push, the commit that could not leave is still in the clone's
 // object store, and the reset above has just orphaned it — ~600 MB a try on

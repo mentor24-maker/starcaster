@@ -16,3 +16,11 @@ last 256 KB was meant to go. The step that cuts it read the whole file first,
 which breaks for files that big, and then quietly copied the whole thing.
 It now reads only the end of a big file, and if it ever cannot, it says so
 and leaves the file out instead of copying it whole.
+
+After review: if the Mac's clock ever jumped and a failure was recorded with a
+time in the future, the back-off would have held every backup until real time
+caught up — days — while its "next try after" kept moving. A failure dated in
+the future is now ignored, so the next run simply tries. The backup also stops
+and says why if it cannot even fetch from GitHub first, instead of carrying on
+and blaming the push; and it no longer calls a machine shutdown "GitHub was
+too slow".
