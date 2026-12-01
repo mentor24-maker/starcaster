@@ -320,3 +320,96 @@ test('tailWithNotice survives nothing at all', () => {
   assert.equal(tailWithNotice('', 100).truncated, false);
   assert.equal(tailWithNotice('abc', 0).truncated, false);
 });
+
+// --- the staging folder and the disk (SC-949) ---------------------------------
+//
+// On 12/1 a backup push failed overnight, every ten-minute retry left a 580 MB
+// staging copy in the temp folder, and 58 of them filled the Mini's disk. These
+// grade the two pure rules that stop it: which leftovers get swept, and when a
+// backup refuses to start for lack of room.
+
+{
+  const {
+    DEFAULT_BACKUP_BYTES,
+    LEFTOVER_STAGING_AGE_MS,
+    MIN_FREE_BYTES,
+    STAGING_PREFIX,
+    diskRoomVerdict,
+    leftoverStagingFolders,
+    minFreeBytesFromEnv,
+  } = require('../../lib/nodeBackup.js');
+  const GB = 1024 * 1024 * 1024;
+  const now = Date.parse('2026-12-01T18:00:00Z');
+
+  test('leftover sweep: only prefixed folders older than an hour are taken', () => {
+    const entries = [
+      { name: `${STAGING_PREFIX}old1`, mtimeMs: now - 2 * HOUR },
+      { name: `${STAGING_PREFIX}fresh`, mtimeMs: now - 5 * 60 * 1000 },        // a run still going
+      { name: `${STAGING_PREFIX}edge`, mtimeMs: now - LEFTOVER_STAGING_AGE_MS },
+      { name: 'some-other-tool-tmp', mtimeMs: now - 10 * DAY },                // never ours
+      { name: `x${STAGING_PREFIX}old`, mtimeMs: now - 10 * DAY },             // prefix must START the name
+      { name: STAGING_PREFIX, mtimeMs: now - 10 * DAY },                       // the bare prefix is not a staging folder
+      { name: `${STAGING_PREFIX}nomtime`, mtimeMs: NaN },
+      null,
+    ];
+    const names = leftoverStagingFolders(entries, { now }).map((e) => e.name);
+    assert.deepEqual(names, [`${STAGING_PREFIX}old1`, `${STAGING_PREFIX}edge`]);
+  });
+
+  test('leftover sweep: nothing listed means nothing swept', () => {
+    assert.deepEqual(leftoverStagingFolders([], { now }), []);
+    assert.deepEqual(leftoverStagingFolders(undefined, { now }), []);
+  });
+
+  test('disk room: refuses when the backup would leave less than the margin', () => {
+    // 12/1 shape: the disk nearly full.
+    const v = diskRoomVerdict({ freeBytes: 116 * 1024 * 1024, lastBackupBytes: 580 * 1024 * 1024 });
+    assert.equal(v.ok, false);
+    assert.match(v.why, /must stay free/);
+    // Just under: free = needed + margin - 1 byte.
+    const last = 3 * GB;
+    const under = diskRoomVerdict({ freeBytes: 2 * last + MIN_FREE_BYTES - 1, lastBackupBytes: last });
+    assert.equal(under.ok, false);
+  });
+
+  test('disk room: allows when the margin survives, counting the backup twice', () => {
+    const last = 3 * GB;
+    const exact = diskRoomVerdict({ freeBytes: 2 * last + MIN_FREE_BYTES, lastBackupBytes: last });
+    assert.equal(exact.ok, true);
+    assert.equal(exact.needed, 2 * last);
+    const roomy = diskRoomVerdict({ freeBytes: 32 * GB, lastBackupBytes: last });
+    assert.equal(roomy.ok, true);
+  });
+
+  test('disk room: the estimate never drops below the floor', () => {
+    const v = diskRoomVerdict({ freeBytes: 100 * GB, lastBackupBytes: null });
+    assert.equal(v.expected, DEFAULT_BACKUP_BYTES);
+    // 12/1: the stamp said 28 MB while the real staging copy was 605 MB.
+    const small = diskRoomVerdict({ freeBytes: 100 * GB, lastBackupBytes: 28 * 1024 * 1024 });
+    assert.equal(small.expected, DEFAULT_BACKUP_BYTES);
+    const bad = diskRoomVerdict({ freeBytes: 100 * GB, lastBackupBytes: -5 });
+    assert.equal(bad.expected, DEFAULT_BACKUP_BYTES);
+  });
+
+  test('disk room: an unreadable free space is "could not tell", never "ok"', () => {
+    for (const freeBytes of [null, undefined, NaN, 'lots']) {
+      const v = diskRoomVerdict({ freeBytes, lastBackupBytes: GB });
+      assert.equal(v.ok, null, `freeBytes=${String(freeBytes)}`);
+    }
+  });
+
+  test('disk room: a raised margin refuses a disk that would otherwise pass', () => {
+    const v = diskRoomVerdict({ freeBytes: 32 * GB, lastBackupBytes: GB, marginBytes: 100000 * GB });
+    assert.equal(v.ok, false);
+  });
+
+  test('BACKUP_MIN_FREE_GB: a positive number overrides; anything else keeps the default', () => {
+    assert.equal(minFreeBytesFromEnv({ BACKUP_MIN_FREE_GB: '100000' }), 100000 * GB);
+    assert.equal(minFreeBytesFromEnv({ BACKUP_MIN_FREE_GB: '0.5' }), 0.5 * GB);
+    for (const bad of [undefined, '', '  ', '0', '-3', 'ten', 'NaN']) {
+      assert.equal(minFreeBytesFromEnv({ BACKUP_MIN_FREE_GB: bad }), MIN_FREE_BYTES, `value ${JSON.stringify(bad)}`);
+    }
+    assert.equal(minFreeBytesFromEnv({}), MIN_FREE_BYTES);
+    assert.equal(MIN_FREE_BYTES, 10 * GB);
+  });
+}

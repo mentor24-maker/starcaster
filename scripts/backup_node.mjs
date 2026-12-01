@@ -24,9 +24,19 @@
  * captured, or skipped-with-a-reason — and both are printed and both go in the
  * manifest. There is no third path where an item quietly does not appear.
  *
+ * IT NEVER LEAVES ITS STAGING COPY BEHIND (SC-949)
+ * The backup is staged in the temp folder first. That copy is removed on every
+ * way out of this script — success, nothing changed, a failed clone, commit or
+ * push, an exception — and a run that was killed outright is cleaned up by the
+ * next one. Only --local-only keeps it, because showing it is the point. And a
+ * backup that would leave the disk under lib/nodeBackup.js's MIN_FREE_BYTES does
+ * not start. On 12/1 a push failing overnight left 58 copies (34 GB) and filled
+ * the Mini's disk, which took the tracker down.
+ *
  * EXIT CODES, the harness convention (docs/DOCTRINE.md §5.33):
  *   0  a backup was taken (or, with --scheduled, was correctly not due)
- *   1  something the inventory requires could not be captured
+ *   1  something the inventory requires could not be captured, or the disk
+ *      had too little room to take a backup at all
  *   2  no reading could be taken at all — unidentified machine, no gh, no repo
  */
 
@@ -181,6 +191,48 @@ if (node.source === 'hostname') {
 }
 
 // ---------------------------------------------------------------------------
+// Copies an earlier run left behind. Done on EVERY wake, before the throttle,
+// so a run that was killed mid-backup (where no cleanup of ours can run) costs
+// the disk at most ten minutes rather than a day.
+// ---------------------------------------------------------------------------
+
+{
+  const tmp = os.tmpdir();
+  let entries = [];
+  try {
+    entries = fs.readdirSync(tmp, { withFileTypes: true })
+      .filter((e) => e.isDirectory() && e.name.startsWith(nodeBackup.STAGING_PREFIX))
+      .map((e) => {
+        try { return { name: e.name, mtimeMs: fs.statSync(path.join(tmp, e.name)).mtimeMs }; } catch (_) { return null; }
+      })
+      .filter(Boolean);
+  } catch (err) {
+    say(`NOTE: could not look in the temp folder for copies an earlier backup left behind (${err.code || err.message}).`);
+  }
+  const leftovers = nodeBackup.leftoverStagingFolders(entries);
+  if (leftovers.length) {
+    let freed = 0;
+    let removed = 0;
+    const failed = [];
+    for (const l of leftovers) {
+      const full = path.join(tmp, l.name);
+      const bytes = walkFiles(full).reduce((n, f) => n + f.bytes, 0);
+      if (DRY) { removed += 1; freed += bytes; continue; }
+      try {
+        fs.rmSync(full, { recursive: true, force: true });
+        removed += 1;
+        freed += bytes;
+      } catch (err) {
+        failed.push(`${l.name} (${err.code || err.message})`);
+      }
+    }
+    say(`${DRY ? 'Would remove' : 'Removed'} ${removed} staging folder${removed === 1 ? '' : 's'} an earlier backup left in the temp folder`
+      + ` — ${nodeBackup.humanBytes(freed)} ${DRY ? 'would come' : 'came'} back.`);
+    if (failed.length) say(`COULD NOT REMOVE ${failed.length} of them: ${failed.join(', ')}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // The throttle. --scheduled means "a clock fired", which is not the same claim
 // as "a backup is due"; the relay wakes every ten minutes and a backup is a
 // daily thing. The stamp is what decides, not the clock.
@@ -204,12 +256,58 @@ say(`Backing up "${node.name}"${DRY ? ' — DRY RUN, nothing will be written or 
 say('');
 
 // ---------------------------------------------------------------------------
-// Staging.
+// Room on the disk. Checked before anything is staged: a backup that fills the
+// disk takes down everything else on the machine with it (12/1, SC-949), and a
+// machine that low needs somebody looking at it more than it needs a backup.
+// Both the temp folder and the backup clone are measured; the tighter one wins.
+// ---------------------------------------------------------------------------
+
+{
+  const freeOn = (p) => {
+    try { const st = fs.statfsSync(p); return Number(st.bavail) * Number(st.bsize); } catch (_) { return null; }
+  };
+  const readings = [freeOn(os.tmpdir()), freeOn(HOME)].filter((n) => Number.isFinite(n));
+  const freeBytes = readings.length ? Math.min(...readings) : null;
+  const room = nodeBackup.diskRoomVerdict({
+    freeBytes,
+    lastBackupBytes: lastStamp && Number.isFinite(lastStamp.bytes) ? lastStamp.bytes : null,
+    marginBytes: nodeBackup.minFreeBytesFromEnv(process.env),
+  });
+  if (room.ok === false) {
+    say(`SKIPPED — not enough free disk: ${room.why}.`);
+    say('Nothing was staged and no stamp was written, so the next wake will check again.');
+    say('Free some space on this machine (the loops\' logs in ~/loop-logs are the usual culprit).');
+    flush();
+    process.exit(1);
+  }
+  if (room.ok === null) {
+    say(`NOTE: ${room.why}, so this run cannot promise it will leave ${nodeBackup.humanBytes(room.marginBytes)} free. Carrying on.`);
+  } else {
+    say(`Disk: ${room.why}.`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Staging. The copy is removed on every way out (the 'exit' handler below),
+// except --local-only, which exists to show it.
 // ---------------------------------------------------------------------------
 
 const stage = DRY
   ? null
-  : fs.mkdtempSync(path.join(os.tmpdir(), 'alphire-node-backup-'));
+  : fs.mkdtempSync(path.join(os.tmpdir(), nodeBackup.STAGING_PREFIX));
+let keepStage = false;
+
+if (stage) {
+  process.on('exit', () => {
+    if (keepStage) return;
+    try { fs.rmSync(stage, { recursive: true, force: true }); } catch (_) { /* the next run's sweep gets it */ }
+  });
+  // A signal skips 'exit' unless it is turned into one; launchd stops a job
+  // with SIGTERM.
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+    process.on(sig, () => { flush(); process.exit(1); });
+  }
+}
 
 const captured = [];
 const skipped = [];
@@ -462,6 +560,7 @@ if (DRY) {
 fs.writeFileSync(path.join(stage, 'MANIFEST.md'), manifest);
 
 if (LOCAL_ONLY) {
+  keepStage = true;
   say('');
   say(`--local-only — staged and not pushed. It is at:\n  ${stage}`);
   flush();
@@ -488,8 +587,9 @@ if (!exists(path.join(cache, '.git'))) {
   if (run('git', ['clone', '--quiet', remote, cache], { timeoutMs: 300000 }) === null) {
     say('');
     say(`COULD NOT REACH THE BACKUP REPO — ${nodeBackup.BACKUP_REPO}.`);
-    say('The backup was taken and is staged locally, but it has not left this machine:');
-    say(`  ${stage}`);
+    say('The backup was taken but has not left this machine, and nothing of it was kept:');
+    say(`the clone at ${cache.replace(HOME, '~')} could not be made, and the temporary copy is`);
+    say('removed so it cannot fill the disk. The next run takes a fresh one.');
     say('');
     say('Either the repo does not exist yet or this machine cannot authenticate to GitHub.');
     say(`  Create it:       gh repo create ${nodeBackup.BACKUP_REPO} --private`);
@@ -558,6 +658,5 @@ if (!hardFailure) {
   say('does not count as a backup and `doctor:node` will keep saying one is due.');
 }
 
-fs.rmSync(stage, { recursive: true, force: true });
 flush();
-process.exit(hardFailure ? 1 : 0);
+process.exit(hardFailure ? 1 : 0);   // the 'exit' handler removes the staging copy
