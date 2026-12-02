@@ -24,6 +24,7 @@ That is the north star. Everything below is the ground you start from.
 | `docs/MODULE_STANDARDS.md` | the 13-rule quality bar every module must clear |
 | `components/CLAUDE.md` | field-strip conventions, module-adding checklist |
 | `docs/site-import/00-builder-schema.md` §2, §5 | module type inventory + the cost of adding a type |
+| `docs/WORDPRESS_PLUGINS_TO_REPLICATE.md` | ranked list of 20 WordPress plugins worth building as modules (SC-951) |
 
 Both process docs were written **this session** and are new; they are not
 yet deeply battle-tested. Improve them as you go — that is expected.
