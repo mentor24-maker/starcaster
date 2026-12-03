@@ -16,3 +16,5 @@ running, the Tailscale installer leaves it alone and says which job it is; when
 that job is installed but switched off, it refuses and prints the one command
 that turns it on. Tests run the real scripts against stand-in tools, so none of
 them can touch the Mini's real Tailscale.
+
+**After review sent it back.** Three states that mix the old and new setups were still wrong, and are fixed now: with StarCaster's Tailscale running and Spirality's service installed but switched off, the installer used to say "start that one", which would have started a second copy; it now says to stop ours first. A service that is switched on but has no running program is now reported as Tailscale being down, with the command to restart it, instead of "already running". And the browser door install now prints the start command itself rather than pointing at a script that would refuse.
