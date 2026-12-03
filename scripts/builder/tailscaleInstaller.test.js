@@ -43,7 +43,7 @@ function write(file, body, mode) {
  * A sandbox: fake tools, a home that says it is the Mini, and the two plist
  * folders. `gui` / `system` name the labels the fake launchctl reports loaded.
  */
-function sandbox(t, { gui = [], system = [] } = {}) {
+function sandbox(t, { gui = [], system = [], systemNoPid = [] } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tailscale-installer-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const bin = path.join(dir, 'bin');
@@ -73,7 +73,8 @@ case "$1" in
   print)
     target="$2"; label="\${target##*/}"
     case "$target" in
-      system/*) case "$SYS" in *",$label,"*) printf '%s = {\\n\\tstate = running\\n\\tpid = 412\\n}\\n' "$target"; exit 0 ;; esac ;;
+      system/*) case ",$FAKE_SYSTEM_NOPID," in *",$label,"*) printf '%s = {\\n\\tstate = spawn scheduled\\n\\tlast exit code = 1\\n}\\n' "$target"; exit 0 ;; esac
+        case "$SYS" in *",$label,"*) printf '%s = {\\n\\tstate = running\\n\\tpid = 412\\n}\\n' "$target"; exit 0 ;; esac ;;
       gui/*) case "$GUI" in *",$label,"*) printf '%s = {\\n\\tstate = running\\n\\tpid = 377\\n}\\n' "$target"; exit 0 ;; esac ;;
     esac
     echo "Could not find service \\"$label\\" in domain" >&2; exit 113 ;;
@@ -86,7 +87,7 @@ echo "$*" >> ${JSON.stringify(calls('tailscale'))}
 ROUTE=${JSON.stringify(path.join(dir, 'route-on'))}
 [ "$1" = --socket ] && shift 2
 case "$1 $2" in
-  "status "*) echo "100.64.0.1  mac-mini  dane@  macOS  -"; exit 0 ;;
+  "status "*) [ -n "$FAKE_TS_DOWN" ] && { echo "failed to connect to local tailscaled" >&2; exit 1; }; echo "100.64.0.1  mac-mini  dane@  macOS  -"; exit 0 ;;
   "funnel status")
     echo "https://mac-mini.example.ts.net (Funnel on)"
     echo "|-- /     proxy http://127.0.0.1:8080"
@@ -123,6 +124,8 @@ BROWSER_DOOR_SECRET=planted exec "$@"
       TAILSCALED_PLIST_DIRS: `${agents}:${daemons}`,
       FAKE_GUI_LOADED: gui.join(','),
       FAKE_SYSTEM_LOADED: system.join(','),
+      // Loaded into launchd with no process (crash-looping): no pid line.
+      FAKE_SYSTEM_NOPID: systemNoPid.join(','),
     },
     read: (name) => (fs.existsSync(calls(name)) ? fs.readFileSync(calls(name), 'utf8') : ''),
   };
@@ -138,6 +141,8 @@ function systemPlist(box, { label = SYSTEM_LABEL, socket = box.socket } = {}) {
     <string>${label}</string>
     <key>UserName</key>
     <string>dane</string>
+    <key>StandardErrorPath</key>
+    <string>/var/log/spirality-tailscaled.log</string>
     <key>ProgramArguments</key>
     <array>
         <string>/opt/homebrew/opt/tailscale/bin/tailscaled</string>
@@ -326,4 +331,69 @@ test('door install: with only com.starcaster.tailscaled loaded (the Mini today),
   const r = run(box, doorCheckout(box), []);
   assert.equal(r.code, 0, r.out);
   assert.match(box.read('tailscale'), /set-path \/live/);
+});
+
+// --- send-back round 1: the mixed states ------------------------------------------
+
+test('install: ours running beside the system service\'s idle plist — no bare start command, nothing changed', (t) => {
+  const box = sandbox(t, { gui: [OURS] });
+  ourPlist(box);
+  systemPlist(box);
+  const before = fs.readFileSync(path.join(box.agents, `${OURS}.plist`), 'utf8');
+  const r = run(box, TAILSCALE, []);
+  assert.equal(r.code, 1, r.out);
+  // Following the old advice ("Start that one instead: sudo launchctl
+  // bootstrap ...") started a second tailscaled on the same state folder.
+  assert.doesNotMatch(r.out, /Start that one instead/);
+  assert.match(r.out, /first stop this one \(.*--uninstall\), THEN start it/);
+  assert.match(r.out, /Do not start com\.spirality\.tailscaled while com\.starcaster\.tailscaled is still loaded/);
+  assert.equal(loadsAnything(box.read('launchctl')), false, box.read('launchctl'));
+  assert.equal(box.read('pgrep'), '');
+  assert.equal(fs.readFileSync(path.join(box.agents, `${OURS}.plist`), 'utf8'), before, 'our plist must be left as it was');
+});
+
+test('--status: ours running beside the system service\'s idle plist warns that both would start at reboot', (t) => {
+  const box = sandbox(t, { gui: [OURS] });
+  ourPlist(box);
+  systemPlist(box);
+  const r = run(box, TAILSCALE, ['--status']);
+  assert.match(r.out, /^loaded:   yes/m, r.out);
+  assert.match(r.out, /WARNING: com\.spirality\.tailscaled \(system service\) is ALSO installed for this socket/);
+  assert.match(r.out, /After the next reboot both would start and fight/);
+});
+
+test('install: the system service loaded with NO process is Tailscale down — exit non-zero, restart command, its log', (t) => {
+  const box = sandbox(t, { systemNoPid: [SYSTEM_LABEL] });
+  systemPlist(box);
+  const r = run(box, TAILSCALE, [], { FAKE_TS_DOWN: '1' });
+  assert.notEqual(r.code, 0, r.out);
+  assert.doesNotMatch(r.out, /already keeps Tailscale running/);
+  assert.match(r.out, /Tailscale is NOT running: com\.spirality\.tailscaled \(system service\)/);
+  assert.match(r.out, /Restart it: sudo launchctl kickstart -k system\/com\.spirality\.tailscaled/);
+  assert.match(r.out, /its log says why: \/var\/log\/spirality-tailscaled\.log/);
+  assert.equal(loadsAnything(box.read('launchctl')), false, box.read('launchctl'));
+  assert.equal(fs.existsSync(path.join(box.agents, `${OURS}.plist`)), false);
+  assert.equal(box.read('pgrep'), '');
+});
+
+test('door install: with the system service installed but not loaded, it prints that job\'s start command', (t) => {
+  const box = sandbox(t);
+  systemPlist(box);
+  const r = run(box, doorCheckout(box), []);
+  assert.equal(r.code, 1, r.out);
+  // install_tailscale.sh refuses in this state, so pointing there is a dead end.
+  assert.doesNotMatch(r.out, /Run \.\/scripts\/install_tailscale\.sh first/);
+  assert.ok(r.out.includes(`Start it, then run this again: sudo launchctl bootstrap system ${path.join(box.daemons, `${SYSTEM_LABEL}.plist`)}`), r.out);
+  assert.doesNotMatch(box.read('tailscale'), /set-path/, 'no route may be added');
+  assert.equal(loadsAnything(box.read('launchctl')), false, box.read('launchctl'));
+});
+
+test('--uninstall: with the system service\'s plist idle, it prints that job\'s start command, not "install again"', (t) => {
+  const box = sandbox(t, { gui: [OURS] });
+  ourPlist(box);
+  systemPlist(box);
+  const r = run(box, TAILSCALE, ['--uninstall']);
+  assert.equal(r.code, 0, r.out);
+  assert.doesNotMatch(r.out, /until it is installed again/);
+  assert.ok(r.out.includes(`sudo launchctl bootstrap system ${path.join(box.daemons, `${SYSTEM_LABEL}.plist`)}`), r.out);
 });

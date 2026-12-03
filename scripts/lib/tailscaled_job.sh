@@ -151,3 +151,42 @@ tailscaled_start_command() {
     echo "launchctl bootstrap $domain $plist"
   fi
 }
+
+# tailscaled_job_pid LINE: the pid field of a tailscaled_jobs line, "-" if none.
+tailscaled_job_pid() {
+  local pid
+  pid="$(printf '%s\n' "$1" | cut -f6)"
+  echo "${pid:--}"
+}
+
+# tailscaled_restart_command LINE: the command that restarts a job launchd
+# already has loaded (one with no process right now, say). A system service
+# needs sudo; a desktop-session job does not.
+tailscaled_restart_command() {
+  local domain label
+  domain="$(printf '%s\n' "$1" | cut -f2)"
+  label="$(printf '%s\n' "$1" | cut -f1)"
+  if [ "$domain" = "system" ]; then
+    echo "sudo launchctl kickstart -k system/$label"
+  else
+    echo "launchctl kickstart -k $domain/$label"
+  fi
+}
+
+# tailscaled_job_log LINE: the log file the job's plist names (its
+# StandardErrorPath, else StandardOutPath). Prints nothing if it names none.
+tailscaled_job_log() {
+  local plist
+  plist="$(printf '%s\n' "$1" | cut -f4)"
+  [ -r "$plist" ] || return 0
+  awk '
+    /<key>StandardErrorPath<\/key>/ { want = "err"; next }
+    /<key>StandardOutPath<\/key>/ { want = "out"; next }
+    want && /<string>/ {
+      s = $0; sub(/.*<string>/, "", s); sub(/<\/string>.*/, "", s)
+      if (want == "err") err = s; else if (out == "") out = s
+      want = ""
+    }
+    END { if (err != "") print err; else if (out != "") print out }
+  ' "$plist"
+}

@@ -251,6 +251,7 @@ URL itself and refuses until it is done).
 **Never start tailscaled by hand with `nohup ... &`** — that is how this step
 used to read, and a hand-started copy survives nothing. Production lost the
 helper for 24 days from 2026-09-10 and again from 2026-10-05 that way.
+
 **Spirality may own this job instead** (SP-492). Once Dane runs Spirality's
 `sudo ./scripts/install_tracker_funnel.sh --system-tailscale`, tailscaled runs as
 Spirality's system service `com.spirality.tailscaled`: same tailscaled, same

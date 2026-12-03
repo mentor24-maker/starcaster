@@ -355,8 +355,16 @@ PROMPT
     exit 2
   fi
 
-  local keeper
-  if ! keeper="$(tailscaled_keeper "$TS_SOCKET")"; then
+  local keeper idle
+  if ! keeper="$(tailscaled_keeper "$TS_SOCKET")" && idle="$(tailscaled_idle_job "$TS_SOCKET")"; then
+    # install_tailscale.sh refuses beside an installed-but-idle job, so
+    # sending Dane there would be a dead end: name the start command instead.
+    echo "Refusing to install: $(printf '%s\n' "$idle" | cut -f1) ($(printf '%s\n' "$idle" | cut -f3)) is installed for $TS_SOCKET" >&2
+    echo "but launchd does not have it loaded, so nothing keeps Tailscale running under the route." >&2
+    echo "Start it, then run this again: $(tailscaled_start_command "$idle")" >&2
+    exit 1
+  fi
+  if [ -z "$keeper" ]; then
     echo "Refusing to install: no launchd job keeping tailscaled running on $TS_SOCKET is loaded, so nothing" >&2
     echo "would restart the tunnel the route rides on. Run ./scripts/install_tailscale.sh first." >&2
     exit 1

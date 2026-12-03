@@ -44,6 +44,12 @@
 # and prints the command that starts that job (otherwise both would start at
 # the next reboot). The job is found by its plist, whatever its label:
 # scripts/lib/tailscaled_job.sh.
+#   Two states need more than that, both found in review: a loaded job with no
+# process is Tailscale DOWN, so install exits non-zero with its restart command
+# rather than calling it running; and when OUR job is running beside the other
+# job's idle plist, it never prints a bare start command (following it would
+# start the second tailscaled), only "stop ours first, then start it", and
+# --status warns that both would start at the next reboot.
 
 set -euo pipefail
 
@@ -140,6 +146,13 @@ status() {
       echo "          WARNING: $(tailscaled_describe "$other") also runs tailscaled on this socket; two on one"
       echo "          state folder fight. Remove this one: $0 --uninstall"
     fi
+    local idle_too
+    if idle_too="$(tailscaled_idle_job "$SOCKET" "$LABEL")"; then
+      echo "          WARNING: $(printf '%s\n' "$idle_too" | cut -f1) ($(printf '%s\n' "$idle_too" | cut -f3)) is ALSO installed for this socket,"
+      echo "          not loaded. After the next reboot both would start and fight. Do not start it while"
+      echo "          this one is loaded; remove one of the two plists ($(printf '%s\n' "$idle_too" | cut -f4)"
+      echo "          or this one, via $0 --uninstall)."
+    fi
   elif [ -n "$other" ]; then
     echo "loaded:   $LABEL is not, and does not need to be: $(tailscaled_describe "$other")"
     echo "          keeps Tailscale running on $SOCKET"
@@ -193,6 +206,12 @@ uninstall() {
   if other="$(tailscaled_keeper "$SOCKET" "$LABEL")"; then
     echo "Tailscale is still running: $(tailscaled_describe "$other") keeps it up on the same socket,"
     echo "so production can still reach the YouTube download helper."
+  elif other="$(tailscaled_idle_job "$SOCKET" "$LABEL")"; then
+    # Installing ours again would refuse beside this plist, so name the job
+    # that will carry Tailscale instead.
+    echo "Production cannot reach the YouTube download helper until Tailscale runs again."
+    echo "$(printf '%s\n' "$other" | cut -f1) ($(printf '%s\n' "$other" | cut -f3)) is installed for this socket; start it:"
+    echo "  $(tailscaled_start_command "$other")"
   else
     echo "Production cannot reach the YouTube download helper until it is installed again."
   fi
@@ -215,6 +234,21 @@ install_it() {
   # which would otherwise kill that job's tailscaled as one "started by hand".
   local other
   if other="$(tailscaled_keeper "$SOCKET" "$LABEL")"; then
+    if [ "$(tailscaled_job_pid "$other")" = "-" ]; then
+      # Loaded but no process: launchd has the job, and Tailscale is DOWN
+      # (crash-looping, or stopped). Still not ours to replace, but never
+      # reported as "already keeps Tailscale running".
+      local olog
+      olog="$(tailscaled_job_log "$other")"
+      echo "Changing nothing, but Tailscale is NOT running: $(printf '%s\n' "$other" | cut -f1) ($(printf '%s\n' "$other" | cut -f3))" >&2
+      echo "is loaded and has no tailscaled process right now, so production cannot reach the YouTube download helper." >&2
+      echo "Restart it: $(tailscaled_restart_command "$other")" >&2
+      if [ -n "$olog" ]; then
+        echo "If it keeps stopping, its log says why: $olog" >&2
+      fi
+      echo "Installing $LABEL beside it would start a second tailscaled on the same state folder." >&2
+      exit 1
+    fi
     echo "Changing nothing: $(tailscaled_describe "$other") already keeps Tailscale running on $SOCKET."
     echo "A second tailscaled on the same state folder would fight it."
     if is_loaded; then
@@ -223,7 +257,22 @@ install_it() {
     return 0
   fi
   if other="$(tailscaled_idle_job "$SOCKET" "$LABEL")"; then
-    echo "Refusing to install: $(printf '%s\n' "$other" | cut -f1) ($(printf '%s\n' "$other" | cut -f3)) is installed for this socket" >&2
+    local oname okind
+    oname="$(printf '%s\n' "$other" | cut -f1)"
+    okind="$(printf '%s\n' "$other" | cut -f3)"
+    if is_loaded; then
+      # Ours is running. Printing the other job's bare start command here would
+      # start a second tailscaled on the same state folder: the very fight
+      # this check exists to prevent.
+      echo "Changing nothing: $LABEL is running Tailscale now, and $oname ($okind) is ALSO installed" >&2
+      echo "for this socket but not loaded. After the next reboot both would start and fight. Pick one:" >&2
+      echo "  - to switch to $oname: first stop this one ($0 --uninstall), THEN start it:" >&2
+      echo "      $(tailscaled_start_command "$other")" >&2
+      echo "  - to keep $LABEL: remove the other plist, $(printf '%s\n' "$other" | cut -f4)" >&2
+      echo "Do not start $oname while $LABEL is still loaded." >&2
+      exit 1
+    fi
+    echo "Refusing to install: $oname ($okind) is installed for this socket" >&2
     echo "but not loaded. Installing $LABEL beside it would start two tailscaleds at the next reboot." >&2
     echo "Start that one instead: $(tailscaled_start_command "$other")" >&2
     exit 1
