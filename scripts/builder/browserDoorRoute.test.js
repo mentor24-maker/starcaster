@@ -72,7 +72,7 @@ test('the route is added only AFTER the door keeper answers, and never on a miss
   };
   const addRoute = at('funnel --bg --yes --set-path "$ROUTE" "http://127.0.0.1:$PORT"');
   assert.ok(at('settings_preflight') < addRoute, 'the secret is checked before anything is exposed');
-  assert.ok(at('launchctl list "$TAILSCALE_LABEL"') < addRoute, 'the tunnel must be under launchd first');
+  assert.ok(at('tailscaled_keeper "$TS_SOCKET"') < addRoute, 'the tunnel must be under launchd first (any job on our socket, SC-952)');
   assert.ok(at('if ! door_answers; then') < addRoute, 'a route to a port nothing answers on reads as installed');
   assert.ok(at('checkRole') < addRoute, 'only the machine that owns the role may install');
 });

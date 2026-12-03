@@ -35,6 +35,15 @@
 # (role `youtube-media`, which is what the tunnel exists for); install refuses
 # on a machine that does not own it, because a second machine claiming the same
 # Tailscale hostname would steal the route.
+#
+# ANOTHER JOB MAY ALREADY KEEP TAILSCALE RUNNING (SC-952). Spirality's SP-492
+# moves tailscaled to a system service, com.spirality.tailscaled, on the same
+# state folder and socket. Two tailscaleds on one state folder fight, so when
+# any other job's plist runs tailscaled on our socket, install changes nothing:
+# loaded, it says which job has Tailscale; present but not loaded, it refuses
+# and prints the command that starts that job (otherwise both would start at
+# the next reboot). The job is found by its plist, whatever its label:
+# scripts/lib/tailscaled_job.sh.
 
 set -euo pipefail
 
@@ -47,9 +56,13 @@ STATE_DIR="$HOME/.tailscale"
 SOCKET="$STATE_DIR/tailscaled.sock"
 LOG="$HOME/Library/Logs/tailscaled.log"
 
+# shellcheck source=lib/tailscaled_job.sh
+. "$REPO/scripts/lib/tailscaled_job.sh"
+
 find_bin() {
   local name="$1" c
-  for c in "/opt/homebrew/opt/tailscale/bin/$name" "/opt/homebrew/bin/$name" "/usr/local/bin/$name"; do
+  # TAILSCALE_BIN_DIR is looked in first; the tests point it at a fake.
+  for c in ${TAILSCALE_BIN_DIR:+"$TAILSCALE_BIN_DIR/$name"} "/opt/homebrew/opt/tailscale/bin/$name" "/opt/homebrew/bin/$name" "/usr/local/bin/$name"; do
     [ -x "$c" ] && { echo "$c"; return 0; }
   done
   return 1
@@ -118,11 +131,26 @@ status() {
   local daemon cli
   if daemon="$(find_bin tailscaled)"; then echo "binary:   $daemon"; else echo "binary:   tailscaled NOT FOUND (brew install tailscale)"; fi
   if [ -f "$PLIST" ]; then echo "schedule: INSTALLED at $PLIST"; else echo "schedule: not installed on this machine"; fi
+  local other
+  other="$(tailscaled_keeper "$SOCKET" "$LABEL" || true)"
   if is_loaded; then
     echo "loaded:   yes — $(loaded_row)"
     echo "          (columns: PID, last exit code, label. A PID here means tailscaled is alive right now.)"
+    if [ -n "$other" ]; then
+      echo "          WARNING: $(tailscaled_describe "$other") also runs tailscaled on this socket; two on one"
+      echo "          state folder fight. Remove this one: $0 --uninstall"
+    fi
+  elif [ -n "$other" ]; then
+    echo "loaded:   $LABEL is not, and does not need to be: $(tailscaled_describe "$other")"
+    echo "          keeps Tailscale running on $SOCKET"
   else
-    echo "loaded:   no"
+    local idle
+    if idle="$(tailscaled_idle_job "$SOCKET" "$LABEL")"; then
+      echo "loaded:   no — $(printf '%s\n' "$idle" | cut -f1) is installed for this socket but not loaded;"
+      echo "          start it: $(tailscaled_start_command "$idle")"
+    else
+      echo "loaded:   no"
+    fi
   fi
 
   local ok=0
@@ -161,7 +189,13 @@ uninstall() {
   rm -f "$PLIST"
   echo "Removed $LABEL from this machine. Its state ($STATE_DIR — the sign-in and the"
   echo "Funnel route) is left in place, so installing again does not need Dane to sign in again."
-  echo "Production cannot reach the YouTube download helper until it is installed again."
+  local other
+  if other="$(tailscaled_keeper "$SOCKET" "$LABEL")"; then
+    echo "Tailscale is still running: $(tailscaled_describe "$other") keeps it up on the same socket,"
+    echo "so production can still reach the YouTube download helper."
+  else
+    echo "Production cannot reach the YouTube download helper until it is installed again."
+  fi
 }
 
 install_it() {
@@ -176,6 +210,25 @@ install_it() {
     echo "The Tailscale tunnel belongs with the helper it carries traffic to." >&2
     exit 3
   fi
+  # Another job already runs tailscaled on this socket (Spirality's system
+  # service, SC-952): leave it alone. Checked BEFORE the stray sweep below,
+  # which would otherwise kill that job's tailscaled as one "started by hand".
+  local other
+  if other="$(tailscaled_keeper "$SOCKET" "$LABEL")"; then
+    echo "Changing nothing: $(tailscaled_describe "$other") already keeps Tailscale running on $SOCKET."
+    echo "A second tailscaled on the same state folder would fight it."
+    if is_loaded; then
+      echo "Note: $LABEL is ALSO loaded, so two are running. Remove this one: $0 --uninstall"
+    fi
+    return 0
+  fi
+  if other="$(tailscaled_idle_job "$SOCKET" "$LABEL")"; then
+    echo "Refusing to install: $(printf '%s\n' "$other" | cut -f1) ($(printf '%s\n' "$other" | cut -f3)) is installed for this socket" >&2
+    echo "but not loaded. Installing $LABEL beside it would start two tailscaleds at the next reboot." >&2
+    echo "Start that one instead: $(tailscaled_start_command "$other")" >&2
+    exit 1
+  fi
+
   if ! find_bin tailscaled >/dev/null; then
     echo "tailscaled is not installed here:  brew install tailscale" >&2
     exit 1

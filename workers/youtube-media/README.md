@@ -251,7 +251,16 @@ URL itself and refuses until it is done).
 **Never start tailscaled by hand with `nohup ... &`** — that is how this step
 used to read, and a hand-started copy survives nothing. Production lost the
 helper for 24 days from 2026-09-10 and again from 2026-10-05 that way.
-`./scripts/install_tailscale.sh --status` says whether launchd is holding it,
+**Spirality may own this job instead** (SP-492). Once Dane runs Spirality's
+`sudo ./scripts/install_tracker_funnel.sh --system-tailscale`, tailscaled runs as
+Spirality's system service `com.spirality.tailscaled`: same tailscaled, same
+state folder, same socket, but it starts at boot with nobody logged in, and
+StarCaster's `com.starcaster.tailscaled` is set aside. `install_tailscale.sh`
+recognises that job by its plist and then changes nothing (two tailscaleds on
+one state folder fight); if that system service is installed but not loaded, it
+refuses and prints the `sudo launchctl bootstrap system ...` line that starts it.
+
+`./scripts/install_tailscale.sh --status` says which job launchd is holding it with,
 whether the tailnet is connected and whether Funnel is on; the Funnel route is
 kept in tailscaled's own state file, so it comes back on every restart without
 re-running `funnel --bg`.

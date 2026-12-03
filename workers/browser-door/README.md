@@ -73,8 +73,12 @@ reads `BROWSER_DOOR_SECRET` from Doppler `prd` through the `~/Studio` key, and a
 ONE Funnel path, `/live` → `127.0.0.1:8091`, only after the door keeper answers.
 Tailscale strips `/live` on the way in, so Starcaster's `BROWSER_DOOR_URL` is
 `https://<funnel host>/live`. It refuses without the secret (a new value is
-Dane's keystroke, `docs/DOCTRINE.md` §4.1) and without `com.starcaster.tailscaled`
-loaded.
+Dane's keystroke, `docs/DOCTRINE.md` §4.1) and when no launchd job keeping Tailscale
+running is loaded. Two jobs count: StarCaster's own `com.starcaster.tailscaled`
+(from `scripts/install_tailscale.sh`) or Spirality's system service
+`com.spirality.tailscaled`, which starts at boot with nobody logged in. Either is
+found by its plist running tailscaled on `~/.tailscale/tailscaled.sock`, and
+`--status` names the one it found (`scripts/lib/tailscaled_job.sh`, SC-952).
 
 **"Loopback only" does not keep it off the tailnet.** Tailscale on the Mini runs
 without root, and in that mode a tailnet connection to the Mini is handed to the
