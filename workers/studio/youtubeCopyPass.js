@@ -336,7 +336,7 @@ async function youtubeCopyJob({
   const clearNote = cleared && cleared.ok ? '' : ` (the old reason could not be taken off the card: ${cleared && cleared.error})`;
   const kept = filled.kept.length ? `; left as Dane wrote them: ${filled.kept.join(', ')}` : '';
   return completeIt(filled.written.length ? 'written' : 'kept',
-    `wrote ${filled.written.join(', ') || 'nothing'}${kept}${clearNote}`,
+    `wrote ${filled.written.join(', ') || 'nothing'}${kept}${clearNote}${which.isDefault ? `; end card: ${which.why}` : ''}`,
     { written: filled.written, kept: filled.kept, title: answer.title, project: which.project });
 }
 
