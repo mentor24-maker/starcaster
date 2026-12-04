@@ -97,18 +97,25 @@ tailscaled_jobs() {
   done < <(tailscaled_plist_dirs)
 }
 
-# tailscaled_keeper SOCKET [EXCEPT_LABEL]: the first LOADED job on SOCKET (other
-# than EXCEPT_LABEL, when given), as one tailscaled_jobs line. Exit 1 if none.
+# tailscaled_keeper SOCKET [EXCEPT_LABEL]: a LOADED job on SOCKET (other than
+# EXCEPT_LABEL, when given), as one tailscaled_jobs line. Exit 1 if none.
+# A loaded job WITH a process is preferred over one without, so that when two
+# are loaded the answer is the one actually running Tailscale. Callers must
+# still check the pid (tailscaled_job_pid): "loaded" is not "running" (SC-952).
 tailscaled_keeper() {
-  local sock="$1" except="${2:-}" line
+  local sock="$1" except="${2:-}" line fallback=""
   while IFS= read -r line; do
     [ -n "$line" ] || continue
     [ -n "$except" ] && [ "${line%%$'\t'*}" = "$except" ] && continue
     [ "$(printf '%s\n' "$line" | cut -f5)" = "loaded" ] || continue
-    printf '%s\n' "$line"
-    return 0
+    if [ "$(tailscaled_job_pid "$line")" != "-" ]; then
+      printf '%s\n' "$line"
+      return 0
+    fi
+    [ -n "$fallback" ] || fallback="$line"
   done < <(tailscaled_jobs "$sock")
-  return 1
+  [ -n "$fallback" ] || return 1
+  printf '%s\n' "$fallback"
 }
 
 # tailscaled_idle_job SOCKET [EXCEPT_LABEL]: the first job on SOCKET whose plist

@@ -246,7 +246,11 @@ status() {
     rc=1
   fi
   local keeper idle
-  if keeper="$(tailscaled_keeper "$TS_SOCKET")"; then
+  if keeper="$(tailscaled_keeper "$TS_SOCKET")" && [ "$(tailscaled_job_pid "$keeper")" = "-" ]; then
+    echo "tunnel:   NOT running — $(tailscaled_describe "$keeper") is loaded but has no tailscaled process,"
+    echo "          so the route below is down. Restart it: $(tailscaled_restart_command "$keeper")"
+    rc=1
+  elif keeper="$(tailscaled_keeper "$TS_SOCKET")"; then
     echo "tunnel:   $(tailscaled_describe "$keeper") is loaded and keeps Tailscale running"
     echo "          (scripts/install_tailscale.sh --status for the detail)"
   elif idle="$(tailscaled_idle_job "$TS_SOCKET")"; then
@@ -362,6 +366,12 @@ PROMPT
     echo "Refusing to install: $(printf '%s\n' "$idle" | cut -f1) ($(printf '%s\n' "$idle" | cut -f3)) is installed for $TS_SOCKET" >&2
     echo "but launchd does not have it loaded, so nothing keeps Tailscale running under the route." >&2
     echo "Start it, then run this again: $(tailscaled_start_command "$idle")" >&2
+    exit 1
+  fi
+  if [ -n "$keeper" ] && [ "$(tailscaled_job_pid "$keeper")" = "-" ]; then
+    echo "Refusing to install: $(tailscaled_describe "$keeper") is loaded but has no tailscaled process," >&2
+    echo "so Tailscale is not running and the route would point at nothing. Restart it, then run this again:" >&2
+    echo "  $(tailscaled_restart_command "$keeper")" >&2
     exit 1
   fi
   if [ -z "$keeper" ]; then

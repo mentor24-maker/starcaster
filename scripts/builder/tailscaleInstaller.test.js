@@ -206,7 +206,8 @@ test('install: with the system service installed but NOT loaded, it changes noth
   assert.ok(r.out.includes(`sudo launchctl bootstrap system ${path.join(box.daemons, `${SYSTEM_LABEL}.plist`)}`), r.out);
   assert.equal(fs.existsSync(path.join(box.agents, `${OURS}.plist`)), false, 'two would start at the next reboot');
   assert.equal(loadsAnything(box.read('launchctl')), false, box.read('launchctl'));
-  assert.equal(box.read('pgrep'), '');
+  // It may LOOK for a hand-started tailscaled (to say stop it first); it never stops one.
+  assert.doesNotMatch(r.out, /Stopping a tailscaled/);
 });
 
 test('install: with only com.starcaster.tailscaled (the Mini today), it repairs its own job as before', (t) => {
@@ -396,4 +397,81 @@ test('--uninstall: with the system service\'s plist idle, it prints that job\'s 
   assert.equal(r.code, 0, r.out);
   assert.doesNotMatch(r.out, /until it is installed again/);
   assert.ok(r.out.includes(`sudo launchctl bootstrap system ${path.join(box.daemons, `${SYSTEM_LABEL}.plist`)}`), r.out);
+});
+
+// --- send-back round 2: "loaded" is not "running" ----------------------------------
+
+test('--uninstall: system service loaded with NO process is not reported as keeping Tailscale up', (t) => {
+  const box = sandbox(t, { systemNoPid: [SYSTEM_LABEL] });
+  systemPlist(box);
+  const r = run(box, TAILSCALE, ['--uninstall'], { FAKE_TS_DOWN: '1' });
+  assert.doesNotMatch(r.out, /Tailscale is still running/);
+  assert.doesNotMatch(r.out, /can still reach/);
+  assert.match(r.out, /loaded but has no tailscaled process yet/);
+  assert.match(r.out, /sudo launchctl kickstart -k system\/com\.spirality\.tailscaled/);
+  assert.match(r.out, /its log says why: \/var\/log\/spirality-tailscaled\.log/);
+});
+
+test('install: ours running (pid 377) beside the system service loaded with no process — Tailscale is UP, change nothing', (t) => {
+  const box = sandbox(t, { gui: [OURS], systemNoPid: [SYSTEM_LABEL] });
+  ourPlist(box);
+  systemPlist(box);
+  const r = run(box, TAILSCALE, []);
+  assert.equal(r.code, 1, r.out);
+  assert.doesNotMatch(r.out, /Tailscale is NOT running/);
+  assert.match(r.out, /com\.starcaster\.tailscaled is running Tailscale \(pid 377\)/);
+  assert.match(r.out, /cannot start beside it/);
+  assert.match(r.out, /remove this one \(.*--uninstall\)/);
+  assert.equal(loadsAnything(box.read('launchctl')), false, box.read('launchctl'));
+  assert.equal(box.read('pgrep'), '');
+});
+
+test('--status: the system service loaded with no process says Tailscale is not running, not "keeps it running"', (t) => {
+  const box = sandbox(t, { systemNoPid: [SYSTEM_LABEL] });
+  systemPlist(box);
+  const r = run(box, TAILSCALE, ['--status'], { FAKE_TS_DOWN: '1' });
+  assert.doesNotMatch(r.out, /does not need to be/);
+  assert.doesNotMatch(r.out, /keeps Tailscale running/);
+  assert.match(r.out, /has NO tailscaled process/);
+  assert.match(r.out, /sudo launchctl kickstart -k system\/com\.spirality\.tailscaled/);
+  assert.match(r.out, /^tailnet:  NOT connected/m);
+});
+
+test('door --status: a loaded job with no process reads NOT running, with the restart command', (t) => {
+  const box = sandbox(t, { systemNoPid: [SYSTEM_LABEL] });
+  systemPlist(box);
+  const r = run(box, doorCheckout(box), ['--status'], { FAKE_TS_DOWN: '1' });
+  assert.doesNotMatch(r.out, /is loaded and keeps Tailscale running/);
+  assert.match(r.out, /^tunnel:   NOT running — com\.spirality\.tailscaled/m, r.out);
+  assert.match(r.out, /sudo launchctl kickstart -k system\/com\.spirality\.tailscaled/);
+});
+
+test('door install: a loaded job with no process refuses before the door job loads or any route is added', (t) => {
+  const box = sandbox(t, { systemNoPid: [SYSTEM_LABEL] });
+  systemPlist(box);
+  const r = run(box, doorCheckout(box), [], { FAKE_TS_DOWN: '1' });
+  assert.equal(r.code, 1, r.out);
+  assert.doesNotMatch(r.out, /keeps Tailscale running/);
+  assert.match(r.out, /loaded but has no tailscaled process/);
+  assert.match(r.out, /sudo launchctl kickstart -k system\/com\.spirality\.tailscaled/);
+  assert.doesNotMatch(box.read('tailscale'), /set-path/, 'no route may be added');
+  assert.equal(loadsAnything(box.read('launchctl')), false, box.read('launchctl'));
+});
+
+test('when two jobs are loaded, the one WITH a process is the one named, whichever is found first', (t) => {
+  const box = sandbox(t, { gui: [OURS], systemNoPid: [SYSTEM_LABEL] });
+  ourPlist(box);
+  systemPlist(box);
+  const r = run(box, doorCheckout(box), ['--status'], { TAILSCALED_PLIST_DIRS: `${box.daemons}:${box.agents}` });
+  assert.match(r.out, /^tunnel:   com\.starcaster\.tailscaled \(desktop-session job, pid 377\) is loaded/m, r.out);
+});
+
+test('install: system plist idle AND a tailscaled started by hand — stop the hand-started one first', (t) => {
+  const box = sandbox(t);
+  systemPlist(box);
+  const r = run(box, TAILSCALE, [], { FAKE_PGREP_PID: '4242' });
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /started by hand is running now \(pid 4242\)\. Stop it first, THEN start that job/);
+  assert.match(r.out, /kill 4242/);
+  assert.equal(loadsAnything(box.read('launchctl')), false, box.read('launchctl'));
 });

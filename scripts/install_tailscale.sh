@@ -119,6 +119,14 @@ is_loaded() {
   launchctl list "$LABEL" >/dev/null 2>&1
 }
 
+# own_pid: the process id launchd reports for our job, "-" when it has none.
+own_pid() {
+  local row pid
+  row="$(loaded_row)"
+  pid="$(printf '%s\n' "$row" | awk 'NR==1{print $1}')"
+  case "$pid" in ''|*[!0-9]*) echo "-" ;; *) echo "$pid" ;; esac
+}
+
 loaded_row() {
   local all
   all="$(launchctl list 2>/dev/null || true)"
@@ -153,6 +161,13 @@ status() {
       echo "          this one is loaded; remove one of the two plists ($(printf '%s\n' "$idle_too" | cut -f4)"
       echo "          or this one, via $0 --uninstall)."
     fi
+  elif [ -n "$other" ] && [ "$(tailscaled_job_pid "$other")" = "-" ]; then
+    echo "loaded:   $LABEL is not; $(tailscaled_describe "$other") is loaded but has NO tailscaled process,"
+    echo "          so Tailscale is not running on $SOCKET. launchd retries it; restart it now:"
+    echo "          $(tailscaled_restart_command "$other")"
+    local slog
+    slog="$(tailscaled_job_log "$other")"
+    [ -z "$slog" ] || echo "          If it keeps stopping, its log says why: $slog"
   elif [ -n "$other" ]; then
     echo "loaded:   $LABEL is not, and does not need to be: $(tailscaled_describe "$other")"
     echo "          keeps Tailscale running on $SOCKET"
@@ -203,7 +218,14 @@ uninstall() {
   echo "Removed $LABEL from this machine. Its state ($STATE_DIR — the sign-in and the"
   echo "Funnel route) is left in place, so installing again does not need Dane to sign in again."
   local other
-  if other="$(tailscaled_keeper "$SOCKET" "$LABEL")"; then
+  if other="$(tailscaled_keeper "$SOCKET" "$LABEL")" && [ "$(tailscaled_job_pid "$other")" = "-" ]; then
+    local ulog
+    ulog="$(tailscaled_job_log "$other")"
+    echo "$(tailscaled_describe "$other") is loaded but has no tailscaled process yet, so Tailscale is NOT"
+    echo "running and production cannot reach the YouTube download helper right now. launchd retries it;"
+    echo "check with: $0 --status    restart it: $(tailscaled_restart_command "$other")"
+    [ -z "$ulog" ] || echo "If it keeps stopping, its log says why: $ulog"
+  elif other="$(tailscaled_keeper "$SOCKET" "$LABEL")"; then
     echo "Tailscale is still running: $(tailscaled_describe "$other") keeps it up on the same socket,"
     echo "so production can still reach the YouTube download helper."
   elif other="$(tailscaled_idle_job "$SOCKET" "$LABEL")"; then
@@ -234,6 +256,16 @@ install_it() {
   # which would otherwise kill that job's tailscaled as one "started by hand".
   local other
   if other="$(tailscaled_keeper "$SOCKET" "$LABEL")"; then
+    if [ "$(tailscaled_job_pid "$other")" = "-" ] && is_loaded && [ "$(own_pid)" != "-" ]; then
+      # Ours is running; the other is loaded too but cannot start beside it
+      # (it would fail on the socket ours holds). Tailscale is UP. Restarting
+      # the other job cannot help; handing over means removing ours first.
+      echo "Changing nothing: $LABEL is running Tailscale (pid $(own_pid)), and $(tailscaled_describe "$other")" >&2
+      echo "is loaded too but cannot start beside it. Tailscale is up; production can reach the helper." >&2
+      echo "To hand over to $(printf '%s\n' "$other" | cut -f1): remove this one ($0 --uninstall)," >&2
+      echo "then restart that one: $(tailscaled_restart_command "$other")" >&2
+      exit 1
+    fi
     if [ "$(tailscaled_job_pid "$other")" = "-" ]; then
       # Loaded but no process: launchd has the job, and Tailscale is DOWN
       # (crash-looping, or stopped). Still not ours to replace, but never
@@ -274,7 +306,16 @@ install_it() {
     fi
     echo "Refusing to install: $oname ($okind) is installed for this socket" >&2
     echo "but not loaded. Installing $LABEL beside it would start two tailscaleds at the next reboot." >&2
-    echo "Start that one instead: $(tailscaled_start_command "$other")" >&2
+    local hand
+    hand="$(pgrep -f 'tailscaled.*--socket' || true)"
+    if [ -n "$hand" ]; then
+      echo "A tailscaled started by hand is running now (pid $(echo $hand)). Stop it first, THEN start that job," >&2
+      echo "or the second copy fails on the socket the first holds:" >&2
+      echo "  kill $(echo $hand)" >&2
+      echo "  $(tailscaled_start_command "$other")" >&2
+    else
+      echo "Start that one instead: $(tailscaled_start_command "$other")" >&2
+    fi
     exit 1
   fi
 
