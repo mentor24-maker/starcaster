@@ -29,9 +29,13 @@
 # door keeper itself listens on loopback only (written into server.js, not a
 # setting), so the Funnel path is its single way in.
 #
-# TAILSCALE IS NOT INSTALLED HERE. scripts/install_tailscale.sh keeps tailscaled
-# alive under launchd (com.starcaster.tailscaled, ticket 86bcfn4yb), and this
-# script refuses to add a route when that job is not loaded — a route on a
+# TAILSCALE IS NOT INSTALLED HERE. A launchd job keeps tailscaled alive: either
+# StarCaster's desktop-session job (com.starcaster.tailscaled, from
+# scripts/install_tailscale.sh, ticket 86bcfn4yb) or Spirality's system service
+# (com.spirality.tailscaled, SP-492), which starts at boot with nobody logged
+# in. Either is accepted: the job is found by its plist running tailscaled on
+# our socket, whatever its label (scripts/lib/tailscaled_job.sh, SC-952). This
+# script refuses to add a route when no such job is loaded — a route on a
 # tunnel nothing restarts is the 24-day outage of 2026-09/10 waiting to repeat.
 #
 # THE ROUTE IS ADDED ONLY ONCE THE DOOR KEEPER ANSWERS. A Funnel path to a port
@@ -70,14 +74,17 @@ PORT=8091
 ROUTE="/live"
 DOPPLER_CONFIG="prd"
 DOPPLER_SCOPE="$HOME/Studio"
-TAILSCALE_LABEL="com.starcaster.tailscaled"
 TS_SOCKET="$HOME/.tailscale/tailscaled.sock"
 LLOG="$HOME/Library/Logs/$LABEL.launchd.log"
 DOOR_LOG="$HOME/.starcaster/logs/browser-door.log"
 
+# shellcheck source=lib/tailscaled_job.sh
+. "$REPO/scripts/lib/tailscaled_job.sh"
+
 find_tailscale() {
   local c
-  for c in /opt/homebrew/opt/tailscale/bin/tailscale /opt/homebrew/bin/tailscale /usr/local/bin/tailscale; do
+  # TAILSCALE_BIN_DIR is looked in first; the tests point it at a fake.
+  for c in ${TAILSCALE_BIN_DIR:+"$TAILSCALE_BIN_DIR/tailscale"} /opt/homebrew/opt/tailscale/bin/tailscale /opt/homebrew/bin/tailscale /usr/local/bin/tailscale; do
     [ -x "$c" ] && { echo "$c"; return 0; }
   done
   return 1
@@ -238,10 +245,21 @@ status() {
     echo "answers:  NO — nothing on 127.0.0.1:$PORT gives the door keeper's reply"
     rc=1
   fi
-  if launchctl list "$TAILSCALE_LABEL" >/dev/null 2>&1; then
-    echo "tunnel:   $TAILSCALE_LABEL is loaded (scripts/install_tailscale.sh --status for the detail)"
+  local keeper idle
+  if keeper="$(tailscaled_keeper "$TS_SOCKET")" && [ "$(tailscaled_job_pid "$keeper")" = "-" ]; then
+    echo "tunnel:   NOT running — $(tailscaled_describe "$keeper") is loaded but has no tailscaled process,"
+    echo "          so the route below is down. Restart it: $(tailscaled_restart_command "$keeper")"
+    rc=1
+  elif keeper="$(tailscaled_keeper "$TS_SOCKET")"; then
+    echo "tunnel:   $(tailscaled_describe "$keeper") is loaded and keeps Tailscale running"
+    echo "          (scripts/install_tailscale.sh --status for the detail)"
+  elif idle="$(tailscaled_idle_job "$TS_SOCKET")"; then
+    echo "tunnel:   NOT loaded — $(printf '%s\n' "$idle" | cut -f1) is installed but launchd does not have it, so nothing"
+    echo "          restarts Tailscale and the route below dies with it. Start it: $(tailscaled_start_command "$idle")"
+    rc=1
   else
-    echo "tunnel:   $TAILSCALE_LABEL is NOT loaded — nothing restarts Tailscale, so the route below dies with it"
+    echo "tunnel:   NOT loaded — no launchd job runs tailscaled on $TS_SOCKET, so nothing restarts"
+    echo "          Tailscale and the route below dies with it. Run ./scripts/install_tailscale.sh"
     rc=1
   fi
   local ts
@@ -341,11 +359,27 @@ PROMPT
     exit 2
   fi
 
-  if ! launchctl list "$TAILSCALE_LABEL" >/dev/null 2>&1; then
-    echo "Refusing to install: $TAILSCALE_LABEL is not loaded, so nothing would restart the tunnel the route rides on." >&2
-    echo "Run ./scripts/install_tailscale.sh first." >&2
+  local keeper idle
+  if ! keeper="$(tailscaled_keeper "$TS_SOCKET")" && idle="$(tailscaled_idle_job "$TS_SOCKET")"; then
+    # install_tailscale.sh refuses beside an installed-but-idle job, so
+    # sending Dane there would be a dead end: name the start command instead.
+    echo "Refusing to install: $(printf '%s\n' "$idle" | cut -f1) ($(printf '%s\n' "$idle" | cut -f3)) is installed for $TS_SOCKET" >&2
+    echo "but launchd does not have it loaded, so nothing keeps Tailscale running under the route." >&2
+    echo "Start it, then run this again: $(tailscaled_start_command "$idle")" >&2
     exit 1
   fi
+  if [ -n "$keeper" ] && [ "$(tailscaled_job_pid "$keeper")" = "-" ]; then
+    echo "Refusing to install: $(tailscaled_describe "$keeper") is loaded but has no tailscaled process," >&2
+    echo "so Tailscale is not running and the route would point at nothing. Restart it, then run this again:" >&2
+    echo "  $(tailscaled_restart_command "$keeper")" >&2
+    exit 1
+  fi
+  if [ -z "$keeper" ]; then
+    echo "Refusing to install: no launchd job keeping tailscaled running on $TS_SOCKET is loaded, so nothing" >&2
+    echo "would restart the tunnel the route rides on. Run ./scripts/install_tailscale.sh first." >&2
+    exit 1
+  fi
+  echo "Tunnel: $(tailscaled_describe "$keeper") keeps Tailscale running."
   local ts
   if ! ts="$(find_tailscale)"; then
     echo "Cannot find the tailscale command (brew install tailscale)." >&2
