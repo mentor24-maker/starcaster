@@ -42,6 +42,16 @@
  * (scripts/report_job_failure.mjs, throttled to once per 6h); the next good
  * push clears both. A run started by hand always tries.
  *
+ * TEST SEAMS (SC-953) — all do nothing when unset, so production is unchanged
+ *   BACKUP_REMOTE              the git address to clone and push to, instead of
+ *                              the GitHub repo. HOME and TMPDIR are honoured too.
+ *   BACKUP_NO_MACHINE_PROBES=1 skip the two steps that look at the real machine
+ *                              (the branch sweep, which runs `git fetch` on real
+ *                              checkouts, and the machine report). They are
+ *                              named as skipped, never silently dropped.
+ *   scripts/builder/backupNodeExits.test.js uses these to run this script for
+ *   real and prove no failed run leaves its staging folder behind.
+ *
  * EXIT CODES, the harness convention (docs/DOCTRINE.md §5.33):
  *   0  a backup was taken (or, with --scheduled, was correctly not due)
  *   1  something the inventory requires could not be captured, or the disk
@@ -73,6 +83,7 @@ const DRY = argv.includes('--dry-run');
 const SCHEDULED = argv.includes('--scheduled');
 const LOCAL_ONLY = argv.includes('--local-only');
 const HOME = os.homedir();
+const NO_MACHINE_PROBES = process.env.BACKUP_NO_MACHINE_PROBES === '1';
 
 const out = [];
 const say = (s = '') => out.push(s);
@@ -552,7 +563,9 @@ const gitBundles = [];
     const elsewhere = nodeProvision.findRepoElsewhere(repo.name, repo.home, HOME);
     if (elsewhere) homes.add(elsewhere);
   }
-  if (!homes.size) {
+  if (NO_MACHINE_PROBES) {
+    skip(item, 'BACKUP_NO_MACHINE_PROBES is set, so the branch sweep did not run');
+  } else if (!homes.size) {
     skip(item, 'no checkouts were found on this machine, so nothing could be swept');
   } else {
     let files = 0;
@@ -606,7 +619,10 @@ const gitBundles = [];
 
 // --- the description of the machine itself ----------------------------------
 
-{
+if (NO_MACHINE_PROBES) {
+  skip(nodeBackup.CAPTURE.find((c) => c.id === 'machine-report'),
+    'BACKUP_NO_MACHINE_PROBES is set, so the machine report was not taken');
+} else {
   const item = nodeBackup.CAPTURE.find((c) => c.id === 'machine-report');
   const parts = [];
   const section = (title, value) => {
@@ -720,7 +736,7 @@ function pushFailed(what, res) {
 }
 
 const cache = path.join(HOME, 'Library', 'Application Support', 'starcaster', 'backup', 'repo');
-const remote = `https://github.com/${nodeBackup.BACKUP_REPO}.git`;
+const remote = process.env.BACKUP_REMOTE || `https://github.com/${nodeBackup.BACKUP_REPO}.git`;
 
 if (!exists(path.join(cache, '.git'))) {
   fs.mkdirSync(path.dirname(cache), { recursive: true });
