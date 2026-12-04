@@ -122,6 +122,24 @@ async function booking(ctx, cal, { startsAt, createdAt = T0, projectId = PROJECT
   return res.data[0];
 }
 
+/** Run `fn` with `new Date()` / `Date.now()` returning `ms`, then restore the real clock. */
+async function withClock(ms, fn) {
+  const RealDate = Date;
+  class FixedDate extends RealDate {
+    constructor(...args) {
+      if (args.length === 0) super(ms);
+      else super(...args);
+    }
+    static now() { return ms; }
+  }
+  global.Date = FixedDate;
+  try {
+    return await fn();
+  } finally {
+    global.Date = RealDate;
+  }
+}
+
 function remindersFor(ctx, bookingId) {
   return (ctx.db.data.get('booking_reminders') || []).filter((r) => r.booking_id === bookingId);
 }
@@ -286,8 +304,9 @@ test('a failed send is retried on the next pass, and after three failures shows 
     assert.equal(report.failed.length, 1);
     assert.equal(remindersFor(ctx, b.id)[0].attempts, 1);
 
+    // The problems list reads the real clock for its last-seven-days window, so it is pinned (SC-955).
     // Not yet given up: nothing shows on the Booking Manager.
-    let shown = await call(ctx.route, 'GET', `/api/booking/calendars/${cal.id}/reminders`);
+    let shown = await withClock(T0 + 3 * DAY, () => call(ctx.route, 'GET', `/api/booking/calendars/${cal.id}/reminders`));
     assert.equal(shown.status, 200, JSON.stringify(shown.payload));
     assert.deepEqual(shown.payload.data.problems, []);
 
@@ -302,7 +321,7 @@ test('a failed send is retried on the next pass, and after three failures shows 
     await pass(ctx, now + 15 * MINUTE);
     assert.equal(ctx.sent.length, 3);
 
-    shown = await call(ctx.route, 'GET', `/api/booking/calendars/${cal.id}/reminders`);
+    shown = await withClock(T0 + 3 * DAY, () => call(ctx.route, 'GET', `/api/booking/calendars/${cal.id}/reminders`));
     assert.equal(shown.payload.data.problems.length, 1);
     const [problem] = shown.payload.data.problems;
     assert.equal(problem.visitorEmail, 'pat@example.com');
@@ -311,7 +330,7 @@ test('a failed send is retried on the next pass, and after three failures shows 
     assert.match(problem.error, /Resend refused the address/);
 
     // Another project cannot see them.
-    const other = await call(ctx.route, 'GET', `/api/booking/calendars/${cal.id}/reminders`, { projectId: OTHER_PROJECT });
+    const other = await withClock(T0 + 3 * DAY, () => call(ctx.route, 'GET', `/api/booking/calendars/${cal.id}/reminders`, { projectId: OTHER_PROJECT }));
     assert.equal(other.status, 404);
   } finally {
     ctx.restore();
@@ -363,12 +382,16 @@ test('switched off sends nothing; a moved meeting is reminded again for its new 
     assert.equal(ctx.sent.length, 1);
 
     // Moved a day later, made well before its new reminder opens.
-    const moved = await ctx.store.rescheduleBooking(b.id, {
+    // The store stamps rescheduled_at with `new Date()`, so the clock is pinned
+    // to the test's own time for this one call (SC-955). Left on the real
+    // clock, the stamp lands after the new reminder opens once real time passes
+    // T0 + 3 days, and the "made well before" premise silently stops holding.
+    const moved = await withClock(T0 + DAY, () => ctx.store.rescheduleBooking(b.id, {
       startsAt: new Date(T0 + 4 * DAY).toISOString(),
       endsAt: new Date(T0 + 4 * DAY + 30 * MINUTE).toISOString(),
-    }, { projectId: PROJECT, userId: 'owner_1' });
+    }, { projectId: PROJECT, userId: 'owner_1' }));
     assert.equal(moved.ok, true, JSON.stringify(moved));
-    // rescheduled_at is the real clock (before T0), so the new day-before reminder applies.
+    // rescheduled_at is T0 + 1 day, before the new reminder opens, so it applies.
     await pass(ctx, T0 + 4 * DAY - 23 * HOUR);
     assert.equal(ctx.sent.length, 2);
 
