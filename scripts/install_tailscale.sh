@@ -266,6 +266,16 @@ install_it() {
       echo "then restart that one: $(tailscaled_restart_command "$other")" >&2
       exit 1
     fi
+    if [ "$(tailscaled_job_pid "$other")" = "-" ] && is_loaded; then
+      # Both loaded, neither has a process: Tailscale is DOWN and launchd is
+      # retrying both. Restarting one while the other keeps retrying is the
+      # fight itself; one of the two has to go first.
+      echo "Changing nothing, but Tailscale is NOT running: $LABEL and $(printf '%s\n' "$other" | cut -f1) ($(printf '%s\n' "$other" | cut -f3))" >&2
+      echo "are BOTH loaded and neither has a tailscaled process, so production cannot reach the YouTube download helper." >&2
+      echo "One of them must be removed first. To keep $(printf '%s\n' "$other" | cut -f1): remove ours ($0 --uninstall)," >&2
+      echo "then restart that one: $(tailscaled_restart_command "$other")" >&2
+      exit 1
+    fi
     if [ "$(tailscaled_job_pid "$other")" = "-" ]; then
       # Loaded but no process: launchd has the job, and Tailscale is DOWN
       # (crash-looping, or stopped). Still not ours to replace, but never
@@ -284,7 +294,12 @@ install_it() {
     echo "Changing nothing: $(tailscaled_describe "$other") already keeps Tailscale running on $SOCKET."
     echo "A second tailscaled on the same state folder would fight it."
     if is_loaded; then
-      echo "Note: $LABEL is ALSO loaded, so two are running. Remove this one: $0 --uninstall"
+      if [ "$(own_pid)" != "-" ]; then
+        echo "Note: $LABEL is ALSO loaded, so two are running. Remove this one: $0 --uninstall"
+      else
+        echo "Note: $LABEL is ALSO loaded (no process right now; it cannot start beside the other one)."
+        echo "Remove this one: $0 --uninstall"
+      fi
     fi
     return 0
   fi
@@ -292,6 +307,18 @@ install_it() {
     local oname okind
     oname="$(printf '%s\n' "$other" | cut -f1)"
     okind="$(printf '%s\n' "$other" | cut -f3)"
+    if is_loaded && [ "$(own_pid)" = "-" ]; then
+      # Ours is loaded but has no process: Tailscale is DOWN. Say so, and
+      # offer the same pick-one choice.
+      echo "Changing nothing, but Tailscale is NOT running: $LABEL is loaded and has no tailscaled process," >&2
+      echo "so production cannot reach the YouTube download helper. $oname ($okind) is ALSO installed" >&2
+      echo "for this socket but not loaded; after the next reboot both would start and fight. Pick one:" >&2
+      echo "  - to keep $LABEL: remove the other plist, $(printf '%s\n' "$other" | cut -f4)," >&2
+      echo "    then restart this one: launchctl kickstart -k gui/$(id -u)/$LABEL" >&2
+      echo "  - to switch to $oname: first stop this one ($0 --uninstall), THEN start it:" >&2
+      echo "      $(tailscaled_start_command "$other")" >&2
+      exit 1
+    fi
     if is_loaded; then
       # Ours is running. Printing the other job's bare start command here would
       # start a second tailscaled on the same state folder: the very fight

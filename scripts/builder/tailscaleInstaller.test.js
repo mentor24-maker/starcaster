@@ -43,7 +43,7 @@ function write(file, body, mode) {
  * A sandbox: fake tools, a home that says it is the Mini, and the two plist
  * folders. `gui` / `system` name the labels the fake launchctl reports loaded.
  */
-function sandbox(t, { gui = [], system = [], systemNoPid = [] } = {}) {
+function sandbox(t, { gui = [], system = [], systemNoPid = [], guiNoPid = [] } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tailscale-installer-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const bin = path.join(dir, 'bin');
@@ -63,19 +63,25 @@ GUI=",$FAKE_GUI_LOADED,"; SYS=",$FAKE_SYSTEM_LOADED,"
 case "$1" in
   list)
     if [ $# -ge 2 ]; then
-      case "$GUI" in *",$2,"*) printf '{\\n\\t"PID" = 377;\\n\\t"Label" = "%s";\\n};\\n' "$2"; exit 0 ;; esac
+      case "$GUI" in *",$2,"*)
+        case ",$FAKE_GUI_NOPID," in *",$2,"*) printf '{\\n\\t"Label" = "%s";\\n};\\n' "$2"; exit 0 ;; esac
+        printf '{\\n\\t"PID" = 377;\\n\\t"Label" = "%s";\\n};\\n' "$2"; exit 0 ;; esac
       exit 1
     fi
     printf 'PID\\tStatus\\tLabel\\n'
     IFS=, read -ra L <<< "$FAKE_GUI_LOADED"
-    for l in "\${L[@]}"; do [ -n "$l" ] && printf '377\\t0\\t%s\\n' "$l"; done
+    for l in "\${L[@]}"; do [ -n "$l" ] || continue
+      case ",$FAKE_GUI_NOPID," in *",$l,"*) printf -- '-\\t0\\t%s\\n' "$l" ;; *) printf '377\\t0\\t%s\\n' "$l" ;; esac
+    done
     exit 0 ;;
   print)
     target="$2"; label="\${target##*/}"
     case "$target" in
       system/*) case ",$FAKE_SYSTEM_NOPID," in *",$label,"*) printf '%s = {\\n\\tstate = spawn scheduled\\n\\tlast exit code = 1\\n}\\n' "$target"; exit 0 ;; esac
         case "$SYS" in *",$label,"*) printf '%s = {\\n\\tstate = running\\n\\tpid = 412\\n}\\n' "$target"; exit 0 ;; esac ;;
-      gui/*) case "$GUI" in *",$label,"*) printf '%s = {\\n\\tstate = running\\n\\tpid = 377\\n}\\n' "$target"; exit 0 ;; esac ;;
+      gui/*) case "$GUI" in *",$label,"*)
+        case ",$FAKE_GUI_NOPID," in *",$label,"*) printf '%s = {\\n\\tstate = spawn scheduled\\n}\\n' "$target"; exit 0 ;; esac
+        printf '%s = {\\n\\tstate = running\\n\\tpid = 377\\n}\\n' "$target"; exit 0 ;; esac ;;
     esac
     echo "Could not find service \\"$label\\" in domain" >&2; exit 113 ;;
 esac
@@ -126,6 +132,7 @@ BROWSER_DOOR_SECRET=planted exec "$@"
       FAKE_SYSTEM_LOADED: system.join(','),
       // Loaded into launchd with no process (crash-looping): no pid line.
       FAKE_SYSTEM_NOPID: systemNoPid.join(','),
+      FAKE_GUI_NOPID: guiNoPid.join(','),
     },
     read: (name) => (fs.existsSync(calls(name)) ? fs.readFileSync(calls(name), 'utf8') : ''),
   };
@@ -424,6 +431,43 @@ test('install: ours running (pid 377) beside the system service loaded with no p
   assert.match(r.out, /remove this one \(.*--uninstall\)/);
   assert.equal(loadsAnything(box.read('launchctl')), false, box.read('launchctl'));
   assert.equal(box.read('pgrep'), '');
+});
+
+test('install: ours loaded with NO process, system plist idle — Tailscale is NOT running, change nothing', (t) => {
+  const box = sandbox(t, { gui: [OURS], guiNoPid: [OURS] });
+  ourPlist(box);
+  systemPlist(box);
+  const r = run(box, TAILSCALE, []);
+  assert.equal(r.code, 1, r.out);
+  assert.doesNotMatch(r.out, /is running Tailscale now/);
+  assert.match(r.out, /Tailscale is NOT running: com\.starcaster\.tailscaled is loaded and has no tailscaled process/);
+  assert.match(r.out, /kickstart -k gui\/\d+\/com\.starcaster\.tailscaled/);
+  assert.match(r.out, /--uninstall/);
+  assert.equal(loadsAnything(box.read('launchctl')), false, box.read('launchctl'));
+  assert.equal(box.read('pgrep'), '');
+});
+
+test('install: both jobs loaded, neither has a process — name both, one must go first', (t) => {
+  const box = sandbox(t, { gui: [OURS], guiNoPid: [OURS], systemNoPid: [SYSTEM_LABEL] });
+  ourPlist(box);
+  systemPlist(box);
+  const r = run(box, TAILSCALE, []);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /BOTH loaded and neither has a tailscaled process/);
+  assert.match(r.out, /One of them must be removed first/);
+  assert.doesNotMatch(r.out, /would start a second tailscaled/);
+  assert.equal(loadsAnything(box.read('launchctl')), false, box.read('launchctl'));
+});
+
+test('install: ours loaded with no process, system service running — only one is running', (t) => {
+  const box = sandbox(t, { gui: [OURS], guiNoPid: [OURS], system: [SYSTEM_LABEL] });
+  ourPlist(box);
+  systemPlist(box);
+  const r = run(box, TAILSCALE, []);
+  assert.doesNotMatch(r.out, /two are running/);
+  assert.match(r.out, /ALSO loaded \(no process right now/);
+  assert.match(r.out, /--uninstall/);
+  assert.equal(loadsAnything(box.read('launchctl')), false, box.read('launchctl'));
 });
 
 test('--status: the system service loaded with no process says Tailscale is not running, not "keeps it running"', (t) => {
