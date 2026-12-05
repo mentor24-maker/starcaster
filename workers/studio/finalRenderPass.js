@@ -491,7 +491,7 @@ async function finalRenderJob({
   if (!track || !text(track.driveFileId) || !text(track.fileName)) {
     return blockIt(`the edit's music "${trackId}" is not on the music shelf with a Drive file, so it cannot be mixed in`);
   }
-  Object.assign(base, { musicTrack: trackId, ...(musicNote ? { musicNote } : {}), endCardProject: which.project });
+  Object.assign(base, { musicTrack: trackId, ...(musicNote ? { musicNote } : {}), endCardProject: which.project, endCardWhy: which.why });
 
   // The sound the row names: the recording's own, or the lined-up partner's
   // working copy (the partner's original is not fetched; see docs/STUDIO.md).
@@ -643,7 +643,7 @@ async function finalRenderJob({
         fingerprint, editId, sourceId, kind: edit.kind, bytes: io.statSync(paths.video).size,
         lengthS: length.actualS, expectedLengthS: length.expectedS, offS: length.offS, renderMs: ran.ms,
         width: picture.width, height: picture.height, rate: picture.rate,
-        musicTrack: trackId, endCardProject: which.project, title,
+        musicTrack: trackId, endCardProject: which.project, endCardWhy: which.why, title,
       };
       io.writeFileSync(paths.sidecar, JSON.stringify(rendered, null, 2));
     } else {

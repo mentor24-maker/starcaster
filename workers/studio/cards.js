@@ -25,6 +25,9 @@
  *   - a full video: the project its moments name most often (a tie goes to
  *     the project whose moments scored higher in total, then to the order of
  *     moments.js PROJECTS, so the answer never depends on list order);
+ *   - no moment names a project (a short's moment, or every moment of a full
+ *     video): the default WaveCenter card, with `isDefault: true` and a `why`
+ *     that says so (SC-954) — never a refusal, or the video can never finish;
  *   - "personal story" gets the WaveCenter card (Dane: "especially
  *     WaveCenter").
  *
@@ -52,6 +55,9 @@ const END_CARDS_TITLE = 'Reel Spinner — end cards';
 const USE = 'reel-spinner';
 const PERSONAL = 'personal story';
 const PERSONAL_CARD = 'WaveCenter';
+// The card a recording closes on when none of its moments names a project
+// (SC-954; Dane: "go" to WaveCenter as the default).
+const DEFAULT_CARD = 'WaveCenter';
 
 const WIDTH = 1920;
 const HEIGHT = 1080;
@@ -229,7 +235,9 @@ function endCardProjectFor(edit, moments) {
     const moment = Number.isInteger(index) ? list[index] : null;
     if (!moment) return { ok: false, reason: `this short is cut from moment ${index}, and the recording has no such moment` };
     project = projectNamed(moment.project);
-    if (!project) return { ok: false, reason: `moment ${index} names no project, so there is no end card to choose` };
+    if (!project) {
+      return { ok: true, project: DEFAULT_CARD, isDefault: true, why: `moment ${index} names no project, so it closes on the default ${DEFAULT_CARD} card` };
+    }
     why = `the moment it is cut from is about ${project}`;
   } else if (kind === 'full') {
     const tally = new Map();
@@ -241,7 +249,9 @@ function endCardProjectFor(edit, moments) {
       t.score += Number(m.score) || 0;
       tally.set(p, t);
     }
-    if (!tally.size) return { ok: false, reason: 'none of this recording\'s moments names a project, so there is no end card to choose' };
+    if (!tally.size) {
+      return { ok: true, project: DEFAULT_CARD, isDefault: true, why: `none of this recording's moments names a project, so it closes on the default ${DEFAULT_CARD} card` };
+    }
     const ranked = [...tally.entries()].sort((a, b) => (b[1].count - a[1].count)
       || (b[1].score - a[1].score)
       || (PROJECTS.indexOf(a[0]) - PROJECTS.indexOf(b[0])));

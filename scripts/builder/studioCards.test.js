@@ -97,11 +97,31 @@ test('which card: a personal story closes on the WaveCenter card', () => {
   assert.equal(full.project, 'WaveCenter');
 });
 
-test('which card: no moment, or no project, is a named stop', () => {
+test('which card: a missing moment or an unknown kind is still a named stop', () => {
   assert.match(endCardProjectFor({ kind: 'short', momentIndex: 4 }, []).reason, /no such moment/);
-  assert.match(endCardProjectFor({ kind: 'short', momentIndex: 0 }, [{ score: 3 }]).reason, /names no project/);
-  assert.match(endCardProjectFor({ kind: 'full' }, []).reason, /none of this recording's moments names a project/);
   assert.match(endCardProjectFor({ kind: 'trailer' }, []).reason, /"full" or "short"/);
+});
+
+test('which card: no moment names a project, so the default WaveCenter card (SC-954)', () => {
+  const short = endCardProjectFor({ kind: 'short', momentIndex: 0 }, [{ score: 3 }]);
+  assert.equal(short.ok, true);
+  assert.equal(short.project, 'WaveCenter');
+  assert.equal(short.isDefault, true);
+  assert.match(short.why, /default/);
+  const none = [{ score: 40, project: '' }, { score: 20 }, { score: 10, project: 'not a project' }];
+  for (const moments of [none, []]) {
+    const full = endCardProjectFor({ kind: 'full' }, moments);
+    assert.equal(full.ok, true);
+    assert.equal(full.project, 'WaveCenter');
+    assert.equal(full.isDefault, true);
+    assert.match(full.why, /default/);
+  }
+});
+
+test('which card: a recording that names a project is not the default', () => {
+  const got = endCardProjectFor({ kind: 'full' }, [{ project: 'Alphire', score: 5 }]);
+  assert.equal(got.project, 'Alphire');
+  assert.notEqual(got.isDefault, true);
 });
 
 test('a project with no line in the note is a named refusal, never a blank card', () => {
