@@ -155,7 +155,15 @@
         <div id="settingsProjectDetailsPanel" class="project-details-two-col">
           <!-- LEFT: Project settings form -->
           <div class="project-details-left">
-            <div class="card stack-form labeled-form">
+            <!-- Each section folds shut on a click of its heading (SC-956): a
+                 native <details>, so the frozen vanilla app needs no new code
+                 and every id inside is unchanged. All start open. -->
+            <details class="card settings-fold" open>
+              <summary class="settings-fold-summary">
+                <span class="project-details-section-heading settings-fold-heading">Project Details</span>
+                <span class="settings-fold-chevron" aria-hidden="true"></span>
+              </summary>
+              <div class="settings-fold-body stack-form labeled-form">
               <div class="form-row">
                 <label for="settingsProjectDetailsName">Project Name</label>
                 <input id="settingsProjectDetailsName" required />
@@ -229,13 +237,18 @@
                 <div></div>
                 <button id="settingsProjectDetailsSaveBtn" type="button" class="btn btn-save">Save Project</button>
               </div>
-            </div>
+              </div>
+            </details>
           </div>
           <!-- RIGHT: Admin team + Modules -->
           <div class="project-details-right">
             <!-- Admin Team -->
-            <div class="card">
-              <h3 class="project-details-section-heading">Admin Team</h3>
+            <details class="card settings-fold" open>
+              <summary class="settings-fold-summary">
+                <span class="project-details-section-heading settings-fold-heading">Admin Team</span>
+                <span class="settings-fold-chevron" aria-hidden="true"></span>
+              </summary>
+              <div class="settings-fold-body">
               <div id="settingsAdminUsersList" class="admin-users-list"></div>
               <form id="settingsAdminUserForm" class="admin-user-add-form stack-form labeled-form">
                 <div class="form-row">
@@ -258,10 +271,15 @@
                   <button type="submit" class="btn btn-primary">Add Admin User</button>
                 </div>
               </form>
-            </div>
+              </div>
+            </details>
             <!-- Modules -->
-            <div class="card">
-              <h3 class="project-details-section-heading">Modules</h3>
+            <details class="card settings-fold" open>
+              <summary class="settings-fold-summary">
+                <span class="project-details-section-heading settings-fold-heading">Modules</span>
+                <span class="settings-fold-chevron" aria-hidden="true"></span>
+              </summary>
+              <div class="settings-fold-body">
               <div class="modules-clusters-layout">
                 <div class="modules-list-col">
                   <div class="module-toggle-row">
@@ -294,7 +312,8 @@
                   <div id="settingsClustersList" class="clusters-list"></div>
                 </div>
               </div>
-            </div>
+              </div>
+            </details>
             <!-- Email (which addresses this project receives and where each forwards, SC-928). React island. Mounted by react-entry.js -->
             <div id="inboundEmailReactRoot"></div>
             <!-- Share with (which projects see this project's sections, templates and themes). React island. Mounted by react-entry.js -->
