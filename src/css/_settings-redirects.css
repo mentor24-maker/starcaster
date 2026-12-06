@@ -1,0 +1,48 @@
+/* Settings › Projects › Edit › Redirects (SC-958). The section's frame is the
+   shared .settings-fold; these are the rows inside it. */
+
+.redirects-list {
+  list-style: none;
+  margin: 0.75rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.redirects-pair,
+.redirects-edit,
+.redirects-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.redirects-add {
+  margin-top: 0.75rem;
+}
+
+.redirects-pair code {
+  overflow-wrap: anywhere;
+}
+
+.redirects-actions,
+.redirects-confirm {
+  margin-left: auto;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.redirects-edit input,
+.redirects-add input {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.redirects-error,
+.redirects-warning {
+  color: var(--status-warn-ink);
+  margin: 0.25rem 0 0;
+}

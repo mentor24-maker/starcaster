@@ -227,3 +227,12 @@ test('serving: the real loader reads the project\'s rows through the database', 
     w.store.clearCache();
   }
 });
+
+test('GET lists the pages and blog posts the editor offers as destinations (SC-958)', async () => {
+  const w = world({ pages: ['about', 'blog'], posts: ['spring-clinic'] });
+  const out = await call(w, { path: BASE });
+  assert.equal(out.status, 200, JSON.stringify(out.body));
+  assert.deepEqual(out.body.data.destinations.pages, ['about', 'blog']);
+  assert.deepEqual(out.body.data.destinations.posts, ['spring-clinic']);
+  assert.equal(out.body.data.destinations.readFailed, false);
+});
