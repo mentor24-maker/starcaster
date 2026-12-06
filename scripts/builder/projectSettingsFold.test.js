@@ -1,0 +1,78 @@
+'use strict';
+
+// Settings › Projects › Edit: every section folds on a click of its heading
+// (SC-956). Asserted on the source, because the page is plain HTML driven by
+// the frozen vanilla app and nothing else would notice a section losing its
+// fold, or (the real trap) an id the vanilla app looks up going missing when
+// a section was re-wrapped — that turns a button silently dead.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const root = path.resolve(__dirname, '..', '..');
+const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+
+// Comments are stripped first: a section described in a comment is not a
+// section on the page.
+const stripHtmlComments = (s) => s.replace(/<!--[\s\S]*?-->/g, '');
+const stripJsComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+
+function projectEditPage() {
+  const html = stripHtmlComments(read('src/pages/settings.html'));
+  const start = html.indexOf('<section id="settingsProjectDetailPage"');
+  assert.ok(start >= 0, 'settingsProjectDetailPage section not found');
+  const end = html.indexOf('</section>\n      <section', start);
+  assert.ok(end > start, 'end of settingsProjectDetailPage not found');
+  return html.slice(start, end);
+}
+
+// A heading counts as foldable only when it is the summary of an OPEN
+// details element: <details class="card settings-fold" open> <summary …> heading.
+function foldedHeadings(markup, classAttr) {
+  const re = new RegExp(
+    `<details ${classAttr}="card settings-fold[^"]*" open>\\s*` +
+      `<summary ${classAttr}="settings-fold-summary">\\s*` +
+      `<span ${classAttr}="project-details-section-heading settings-fold-heading">([^<]+)</span>`,
+    'g',
+  );
+  return [...markup.matchAll(re)].map((m) => m[1].trim());
+}
+
+test('the project form, Admin Team and Modules each fold, and start open', () => {
+  assert.deepEqual(foldedHeadings(projectEditPage(), 'class'), ['Project Details', 'Admin Team', 'Modules']);
+});
+
+test('no section on the page keeps a plain, unfoldable heading', () => {
+  assert.doesNotMatch(projectEditPage(), /<h3 class="project-details-section-heading">/);
+});
+
+test('every details element on the page is closed again (balanced markup)', () => {
+  const page = projectEditPage();
+  const opens = (page.match(/<details\b/g) || []).length;
+  const closes = (page.match(/<\/details>/g) || []).length;
+  assert.equal(opens, 3);
+  assert.equal(closes, opens);
+});
+
+test('Import / Export folds the same way, and starts open', () => {
+  const tsx = stripJsComments(read('components/settings/wordpress-export-panel.tsx'));
+  assert.deepEqual(foldedHeadings(tsx, 'className'), ['Import / Export']);
+});
+
+test('every id the vanilla app registers for this page is still on it', () => {
+  // App.els (public/js/core.js) is a static registry: an id it names that is
+  // not in the page returns undefined at runtime with no error (landmine 2).
+  const core = read('public/js/core.js');
+  const ids = [...core.matchAll(/getElementById\('((?:settingsProject|settingsAdminUser|settingsModule|settingsCluster)[A-Za-z]*)'\)/g)]
+    .map((m) => m[1])
+    .filter((id) => !id.startsWith('settingsProjects')) // the Projects LIST page, not this one
+    // The retired "Your Projects" Active Project picker; its markup was removed
+    // before SC-956 and the registry entry was left behind. No page has it.
+    .filter((id) => id !== 'settingsProjectSelector');
+  assert.ok(ids.length >= 10, `expected the project editor's ids in App.els, found ${ids.length}`);
+  const page = projectEditPage();
+  const missing = ids.filter((id) => !page.includes(`id="${id}"`));
+  assert.deepEqual(missing, []);
+});

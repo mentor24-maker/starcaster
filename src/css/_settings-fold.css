@@ -1,0 +1,43 @@
+/* Foldable sections on Settings › Projects › Edit (SC-956).
+   The project form, Admin Team, Modules and Import / Export are each a
+   native <details class="card settings-fold" open>; a click on the heading
+   (or Enter / Space on it) folds the section. The arrow matches the one the
+   Email and Share with cards already draw (▸ shut, ▾ open), so the page
+   reads as one set of sections. */
+
+.settings-fold-summary {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  list-style: none;
+  cursor: pointer;
+}
+
+/* The browser's own disclosure triangle, replaced by the chevron below. */
+.settings-fold-summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-fold-heading {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.settings-fold-chevron::before {
+  content: "▸";
+}
+
+.settings-fold[open] > .settings-fold-summary .settings-fold-chevron::before {
+  content: "▾";
+}
+
+.settings-fold-summary:focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
+/* The heading used to carry its own 1rem bottom margin; the body takes that
+   space now, and only while the section is open. */
+.settings-fold-body {
+  margin-top: 1rem;
+}
