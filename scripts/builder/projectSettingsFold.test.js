@@ -61,6 +61,21 @@ test('Import / Export folds the same way, and starts open', () => {
   assert.deepEqual(foldedHeadings(tsx, 'className'), ['Import / Export']);
 });
 
+// Ids the vanilla app still looks up whose markup was removed BEFORE SC-956,
+// so no page carries them on main either; the code guards each one for null.
+// The retired "Your Projects" Active Project picker, and the old project
+// Members card (renderProjectMembers returns early when its card is absent).
+const RETIRED_BEFORE_SC956 = new Set([
+  'settingsProjectSelector',
+  'settingsProjectMembersBody',
+  'settingsProjectMembersOwnerOnly',
+  'settingsProjectMemberStatus',
+  'settingsProjectMembersCard',
+  'settingsProjectAddMemberBtn',
+  'settingsProjectMemberEmail',
+  'settingsProjectMemberRole',
+]);
+
 test('every id the vanilla app looks up on this page is still on it', () => {
   // Two places look ids up, and a missing one returns undefined/null at
   // runtime with no error: the App.els registry (public/js/core.js,
@@ -71,9 +86,7 @@ test('every id the vanilla app looks up on this page is still on it', () => {
   const pattern = /(?:getElementById|byId)\('((?:settingsProject|settingsAdminUser|settingsModule|settingsCluster)[A-Za-z]*)'\)/g;
   const ids = [...new Set([...sources.matchAll(pattern)].map((m) => m[1]))]
     .filter((id) => !id.startsWith('settingsProjects')) // the Projects LIST page, not this one
-    // The retired "Your Projects" Active Project picker; its markup was removed
-    // before SC-956 and the registry entry was left behind. No page has it.
-    .filter((id) => id !== 'settingsProjectSelector');
+    .filter((id) => !RETIRED_BEFORE_SC956.has(id));
   assert.ok(ids.length >= 10, `expected the project editor's ids in App.els, found ${ids.length}`);
   const page = projectEditPage();
   const missing = ids.filter((id) => !page.includes(`id="${id}"`));
