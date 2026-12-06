@@ -283,8 +283,15 @@ export default function WordPressExportPanel() {
   }, []);
 
   return (
-    <div className="card wp-export-card">
-      <h3 className="project-details-section-heading">Import / Export</h3>
+    // Folds like every section on Settings › Projects › Edit (SC-956): a
+    // native <details>, open on arrival. React sets `open` once and leaves
+    // the user's fold alone afterwards, because the prop never changes.
+    <details className="card settings-fold wp-export-card" open>
+      <summary className="settings-fold-summary">
+        <span className="project-details-section-heading settings-fold-heading">Import / Export</span>
+        <span className="settings-fold-chevron" aria-hidden="true" />
+      </summary>
+      <div className="settings-fold-body">
 
       <div className="import-export-part">
         <p className="import-export-part-title module-toggle-label">Import a website</p>
@@ -337,6 +344,7 @@ export default function WordPressExportPanel() {
 
         <HowToLoad format={format} homePageSlug={report?.homePageSlug || ''} />
       </div>
-    </div>
+      </div>
+    </details>
   );
 }
