@@ -45,6 +45,7 @@ const projectAdmin = require('./projectAdmin');
 const projectSupport = require('./projectSupport');
 const projectShares = require('./projectShares');
 const inboundEmailSettings = require('./inboundEmailSettings');
+const projectRedirects = require('./projectRedirects');
 const projects    = require('./projects');
 const invitations = require('./invitations');
 const settings    = require('./settings');
@@ -114,6 +115,8 @@ const ROUTE_MODULES = [
   projectShares,
   // Same reason: '/api/projects/:id/inbound-email' (SC-928).
   inboundEmailSettings,
+  // Same reason: '/api/projects/:id/redirects' (SC-957).
+  projectRedirects,
   projects,
   invitations,
   // Ahead of `settings`, which owns the wider '/api/settings' prefix.

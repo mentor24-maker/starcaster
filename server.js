@@ -149,8 +149,10 @@ const server = http.createServer(async (req, res) => {
     if (nonApiRequestRoute(host, pagePath, isSystemHost) === 'page') {
       // Mirror the edge middleware's previous-site redirects, so a local run
       // against a tenant host behaves the way production does.
-      const { resolveSiteRedirect } = await import('./lib/siteRedirects.mjs');
-      const moved = resolveSiteRedirect(host, pagePath);
+      // The project's rows in site_redirects win; a host with none yet falls
+      // back to the code table. A failing read never blocks the page (SC-957).
+      const { resolveRedirect } = require('./lib/siteRedirectsStore');
+      const moved = await resolveRedirect(host, pagePath);
       if (moved) {
         res.writeHead(301, { Location: moved });
         res.end();

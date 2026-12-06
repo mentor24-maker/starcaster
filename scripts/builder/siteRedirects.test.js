@@ -131,7 +131,9 @@ test('the local dev server applies the same redirects as the edge', () => {
   const source = fs
     .readFileSync(path.join(__dirname, '..', '..', 'server.js'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-  assert.match(source, /resolveSiteRedirect\(/);
+  // Since SC-957 it asks the store, which reads the database first and falls
+  // back to this same table (scripts/builder/siteRedirectsStore.test.js).
+  assert.match(source, /resolveRedirect\(/);
 });
 
 test('no key carries a file extension, because the middleware never sees one', async () => {
