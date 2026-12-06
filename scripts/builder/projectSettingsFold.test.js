@@ -61,12 +61,15 @@ test('Import / Export folds the same way, and starts open', () => {
   assert.deepEqual(foldedHeadings(tsx, 'className'), ['Import / Export']);
 });
 
-test('every id the vanilla app registers for this page is still on it', () => {
-  // App.els (public/js/core.js) is a static registry: an id it names that is
-  // not in the page returns undefined at runtime with no error (landmine 2).
-  const core = read('public/js/core.js');
-  const ids = [...core.matchAll(/getElementById\('((?:settingsProject|settingsAdminUser|settingsModule|settingsCluster)[A-Za-z]*)'\)/g)]
-    .map((m) => m[1])
+test('every id the vanilla app looks up on this page is still on it', () => {
+  // Two places look ids up, and a missing one returns undefined/null at
+  // runtime with no error: the App.els registry (public/js/core.js,
+  // landmine 2) and direct byId('…') calls in public/js/settings.js — which
+  // is where Admin Team, Modules and Clusters live. Reading only the first
+  // let a renamed Admin Team id pass this test when it was break-tested.
+  const sources = read('public/js/core.js') + '\n' + read('public/js/settings.js');
+  const pattern = /(?:getElementById|byId)\('((?:settingsProject|settingsAdminUser|settingsModule|settingsCluster)[A-Za-z]*)'\)/g;
+  const ids = [...new Set([...sources.matchAll(pattern)].map((m) => m[1]))]
     .filter((id) => !id.startsWith('settingsProjects')) // the Projects LIST page, not this one
     // The retired "Your Projects" Active Project picker; its markup was removed
     // before SC-956 and the registry entry was left behind. No page has it.
