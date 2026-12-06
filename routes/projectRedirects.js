@@ -64,7 +64,19 @@ function createHandler(deps = {}) {
     if (!allowed.includes(verb)) {
       return sendErr(res, 405, `Only ${allowed.join(' or ')} is accepted here`, { code: 'METHOD_NOT_ALLOWED' }), true;
     }
-    if (verb === 'GET') return summary(res, project, canEdit);
+    if (verb === 'GET') {
+      // What the editor's destination picker offers, and the address its
+      // "Test" link opens. A failed read leaves a list empty rather than
+      // failing the screen: a destination can always be typed.
+      const pageRes = await store.listPageSlugs(project.id);
+      const postRes = await store.listPostSlugs(project.id);
+      const destinations = {
+        pages: pageRes.ok ? [...pageRes.data].sort() : [],
+        posts: postRes.ok ? [...postRes.data].sort() : [],
+        readFailed: !pageRes.ok || !postRes.ok,
+      };
+      return summary(res, project, canEdit, { destinations, domain: safeText(project.domain) });
+    }
     if (!canEdit) {
       return sendErr(res, 403, 'Only a project owner or admin can change this project\'s redirects', { code: 'FORBIDDEN' }), true;
     }

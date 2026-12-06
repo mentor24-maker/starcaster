@@ -15,6 +15,7 @@ import FootagePanel from './components/studio/footage-panel';
 import FontsManager from './components/fonts/fonts-manager';
 import WordPressExportPanel from './components/settings/wordpress-export-panel';
 import ProjectSharePanel from './components/settings/project-share-panel';
+import RedirectsPanel from './components/settings/redirects-panel';
 import InboundEmailPanel from './components/settings/inbound-email-panel';
 import YoutubeOutreachPanel from './components/youtube-outreach/youtube-outreach-panel';
 import SubstackNotesPanel from './components/substack-notes/substack-notes-panel';
@@ -90,6 +91,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (projectShareHost) {
     createRoot(projectShareHost).render(<ProjectSharePanel />);
+  }
+
+  const projectRedirectsHost = document.getElementById('projectRedirectsReactRoot');
+
+  if (projectRedirectsHost) {
+    createRoot(projectRedirectsHost).render(<RedirectsPanel />);
   }
 
   const wordpressExportHost = document.getElementById('wordpressExportReactRoot');
