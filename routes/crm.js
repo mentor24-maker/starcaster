@@ -28,6 +28,7 @@ const {
 const { sendVisitorConfirmation } = require('../lib/crmFormConfirmation');
 const { findFormRedirectPage } = require('../lib/crmFormRedirectPage');
 const { clientIp } = require('../lib/rateLimiter');
+const { allowShared } = require('../lib/sharedRateLimit');
 
 function requestScope(req) {
   return {
@@ -199,6 +200,12 @@ async function handle(req, res, pathname, method) {
     if (String(body._trap || '').trim()) {
       return sendOk(res, 200, {}, { message: 'Thank you!' }), true;
     }
+    // Speed limit (SC-963): over it, the same cheerful answer, and nothing is
+    // written or emailed. The address first, so one flood stops here and does
+    // not use up the form's hourly cap for everybody else.
+    if (!(await allowShared('crm.submit.ip', clientIp(req)))) {
+      return sendOk(res, 200, {}, { message: 'Thank you!' }), true;
+    }
     // This WRITES a contact row, so the project has to be a real one — on a
     // system host the body's projectId is otherwise an unverified claim.
     const bind = await resolvePublicProjectForRequest(req, body.projectId);
@@ -209,6 +216,10 @@ async function handle(req, res, pathname, method) {
     const submittedData = flattenSubmittedAnswers((body.data && typeof body.data === 'object') ? body.data : {});
     // Looked up first so the contact's source can name it (task 86bcx1858).
     const form = await formForSubmission(body.crm_form_id || body.crmFormId, crmConfigId, scopedProjectId);
+    // A submit naming no form of this CRM's is capped under the CRM itself.
+    if (!(await allowShared('crm.submit.form', `${scopedProjectId}:${form?.id || crmConfigId}`))) {
+      return sendOk(res, 200, {}, { message: 'Thank you!' }), true;
+    }
     let stored = true;
     let contactId = '';
     try {
