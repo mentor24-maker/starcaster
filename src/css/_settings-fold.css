@@ -31,6 +31,25 @@
   content: "▾";
 }
 
+/* One size for every fold arrow on the page (SC-962): the CSS-drawn one and
+   the text one on the Email and Share with cards. */
+.settings-fold-chevron,
+.project-share-chevron {
+  display: inline-flex;
+  justify-content: center;
+  flex: 0 0 auto;
+  /* Level with the heading's text, not the middle of a row that also holds
+     the heading's bottom margin. */
+  align-self: flex-start;
+  margin-top: 2px;
+  width: 10px;
+  /* The ▸ / ▾ glyph only inks about a quarter of its font size, so 37px type
+     is what draws a 10px triangle. The tight line height keeps the heading
+     row as tall as it was; inline-flex keeps the wide glyph centred. */
+  font-size: calc(var(--text-xl) * 1.85); /* 37px */
+  line-height: 0.6;
+}
+
 .settings-fold-summary:focus-visible {
   outline: 2px solid var(--focus-ring-color);
   outline-offset: 2px;
