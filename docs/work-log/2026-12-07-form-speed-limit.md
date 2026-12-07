@@ -2,8 +2,12 @@
 
 Anyone, including a bot, could send a client's contact form as fast as they
 liked, filling the contact list and setting off emails. Forms now accept 5
-submissions a minute from one internet address and 60 an hour per form. Past
-that, the sender still sees "Thank you!", but nothing is saved or emailed.
+submissions a minute from one internet address. Past that, the sender still
+sees "Thank you!", but nothing is saved or emailed.
+
+Each form also has a limit of 60 an hour, counting everybody together. Past it,
+messages are still saved in Contacts but no emails are sent, so a bot filling
+the limit cannot make a real customer's message disappear.
 
 The counting is kept in the database. The older email caps were counted in each
 server copy's own memory, so they were much weaker than they looked; they now

@@ -202,7 +202,7 @@ async function handle(req, res, pathname, method) {
     }
     // Speed limit (SC-963): over it, the same cheerful answer, and nothing is
     // written or emailed. The address first, so one flood stops here and does
-    // not use up the form's hourly cap for everybody else.
+    // not count against the form's hourly cap.
     if (!(await allowShared('crm.submit.ip', clientIp(req)))) {
       return sendOk(res, 200, {}, { message: 'Thank you!' }), true;
     }
@@ -216,10 +216,11 @@ async function handle(req, res, pathname, method) {
     const submittedData = flattenSubmittedAnswers((body.data && typeof body.data === 'object') ? body.data : {});
     // Looked up first so the contact's source can name it (task 86bcx1858).
     const form = await formForSubmission(body.crm_form_id || body.crmFormId, crmConfigId, scopedProjectId);
-    // A submit naming no form of this CRM's is capped under the CRM itself.
-    if (!(await allowShared('crm.submit.form', `${scopedProjectId}:${form?.id || crmConfigId}`))) {
-      return sendOk(res, 200, {}, { message: 'Thank you!' }), true;
-    }
+    // Over the form's hourly cap the message is still SAVED, only no email goes
+    // out: the cap counts every address together, so a bot can fill it, and a
+    // real customer arriving then must not be lost. A submit naming no real
+    // form is counted under the project, never under an id the sender chose.
+    const emailsAllowed = await allowShared('crm.submit.form', `${scopedProjectId}:${form?.id || 'no-form'}`);
     let stored = true;
     let contactId = '';
     try {
@@ -256,13 +257,15 @@ async function handle(req, res, pathname, method) {
     // work (see docs — that is what truncated Header/Footer propagation).
     // Deliberately never fails the submission — the visitor's data is already
     // saved, so a mail problem must not show them an error.
-    await notifyContactAlertEmail({
-      projectId: scopedProjectId,
-      form,
-      email: submittedEmail,
-      data: submittedData,
-      isDuplicate: !stored,
-    });
+    if (emailsAllowed) {
+      await notifyContactAlertEmail({
+        projectId: scopedProjectId,
+        form,
+        email: submittedEmail,
+        data: submittedData,
+        isDuplicate: !stored,
+      });
+    }
 
     // The form's OWN success message, and where it sends the visitor — not a
     // fixed sentence (task 86bcwy44f). No form id, or one that does not belong
@@ -270,7 +273,9 @@ async function handle(req, res, pathname, method) {
     // this project, by formForSubmission.
     // The visitor's confirmation, when the form has one on (task 86bcx18bg).
     // Awaited for the same Vercel reason as the alert; never fails the submit.
-    await sendVisitorConfirmation({ projectId: scopedProjectId, form, email: submittedEmail, data: submittedData, ip: clientIp(req) });
+    if (emailsAllowed) {
+      await sendVisitorConfirmation({ projectId: scopedProjectId, form, email: submittedEmail, data: submittedData, ip: clientIp(req) });
+    }
     // "Go to a page" is stored as the page's id and turned into its CURRENT
     // address here, so renaming the page moves the form with it (86bcxmq23).
     const target = await findFormRedirectPage(form, scopedProjectId);

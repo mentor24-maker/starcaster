@@ -1,5 +1,5 @@
 -- public_submit_counts.sql
--- FEATURE: the speed limit on public website forms (5 a minute from one internet address, 60 an hour per form, and the caps on confirmation emails) is counted in one shared place; without it, form submissions are not limited at all and the email caps are only counted per server copy.
+-- FEATURE: the speed limit on public website forms (5 a minute from one internet address, emails stopped after 60 an hour per form, and the caps on confirmation emails) is counted in one shared place; without it, form submissions are not limited at all and the email caps are only counted per server copy.
 --
 -- SC-963. A counter, not tenant data: no project_id. The subject (an internet
 -- address, an email address, a form id) is stored only as a hash.

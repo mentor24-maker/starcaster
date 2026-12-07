@@ -50,7 +50,7 @@ async function withQuietWarnings(run) {
   }
 }
 
-function loadRoute({ counterDown = false } = {}) {
+function loadRoute({ counterDown = false, unknownForms = false } = {}) {
   const contacts = [];
   const submissions = [];
   const mail = [];
@@ -83,7 +83,7 @@ function loadRoute({ counterDown = false } = {}) {
       recordPublicSubmission: async (row) => { submissions.push(row); },
       listSubmissions: async () => [],
       countSubmissionsByForm: async () => ({}),
-      formForSubmission: async (id) => (id ? { id, name: 'Contact us', fields: [] } : null),
+      formForSubmission: async (id) => (id && !unknownForms ? { id, name: 'Contact us', fields: [] } : null),
       contactSourceForForm: () => 'form',
     },
     'lib/projectSiteSettingsStore.js': { getContactAlertEmails: async () => ['team@example.com'] },
@@ -97,14 +97,14 @@ function loadRoute({ counterDown = false } = {}) {
     'routes/crm.js': null,
   });
   const route = require('../../routes/crm.js');
-  async function submit({ ip = '203.0.113.5', form = 'form_1', n = 0 } = {}) {
+  async function submit({ ip = '203.0.113.5', form = 'form_1', config = 'cfg_1', n = 0 } = {}) {
     const res = { statusCode: 0, body: '', setHeader() {}, end(chunk) { this.body = chunk || ''; } };
     const req = {
       method: 'POST',
       url: '/api/crm/contact-submit',
       headers: { host: DOMAIN },
       socket: { remoteAddress: ip },
-      body: { crmConfigId: 'cfg_1', crm_form_id: form, email: `t${n}@example.com`, data: {} },
+      body: { crmConfigId: config, crm_form_id: form, email: `t${n}@example.com`, data: {} },
     };
     await route.handle(req, res, '/api/crm/contact-submit', 'POST');
     return { status: res.statusCode, payload: JSON.parse(res.body) };
@@ -134,20 +134,39 @@ test('6th submission in a minute is quietly refused', async () => {
   }
 });
 
-test('each form is capped per hour across all addresses', async () => {
+test('over the form hourly cap the message is saved but nothing is emailed', async () => {
   const app = loadRoute();
   try {
     await withQuietWarnings(async (warnings) => {
       for (let n = 1; n <= 60; n += 1) await app.submit({ ip: `198.51.100.${n}`, n });
       assert.equal(app.contacts.length, 60);
+      const sent = app.mail.length;
+      assert.ok(sent > 0, 'under the cap the alerts go out');
       const over = await app.submit({ ip: '198.51.100.200', n: 61 });
       assert.equal(over.status, 200);
-      assert.equal(over.payload.message, 'Thank you!');
-      assert.equal(app.contacts.length, 60);
-      assert.equal(app.submissions.length, 60);
+      assert.equal(app.contacts.length, 61, 'the contact is kept');
+      assert.equal(app.submissions.length, 61, 'the submission is kept');
+      assert.equal(app.mail.length, sent, 'no email');
       assert.ok(warnings.some((line) => line.includes('crm.submit.form')));
       await app.submit({ ip: '198.51.100.201', form: 'form_2', n: 62 });
-      assert.equal(app.contacts.length, 61, 'another form has its own cap');
+      assert.equal(app.mail.length, sent + 1, 'another form has its own cap');
+    });
+  } finally {
+    app.restore();
+  }
+});
+
+test('made-up form and CRM ids share one cap for the project', async () => {
+  const app = loadRoute({ unknownForms: true });
+  try {
+    await withQuietWarnings(async () => {
+      for (let n = 1; n <= 60; n += 1) {
+        await app.submit({ ip: `198.51.100.${n}`, form: `fake_${n}`, config: `cfg_${n}`, n });
+      }
+      const sent = app.mail.length;
+      await app.submit({ ip: '198.51.100.200', form: 'fake_new', config: 'cfg_new', n: 61 });
+      assert.equal(app.mail.length, sent, 'inventing an id does not start a new count');
+      assert.equal(app.contacts.length, 61);
     });
   } finally {
     app.restore();
