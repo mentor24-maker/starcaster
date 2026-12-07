@@ -324,3 +324,84 @@ test('the ticket is a registered noticeboard, so no throughput count reads it as
   const noticeboards = require('../../lib/loopNoticeboards.js');
   assert.equal(noticeboards.isNoticeboard({ name: 'SQL waiting for you' }), true);
 });
+
+// ── the text when a file STARTS waiting (SC-960) ─────────────────────────────
+
+const waitingOn = (...names) => ({
+  verdict: unapplied.VERDICT.UNAPPLIED,
+  files: names.map((file) => ({ file, missing: [] })),
+  checked: names,
+});
+const TEN_MINUTES = 10 * 60 * 1000;
+
+test('newly waiting: the first reading sends one ALARM: post with the file, what breaks and the SC-823 link', () => {
+  const first = unapplied.plan({ judged: waitingOn('a.sql'), state: {}, now: NOW });
+  assert.deepEqual(first.newly.map((f) => f.file), ['a.sql']);
+  const text = unapplied.renderNewlyWaiting({
+    files: [{ file: 'a.sql', feature: { text: 'the calendar is empty', guessed: false }, after: ['b.sql'] }],
+    node: 'mac-mini',
+    at: 'now',
+  });
+  assert.ok(text.startsWith('ALARM:'));
+  // The text is cut to about 300 characters, so these come first.
+  const head = text.slice(0, 200);
+  assert.match(head, /a\.sql/);
+  assert.match(head, /http:\/\/mac-mini\.local:4180\/tickets\/SC-823/);
+  assert.match(head, /the calendar is empty/);
+  assert.match(text, /Run after b\.sql/);
+});
+
+test('newly waiting: no second ALARM ten minutes or a day later, and the daily reminder is not an ALARM', () => {
+  const first = unapplied.plan({ judged: waitingOn('a.sql'), state: {}, now: NOW });
+  const soon = unapplied.plan({ judged: waitingOn('a.sql'), state: first.next, now: NOW + TEN_MINUTES });
+  assert.deepEqual(soon.newly, []);
+  const nextDay = unapplied.plan({ judged: waitingOn('a.sql'), state: soon.next, now: NOW + 25 * HOUR });
+  assert.deepEqual(nextDay.newly, []);
+  assert.equal(nextDay.alarm.length, 1);
+  assert.doesNotMatch(unapplied.renderAlarm({ files: nextDay.alarm, node: 'n', at: 't' }), /^ALARM:/i);
+});
+
+test('newly waiting: a second file alarms alone, and a file already in the old record never texts', () => {
+  const old = { alarmed: { 'a.sql': new Date(NOW).toISOString() } };
+  const later = unapplied.plan({ judged: waitingOn('a.sql', 'b.sql'), state: old, now: NOW + HOUR });
+  assert.deepEqual(later.newly.map((f) => f.file), ['b.sql']);
+});
+
+test('newly waiting: a file that was run and is missing again alarms again', () => {
+  const first = unapplied.plan({ judged: waitingOn('a.sql'), state: {}, now: NOW });
+  const run = unapplied.plan({ judged: { verdict: unapplied.VERDICT.OK, files: [], checked: ['a.sql'] }, state: first.next, now: NOW + HOUR });
+  assert.deepEqual(run.newly, []);
+  const again = unapplied.plan({ judged: waitingOn('a.sql'), state: run.next, now: NOW + 2 * HOUR });
+  assert.deepEqual(again.newly.map((f) => f.file), ['a.sql']);
+});
+
+test('newly waiting: CANNOT TELL never alarms and forgets nothing', () => {
+  const blind = { verdict: unapplied.VERDICT.CANNOT_TELL, files: [], reason: 'x' };
+  assert.deepEqual(unapplied.plan({ judged: blind, state: {}, now: NOW }).newly, []);
+  const first = unapplied.plan({ judged: waitingOn('a.sql'), state: {}, now: NOW });
+  const dark = unapplied.plan({ judged: blind, state: first.next, now: NOW + HOUR });
+  assert.deepEqual(unapplied.plan({ judged: waitingOn('a.sql'), state: dark.next, now: NOW + 2 * HOUR }).newly, []);
+});
+
+test('newly waiting: a failed text is retried; a sent one is remembered even if the daily post fails', () => {
+  const first = unapplied.plan({ judged: waitingOn('a.sql'), state: {}, now: NOW });
+  const sent = [];
+  const failing = (bad) => (message) => {
+    if (message === bad) throw new Error('bus down');
+    sent.push(message);
+  };
+  const run = (post) => unapplied.deliver({ text: 'ALARM: a', posts: ['daily'], previous: {}, next: first.next, post });
+
+  assert.equal(run(failing('ALARM: a')).stamp, null);
+  assert.deepEqual(sent, [], 'nothing else goes out ahead of the text');
+
+  const half = run(failing('daily'));
+  assert.equal(half.errors.length, 1);
+  const retry = unapplied.plan({ judged: waitingOn('a.sql'), state: half.stamp, now: NOW + TEN_MINUTES });
+  assert.deepEqual(retry.newly, [], 'no second text');
+  assert.equal(retry.alarm.length, 1, 'the daily post is tried again');
+
+  sent.length = 0;
+  assert.deepEqual(run(failing(null)).stamp, first.next);
+  assert.deepEqual(sent, ['ALARM: a', 'daily'], 'the text goes before the daily post');
+});

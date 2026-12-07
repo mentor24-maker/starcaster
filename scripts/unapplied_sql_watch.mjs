@@ -9,7 +9,9 @@
  * stamp and posts.
  *
  *   npm run sql:unapplied                       read and print, write nothing
- *   npm run sql:unapplied -- --check            the same, and post to the bus (once a day per file)
+ *   npm run sql:unapplied -- --check            the same, and post to the bus (once a day per file;
+ *                                               a file that STARTS waiting also posts "ALARM:", once,
+ *                                               which the tracker texts to Dane, SC-960)
  *   npm run sql:unapplied -- --check --dry-run  say what it WOULD post and write, send nothing, stamp nothing
  *
  * --check also rewrites the tracker ticket "SQL waiting for you" (bus project) in place
@@ -131,39 +133,51 @@ if (CHECK) {
   } else {
     const node = verdict.node.name;
     const at = new Date().toISOString();
-    const decided = unapplied.plan({ judged, state: readState() });
+    const previous = readState();
+    const decided = unapplied.plan({ judged, state: previous });
+    const text = decided.newly.length ? newlyWaitingText(decided.newly, previous, node, at) : '';
     const posts = [];
     if (decided.alarm.length) posts.push(unapplied.renderAlarm({ files: decided.alarm, node, at }));
     if (decided.cleared.length) posts.push(unapplied.renderClear({ files: decided.cleared, node, at }));
     if (decided.explained.length) posts.push(unapplied.renderExplained({ files: decided.explained, node, at }));
     if (decided.dropped.length) posts.push(unapplied.renderDropped({ files: decided.dropped, node, at }));
     if (decided.cannotTell) posts.push(unapplied.renderCannotTell({ judged, node, at }));
-    if (!posts.length) console.log('sql:unapplied: nothing new to say on the bus.');
+    const all = text ? [text, ...posts] : posts;
+    if (!all.length) console.log('sql:unapplied: nothing new to say on the bus.');
 
     if (DRY) {
-      for (const text of posts) console.log(`--- would post to the bus (the tracker's) ---\n${text}`);
-      if (posts.length) console.log('--- (dry run: nothing sent, nothing stamped) ---');
+      for (const message of all) console.log(`--- would post to the bus (the tracker's) ---\n${message}`);
+      if (all.length) console.log('--- (dry run: nothing sent, nothing stamped) ---');
     } else {
-      let sent = true;
-      if (posts.length) {
-        const clickup = require('./lib/clickup.cjs');
-        for (const text of posts) {
-          try {
-            clickup.postBusMessage(text);
-          } catch (err) {
-            sent = false;
-            console.error(`sql:unapplied: could NOT post to the bus (${String(err?.message || err).slice(0, 300)}); not stamping it as sent.`);
-          }
-        }
+      const post = all.length ? require('./lib/clickup.cjs').postBusMessage : () => {};
+      const { stamp, errors } = unapplied.deliver({
+        text, posts, previous, next: decided.next, post: (message) => post(message),
+      });
+      for (const err of errors) {
+        console.error(`sql:unapplied: could NOT post to the bus (${String(err?.message || err).slice(0, 300)}); not stamping it as sent.`);
       }
-      // Not stamped on a failed post, so the next wake tries again rather than going quiet.
-      if (sent) {
+      if (stamp) {
         fs.mkdirSync(heartbeat.heartbeatDir(), { recursive: true });
-        fs.writeFileSync(STAMP, `${JSON.stringify({ ...decided.next, ticket: readState().ticket }, null, 2)}\n`);
-        if (posts.length) console.log('sql:unapplied: posted to the bus.');
+        fs.writeFileSync(STAMP, `${JSON.stringify({ ...stamp, ticket: previous.ticket }, null, 2)}\n`);
+        if (all.length && !errors.length) console.log('sql:unapplied: posted to the bus.');
       }
     }
   }
+}
+
+/** The "ALARM:" post for the files that just started waiting, in the order to run them. */
+function newlyWaitingText(newly, state, node, at) {
+  const byName = new Map(files.map((f) => [f.file, f.sql]));
+  const withSql = (list) => list.map((f) => ({ file: f.file, sql: byName.get(f.file) || '' }));
+  const deps = unapplied.runAfter(withSql(judged.files));
+  const ordered = unapplied.runOrder(newly.map((f) => ({ file: f.file, addedAt: addedAt(f.file) })), deps);
+  const remembered = state.ticket && require('./lib/trackerDoor.cjs').isTrackerId(state.ticket.id) ? state.ticket.id : undefined;
+  return unapplied.renderNewlyWaiting({
+    files: ordered.map((w) => ({ file: w.file, feature: unapplied.featureOf(byName.get(w.file) || '', w.file), after: deps[w.file] })),
+    node,
+    at,
+    ticketId: remembered,
+  });
 }
 
 /** When each waiting file first reached main, from git; '' when git cannot say. */
