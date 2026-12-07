@@ -157,12 +157,12 @@
   gap: 1.5rem;
   align-items: start;
 }
+/* One 10px gap between sections (SC-962). No :last-child exception: Email,
+   Share with, Redirects and Import / Export each sit in their own wrapper, so
+   each is a "last child" and they touched. */
 .project-details-left .card,
 .project-details-right .card {
-  margin-bottom: 1rem;
-}
-.project-details-right .card:last-child {
-  margin-bottom: 0;
+  margin: 10px 0;
 }
 /* Admin Team / Modules on Settings › Projects › Edit — a column title
    (UI_RULES R12); it was muted spaced capitals. */
