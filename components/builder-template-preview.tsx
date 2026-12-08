@@ -83,6 +83,7 @@ import {
   tagHref
 } from "@/lib/blog-tag-cloud";
 import { crmSubmitErrorOutcome, crmSubmitSuccessOutcome } from "@/lib/crm-form-submit-outcome";
+import { createFormVisitStamp } from "@/lib/form-visit-stamp";
 import { buildMegaColumns, navLinkTargetProps, type NavMegaColumn } from "@/lib/builder-nav-mega";
 import { parsePrograms, formatSessionHours } from "@/lib/builder-program-list";
 import {
@@ -928,6 +929,12 @@ function CrmFormPreview({
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [visitStamp] = useState(createFormVisitStamp);
+
+  // Only a real visit is stamped (SC-964); the canvas sends none.
+  useEffect(() => {
+    if (liveSite && crmFormId) visitStamp.prime();
+  }, [liveSite, crmFormId, visitStamp]);
 
   useEffect(() => {
     if (!crmFormId) return;
@@ -967,24 +974,27 @@ function CrmFormPreview({
     setIsSubmitting(true);
 
     try {
-      const response = await fetch("/api/crm/contact-submit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: crmAnswerText(values.email),
-          // A "Choose several" answer goes as readable text ("Writing, Music");
-          // the route joins any list it is sent the same way.
-          data: Object.fromEntries(
-            Object.entries(values).filter(([k]) => k !== "email").map(([k, v]) => [k, crmAnswerText(v)])
-          ),
-          crmConfigId: form?.crmConfigId ?? "",
-          crm_form_id: crmFormId,
-          projectId,
-          pageUrl: typeof window !== "undefined" ? window.location.pathname + window.location.search : "",
-          _trap: honeypot
-        })
+      const { response, data } = await visitStamp.send(async (stamp) => {
+        const response = await fetch("/api/crm/contact-submit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: crmAnswerText(values.email),
+            // A "Choose several" answer goes as readable text ("Writing, Music");
+            // the route joins any list it is sent the same way.
+            data: Object.fromEntries(
+              Object.entries(values).filter(([k]) => k !== "email").map(([k, v]) => [k, crmAnswerText(v)])
+            ),
+            crmConfigId: form?.crmConfigId ?? "",
+            crm_form_id: crmFormId,
+            projectId,
+            pageUrl: typeof window !== "undefined" ? window.location.pathname + window.location.search : "",
+            _trap: honeypot,
+            _stamp: stamp
+          })
+        });
+        return { response, data: await response.json().catch(() => ({})) };
       });
-      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
         throw new Error(readApiErrorMessage(data, "Failed to submit the form."));
