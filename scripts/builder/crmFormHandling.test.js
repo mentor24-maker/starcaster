@@ -138,6 +138,7 @@ const RELOAD = [
   // Fresh limiter counters per test: every test emails the same visitor.
   'lib/rateLimiter.js',
   'lib/crmFormConfirmation.js',
+  'lib/sharedRateLimit.js',
   'lib/crmFormRedirectPage.js',
   'lib/projectScope.js',
   'lib/projectsStore.js',
