@@ -61,7 +61,7 @@ const FIELDS = [
 ];
 const FORM = { id: 'f1', name: 'Signup', fields: FIELDS, submitLabel: 'Send' };
 
-function loadEmbed(form) {
+function loadEmbed(form, { stamps = [], replies = [] } = {}) {
   const html = `<!doctype html><html><body>${buildEmbed(form)}</body></html>`;
   const sent = [];
   const dom = new JSDOM(html, {
@@ -69,8 +69,14 @@ function loadEmbed(form) {
     url: 'https://outside.example/page',
     beforeParse(window) {
       window.fetch = (url, opts) => {
+        // The page-visit stamp (SC-964): none served, so the send goes at once.
+        if (String(url).endsWith('/api/crm/form-stamp')) {
+          const stamp = stamps.shift();
+          return Promise.resolve({ json: () => Promise.resolve(stamp ? { stamp } : {}) });
+        }
         sent.push({ url, body: JSON.parse(opts.body) });
-        return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true }) });
+        const reply = replies.shift() || { ok: true };
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(reply) });
       };
     },
   });
@@ -106,6 +112,7 @@ test('submitting sends every ticked choice as a list, and the chosen round butto
   doc.querySelector('input[name="interests"][value="Film"]').checked = true;
   doc.querySelector('input[name="days"][value="Tue"]').checked = true;
   doc.querySelector('form').dispatchEvent(new window.Event('submit', { cancelable: true }));
+  await new Promise((resolve) => setTimeout(resolve, 50));
   assert.equal(sent.length, 1);
   assert.equal(sent[0].url, 'https://starcaster.test/api/crm/contact-submit');
   assert.equal(sent[0].body.data.size, 'Large');
@@ -162,4 +169,19 @@ test('the editor preview draws the choices, disabled, instead of a text box', ()
   const empty = render({ type: 'checkboxes', options: [] });
   assert.match(empty.textContent, /Option one[\s\S]*Option two/, 'a field with no options yet shows the canvas sample');
   assert.equal(render({ type: 'text' }).querySelector('input').type, 'text');
+});
+
+// SC-964. Real timers: the snippet runs in its own window and holds each send
+// until its stamp is old enough for the server, so these two take a few seconds.
+test('the embed sends its page-visit stamp, and after an expired one fetches another and resends once', async () => {
+  const { doc, window, sent } = loadEmbed(FORM, { stamps: ['s1', 's2'], replies: [{ ok: true, stampExpired: true }] });
+  doc.querySelector('input[name="email"]').value = 'a@b.co';
+  doc.querySelector('form').dispatchEvent(new window.Event('submit', { cancelable: true }));
+  doc.querySelector('form').dispatchEvent(new window.Event('submit', { cancelable: true }));
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  assert.equal(sent.length, 0, 'held until the stamp is over the 3-second floor');
+  await new Promise((resolve) => setTimeout(resolve, 7000));
+  assert.deepEqual(sent.map((s) => s.body._stamp), ['s1', 's2'], 'a second press adds no extra send');
+  assert.equal(sent[1].body.email, 'a@b.co');
+  window.close();
 });

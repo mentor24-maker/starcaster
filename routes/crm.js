@@ -27,8 +27,9 @@ const {
 } = require('../lib/crmFormHandling');
 const { sendVisitorConfirmation } = require('../lib/crmFormConfirmation');
 const { findFormRedirectPage } = require('../lib/crmFormRedirectPage');
-const { clientIp } = require('../lib/rateLimiter');
+const { clientIp, checkEndpointLimit } = require('../lib/rateLimiter');
 const { allowShared } = require('../lib/sharedRateLimit');
+const { makeFormVisitStamp, checkFormVisitStamp } = require('../lib/formVisitStamp');
 
 function requestScope(req) {
   return {
@@ -190,6 +191,16 @@ async function handle(req, res, pathname, method) {
 
   // ── CRM Contacts ────────────────────────────────────────────────────────────
 
+  // GET /api/crm/form-stamp — public. The page-visit stamp a form fetches when
+  // it appears and sends back with the submission (SC-964).
+  if (pathname === '/api/crm/form-stamp' && method === 'GET') {
+    if (checkEndpointLimit(req, res, 'crm.formStamp')) return true;
+    // A cached stamp would be handed to the next visitor already old.
+    res.setHeader('Cache-Control', 'no-store');
+    const stamp = makeFormVisitStamp();
+    return sendOk(res, 200, { stamp }, { stamp }), true;
+  }
+
   // POST /api/crm/contact-submit — public form submission, no auth required
   if (pathname === '/api/crm/contact-submit' && method === 'POST') {
     const body = await parseJsonBody(req);
@@ -199,6 +210,24 @@ async function handle(req, res, pathname, method) {
     // answer as a person, and costs no database work on the way there.
     if (String(body._trap || '').trim()) {
       return sendOk(res, 200, {}, { message: 'Thank you!' }), true;
+    }
+    // Page-visit stamp (SC-964). A bad one gets the same cheerful answer and
+    // nothing is written or emailed; the log says why. None at all is let
+    // through while old embed snippets are still out there. Checked before the
+    // speed limit, so an expired form's one resend is not counted twice.
+    const stampVerdict = checkFormVisitStamp(body._stamp);
+    if (stampVerdict !== 'ok') {
+      // The ids come from the sender: keep them to one short, safe line.
+      const named = (value) => String(value || '').replace(/[^\w-]/g, '').slice(0, 64) || 'none';
+      const which = `form ${named(body.crm_form_id || body.crmFormId)}, config ${named(crmConfigId)}`;
+      if (stampVerdict === 'missing') {
+        console.warn(`[crm form] unstamped form submission (${which})`);
+      } else {
+        console.warn(`[crm form] submission refused, ${stampVerdict} page-visit stamp (${which})`);
+        // `stampExpired` lets a real form that sat open fetch a new one and resend.
+        const flag = stampVerdict === 'expired' ? { stampExpired: true } : {};
+        return sendOk(res, 200, flag, { message: 'Thank you!', ...flag }), true;
+      }
     }
     // Speed limit (SC-963): over it, the same cheerful answer, and nothing is
     // written or emailed. The address first, so one flood stops here and does

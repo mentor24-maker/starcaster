@@ -1403,6 +1403,8 @@ export const RENDER_CONTRACTS = [
           },
         },
       },
+      // No stamp served, so the send does not wait out the 3-second floor.
+      { url: /\/api\/crm\/form-stamp/, json: { ok: true, data: {} } },
       { url: /\/api\/crm\/contact-submit/, json: { ok: true, data: {} } },
     ],
     emulate: { liveSite: true, viewport: { width: 420, height: 900 } },

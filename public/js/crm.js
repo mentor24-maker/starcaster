@@ -1897,17 +1897,44 @@ ${fieldHtml}
     Array.prototype.forEach.call(boxes,function(b){b.addEventListener('change',sync);});
     form.addEventListener('reset',function(){setTimeout(sync,0);});
   });
+  // Page-visit stamp: fetched as the form appears, sent with the answers. Never
+  // blocks a send: with no stamp the form goes without one.
+  var stamp,busy=false;
+  function wait(ms){return new Promise(function(done){setTimeout(done,ms);});}
+  function getStamp(){
+    var asked=fetch('${origin}/api/crm/form-stamp',{cache:'no-store'}).then(function(r){return r.json();}).then(function(b){var v=b&&(b.stamp||(b.data&&b.data.stamp));return v?{v:v,at:Date.now()}:null;}).catch(function(){return null;});
+    stamp=Promise.race([asked,wait(5000).then(function(){return null;})]);
+    return stamp; }
+  function readyStamp(){
+    return stamp.then(function(s){return !s||Date.now()-s.at>5*60*60*1000?getStamp():s;}).then(function(s){
+      if(!s)return '';
+      return wait(Math.max(0,3500-(Date.now()-s.at))).then(function(){return s.v;});
+    }); }
+  getStamp();
   form.addEventListener('submit',function(e){
     e.preventDefault();
+    if(busy)return;
+    busy=true;
     var data={};
     new FormData(form).forEach(function(v,k){
       if(form.querySelector('[data-crm-several="'+k+'"]')){(data[k]=data[k]||[]).push(v);}
       else{data[k]=v;}
     });
-    fetch('${origin}/api/crm/contact-submit',{
-      method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({crmConfigId:data.crmConfigId,crm_form_id:'${escHtml(form.id)}',projectId:data.projectId,_trap:data._trap||'',email:data.email||'',data:data,source:'form',pageUrl:location.pathname+location.search})
-    }).then(function(r){return r.json().then(function(b){if(!r.ok)throw new Error('submit failed');return b;});}).then(function(b){
+    function post(){
+      return readyStamp().then(function(v){
+        return fetch('${origin}/api/crm/contact-submit',{
+          method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({crmConfigId:data.crmConfigId,crm_form_id:'${escHtml(form.id)}',projectId:data.projectId,_trap:data._trap||'',_stamp:v,email:data.email||'',data:data,source:'form',pageUrl:location.pathname+location.search})
+        });
+      }).then(function(r){return r.json().then(function(b){if(!r.ok)throw new Error('submit failed');return b;});});
+    }
+    // An expired stamp means nothing was saved: get a new one and send once more.
+    post().then(function(b){
+      if(!b||!b.stampExpired)return b;
+      getStamp();
+      return post().then(function(again){if(again&&again.stampExpired)throw new Error('submit refused');return again;});
+    }).then(function(b){
+      busy=false;
       var go=b&&(b.redirectUrl||(b.data&&b.data.redirectUrl));
       // Same rule as the live module: a same-site path or an http(s) address.
       // No regex here — this sits inside a template literal, which eats backslashes.
@@ -1915,7 +1942,7 @@ ${fieldHtml}
       if(go&&((go.charAt(0)==='/'&&c1!=='/'&&c1!==String.fromCharCode(92))||go.indexOf('https://')===0||go.indexOf('http://')===0)){window.location.assign(go);return;}
       if(msg)msg.textContent='${escHtml(form.successMessage || 'Thank you!')}';
       form.reset();
-    }).catch(function(){if(msg)msg.textContent='${escHtml(form.errorMessage || 'Something went wrong.')}';});
+    }).catch(function(){busy=false;if(msg)msg.textContent='${escHtml(form.errorMessage || 'Something went wrong.')}';});
   });
 })();
 <\/script>`;
