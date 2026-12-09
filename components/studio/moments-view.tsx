@@ -45,6 +45,8 @@ export type Moments = {
   notesState: NotesState;
   rescoreRequestedAt: string;
   canRescore: boolean;
+  /** Manual mode (SC-967): routes/studioMoments.js manualFor. */
+  manual?: { mode: 'auto' | 'manual'; waiting: boolean; requestedAt: string; cutsReady: boolean; error: string };
 };
 
 type Api = (path: string, options?: RequestInit) => Promise<Record<string, any>>;
@@ -97,7 +99,8 @@ export function notesLine(view: Pick<Moments, 'notesState' | 'notesError'>): str
 /**
  * The sentence shown instead of the list, or '' when there is a list to show.
  */
-export function momentsSentence(view: Pick<Moments, 'state' | 'error' | 'moments'>): string {
+export function momentsSentence(view: Pick<Moments, 'state' | 'error' | 'moments'> & Partial<Pick<Moments, 'manual'>>): string {
+  if (view.state === 'not_yet' && view.manual?.mode === 'manual') return 'Not scored yet. Scoring is set to Manual: it starts when you press Score moments.';
   if (view.state === 'not_yet') return 'Not scored yet. Reel Spinner scores a recording on the Mac Mini after it is transcribed.';
   if (view.state === 'failed') return `Scoring failed: ${view.error || 'no reason was recorded'}`;
   if (!view.moments.length) return 'Scored, and nothing in this recording stood out as worth sharing.';
@@ -173,6 +176,27 @@ export default function MomentsView({ sourceId }: { sourceId: string }): React.R
     return () => { cancelled = true; };
   }, [sourceId]);
 
+  const askScore = useCallback(async () => {
+    const api = getApp()?.api;
+    if (typeof api !== 'function') return;
+    setAsking(true);
+    setAskError('');
+    try {
+      const body = await api('/api/studio/step-requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ step: 'moments', subjectId: sourceId }),
+      });
+      const at = String(body?.data?.requestedAt || '');
+      if (!body?.ok || !at) setAskError(body?.error?.message || 'The request to score moments was not saved.');
+      else setView((v) => (v && v.manual ? { ...v, manual: { ...v.manual, waiting: false, requestedAt: at } } : v));
+    } catch (err) {
+      setAskError(err instanceof Error ? err.message : 'The request to score moments was not saved.');
+    } finally {
+      setAsking(false);
+    }
+  }, [sourceId]);
+
   const rescore = useCallback(async () => {
     const api = getApp()?.api;
     if (typeof api !== 'function') return;
@@ -209,6 +233,22 @@ export default function MomentsView({ sourceId }: { sourceId: string }): React.R
         <p className="studio-moments-summary" data-testid="studio-moments-summary">{view.summary}</p>
       ) : null}
       {line ? <p className="studio-moments-note" data-testid="studio-moments-notes-line">{line}</p> : null}
+      {view.manual?.error ? (
+        <p className="studio-footage-error" role="alert" data-testid="studio-moments-manual-error">{view.manual.error}</p>
+      ) : null}
+      {view.manual?.waiting ? (
+        <p className="studio-moments-note" data-testid="studio-moments-manual-waiting">
+          {'Moments: waiting for you. Scoring is set to Manual, so nothing is spent until you press the button. '}
+          <button type="button" className="btn" data-testid="studio-moments-score" disabled={asking} onClick={askScore}>
+            {asking ? 'Asking…' : 'Score moments'}
+          </button>
+        </p>
+      ) : null}
+      {view.manual?.requestedAt ? (
+        <p className="studio-moments-note" data-testid="studio-moments-manual-asked">
+          Moments: asked — waiting for the Mac Mini.
+        </p>
+      ) : null}
       {view.rescoreRequestedAt ? (
         <p className="studio-moments-note" data-testid="studio-moments-waiting">
           Asked to score again — waiting for the Mac Mini.

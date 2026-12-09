@@ -579,6 +579,22 @@ table.studio-footage-table:not(.builder-module-preview-table):not(.builder-previ
   white-space: nowrap;
 }
 
+/* Auto / Manual per paid step (SC-967, components/studio/ai-modes-bar.tsx). */
+.studio-ai-modes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.studio-ai-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
 /* Pause AI switch (SC-965, components/studio/ai-pause-bar.tsx). */
 .studio-ai-pause {
   display: flex;

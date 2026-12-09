@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import MomentsView from './moments-view';
 import RoughCutsView from './rough-cuts-view';
 import AiPauseBar from './ai-pause-bar';
+import AiModesBar from './ai-modes-bar';
 import PairLines, { type PairView } from './pair-lines';
 
 /**
@@ -972,7 +973,7 @@ export default function FootagePanel(): React.ReactElement {
     return (
       <div ref={hostRef} className="studio-footage-panel">
         {switcher}
-        <AiPauseBar />
+        <><AiPauseBar /><AiModesBar /></>
         <RoughCutsView />
       </div>
     );
@@ -981,7 +982,7 @@ export default function FootagePanel(): React.ReactElement {
   return (
     <div ref={hostRef} className="studio-footage-panel">
       {switcher}
-      <AiPauseBar />
+      <><AiPauseBar /><AiModesBar /></>
       <form
         className="studio-footage-search"
         role="search"

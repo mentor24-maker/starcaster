@@ -80,6 +80,7 @@ function realCatalog() {
     clearYoutubeCopyProblem: videoEditsStore.clearYoutubeCopyProblem,
     getTranscriptBySource: videoTranscriptsStore.getTranscriptBySource,
     getMomentsBySource: videoMomentsStore.getMomentsBySource,
+    ...require('./stepModes.js').realStepCatalog(),
   };
 }
 
@@ -160,25 +161,36 @@ async function watchYoutubeCopy({ queue, env = process.env, options = {}, catalo
   if (!waiting.ok) return { ok: false, processed: [], skipped: [], failed: [], error: `edits in review could not be read: ${waiting.error}` };
   const later = await catalog.listEditsByStatus(WATCH_LIMIT, ['approved', 'finished'], scope);
   if (!later.ok) return { ok: false, processed: [], skipped: [], failed: [], error: `approved edits could not be read: ${later.error}` };
+  // Manual mode (SC-967): only edits whose "Write YouTube text" button was pressed.
+  const stepModes = require('./stepModes.js');
+  const gate = await stepModes.stepGate({ step: 'youtube_copy', scope, catalog });
   const blocked = queue.listJobs({ stage: STAGE_YOUTUBE_COPY, state: 'blocked' });
   const processed = [];
   const skipped = [];
+  let waitingForDane = 0;
   for (const edit of [...waiting.data, ...later.data]) {
     const missing = emptyFields(edit);
     if (!missing.length) continue;
     const id = text(edit.id);
+    const pressedAt = gate.requests.get(id.toLowerCase());
+    if (gate.manual && !pressedAt) { waitingForDane += 1; continue; }
+    const pressedMs = Date.parse(pressedAt) || 0;
+    // A press made after a block is a fresh ask: retry.
     const held = blocked.find((j) => text(j.subjectId).toLowerCase() === id.toLowerCase()
-      && now() - Number(j.updatedAt) < RETRY_BLOCKED_AFTER_MS);
+      && now() - Number(j.updatedAt) < RETRY_BLOCKED_AFTER_MS && Number(j.updatedAt) >= pressedMs);
     if (held) {
       skipped.push({ editId: id, why: `its job ${held.id} is blocked: ${held.lastError}` });
+      if (pressedAt) await stepModes.answerRequest({ step: 'youtube_copy', subjectId: id, scope, catalog });
       continue;
     }
-    const { job, created } = enqueueYoutubeCopy(queue, { editId: id, why: `missing ${missing.join(', ')}` });
+    const { job, created } = enqueueYoutubeCopy(queue, { editId: id, why: pressedAt ? `asked for at ${pressedAt}` : `missing ${missing.join(', ')}` });
+    if (pressedAt) await stepModes.answerRequest({ step: 'youtube_copy', subjectId: id, scope, catalog });
     if (created) processed.push({ editId: id, jobId: job.id });
     else skipped.push({ editId: id, why: `job ${job.id} is already waiting` });
   }
   return {
-    ok: true, processed, skipped, failed: [],
+    ok: true, processed, skipped, failed: [], waitingForDane,
+    ...(gate.unreadable ? { note: gate.unreadable } : {}),
     truncated: waiting.data.length >= WATCH_LIMIT || later.data.length >= WATCH_LIMIT,
   };
 }

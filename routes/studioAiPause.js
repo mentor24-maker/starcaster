@@ -12,6 +12,9 @@
 
 const { sendOk, sendErr, parseJsonBody } = require('./http');
 const { getAiPause, setAiPause } = require('../lib/videoStudioAiPauseStore');
+const modesStore = require('../lib/videoStudioStepModesStore');
+const { getSourceById } = require('../lib/videoSourcesStore');
+const { getEditById } = require('../lib/videoEditsStore');
 
 function requestScope(req) {
   return {
@@ -25,7 +28,90 @@ function whoIs(req) {
   return String(u.name || u.email || u.id || 'someone signed in').trim();
 }
 
+/**
+ * Auto or Manual for each paid step, and the button presses that start a
+ * Manual one (SC-967).
+ *
+ *   GET  /api/studio/step-modes      { moments, recut, youtube_copy } each 'auto'|'manual'
+ *   PUT  /api/studio/step-modes      body { step, mode }
+ *   POST /api/studio/step-requests   body { step, subjectId } — press a button;
+ *                                    subject = recording id (moments) or edit id
+ *
+ * A press only records the request; the Mac Mini's worker queues the job.
+ */
+async function handleStepModes(req, res, pathname, method) {
+  const scope = requestScope(req);
+  if (pathname === '/api/studio/step-modes') {
+    if (method === 'GET') {
+      const read = await modesStore.getStepModes(scope);
+      if (!read.ok) sendErr(res, read.status || 500, `Could not read the step modes: ${read.error}`);
+      else sendOk(res, 200, read.data);
+      return true;
+    }
+    if (method === 'PUT') {
+      const body = await parseJsonBody(req).catch(() => null);
+      if (!body || !modesStore.STEPS.includes(body.step) || !modesStore.MODES.includes(body.mode)) {
+        sendErr(res, 400, `Send { "step": ${modesStore.STEPS.join('|')}, "mode": "auto"|"manual" }`);
+        return true;
+      }
+      const saved = await modesStore.setStepMode({ step: body.step, mode: body.mode }, scope);
+      if (!saved.ok) {
+        sendErr(res, saved.status || 500, `The mode was not saved: ${saved.error}`);
+        return true;
+      }
+      const back = await modesStore.getStepModes(scope);
+      if (!back.ok || back.data[body.step] !== body.mode) {
+        sendErr(res, 502, 'The database answered, but the mode did not read back as set');
+        return true;
+      }
+      sendOk(res, 200, back.data);
+      return true;
+    }
+    sendErr(res, 405, 'Use GET to read the modes or PUT to set one', { code: 'METHOD_NOT_ALLOWED' });
+    return true;
+  }
+  if (pathname === '/api/studio/step-requests') {
+    if (method !== 'POST') {
+      sendErr(res, 405, 'Press a button with POST', { code: 'METHOD_NOT_ALLOWED' });
+      return true;
+    }
+    const body = await parseJsonBody(req).catch(() => null);
+    const step = body && body.step;
+    const subjectId = String((body && body.subjectId) || '').trim();
+    if (!modesStore.STEPS.includes(step) || !subjectId) {
+      sendErr(res, 400, `Send { "step": ${modesStore.STEPS.join('|')}, "subjectId": "<id>" }`);
+      return true;
+    }
+    // The subject must be one of THIS project's own.
+    const found = step === 'moments' ? await getSourceById(subjectId, scope) : await getEditById(subjectId, scope);
+    if (!found.ok || !found.data) {
+      const status = !found.ok && found.status !== 404 ? (found.status || 500) : 404;
+      sendErr(res, status, found.error || 'Not found in this project', { code: status === 404 ? 'NOT_FOUND' : undefined });
+      return true;
+    }
+    if (step === 'recut' && found.data.status !== 'sent_back') {
+      sendErr(res, 409, `That rough cut is "${found.data.status}", not sent back, so there is nothing to re-cut`, { code: 'CONFLICT' });
+      return true;
+    }
+    const asked = await modesStore.requestStep({ step, subjectId: found.data.id }, scope);
+    if (!asked.ok) {
+      sendErr(res, asked.status || 500, `The request was not saved: ${asked.error}`);
+      return true;
+    }
+    // Read back: the row the database returned must carry the request.
+    const back = await modesStore.listStepRequests(step, scope);
+    if (!back.ok || !back.data.some((r) => r.subjectId.toLowerCase() === String(found.data.id).toLowerCase())) {
+      sendErr(res, 502, 'The database answered, but the request is not there when read back');
+      return true;
+    }
+    sendOk(res, 200, asked.data);
+    return true;
+  }
+  return false;
+}
+
 async function handleAiPause(req, res, pathname, method) {
+  if (await handleStepModes(req, res, pathname, method)) return true;
   if (pathname !== '/api/studio/ai-pause') return false;
   const scope = requestScope(req);
   if (method === 'GET') {
@@ -57,4 +143,4 @@ async function handleAiPause(req, res, pathname, method) {
   return true;
 }
 
-module.exports = { handleAiPause };
+module.exports = { handleAiPause, handleStepModes };
