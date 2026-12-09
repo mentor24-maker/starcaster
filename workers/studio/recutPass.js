@@ -179,7 +179,11 @@ async function watchSentBack({ queue, env = process.env, options = {}, catalog =
   for (const edit of sent.data) {
     const id = text(edit.id);
     const pressedAt = gate.pending.get(id.toLowerCase());
-    if (gate.manual && !pressedAt) { waitingForDane += 1; continue; }
+    if (gate.manual && !pressedAt) {
+      // Pressed and already queued is not waiting for him.
+      if (!gate.requests.has(id.toLowerCase())) waitingForDane += 1;
+      continue;
+    }
     // A press made after a block is a fresh ask: retry.
     const sentAt = Math.max(Date.parse(edit.updatedAt) || 0, Date.parse(pressedAt) || 0);
     const blocked = jobs.find((j) => j.state === 'blocked' && text(j.subjectId).toLowerCase() === id.toLowerCase()

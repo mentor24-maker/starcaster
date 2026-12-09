@@ -9,7 +9,7 @@ describe('Auto / Manual sentences', () => {
   it('says plainly what is waiting for a button', () => {
     expect(modesSentence({ moments: 'auto', recut: 'auto', youtube_copy: 'auto' })).toBe('Every paid step starts by itself.');
     expect(modesSentence({ moments: 'manual', recut: 'auto', youtube_copy: 'manual' }))
-      .toBe('Waiting for your button: scoring moments, youtube text.');
+      .toBe('Waiting for your button: scoring moments, YouTube text.');
   });
 
   it('a sent-back cut on Manual re-cut says it waits for you, then that it was asked', () => {

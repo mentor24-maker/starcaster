@@ -590,9 +590,17 @@ table.studio-footage-table:not(.builder-module-preview-table):not(.builder-previ
 }
 .studio-ai-mode {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
   min-width: 0;
+}
+/* The label stays whole; the select takes only the width of its own words. */
+.studio-ai-mode span {
+  white-space: nowrap;
+}
+.studio-ai-mode select {
+  width: auto;
 }
 
 /* Pause AI switch (SC-965, components/studio/ai-pause-bar.tsx). */

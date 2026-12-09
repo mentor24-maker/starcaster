@@ -14,10 +14,10 @@ export type Modes = Record<StepKey, 'auto' | 'manual'>;
 const PATH = '/api/studio/step-modes';
 const PROJECT_SWITCH_EVENT = 'projectContext:session-changed';
 
-export const STEP_LABELS: { key: StepKey; label: string }[] = [
-  { key: 'moments', label: 'Scoring moments' },
-  { key: 'recut', label: 'Re-cuts from your note' },
-  { key: 'youtube_copy', label: 'YouTube text' },
+export const STEP_LABELS: { key: StepKey; label: string; inSentence: string; running: string }[] = [
+  { key: 'moments', label: 'Scoring moments', inSentence: 'scoring moments', running: 'scoring moments' },
+  { key: 'recut', label: 'Re-cuts from your note', inSentence: 're-cuts from your note', running: 're-cuts' },
+  { key: 'youtube_copy', label: 'YouTube text', inSentence: 'YouTube text', running: 'YouTube text' },
 ];
 
 function getApi(): ((path: string, init?: Record<string, unknown>) => Promise<any>) | null {
@@ -27,16 +27,19 @@ function getApi(): ((path: string, init?: Record<string, unknown>) => Promise<an
 
 /** One plain sentence for the current choices. */
 export function modesSentence(modes: Modes): string {
-  const manual = STEP_LABELS.filter((s) => modes[s.key] === 'manual').map((s) => s.label.toLowerCase());
+  const manual = STEP_LABELS.filter((s) => modes[s.key] === 'manual').map((s) => s.inSentence);
   if (!manual.length) return 'Every paid step starts by itself.';
   return `Waiting for your button: ${manual.join(', ')}.`;
 }
 
-export default function AiModesBar(): React.ReactElement {
+/** `onModes` hands the saved choices to the Pause AI line above, so the two never disagree. */
+export default function AiModesBar({ onModes }: { onModes?: (modes: Modes | null) => void }): React.ReactElement {
   const [modes, setModes] = useState<Modes | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const seq = useRef(0);
+
+  useEffect(() => { onModes?.(modes); }, [modes, onModes]);
 
   const load = useCallback(async () => {
     const mine = ++seq.current;

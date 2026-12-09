@@ -15,7 +15,7 @@ const { openQueue } = require('../../workers/studio/queue.js');
 const { watchRescores, STAGE_MOMENTS } = require('../../workers/studio/momentsPass.js');
 const { watchSentBack, STAGE_RECUT } = require('../../workers/studio/recutPass.js');
 const { watchYoutubeCopy, STAGE_YOUTUBE_COPY } = require('../../workers/studio/youtubeCopyPass.js');
-const { toModes } = require('../../lib/videoStudioStepModesStore.js');
+const { toModes, explain } = require('../../lib/videoStudioStepModesStore.js');
 
 const ENV = { STUDIO_PROJECT_ID: 'proj_studio' };
 const SRC = '11111111-1111-4111-8111-111111111111';
@@ -210,6 +210,7 @@ test('re-cut: press, tick, tick — the subject is never waiting for Dane while 
   const second = await watchSentBack({ queue: q, env: ENV, catalog });
   assert.equal(waitingForDane(modes, 'recut', EDIT), false, 'after tick 2, the job is still pending');
   assert.equal(second.processed.length, 0);
+  assert.equal(second.waitingForDane, 0, 'pressed and queued is not waiting for him');
   assert.equal(q.listJobs({ stage: STAGE_RECUT }).length, 1);
 });
 
@@ -231,7 +232,8 @@ test('YouTube text: press, tick, tick — still not waiting for Dane; deleted on
   const modes = modeCatalog({ modes: { youtube_copy: 'manual' }, requests: [press('youtube_copy', EDIT)] });
   const catalog = youtubeCatalog(modes);
   await watchYoutubeCopy({ queue: q, env: ENV, catalog });
-  await watchYoutubeCopy({ queue: q, env: ENV, catalog });
+  const second = await watchYoutubeCopy({ queue: q, env: ENV, catalog });
+  assert.equal(second.waitingForDane, 0, 'pressed and queued is not waiting for him');
   assert.equal(waitingForDane(modes, 'youtube_copy', EDIT), false);
   assert.equal(q.listJobs({ stage: STAGE_YOUTUBE_COPY }).length, 1);
   settleJobs(q, STAGE_YOUTUBE_COPY);
@@ -265,4 +267,12 @@ test('a second press while the job is live resets the request, queues nothing, a
   assert.equal(again.processed.length, 0);
   assert.equal(q.listJobs({ stage: STAGE_MOMENTS }).length, 1);
   assert.ok(modes.state.requests[0].queuedAt);
+});
+
+test('a SQL file nobody ran is named, and any other refusal keeps its own words', () => {
+  const missing = explain({ ok: false, status: 400, error: 'column video_studio_ai_pause.moments_mode does not exist' });
+  assert.match(missing.error, /docs\/SQL\/video_studio_step_modes\.sql has not been run, so every paid step is held/);
+  const table = explain({ ok: false, status: 404, error: "Could not find the table 'public.video_studio_step_requests' in the schema cache" });
+  assert.match(table.error, /has not been run/);
+  assert.equal(explain({ ok: false, status: 500, error: 'Could not reach Supabase' }).error, 'Could not reach Supabase');
 });

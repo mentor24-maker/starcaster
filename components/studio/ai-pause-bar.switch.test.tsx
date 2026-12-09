@@ -58,6 +58,6 @@ describe('Pause AI bar loading', () => {
     await act(async () => { window.dispatchEvent(new Event('projectContext:session-changed')); });
     await flush();
     expect(button()?.textContent).toBe('Pause AI');
-    expect(status()).toContain('AI is running');
+    expect(status()).toBe('AI is not paused.');
   });
 });

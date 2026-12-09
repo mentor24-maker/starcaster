@@ -174,7 +174,11 @@ async function watchYoutubeCopy({ queue, env = process.env, options = {}, catalo
     if (!missing.length) continue;
     const id = text(edit.id);
     const pressedAt = gate.pending.get(id.toLowerCase());
-    if (gate.manual && !pressedAt) { waitingForDane += 1; continue; }
+    if (gate.manual && !pressedAt) {
+      // Pressed and already queued is not waiting for him.
+      if (!gate.requests.has(id.toLowerCase())) waitingForDane += 1;
+      continue;
+    }
     const pressedMs = Date.parse(pressedAt) || 0;
     // A press made after a block is a fresh ask: retry.
     const held = blocked.find((j) => text(j.subjectId).toLowerCase() === id.toLowerCase()
