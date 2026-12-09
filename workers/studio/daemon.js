@@ -53,6 +53,7 @@ const path = require('node:path');
 const { openQueue, STATES } = require('./queue.js');
 const { runIngest, STAGE_INGEST, scopeFor } = require('./ingest.js');
 const { paidStagesHeld, PAID_STAGES } = require('./aiPause.js');
+const { dailyLimitGate } = require('./dailyLimit.js');
 const { watchDrive, STAGE_WATCH } = require('./drive.js');
 const { runProbe, STAGE_PROBE } = require('./probePass.js');
 const { runProxy, STAGE_PROXY } = require('./proxyPass.js');
@@ -793,6 +794,13 @@ async function runDaemon(options = {}) {
   if (writer && writer.problem) write(`[studio-daemon] ${writer.problem}`);
 
   const aiScope = scopeFor(options, env);
+  // One question per tick for both holds: the Pause AI switch first, then the
+  // daily limit (SC-968).
+  const overLimit = dailyLimitGate({ queue, scope: aiScope, log: write });
+  const liveAiGate = async () => {
+    const pause = await paidStagesHeld({ queue, scope: aiScope, options: { log: write } });
+    return pause.paused ? pause : overLimit();
+  };
   let lastReap = 0;
   let lastBeat = 0;
   const watchedAt = {};
@@ -816,9 +824,7 @@ async function runDaemon(options = {}) {
     const report = await tickOnce({
       queue, owner, env, runners, watchers, watchedAt, drive, now,
       reap: now - lastReap >= reapEveryMs,
-      aiGate: options.aiGate === undefined
-        ? () => paidStagesHeld({ queue, scope: aiScope, options: { log: write } })
-        : options.aiGate,
+      aiGate: options.aiGate === undefined ? liveAiGate : options.aiGate,
     });
     if (report.reaped) lastReap = now;
     summary.ticks += 1;

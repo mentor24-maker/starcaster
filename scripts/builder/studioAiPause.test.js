@@ -32,7 +32,8 @@ function run(queue, readAiPause, calls) {
   return runMoments({
     queue, owner: 'pause-test', env: ENV, readAiPause, log: () => {},
     // Any of these being reached means the pass went past the switch.
-    catalog: new Proxy({}, { get: () => () => { calls.push('catalog'); throw new Error('reached the catalog'); } }),
+    // No daily-limit functions here (SC-968): this file is about the switch.
+    catalog: new Proxy({}, { get: (_, k) => (/^getDaily/.test(String(k)) ? undefined : () => { calls.push('catalog'); throw new Error('reached the catalog'); }) }),
     readBrief: async () => { calls.push('brief'); throw new Error('reached the notes'); },
     score: async () => { calls.push('score'); throw new Error('made an AI call'); },
   });

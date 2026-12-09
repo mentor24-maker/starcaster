@@ -65,6 +65,7 @@
 
 const fs = require('node:fs');
 const { holdIfPaused, reportWaiting } = require('./aiPause.js');
+const { holdIfOverLimit, realLimitCatalog } = require('./dailyLimit.js');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
@@ -116,6 +117,7 @@ function realCatalog() {
     getMomentsBySource: videoMomentsStore.getMomentsBySource,
     listRescoreRequests: videoMomentsStore.listRescoreRequests,
     ...require('./stepModes.js').realStepCatalog(),
+    ...realLimitCatalog(),
   };
 }
 
@@ -514,6 +516,11 @@ async function runMoments(options = {}) {
     if (paused) {
       (report.paused = report.paused || []).push(paused);
       await reportWaiting({ queue, scope: require('./ingest.js').scopeFor(options, options.env || process.env), options });
+      break;
+    }
+    const capped = await holdIfOverLimit({ queue, job, owner, scope: require('./ingest.js').scopeFor(options, options.env || process.env), catalog: options.catalog || realCatalog(), options });
+    if (capped) {
+      (report.paused = report.paused || []).push(capped);
       break;
     }
     let result;
