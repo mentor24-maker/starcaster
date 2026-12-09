@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
  * Reel Spinner's Pause AI switch (SC-965). Reads and sets
@@ -16,6 +16,10 @@ export type AiPause = {
 };
 
 const PATH = '/api/studio/ai-pause';
+// Same event footage-panel.tsx listens to (not imported: that file imports this one).
+const PROJECT_SWITCH_EVENT = 'projectContext:session-changed';
+// The worker updates the "N jobs waiting" count about once a minute.
+const REFRESH_MS = 60_000;
 
 function getApi(): ((path: string, init?: Record<string, unknown>) => Promise<any>) | null {
   const app = (window as unknown as { App?: { api?: unknown } }).App;
@@ -42,22 +46,56 @@ export default function AiPauseBar(): React.ReactElement {
   const [state, setState] = useState<AiPause | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const seq = useRef(0);
 
   const load = useCallback(async () => {
+    const mine = ++seq.current;
     const api = getApi();
     if (!api) { setError('The admin app is still loading — try again in a moment.'); return; }
     try {
       const body = await api(PATH);
+      if (mine !== seq.current) return; // a newer read (or a project switch) superseded this one
       if (!body?.ok) { setError(body?.error?.message || 'The Pause AI switch could not be read.'); setState(null); return; }
       setError('');
       setState(body.data as AiPause);
     } catch (err) {
+      if (mine !== seq.current) return;
       setError(err instanceof Error ? err.message : 'The Pause AI switch could not be read.');
       setState(null);
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  // Read when the Footage page is shown (the app mounts before sign-in), every
+  // minute while it is on screen, and again on a project switch.
+  useEffect(() => {
+    const page = hostRef.current?.closest('.app-page') ?? null;
+    const visible = () => !page || !page.classList.contains('hidden');
+    if (visible()) void load();
+    const timer = window.setInterval(() => { if (visible()) void load(); }, REFRESH_MS);
+    let observer: MutationObserver | null = null;
+    if (page && typeof MutationObserver !== 'undefined') {
+      let was = visible();
+      observer = new MutationObserver(() => {
+        const now = visible();
+        if (now && !was) void load();
+        was = now;
+      });
+      observer.observe(page, { attributes: true, attributeFilter: ['class'] });
+    }
+    const onSwitch = () => {
+      seq.current += 1; // drop any read still in flight for the old project
+      setState(null);
+      setError('');
+      if (visible()) void load();
+    };
+    window.addEventListener(PROJECT_SWITCH_EVENT, onSwitch);
+    return () => {
+      window.clearInterval(timer);
+      observer?.disconnect();
+      window.removeEventListener(PROJECT_SWITCH_EVENT, onSwitch);
+    };
+  }, [load]);
 
   const flip = async () => {
     const api = getApi();
@@ -78,7 +116,7 @@ export default function AiPauseBar(): React.ReactElement {
   };
 
   return (
-    <div className="studio-ai-pause" data-testid="studio-ai-pause" role="group" aria-label="Pause AI">
+    <div ref={hostRef} className="studio-ai-pause" data-testid="studio-ai-pause" role="group" aria-label="Pause AI">
       {state ? (
         <>
           <button type="button" className="btn" aria-pressed={state.paused} disabled={busy}

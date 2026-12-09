@@ -1230,10 +1230,13 @@ and without a restart.
 - **Where it lives:** table `video_studio_ai_pause`
   (`docs/SQL/video_studio_ai_pause.sql`), one row per project. Not Doppler,
   because a Doppler change needs a worker restart.
-- **What paused means:** the worker reads the switch right after it claims one
-  of those three kinds of job. Paused, it puts the job back (`queue.release`)
-  for 30 seconds, makes no AI call, uses no attempt, and marks nothing failed or
-  blocked. Turn the switch off and the job runs on the next tick.
+- **What paused means:** the daemon reads the switch once per tick. Paused, it
+  skips the three paid kinds of job entirely, so they stay waiting with no AI
+  call, no attempt used and nothing marked failed or blocked, and the free
+  steps keep getting their turn. Each paid pass also checks the switch after
+  claiming a job and, if paused, puts the job back (`queue.release`) for 30
+  seconds; that is only a backstop for a pause that lands mid-tick. Turn the
+  switch off and the jobs run on the next tick.
 - **What keeps running:** download, transcription, cut marks, matching, rough
   cut, final render and upload never ask the switch.
 - **Unreadable means paused.** If the database cannot be read, or the SQL file
