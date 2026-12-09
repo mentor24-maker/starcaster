@@ -99,12 +99,14 @@ const context     = require('./context');
 const publicSite  = require('./publicSite');
 const spirality   = require('./spirality');
 const inboundEmail = require('./inboundEmail');
+const anthropicCost = require('./anthropicCost');
 
 // Route modules are tried in order — first match wins.
 // Put more specific / higher-traffic modules first.
 const ROUTE_MODULES = [
   // One exact path, '/api/webhooks/resend/inbound', that no other module claims.
   inboundEmail,
+  anthropicCost,
   admin,
   auth,
   projectAdmin,
@@ -231,6 +233,7 @@ const CRON_PATHS = new Set([
   '/api/ai-quota/check',
   '/api/observe/usage-logs/prune',
   '/api/booking/reminders/run-due',
+  '/api/anthropic-cost/refresh',
 ]);
 
 function isAuthorizedCronRequest(req, pathname) {
@@ -390,6 +393,13 @@ async function handleRequest(req, res) {
   // five minutes, does not check out, and refuses everything (503) while that
   // secret is unset.
   const isResendInboundRoute = pathname === inboundEmail.PATH && String(method || '').toUpperCase() === 'POST';
+  // SECURITY EXEMPTION (SC-971): Phoebe reads the saved Anthropic cost copy and has
+  // no StarCaster login. EXACT path and GET only. It grants nothing by itself:
+  // routes/anthropicCost.js refuses (401) any call without the bearer token in
+  // ANTHROPIC_COST_READ_TOKEN (or a signed-in platform owner), and refuses
+  // everything (503) while that token is unset. It opens one read of billing
+  // summaries; the Admin key is never in an answer.
+  const isAnthropicCostRead = pathname === anthropicCost.DAILY_PATH && String(method || '').toUpperCase() === 'GET';
   /**
    * The OAuth callbacks a provider redirects a browser back to.
    *
@@ -489,6 +499,7 @@ async function handleRequest(req, res) {
     && !isInviteVerifyRoute
     && !isResendInboundRoute
     && !hasPublicTenantReadAccess
+    && !isAnthropicCostRead
     && !authUser
   ) {
 
@@ -516,6 +527,7 @@ async function handleRequest(req, res) {
     && !isDebugRoute
     && !isWebhookRoute
     && !isResendInboundRoute
+    && !isAnthropicCostRead
     && !isCronAuthorized
     && !isOAuthCallback
   ) {
