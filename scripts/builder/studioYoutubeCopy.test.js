@@ -120,6 +120,7 @@ async function setup(t, { musicTrack = null, kind = 'full' } = {}) {
   const alarms = [];
   const run = (overrides = {}) => ctx.pass.runYoutubeCopy({
     queue, env: ENV, catalog, shelf: SHELF,
+    readAiPause: async () => ({ ok: true, status: 200, data: { paused: false } }), 
     readBrief: async () => ({ ok: true, data: { text: BRIEF, fingerprint: 'f1' } }),
     readEndCards: async () => ({ ok: true, cards: CARDS, problems: [] }),
     door: async (req) => { asked.push(req); return overrides.answer || GOOD; },

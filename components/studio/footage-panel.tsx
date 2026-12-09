@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MomentsView from './moments-view';
 import RoughCutsView from './rough-cuts-view';
+import AiPauseBar from './ai-pause-bar';
 import PairLines, { type PairView } from './pair-lines';
 
 /**
@@ -964,6 +965,7 @@ export default function FootagePanel(): React.ReactElement {
       >
         Rough cuts
       </button>
+      <AiPauseBar />
     </div>
   );
 

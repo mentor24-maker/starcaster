@@ -578,3 +578,13 @@ table.studio-footage-table:not(.builder-module-preview-table):not(.builder-previ
   font-size: 0.85em;
   white-space: nowrap;
 }
+
+/* Pause AI switch (SC-965, components/studio/ai-pause-bar.tsx). */
+.studio-ai-pause {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

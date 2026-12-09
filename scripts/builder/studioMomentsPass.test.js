@@ -162,7 +162,7 @@ function alarms() {
 }
 
 async function pass(queue, catalog, extra = {}) {
-  return runMoments({ queue, owner: OWNER, catalog, env: ENV, readBrief: brief(), ...extra });
+  return runMoments({ queue, owner: OWNER, catalog, env: ENV, readAiPause: async () => ({ ok: true, status: 200, data: { paused: false } }), readBrief: brief(), ...extra });
 }
 
 // ── The success path ────────────────────────────────────────────────────────

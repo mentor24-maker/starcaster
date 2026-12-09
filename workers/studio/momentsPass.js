@@ -64,6 +64,7 @@
  */
 
 const fs = require('node:fs');
+const { holdIfPaused, reportWaiting } = require('./aiPause.js');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
@@ -508,6 +509,12 @@ async function runMoments(options = {}) {
   for (let n = 0; n < Math.max(1, Number(max) || 1); n += 1) {
     const job = queue.claim(owner, { stages: [STAGE_MOMENTS] });
     if (!job) break;
+    const paused = await holdIfPaused({ queue, job, owner, scope: require('./ingest.js').scopeFor(options, options.env || process.env), options });
+    if (paused) {
+      (report.paused = report.paused || []).push(paused);
+      await reportWaiting({ queue, stages: [STAGE_MOMENTS], scope: require('./ingest.js').scopeFor(options, options.env || process.env), options });
+      break;
+    }
     let result;
     try {
       result = await momentsJob({ queue, job, owner, catalog, options, env, readBrief, score, alarm, clearAlarm, now });

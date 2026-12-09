@@ -1220,6 +1220,29 @@ and prints it, writing nothing (one AI call). Files:
 (the watcher and the job), `lib/videoEditsStore.js` `fillYoutubeCopy` (the
 empty-only write).
 
+## Pause AI (Reel Spinner usage controls, SC-965)
+
+Reel Spinner spends AI credit on three steps: scoring moments, re-cuts from
+Dane's note, and the YouTube title/description/tags. The **Pause AI** button at
+the top of the Footage screen stops all three at once, without an agent session
+and without a restart.
+
+- **Where it lives:** table `video_studio_ai_pause`
+  (`docs/SQL/video_studio_ai_pause.sql`), one row per project. Not Doppler,
+  because a Doppler change needs a worker restart.
+- **What paused means:** the worker reads the switch right after it claims one
+  of those three kinds of job. Paused, it puts the job back (`queue.release`)
+  for 30 seconds, makes no AI call, uses no attempt, and marks nothing failed or
+  blocked. Turn the switch off and the job runs on the next tick.
+- **What keeps running:** download, transcription, cut marks, matching, rough
+  cut, final render and upload never ask the switch.
+- **Unreadable means paused.** If the database cannot be read, or the SQL file
+  has not been run, or no project is set, the worker pauses AI and logs why.
+- **The screen** says "AI paused since <time, Mountain> by <who>: N jobs
+  waiting". N is the worker's own count, written when it last held a job back.
+- **The log** has one line, `[studio] Pause AI switch: paused / running /
+  UNREADABLE`, each time the worker sees the switch change.
+
 ## Where the pieces live
 
 For an agent session working on this, not for day-to-day use.

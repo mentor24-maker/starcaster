@@ -38,6 +38,7 @@
  */
 
 const fs = require('node:fs');
+const { holdIfPaused, reportWaiting } = require('./aiPause.js');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
@@ -348,6 +349,12 @@ async function runYoutubeCopy(options = {}) {
   for (let n = 0; n < Math.max(1, Number(max) || 1); n += 1) {
     const job = queue.claim(owner, { stages: [STAGE_YOUTUBE_COPY] });
     if (!job) break;
+    const paused = await holdIfPaused({ queue, job, owner, scope: require('./ingest.js').scopeFor(options, options.env || process.env), options });
+    if (paused) {
+      (report.paused = report.paused || []).push(paused);
+      await reportWaiting({ queue, stages: [STAGE_YOUTUBE_COPY], scope: require('./ingest.js').scopeFor(options, options.env || process.env), options });
+      break;
+    }
     let result;
     try {
       result = await youtubeCopyJob({ ...options, queue, job, owner, options });
