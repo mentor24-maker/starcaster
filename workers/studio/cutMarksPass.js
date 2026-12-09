@@ -105,6 +105,7 @@ function realCatalog() {
     getCutMarksBySource: videoCutMarksStore.getCutMarksBySource,
     // Reel Spinner 2d: is this recording already scored? (see settle below)
     getMomentsBySource: require('../../lib/videoMomentsStore.js').getMomentsBySource,
+    ...require('./stepModes.js').realStepCatalog(),
   };
 }
 
@@ -269,6 +270,14 @@ async function cutMarksJob({
       } else if (existing.data) {
         momentsNotQueued = `source ${sourceId} already has ${text(existing.data.status) || 'a'} moments row, `
           + 'so it was not rescored at a cost nobody asked for — a rescore is asked for from the screen';
+      }
+    }
+    // Manual moments (SC-967): the recording waits for Dane's "Score moments" button.
+    if (completed && !momentsNotQueued) {
+      const gate = await require('./stepModes.js').stepGate({ step: 'moments', scope, catalog });
+      if (gate.manual && !gate.requests.has(sourceId.toLowerCase())) {
+        return { ...base, outcome, jobAction: 'completed', reason,
+          momentsNotQueued: gate.unreadable || `moments scoring is set to Manual, so source ${sourceId} waits for the Score moments button` };
       }
     }
     if (completed && momentsNotQueued) {

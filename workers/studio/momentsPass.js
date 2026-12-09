@@ -115,6 +115,7 @@ function realCatalog() {
     upsertMoments: videoMomentsStore.upsertMoments,
     getMomentsBySource: videoMomentsStore.getMomentsBySource,
     listRescoreRequests: videoMomentsStore.listRescoreRequests,
+    ...require('./stepModes.js').realStepCatalog(),
   };
 }
 
@@ -556,23 +557,38 @@ async function watchRescores({ queue, env = process.env, options = {}, catalog =
   if (!asked.ok) {
     return { ok: false, processed: [], skipped: [], failed: [], error: `rescore requests could not be read: ${asked.error}` };
   }
+  // Manual mode (SC-967): a press of "Score moments" is asked for the same way a rescore is.
+  const stepModes = require('./stepModes.js');
+  await stepModes.settleRequests({ step: 'moments', stage: STAGE_MOMENTS, queue, scope, catalog });
+  const gate = await stepModes.stepGate({ step: 'moments', scope, catalog });
+  const pressed = new Map();
+  for (const [id, at] of gate.pending) pressed.set(id, at);
+  const requests = [...asked.data];
+  for (const [id, at] of pressed) {
+    const had = requests.find((r) => text(r.sourceId).toLowerCase() === id);
+    if (had) { if ((Date.parse(at) || 0) > (Date.parse(had.rescoreRequestedAt) || 0)) had.rescoreRequestedAt = at; }
+    else requests.push({ sourceId: id, rescoreRequestedAt: at });
+  }
   const jobs = queue.listJobs({ stage: STAGE_MOMENTS });
   const processed = [];
   const skipped = [];
-  for (const request of asked.data) {
+  for (const request of requests) {
     const id = text(request.sourceId);
     const askedAt = Date.parse(request.rescoreRequestedAt) || 0;
     const blocked = jobs.find((j) => j.state === 'blocked' && text(j.subjectId).toLowerCase() === id.toLowerCase()
       && Number(j.updatedAt) >= askedAt);
     if (blocked) {
       skipped.push({ sourceId: id, why: `its scoring job ${blocked.id} is blocked: ${blocked.lastError}` });
+      if (pressed.has(id.toLowerCase())) await stepModes.answerRequest({ step: 'moments', subjectId: id, scope, catalog });
       continue;
     }
-    const { job, created } = enqueueMoments(queue, { sourceId: id, why: `rescore asked for at ${request.rescoreRequestedAt}` });
+    const { job, created } = enqueueMoments(queue, { sourceId: id, why: `asked for at ${request.rescoreRequestedAt}` });
+    if (pressed.has(id.toLowerCase())) await stepModes.markQueued({ step: 'moments', subjectId: id, scope, catalog });
     if (created) processed.push({ sourceId: id, jobId: job.id });
     else skipped.push({ sourceId: id, why: `job ${job.id} is already waiting` });
   }
-  return { ok: true, processed, skipped, failed: [], truncated: Boolean(asked.truncated) };
+  return { ok: true, processed, skipped, failed: [], truncated: Boolean(asked.truncated),
+    ...(gate.unreadable ? { note: gate.unreadable } : {}) };
 }
 
 module.exports = {

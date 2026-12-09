@@ -86,6 +86,7 @@ function realCatalog() {
   return {
     ...rough.realCatalog(),
     listEditsByStatus: videoEditsStore.listEditsByStatus,
+    ...require('./stepModes.js').realStepCatalog(),
   };
 }
 
@@ -167,23 +168,38 @@ async function watchSentBack({ queue, env = process.env, options = {}, catalog =
   if (!scope) return { ok: true, processed: [], skipped: [], failed: [], notConfigured: 'STUDIO_PROJECT_ID is not set' };
   const sent = await catalog.listEditsByStatus(WATCH_LIMIT, ['sent_back'], scope);
   if (!sent.ok) return { ok: false, processed: [], skipped: [], failed: [], error: `sent-back edits could not be read: ${sent.error}` };
+  // Manual mode (SC-967): only edits whose "Re-cut now" button was pressed.
+  const stepModes = require('./stepModes.js');
+  await stepModes.settleRequests({ step: 'recut', stage: STAGE_RECUT, queue, scope, catalog });
+  const gate = await stepModes.stepGate({ step: 'recut', scope, catalog });
   const jobs = queue.listJobs({ stage: STAGE_RECUT, state: 'blocked' });
   const processed = [];
   const skipped = [];
+  let waitingForDane = 0;
   for (const edit of sent.data) {
     const id = text(edit.id);
-    const sentAt = Date.parse(edit.updatedAt) || 0;
+    const pressedAt = gate.pending.get(id.toLowerCase());
+    if (gate.manual && !pressedAt) {
+      // Pressed and already queued is not waiting for him.
+      if (!gate.requests.has(id.toLowerCase())) waitingForDane += 1;
+      continue;
+    }
+    // A press made after a block is a fresh ask: retry.
+    const sentAt = Math.max(Date.parse(edit.updatedAt) || 0, Date.parse(pressedAt) || 0);
     const blocked = jobs.find((j) => j.state === 'blocked' && text(j.subjectId).toLowerCase() === id.toLowerCase()
       && Number(j.updatedAt) >= sentAt);
     if (blocked) {
       skipped.push({ editId: id, why: `its re-cut job ${blocked.id} is blocked: ${blocked.lastError}` });
+      if (pressedAt) await stepModes.answerRequest({ step: 'recut', subjectId: id, scope, catalog });
       continue;
     }
-    const { job, created } = enqueueRecut(queue, { editId: id, why: `sent back at ${edit.updatedAt}` });
+    const { job, created } = enqueueRecut(queue, { editId: id, why: pressedAt ? `asked for at ${pressedAt}` : `sent back at ${edit.updatedAt}` });
+    if (pressedAt) await stepModes.markQueued({ step: 'recut', subjectId: id, scope, catalog });
     if (created) processed.push({ editId: id, jobId: job.id });
     else skipped.push({ editId: id, why: `job ${job.id} is already waiting` });
   }
-  return { ok: true, processed, skipped, failed: [], truncated: sent.data.length >= WATCH_LIMIT };
+  return { ok: true, processed, skipped, failed: [], truncated: sent.data.length >= WATCH_LIMIT, waitingForDane,
+    ...(gate.unreadable ? { note: gate.unreadable } : {}) };
 }
 
 /**

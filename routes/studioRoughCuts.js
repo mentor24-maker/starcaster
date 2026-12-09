@@ -33,6 +33,7 @@ const { listSources } = require('../lib/videoSourcesStore');
 const { getMomentsBySource } = require('../lib/videoMomentsStore');
 const { roughCutsView, MAKING } = require('../lib/studioRoughCuts');
 const { loadShelf } = require('../lib/studioMusicShelf');
+const modesStore = require('../lib/videoStudioStepModesStore');
 
 const LIST_PATH = '/api/studio/rough-cuts';
 const REVIEW_PATH = /^\/api\/studio\/rough-cuts\/([^/]+)\/review$/;
@@ -90,6 +91,28 @@ async function readMoments(edits, scope) {
   return { bySource, error };
 }
 
+/**
+ * Manual mode (SC-967), for the re-cut and YouTube text buttons on each card:
+ * `{ recut, youtubeCopy: { mode, requested: [editId...] }, error }`. A read
+ * that fails is said in `error` — the cards then show no button rather than a
+ * wrong one, and the screen names why.
+ */
+async function manualSteps(scope) {
+  const empty = (mode) => ({ mode, requested: [] });
+  const modes = await modesStore.getStepModes(scope);
+  if (!modes.ok) {
+    return { recut: empty('auto'), youtubeCopy: empty('auto'), error: `Whether re-cuts and YouTube text are Auto or Manual could not be read: ${modes.error}` };
+  }
+  const out = { recut: empty(modes.data.recut), youtubeCopy: empty(modes.data.youtube_copy), error: '' };
+  for (const [key, step] of [['recut', 'recut'], ['youtubeCopy', 'youtube_copy']]) {
+    if (out[key].mode !== 'manual') continue;
+    const asked = await modesStore.listStepRequests(step, scope);
+    if (!asked.ok) { out.error = `The ${step === 'recut' ? 'Re-cut now' : 'Write YouTube text'} presses could not be read: ${asked.error}`; continue; }
+    out[key].requested = asked.data.map((r) => r.subjectId);
+  }
+  return out;
+}
+
 async function sendList(req, res) {
   const scope = requestScope(req);
   if (!scope.projectId) return sendErr(res, 400, 'No active project', { code: 'PROJECT_REQUIRED' });
@@ -111,6 +134,7 @@ async function sendList(req, res) {
   const view = roughCutsView({ edits, sources: sources.data, momentsBySource: moments.bySource, shelf });
   return sendOk(res, 200, {
     ...view,
+    manual: await manualSteps(scope),
     truncated: [waiting, others, notUploaded].some((r) => r.data.length >= EDIT_READ_LIMIT),
     waitingTruncated: waiting.data.length >= EDIT_READ_LIMIT,
     readLimit: EDIT_READ_LIMIT,

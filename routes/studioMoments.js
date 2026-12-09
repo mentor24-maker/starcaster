@@ -24,6 +24,8 @@ const { getSourceById } = require('../lib/videoSourcesStore');
 const { getMomentsBySource, requestRescore } = require('../lib/videoMomentsStore');
 const { readContextFor } = require('../lib/contextFor');
 const { momentsViewFor } = require('../lib/studioFootage');
+const modesStore = require('../lib/videoStudioStepModesStore');
+const { getCutMarksBySource } = require('../lib/videoCutMarksStore');
 
 const REEL_SPINNER_USE = 'reel-spinner';
 
@@ -59,13 +61,37 @@ async function sendMoments(req, res, sourceId) {
   ]);
   // "Could not read the moments" must never read as "not scored yet".
   if (!read.ok) return sendErr(res, read.status || 500, `Could not read the moments: ${read.error}`);
-  sendOk(res, 200, momentsViewFor({
+  const view = momentsViewFor({
     sourceId: source.id,
     driveFileId: source.driveFileId,
     row: read.data,
     notes,
     projectName: projectNameOf(req),
-  }));
+  });
+  sendOk(res, 200, { ...view, manual: await manualFor(source.id, read.data, scope) });
+}
+
+/**
+ * Manual mode (SC-967): is this recording waiting for the "Score moments"
+ * button? Only an unscored recording whose cut marks are done can be; and a
+ * mode or request that cannot be read is said, never shown as Auto.
+ * `{ mode, waiting, requestedAt, cutsReady, error }`
+ */
+async function manualFor(sourceId, momentsRow, scope) {
+  const out = { mode: 'auto', waiting: false, requestedAt: '', cutsReady: false, error: '' };
+  const modes = await modesStore.getStepModes(scope);
+  if (!modes.ok) return { ...out, error: `Whether scoring is Auto or Manual could not be read: ${modes.error}` };
+  out.mode = modes.data.moments;
+  if (out.mode !== 'manual' || momentsRow) return out;
+  const [cuts, asked] = await Promise.all([getCutMarksBySource(sourceId, scope), modesStore.listStepRequests('moments', scope)]);
+  if (!cuts.ok || !asked.ok) {
+    return { ...out, error: `Whether this recording is waiting for you could not be read: ${(!cuts.ok ? cuts : asked).error}` };
+  }
+  out.cutsReady = Boolean(cuts.data && cuts.data.state === 'done');
+  const mine = asked.data.find((r) => r.subjectId.toLowerCase() === String(sourceId).toLowerCase());
+  out.requestedAt = mine ? mine.requestedAt : '';
+  out.waiting = out.cutsReady && !mine;
+  return out;
 }
 
 async function sendRescore(req, res, sourceId) {

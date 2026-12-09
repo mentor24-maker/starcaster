@@ -1334,3 +1334,38 @@ For an agent session working on this, not for day-to-day use.
   proxies live on the Mini's disk, which the website cannot reach.
 
 > **How the pause works (SC-965 fix):** the daemon asks the switch once per tick, only when a paid stage has work due. While paused it skips the paid stages entirely, so a backlog of held jobs never crowds out the free steps and costs no database traffic beyond that one read. The "N jobs waiting" count covers all three paid stages and is written at most once a minute; unpausing resets it.
+
+## Auto or Manual for each paid step (Reel Spinner usage controls, SC-967)
+
+Three steps make a paid AI call: **scoring moments**, **re-cuts from your note**
+and **YouTube text**. The Footage screen has an Auto / Manual choice for each,
+beside the Pause AI button. Every one starts on **Auto**, which is how Reel
+Spinner has always worked, so nothing changes until you flip one. The free steps
+(transcription, cut marks, matching, rough cut, final render, upload) are always
+automatic.
+
+- **Manual moments.** When a recording's cut marks finish, no scoring job is
+  queued. The recording's Moments tab says "Moments: waiting for you" with a
+  **Score moments** button. A recording already scored is not asked again.
+- **Manual re-cut.** Sending a rough cut back saves your note but queues no
+  re-cut. The card says "Re-cut: waiting for you" with a **Re-cut now** button.
+- **Manual YouTube text.** An approved (or in-review) edit with empty YouTube
+  boxes gets no text written. The card says "YouTube text: waiting for you" with
+  a **Write YouTube text** button.
+
+A button press is a row in `video_studio_step_requests`
+(`docs/SQL/video_studio_step_modes.sql`); the worker on the Mini reads it about
+once a minute and queues the job. The row stays on file, stamped `queued_at`,
+for as long as that job is pending or running, so the card keeps saying "asked
+— waiting for the Mac Mini"; the worker deletes the row when the job finishes
+(or is blocked, when the card goes back to "waiting for you"). Pressing twice
+queues one job. A recording whose cut marks finished while moments was Manual
+stays unscored if you switch back to Auto: set it to Manual and press the
+button. The choices
+are three columns on the Pause AI row. **If the SQL has not been run, or the
+choice cannot be read, the worker counts the step as Manual**: spending by
+mistake is worse than waiting, and the screen says why.
+
+A rescore you ask for with **Score again** is your own button press and still
+runs on either setting. Pause AI beats both: a pressed button on a paused
+project waits until you resume.

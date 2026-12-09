@@ -59,7 +59,65 @@ export type RoughCut = {
   updatedAt: string;
 };
 
+/** routes/studioRoughCuts.js manualSteps (SC-967): Auto/Manual for re-cuts and YouTube text. */
+export type ManualSteps = {
+  recut: { mode: 'auto' | 'manual'; requested: string[] };
+  youtubeCopy: { mode: 'auto' | 'manual'; requested: string[] };
+  error: string;
+};
+
+export type StepName = 'recut' | 'youtube_copy';
+
+/**
+ * What a Manual step says on a card, or null when it is not held for Dane.
+ * `waiting` = he has not pressed the button; otherwise he has, and the Mac
+ * Mini has not picked it up yet. Said in words, never just a stalled card.
+ */
+export function manualStepLine(
+  edit: Pick<RoughCut, 'id' | 'status' | 'youtube'>,
+  manual: ManualSteps | undefined,
+  step: StepName,
+): { text: string; button: string; waiting: boolean } | null {
+  if (!manual) return null;
+  const mine = (ids: string[]) => ids.some((i) => i.toLowerCase() === edit.id.toLowerCase());
+  if (step === 'recut') {
+    if (manual.recut.mode !== 'manual' || edit.status !== 'sent_back') return null;
+    return mine(manual.recut.requested)
+      ? { text: 'Re-cut: asked — waiting for the Mac Mini.', button: '', waiting: false }
+      : { text: 'Re-cut: waiting for you.', button: 'Re-cut now', waiting: true };
+  }
+  const yt = edit.youtube;
+  const empty = Boolean(yt) && (!yt!.title.trim() || !yt!.description.trim() || !yt!.tags.length);
+  if (manual.youtubeCopy.mode !== 'manual' || !TEXT_EDITABLE.includes(edit.status) || !empty) return null;
+  return mine(manual.youtubeCopy.requested)
+    ? { text: 'YouTube text: asked — waiting for the Mac Mini.', button: '', waiting: false }
+    : { text: 'YouTube text: waiting for you.', button: 'Write YouTube text', waiting: true };
+}
+
 export type YoutubeText = { title: string; description: string; tags: string[]; missing: string };
+
+/** lib/studioRoughCuts.js youtubeOf's sentence when the Mini left no reason of its own. */
+const PROMISED_SOON = 'YouTube text not written yet: the Mac Mini writes it within';
+
+/**
+ * The line above the empty YouTube boxes (SC-967). The "within a few minutes"
+ * promise is false whenever the step is not Auto, so it is dropped where the
+ * Manual line already speaks and replaced where nothing else does. A reason the
+ * Mini wrote itself is always kept.
+ */
+export function youtubeMissingNote(
+  edit: Pick<RoughCut, 'id' | 'status' | 'youtube'>,
+  manual: ManualSteps | undefined,
+): string {
+  const missing = edit.youtube?.missing || '';
+  if (!manual || !missing.startsWith(PROMISED_SOON)) return missing;
+  if (manual.youtubeCopy.mode === 'manual') {
+    return manualStepLine(edit, manual, 'youtube_copy')
+      ? ''
+      : 'YouTube text not written. It is set to Manual, so nothing writes it on its own.';
+  }
+  return manual.error ? 'YouTube text not written yet, and whether the Mac Mini may write it could not be read.' : missing;
+}
 
 /** YouTube's own limits; lib/videoEditsStore.js reviewEdit holds the same two. */
 export const TITLE_MAX = 100;
@@ -98,6 +156,7 @@ export type RoughCuts = {
   waitingTruncated?: boolean;
   readLimit: number;
   momentsError: string;
+  manual?: ManualSteps;
 };
 
 type Api = (path: string, options?: RequestInit) => Promise<Record<string, any>>;
@@ -107,6 +166,7 @@ function getApp(): { api?: Api } | null {
 }
 
 export const ROUGH_CUTS_PATH = '/api/studio/rough-cuts';
+const STEP_REQUESTS_PATH = '/api/studio/step-requests';
 
 /** The same event footage-panel.tsx listens for (PROJECT_SWITCH_EVENT there). */
 const PROJECT_SWITCH = 'projectContext:session-changed';
@@ -185,16 +245,19 @@ function shortDate(iso: string): string {
 
 type Verdict = ({ status: 'approved' | 'skipped' | 'sent_back' } | { status?: undefined }) & { daneNote?: string } & TextChange;
 
-function RoughCutItem({ edit, momentsError, onVerdict }: {
+function RoughCutItem({ edit, momentsError, onVerdict, manual, onAsk }: {
   edit: RoughCut;
   momentsError: string;
   onVerdict: (edit: RoughCut, verdict: Verdict) => Promise<string>;
+  manual?: ManualSteps;
+  onAsk?: (edit: RoughCut, step: StepName) => Promise<string>;
 }): React.ReactElement {
   const [sendingBack, setSendingBack] = useState(false);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const yt = edit.youtube;
+  const missingNote = youtubeMissingNote(edit, manual);
   const [title, setTitle] = useState(yt?.title || '');
   const [description, setDescription] = useState(yt?.description || '');
   const [tags, setTags] = useState((yt?.tags || []).join(', '));
@@ -267,6 +330,24 @@ function RoughCutItem({ edit, momentsError, onVerdict }: {
         </ul>
       ) : null}
       {verdict ? <p className="studio-roughcut-verdict" data-testid="studio-roughcut-verdict">{verdict}</p> : null}
+      {(['recut', 'youtube_copy'] as StepName[]).map((step) => {
+        const line = manualStepLine(edit, manual, step);
+        if (!line) return null;
+        return (
+          <p key={step} className="studio-moments-note" data-testid={`studio-roughcut-manual-${step}`}>
+            {line.text}
+            {line.button ? (
+              <>
+                {' '}
+                <button type="button" className="btn" disabled={busy} data-testid={`studio-roughcut-ask-${step}`}
+                  onClick={async () => { setBusy(true); setProblem(''); const failed = await onAsk?.(edit, step); setBusy(false); if (failed) setProblem(failed); }}>
+                  {line.button}
+                </button>
+              </>
+            ) : null}
+          </p>
+        );
+      })}
       {edit.youtubeUrl ? (
         <p className="studio-roughcut-line" data-testid="studio-roughcut-on-youtube">
           <a href={edit.youtubeUrl} target="_blank" rel="noopener" title="Opens the video in YouTube Studio (new tab), where you can make it public">
@@ -276,7 +357,7 @@ function RoughCutItem({ edit, momentsError, onVerdict }: {
         </p>
       ) : null}
       <div className="studio-roughcut-youtube" data-testid="studio-roughcut-youtube">
-        {yt?.missing ? <p className="studio-moments-note" data-testid="studio-roughcut-youtube-missing">{yt.missing}</p> : null}
+        {missingNote ? <p className="studio-moments-note" data-testid="studio-roughcut-youtube-missing">{missingNote}</p> : null}
         <label className="studio-footage-filter" htmlFor={`roughcut-title-${edit.id}`}>
           <span>YouTube Title</span>
           <span className="studio-roughcut-count">{`${title.trim().length} / ${TITLE_MAX}`}</span>
@@ -409,6 +490,25 @@ export default function RoughCutsView(): React.ReactElement {
   }, [load]);
 
   /** '' when saved; otherwise what went wrong, shown on that rough cut. */
+  /** '' when the button press was saved; otherwise what went wrong. */
+  const onAsk = useCallback(async (edit: RoughCut, step: StepName): Promise<string> => {
+    const api = getApp()?.api;
+    if (typeof api !== 'function') return 'The admin app is still loading — try again in a moment.';
+    try {
+      const body = await api(STEP_REQUESTS_PATH, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ step, subjectId: edit.id }),
+      });
+      if (!body?.ok) { void load(); return `Not asked: ${body?.error?.message || 'the server did not confirm it'}`; }
+    } catch (err) {
+      void load();
+      return `Not asked: ${err instanceof Error ? err.message : 'the request failed'}`;
+    }
+    if (!(await load())) setDone('Asked. The list could not be read again — Refresh to see it.');
+    return '';
+  }, [load]);
+
   const onVerdict = useCallback(async (edit: RoughCut, verdict: Verdict): Promise<string> => {
     const api = getApp()?.api;
     if (typeof api !== 'function') return 'The admin app is still loading — try again in a moment.';
@@ -468,13 +568,14 @@ export default function RoughCutsView(): React.ReactElement {
           : `Only ${view.readLimit} of the answered rough cuts were read, so those counts are a minimum. Every rough cut waiting for you is shown.`}</p>
       ) : null}
       {error ? <p className="studio-footage-error" role="alert">{error}</p> : null}
+      {view.manual?.error ? <p className="studio-footage-error" role="alert" data-testid="studio-roughcuts-manual-error">{view.manual.error}</p> : null}
       {done ? <p className="studio-moments-note" role="status" data-testid="studio-roughcuts-done">{done}</p> : null}
       {sentence ? (
         <p className="studio-footage-empty" data-testid="studio-roughcuts-empty">{sentence}</p>
       ) : (
         <ol className="studio-moments-list" data-ui-no-sideways="rough cuts">
           {shown.map((edit) => (
-            <RoughCutItem key={edit.id} edit={edit} momentsError={view.momentsError} onVerdict={onVerdict} />
+            <RoughCutItem key={edit.id} edit={edit} momentsError={view.momentsError} onVerdict={onVerdict} manual={view.manual} onAsk={onAsk} />
           ))}
         </ol>
       )}

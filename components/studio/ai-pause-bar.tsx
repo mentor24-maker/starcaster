@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { STEP_LABELS, type Modes } from './ai-modes-bar';
 
 /**
  * Reel Spinner's Pause AI switch (SC-965). Reads and sets
@@ -42,7 +43,21 @@ export function pausedSentence(p: AiPause): string {
   return `AI paused since ${mountainTime(p.pausedAt)}${who}: ${n} job${n === 1 ? '' : 's'} waiting`;
 }
 
-export default function AiPauseBar(): React.ReactElement {
+/**
+ * What is true while AI is not paused. Names only the steps on Auto, so it
+ * cannot contradict the Auto / Manual line under it. Choices not read yet (or
+ * unreadable, when the worker holds every paid step) claim nothing.
+ */
+export function runningSentence(modes: Modes | null | undefined): string {
+  if (!modes) return 'AI is not paused.';
+  const auto = STEP_LABELS.filter((s) => modes[s.key] === 'auto').map((s) => s.running);
+  if (!auto.length) return 'AI is not paused, but every paid step is Manual, so none starts until you press its button.';
+  const last = auto.pop();
+  const names = auto.length ? `${auto.join(', ')} and ${last}` : last;
+  return `AI is running: ${names} start${auto.length || last === 're-cuts' ? '' : 's'} automatically.`;
+}
+
+export default function AiPauseBar({ modes }: { modes?: Modes | null }): React.ReactElement {
   const [state, setState] = useState<AiPause | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -126,7 +141,7 @@ export default function AiPauseBar(): React.ReactElement {
           <span data-testid="studio-ai-pause-status">
             {state.paused
               ? pausedSentence(state)
-              : 'AI is running: moments, re-cuts and YouTube text are being scored automatically.'}
+              : runningSentence(modes)}
           </span>
         </>
       ) : (

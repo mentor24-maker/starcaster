@@ -283,6 +283,40 @@ test('cut marks done but the moments cannot be read: nothing paid is queued, and
   assert.match(report.done[0].momentsNotQueued, /could not be read \(fetch failed\).*backfill-moments/);
 });
 
+test('moments on Manual: finished cut marks queue no scoring, and say it waits for the button (SC-967)', async (t) => {
+  const { env, tmpRoot } = machine(t);
+  const queue = tmpQueue(t);
+  const catalog = fakeCatalog();
+  catalog.getStepModes = async () => ({ ok: true, status: 200, data: { moments: 'manual', recut: 'auto', youtube_copy: 'auto' } });
+  catalog.listStepRequests = async () => ({ ok: true, status: 200, data: [] });
+  enqueueCutMarks(queue, { sourceId: 'src_1' });
+  const report = await runCutMarks({ queue, owner: OWNER, catalog, env, run: fakeTools().run, stat: STAT_300S, options: { tmpRoot } });
+  assert.equal(report.done.length, 1, JSON.stringify(report, null, 2));
+  assert.equal(queue.listJobs({ stage: STAGE_MOMENTS }).length, 0);
+  assert.match(report.done[0].momentsNotQueued, /Manual.*Score moments button/);
+});
+
+test('moments Manual but the mode cannot be read: nothing paid is queued, and it says why (SC-967)', async (t) => {
+  const { env, tmpRoot } = machine(t);
+  const queue = tmpQueue(t);
+  const catalog = fakeCatalog();
+  catalog.getStepModes = async () => ({ ok: false, status: 500, error: 'column does not exist' });
+  enqueueCutMarks(queue, { sourceId: 'src_1' });
+  const report = await runCutMarks({ queue, owner: OWNER, catalog, env, run: fakeTools().run, stat: STAT_300S, options: { tmpRoot } });
+  assert.equal(queue.listJobs({ stage: STAGE_MOMENTS }).length, 0);
+  assert.match(report.done[0].momentsNotQueued, /could not be read \(column does not exist\).*Manual/);
+});
+
+test('moments on Auto (read from the catalog): one scoring job, as before (SC-967)', async (t) => {
+  const { env, tmpRoot } = machine(t);
+  const queue = tmpQueue(t);
+  const catalog = fakeCatalog();
+  catalog.getStepModes = async () => ({ ok: true, status: 200, data: { moments: 'auto', recut: 'manual', youtube_copy: 'manual' } });
+  enqueueCutMarks(queue, { sourceId: 'src_1' });
+  await runCutMarks({ queue, owner: OWNER, catalog, env, run: fakeTools().run, stat: STAT_300S, options: { tmpRoot } });
+  assert.equal(queue.listJobs({ stage: STAGE_MOMENTS }).length, 1);
+});
+
 test('a FAILED cut-marks row queues no scoring: a moment could start inside an "um"', async (t) => {
   const { env, tmpRoot } = machine(t);
   const queue = tmpQueue(t);
