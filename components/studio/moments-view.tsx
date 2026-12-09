@@ -101,6 +101,7 @@ export function notesLine(view: Pick<Moments, 'notesState' | 'notesError'>): str
  */
 export function momentsSentence(view: Pick<Moments, 'state' | 'error' | 'moments'> & Partial<Pick<Moments, 'manual'>>): string {
   if (view.state === 'not_yet' && view.manual?.mode === 'manual') {
+    if (view.manual.requestedAt) return 'Not scored yet. You asked for it, and it starts when the Mac Mini picks it up.';
     return view.manual.cutsReady
       ? 'Not scored yet. Scoring is set to Manual: it starts when you press Score moments.'
       : 'Not scored yet. Scoring is set to Manual: the Score moments button appears here once this recording\'s cut marks are done.';

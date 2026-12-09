@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { modesSentence } from './ai-modes-bar';
-import { manualStepLine, type ManualSteps } from './rough-cuts-view';
+import { manualStepLine, youtubeMissingNote, type ManualSteps } from './rough-cuts-view';
 import { momentsSentence } from './moments-view';
 
 const auto = { mode: 'auto' as const, requested: [] };
@@ -34,6 +34,25 @@ describe('Auto / Manual sentences', () => {
     const full = { id: 'E1', status: 'approved', youtube: { title: 'T', description: 'd', tags: ['t'], missing: '' } };
     expect(manualStepLine(empty as any, manual, 'youtube_copy')?.button).toBe('Write YouTube text');
     expect(manualStepLine(full as any, manual, 'youtube_copy')).toBeNull();
+  });
+
+  it('never promises YouTube text soon on a card that is on Manual', () => {
+    const promise = 'YouTube text not written yet: the Mac Mini writes it within a few minutes of a rough cut being made.';
+    const card = (missing: string, status = 'review') => ({ id: 'E1', status, youtube: { title: '', description: '', tags: [], missing } }) as any;
+    const manual: ManualSteps = { recut: auto, youtubeCopy: { mode: 'manual', requested: [] }, error: '' };
+    expect(youtubeMissingNote(card(promise), manual)).toBe('');
+    expect(youtubeMissingNote(card(promise), { ...manual, youtubeCopy: { mode: 'manual', requested: ['e1'] } })).toBe('');
+    expect(youtubeMissingNote(card(promise, 'sent_back'), manual)).toMatch(/set to Manual/);
+    expect(youtubeMissingNote(card(promise), { ...manual, youtubeCopy: auto, error: 'unreadable' })).toMatch(/could not be read/);
+    const reason = 'YouTube text not written yet: no end card for DEO';
+    expect(youtubeMissingNote(card(reason), manual)).toBe(reason);
+    expect(youtubeMissingNote(card(promise), { ...manual, youtubeCopy: auto })).toBe(promise);
+  });
+
+  it('after Score moments is pressed, no longer says to press it', () => {
+    const view = { state: 'not_yet' as const, error: '', moments: [], manual: { mode: 'manual' as const, waiting: false, requestedAt: '2026-12-09T20:00:00Z', cutsReady: true, error: '' } };
+    expect(momentsSentence(view)).toMatch(/You asked/);
+    expect(momentsSentence(view)).not.toMatch(/press/);
   });
 
   it('an unscored recording on Manual says why it is not scored', () => {

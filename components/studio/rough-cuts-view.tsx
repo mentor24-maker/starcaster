@@ -96,6 +96,29 @@ export function manualStepLine(
 
 export type YoutubeText = { title: string; description: string; tags: string[]; missing: string };
 
+/** lib/studioRoughCuts.js youtubeOf's sentence when the Mini left no reason of its own. */
+const PROMISED_SOON = 'YouTube text not written yet: the Mac Mini writes it within';
+
+/**
+ * The line above the empty YouTube boxes (SC-967). The "within a few minutes"
+ * promise is false whenever the step is not Auto, so it is dropped where the
+ * Manual line already speaks and replaced where nothing else does. A reason the
+ * Mini wrote itself is always kept.
+ */
+export function youtubeMissingNote(
+  edit: Pick<RoughCut, 'id' | 'status' | 'youtube'>,
+  manual: ManualSteps | undefined,
+): string {
+  const missing = edit.youtube?.missing || '';
+  if (!manual || !missing.startsWith(PROMISED_SOON)) return missing;
+  if (manual.youtubeCopy.mode === 'manual') {
+    return manualStepLine(edit, manual, 'youtube_copy')
+      ? ''
+      : 'YouTube text not written. It is set to Manual, so nothing writes it on its own.';
+  }
+  return manual.error ? 'YouTube text not written yet, and whether the Mac Mini may write it could not be read.' : missing;
+}
+
 /** YouTube's own limits; lib/videoEditsStore.js reviewEdit holds the same two. */
 export const TITLE_MAX = 100;
 export const DESCRIPTION_MAX = 5000;
@@ -234,6 +257,7 @@ function RoughCutItem({ edit, momentsError, onVerdict, manual, onAsk }: {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const yt = edit.youtube;
+  const missingNote = youtubeMissingNote(edit, manual);
   const [title, setTitle] = useState(yt?.title || '');
   const [description, setDescription] = useState(yt?.description || '');
   const [tags, setTags] = useState((yt?.tags || []).join(', '));
@@ -333,7 +357,7 @@ function RoughCutItem({ edit, momentsError, onVerdict, manual, onAsk }: {
         </p>
       ) : null}
       <div className="studio-roughcut-youtube" data-testid="studio-roughcut-youtube">
-        {yt?.missing ? <p className="studio-moments-note" data-testid="studio-roughcut-youtube-missing">{yt.missing}</p> : null}
+        {missingNote ? <p className="studio-moments-note" data-testid="studio-roughcut-youtube-missing">{missingNote}</p> : null}
         <label className="studio-footage-filter" htmlFor={`roughcut-title-${edit.id}`}>
           <span>YouTube Title</span>
           <span className="studio-roughcut-count">{`${title.trim().length} / ${TITLE_MAX}`}</span>
