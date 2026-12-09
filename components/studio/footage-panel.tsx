@@ -965,7 +965,6 @@ export default function FootagePanel(): React.ReactElement {
       >
         Rough cuts
       </button>
-      <AiPauseBar />
     </div>
   );
 
@@ -973,6 +972,7 @@ export default function FootagePanel(): React.ReactElement {
     return (
       <div ref={hostRef} className="studio-footage-panel">
         {switcher}
+        <AiPauseBar />
         <RoughCutsView />
       </div>
     );
@@ -981,6 +981,7 @@ export default function FootagePanel(): React.ReactElement {
   return (
     <div ref={hostRef} className="studio-footage-panel">
       {switcher}
+      <AiPauseBar />
       <form
         className="studio-footage-search"
         role="search"

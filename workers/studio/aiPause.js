@@ -65,18 +65,45 @@ async function aiPauseState({ scope, read = store.getAiPause, log = console.log 
 async function holdIfPaused({ queue, job, owner, scope, options = {} }) {
   const state = await aiPauseState({ scope, read: options.readAiPause || store.getAiPause, log: options.log || console.log });
   if (!state.paused) return null;
+  // A put-back that does not take (the lease moved) is REPORTED, never turned
+  // into queue.fail: that would burn an attempt for nothing but a pause.
   const released = queue.release(job.id, owner, { reason: state.reason, runAfterMs: PAUSE_HOLD_MS });
-  if (!released) queue.fail(job.id, owner, state.reason);
-  return { jobId: job.id, outcome: 'paused', jobAction: released ? 'released' : 'failed', reason: state.reason };
+  return { jobId: job.id, outcome: 'paused', jobAction: released ? 'released' : 'not-released', reason: state.reason };
 }
 
-/** Best effort: tell the screen how many jobs the switch is holding. */
-async function reportWaiting({ queue, stages, scope, options = {} }) {
+/** The three stages that make an AI call. Everything else is free. */
+const PAID_STAGES = ['moments', 'recut', 'youtube_copy'];
+
+const WAITING_EVERY_MS = 60 * 1000;
+let lastReported = { at: 0, count: null };
+
+/** Test hook. */
+function resetWaiting() { lastReported = { at: 0, count: null }; }
+
+/**
+ * Best effort: tell the screen how many jobs the switch is holding. Counts ALL
+ * paid stages every time (so one stage never overwrites another's number) and
+ * is throttled: it is written at most once a minute.
+ */
+async function reportWaiting({ queue, stages = PAID_STAGES, scope, options = {}, now = Date.now() }) {
   try {
     const record = options.recordWaiting || store.recordWaiting;
     const count = queue.listJobs({ state: 'pending' }).filter((j) => stages.includes(j.stage)).length;
+    if (now - lastReported.at < WAITING_EVERY_MS) return;
+    lastReported = { at: now, count };
     await record(count, scope);
   } catch { /* the screen's count is a courtesy */ }
 }
 
-module.exports = { aiPauseState, holdIfPaused, reportWaiting, resetSeen, PAUSE_HOLD_MS };
+/**
+ * For the daemon: asked ONCE per tick, before a paid stage is run. Paused, the
+ * tick skips every paid stage, so a backlog of held jobs cannot crowd out the
+ * free steps or be re-claimed in a loop.
+ */
+async function paidStagesHeld({ queue, scope, options = {} }) {
+  const state = await aiPauseState({ scope, read: options.readAiPause || store.getAiPause, log: options.log || console.log });
+  if (state.paused) await reportWaiting({ queue, scope, options });
+  return state;
+}
+
+module.exports = { aiPauseState, holdIfPaused, reportWaiting, paidStagesHeld, resetSeen, resetWaiting, PAID_STAGES, PAUSE_HOLD_MS };

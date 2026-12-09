@@ -64,7 +64,10 @@ export default function AiPauseBar(): React.ReactElement {
     if (!api || !state) return;
     setBusy(true);
     try {
-      const body = await api(PATH, { method: 'PUT', body: JSON.stringify({ paused: !state.paused }) });
+      // Re-read first: the worker or another tab may have changed it since mount.
+      const fresh = await api(PATH);
+      const current = fresh?.ok ? (fresh.data as AiPause) : state;
+      const body = await api(PATH, { method: 'PUT', body: JSON.stringify({ paused: !current.paused }) });
       if (!body?.ok) setError(body?.error?.message || 'The switch was not saved.');
       else { setError(''); setState(body.data as AiPause); }
     } catch (err) {

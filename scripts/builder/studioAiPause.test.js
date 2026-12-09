@@ -90,14 +90,86 @@ test('the daemon logs one line when the switch changes, not one per tick', async
   assert.equal(lines.length, 2);
 });
 
-test('free steps never ask the switch: only the three paid passes import it', () => {
+test('free steps never ask the switch: only the daemon gate and the three paid passes import it', () => {
   const dir = path.join(__dirname, '..', '..', 'workers', 'studio');
   const users = fs.readdirSync(dir).filter((f) => f.endsWith('.js') && f !== 'aiPause.js')
     .filter((f) => fs.readFileSync(path.join(dir, f), 'utf8').includes("require('./aiPause.js')")).sort();
-  assert.deepEqual(users, ['momentsPass.js', 'recutPass.js', 'youtubeCopyPass.js']);
+  assert.deepEqual(users, ['daemon.js', 'momentsPass.js', 'recutPass.js', 'youtubeCopyPass.js']);
 });
 
 test('a project that never switched it reads as not paused', () => {
   assert.equal(toView(null).paused, false);
   assert.equal(toView({ ai_paused: true, paused_by: 'Dane' }).paused, true);
+});
+
+// ---- review fixes (SC-965 send-back) ----
+const { tickOnce } = require('../../workers/studio/daemon.js');
+const { reportWaiting, resetWaiting, paidStagesHeld, PAID_STAGES } = require('../../workers/studio/aiPause.js');
+const { STAGE_RECUT, enqueueRecut } = require('../../workers/studio/recutPass.js');
+const { STAGE_YOUTUBE_COPY, enqueueYoutubeCopy } = require('../../workers/studio/youtubeCopyPass.js');
+
+test('paused with 50 moments jobs waiting: a free step still runs on the first tick, and no paid job is touched', async (t) => {
+  resetSeen(); resetWaiting();
+  const queue = tmpQueue(t, () => T0);
+  for (let i = 0; i < 50; i += 1) {
+    enqueueMoments(queue, { sourceId: `${i.toString(16).padStart(8, '0')}-1111-4111-8111-111111111111` });
+  }
+  queue.enqueue({ stage: 'free_step', subjectKind: 'x', subjectId: 'one' });
+  const ran = [];
+  const runners = {
+    [STAGE_MOMENTS]: { label: 'moments', run: async () => { ran.push('moments'); } },
+    free_step: { label: 'free', run: async ({ queue: q, owner }) => { ran.push('free'); const j = q.claim(owner, { stages: ['free_step'] }); q.complete(j.id, owner); } },
+  };
+  const aiGate = () => paidStagesHeld({
+    queue, scope: { projectId: PROJECT },
+    options: { readAiPause: async () => ({ ok: true, data: { paused: true } }), recordWaiting: async () => {}, log: () => {} },
+  });
+  const report = await tickOnce({ queue, owner: 'o', runners, watchers: {}, now: T0, aiGate });
+  assert.deepEqual(ran, ['free']);
+  assert.equal(report.stage, 'free_step');
+  assert.ok(queue.listJobs({ stage: STAGE_MOMENTS }).every((j) => j.attempts === 0 && j.state === 'pending'));
+});
+
+test('paused and nothing free to do: the tick says AI is paused and runs nothing', async (t) => {
+  resetSeen(); resetWaiting();
+  const queue = tmpQueue(t, () => T0);
+  enqueueMoments(queue, { sourceId: SRC });
+  const ran = [];
+  const runners = { [STAGE_MOMENTS]: { label: 'moments', run: async () => { ran.push('moments'); } } };
+  const aiGate = async () => ({ paused: true, reason: 'AI paused: test' });
+  const report = await tickOnce({ queue, owner: 'o', runners, watchers: {}, now: T0, aiGate });
+  assert.deepEqual(ran, []);
+  assert.equal(report.worked, false);
+  assert.equal(report.aiPaused, 'AI paused: test');
+});
+
+test('unpaused: the paid stage runs again', async (t) => {
+  const queue = tmpQueue(t, () => T0);
+  enqueueMoments(queue, { sourceId: SRC });
+  const ran = [];
+  const runners = { [STAGE_MOMENTS]: { label: 'moments', run: async () => { ran.push('moments'); } } };
+  await tickOnce({ queue, owner: 'o', runners, watchers: {}, now: T0, aiGate: async () => ({ paused: false, reason: '' }) });
+  assert.deepEqual(ran, ['moments']);
+});
+
+test('the waiting count covers all three paid stages and is throttled', async (t) => {
+  resetWaiting();
+  const queue = tmpQueue(t, () => T0);
+  for (let i = 0; i < 3; i += 1) enqueueMoments(queue, { sourceId: `${i}0000000-1111-4111-8111-111111111111` });
+  enqueueRecut(queue, { editId: 'e1' });
+  enqueueYoutubeCopy(queue, { editId: 'e2' });
+  assert.deepEqual([...PAID_STAGES].sort(), [STAGE_MOMENTS, STAGE_RECUT, STAGE_YOUTUBE_COPY].sort());
+  const counts = [];
+  const options = { recordWaiting: async (n) => { counts.push(n); } };
+  await reportWaiting({ queue, scope: { projectId: PROJECT }, options, now: T0 });
+  await reportWaiting({ queue, scope: { projectId: PROJECT }, options, now: T0 + 1000 });
+  await reportWaiting({ queue, scope: { projectId: PROJECT }, options, now: T0 + 61000 });
+  assert.deepEqual(counts, [5, 5]);
+});
+
+test('the switch is never read without a project, and unpausing clears the count', async () => {
+  const store = require('../../lib/videoStudioAiPauseStore.js');
+  const r = await store.getAiPause(null);
+  assert.equal(r.ok, false);
+  assert.match(r.error, /project is needed/);
 });

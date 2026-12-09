@@ -352,7 +352,7 @@ async function runYoutubeCopy(options = {}) {
     const paused = await holdIfPaused({ queue, job, owner, scope: require('./ingest.js').scopeFor(options, options.env || process.env), options });
     if (paused) {
       (report.paused = report.paused || []).push(paused);
-      await reportWaiting({ queue, stages: [STAGE_YOUTUBE_COPY], scope: require('./ingest.js').scopeFor(options, options.env || process.env), options });
+      await reportWaiting({ queue, scope: require('./ingest.js').scopeFor(options, options.env || process.env), options });
       break;
     }
     let result;

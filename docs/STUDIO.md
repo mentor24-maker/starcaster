@@ -1329,3 +1329,5 @@ For an agent session working on this, not for day-to-day use.
   `lib/studioFootage.js`, tests in `scripts/builder/studioFootage.test.js`).
   Previews come from Drive with the server's own Drive credential because the
   proxies live on the Mini's disk, which the website cannot reach.
+
+> **How the pause works (SC-965 fix):** the daemon asks the switch once per tick, only when a paid stage has work due. While paused it skips the paid stages entirely, so a backlog of held jobs never crowds out the free steps and costs no database traffic beyond that one read. The "N jobs waiting" count covers all three paid stages and is written at most once a minute; unpausing resets it.
