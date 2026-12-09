@@ -93,7 +93,7 @@ test('the pull only ever GETs the three reporting endpoints', async () => {
 });
 
 test('store: row shape matches the table, days are clamped', () => {
-  const row = toDbRow({ day: '2026-12-08', source: 'bill', model: 'm', costUsd: 5, tokens: 0, estimatedUsd: null, finished: true }, 'T');
+  const row = toDbRow({ day: '2026-12-08', source: 'bill', model: 'm', apiKeyName: '', costUsd: 5, tokens: 0, estimatedUsd: null, finished: true }, 'T');
   assert.deepEqual(Object.keys(row).sort(), ['api_key_id', 'api_key_name', 'cost_usd', 'day', 'estimated_usd', 'finished', 'model', 'read_at', 'source', 'tokens']);
   assert.equal(row.api_key_id, '');
   assert.equal(clampDays(9999), 90);
@@ -138,4 +138,94 @@ test('the daily pull refuses anyone who is not the scheduler', async () => {
   const res = fakeRes();
   await route.handle(fakeReq(), res, '/api/anthropic-cost/refresh', 'GET');
   assert.equal(res.status, 403);
+});
+
+// ---- rework (review of PR #1153) ----
+
+const supabase = require('../../lib/supabase');
+const store = require('../../lib/anthropicCostStore');
+
+test('listRows pages past the 1,000-row cap and stops on a short page', async () => {
+  const real = supabase.sbQuery;
+  const total = 2350;
+  const calls = [];
+  supabase.sbQuery = async (req) => {
+    const offset = Number(/offset=(\d+)/.exec(req.query)[1]);
+    const limit = Number(/limit=(\d+)/.exec(req.query)[1]);
+    calls.push(offset);
+    const n = Math.max(0, Math.min(1000, total - offset, limit));
+    return { ok: true, status: 200, data: Array.from({ length: n }, (_, i) => ({ i: offset + i })) };
+  };
+  try {
+    const res = await store.listRows(90, NOW);
+    assert.equal(res.ok, true);
+    assert.equal(res.data.rows.length, total, 'every row comes back, not the first 1,000');
+    assert.deepEqual(calls, [0, 1000, 2000]);
+  } finally { supabase.sbQuery = real; }
+});
+
+test('listRows: a failed page is an error, never a short answer', async () => {
+  const real = supabase.sbQuery;
+  let n = 0;
+  supabase.sbQuery = async () => (n++ === 0
+    ? { ok: true, status: 200, data: Array.from({ length: 1000 }, () => ({})) }
+    : { ok: false, status: 500, error: 'boom' });
+  try {
+    const res = await store.listRows(30, NOW);
+    assert.equal(res.ok, false);
+  } finally { supabase.sbQuery = real; }
+});
+
+test('names unreadable: rows carry no name and the upsert leaves the column out', async () => {
+  const before = process.env.ANTHROPIC_ADMIN_KEY;
+  process.env.ANTHROPIC_ADMIN_KEY = 'sk-ant-admin-test';
+  clearBillingCache();
+  const json = (body) => ({ ok: true, status: 200, json: async () => body });
+  const res = await getAnthropicDailyRows({
+    now: NOW,
+    fetchImpl: async (url) => {
+      if (url.includes('/cost_report')) return json({ data: COST, has_more: false });
+      if (url.includes('/usage_report/messages')) return json({ data: USAGE, has_more: false });
+      return { ok: false, status: 429, json: async () => ({}), text: async () => 'slow down' };
+    },
+  });
+  if (before === undefined) delete process.env.ANTHROPIC_ADMIN_KEY; else process.env.ANTHROPIC_ADMIN_KEY = before;
+  assert.equal(res.ok, true);
+  assert.ok(res.data.keyNamesError, 'the failure is reported beside the rows');
+  const site = res.data.rows.find((r) => r.apiKeyId === 'apikey_site');
+  assert.equal(site.apiKeyName, null);
+
+  const real = supabase.sbQuery;
+  const bodies = [];
+  supabase.sbQuery = async (req) => { bodies.push(req.body); return { ok: true, status: 200 }; };
+  try {
+    const saved = await store.saveRows(res.data.rows, 'T');
+    assert.equal(saved.ok, true);
+    const siteBody = bodies.flat().find((b) => b.api_key_id === 'apikey_site');
+    assert.equal('api_key_name' in siteBody, false, 'a saved name is never overwritten with blank');
+    const keyless = bodies.flat().find((b) => b.source === 'usage' && b.api_key_id === '');
+    assert.match(keyless.api_key_name, /No API key/);
+  } finally { supabase.sbQuery = real; }
+});
+
+test('right token drives handle() end to end with a stubbed store', async () => {
+  const before = process.env.ANTHROPIC_COST_READ_TOKEN;
+  const real = supabase.sbQuery;
+  process.env.ANTHROPIC_COST_READ_TOKEN = 'phoebe-secret';
+  supabase.sbQuery = async () => ({ ok: true, status: 200, data: [{ day: '2026-12-08', read_at: '2026-12-09T01:00:00Z' }] });
+  try {
+    const res = fakeRes();
+    await route.handle(fakeReq('Bearer phoebe-secret'), res, '/api/anthropic-cost/daily', 'GET');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.data.rows.length, 1);
+    assert.equal(res.body.data.lastReadAt, '2026-12-09T01:00:00Z');
+  } finally {
+    supabase.sbQuery = real;
+    if (before === undefined) delete process.env.ANTHROPIC_COST_READ_TOKEN; else process.env.ANTHROPIC_COST_READ_TOKEN = before;
+  }
+});
+
+test('tenant admins are denied /api/anthropic-cost like /api/observe', () => {
+  const { PROJECT_ADMIN_SESSION_DENY_PREFIXES } = require('../../lib/projectAdminApiAuth');
+  assert.ok(PROJECT_ADMIN_SESSION_DENY_PREFIXES.includes('/api/anthropic-cost'));
 });

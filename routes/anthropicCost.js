@@ -65,9 +65,12 @@ async function handle(req, res, pathname, method) {
       console.error(`[anthropic-cost] save FAILED: ${saved.error}`);
       return sendErr(res, 502, saved.error, { code: 'COST_NOT_SAVED' }), true;
     }
-    const note = read.data.byKeyError ? ` byKeyError="${read.data.byKeyError}"` : '';
-    console.log(`[anthropic-cost] pull days=${days} rows=${saved.data.saved}${note}`);
-    return sendOk(res, 200, { status: 'ok', days, saved: saved.data.saved, byKeyError: read.data.byKeyError }), true;
+    const { byKeyError, keyNamesError } = read.data;
+    const note = `${byKeyError ? ` byKeyError="${byKeyError}"` : ''}${keyNamesError ? ` keyNamesError="${keyNamesError}"` : ''}`;
+    // A half-read night is logged as a failure so the job does not read as healthy.
+    if (note) console.error(`[anthropic-cost] pull PARTIAL days=${days} rows=${saved.data.saved}${note}`);
+    else console.log(`[anthropic-cost] pull days=${days} rows=${saved.data.saved}`);
+    return sendOk(res, 200, { status: 'ok', days, saved: saved.data.saved, byKeyError, keyNamesError }), true;
   }
 
   // GET /api/anthropic-cost/daily
@@ -88,6 +91,8 @@ async function handle(req, res, pathname, method) {
   return sendOk(res, 200, {
     days,
     since,
+    // `days` counts back from now, so the window runs from `since` (UTC midnight of that date) to today inclusive.
+    window: `${since} to today (UTC), inclusive`,
     // Empty is said, not implied: the nightly pull has not saved anything in this window.
     note: rows.length ? '' : `No saved rows since ${since}: the daily pull has not run yet, or ANTHROPIC_ADMIN_KEY is not set.`,
     lastReadAt: latest || null,
