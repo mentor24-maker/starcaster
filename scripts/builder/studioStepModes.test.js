@@ -29,11 +29,16 @@ function tmpQueue(t) {
 
 /** A catalog's mode and request half, backed by plain variables. */
 function modeCatalog({ modes, requests = [] }) {
-  const state = { requests: [...requests], cleared: [] };
+  const state = { requests: [...requests], cleared: [], marked: [] };
   return {
     state,
     getStepModes: async () => (modes.error ? { ok: false, status: 500, error: modes.error } : { ok: true, status: 200, data: { moments: 'auto', recut: 'auto', youtube_copy: 'auto', ...modes } }),
     listStepRequests: async (step) => ({ ok: true, status: 200, data: state.requests.filter((r) => r.step === step) }),
+    markStepQueued: async ({ step, subjectId }) => {
+      state.marked.push(`${step}:${subjectId}`);
+      for (const r of state.requests) if (r.step === step && r.subjectId === subjectId) r.queuedAt = new Date().toISOString();
+      return { ok: true, status: 204 };
+    },
     clearStepRequest: async ({ step, subjectId }) => {
       state.cleared.push(`${step}:${subjectId}`);
       state.requests = state.requests.filter((r) => !(r.step === step && r.subjectId === subjectId));
@@ -42,7 +47,17 @@ function modeCatalog({ modes, requests = [] }) {
   };
 }
 
-const press = (step, subjectId) => ({ step, subjectId, requestedAt: new Date().toISOString() });
+const press = (step, subjectId) => ({ step, subjectId, requestedAt: new Date().toISOString(), queuedAt: '' });
+
+/** What the screen shows: waiting for Dane = no request on file at all. */
+const waitingForDane = (modes, step, subjectId) => !modes.state.requests.some((r) => r.step === step && r.subjectId === subjectId);
+
+/** Finish every live job for a stage, as the worker does when a run succeeds. */
+function settleJobs(q, stage) {
+  for (const j of q.listJobs({ stage })) {
+    if (j.state === 'pending' || j.state === 'running') q.db.prepare("UPDATE jobs SET state = 'done' WHERE id = ?").run(j.id);
+  }
+}
 
 // ── re-cut ────────────────────────────────────────────────────────────────
 
@@ -79,7 +94,7 @@ test('re-cut Manual: nothing queued until Re-cut now is pressed; then ONE job; a
   modes.state.requests.push(press('recut', EDIT));
   const first = await watchSentBack({ queue: q, env: ENV, catalog });
   assert.deepEqual(first.processed.map((p) => p.editId), [EDIT]);
-  assert.deepEqual(modes.state.cleared, [`recut:${EDIT}`], 'the answered request is deleted');
+  assert.deepEqual(modes.state.marked, [`recut:${EDIT}`], 'the answered request is marked queued, not deleted');
 
   modes.state.requests.push(press('recut', EDIT));
   const second = await watchSentBack({ queue: q, env: ENV, catalog });
@@ -126,7 +141,7 @@ test('YouTube text Manual: nothing queued until Write YouTube text is pressed; t
   modes.state.requests.push(press('youtube_copy', EDIT));
   const first = await watchYoutubeCopy({ queue: q, env: ENV, catalog });
   assert.deepEqual(first.processed.map((p) => p.editId), [EDIT]);
-  assert.deepEqual(modes.state.cleared, [`youtube_copy:${EDIT}`]);
+  assert.deepEqual(modes.state.marked, [`youtube_copy:${EDIT}`]);
 
   modes.state.requests.push(press('youtube_copy', EDIT));
   const second = await watchYoutubeCopy({ queue: q, env: ENV, catalog });
@@ -155,7 +170,7 @@ test('moments Manual: Score moments queues ONE scoring job and deletes the reque
   const catalog = momentsCatalog(modes);
   const first = await watchRescores({ queue: q, env: ENV, catalog });
   assert.deepEqual(first.processed.map((p) => p.sourceId), [SRC]);
-  assert.deepEqual(modes.state.cleared, [`moments:${SRC}`]);
+  assert.deepEqual(modes.state.marked, [`moments:${SRC}`]);
   modes.state.requests.push(press('moments', SRC));
   const second = await watchRescores({ queue: q, env: ENV, catalog });
   assert.equal(second.processed.length, 0);
@@ -182,4 +197,72 @@ test('moments Auto: a rescore Dane asked for still queues as before', async (t) 
 test('toModes: no row or a missing column reads as Auto; only "manual" is Manual', () => {
   assert.deepEqual(toModes(null), { moments: 'auto', recut: 'auto', youtube_copy: 'auto' });
   assert.deepEqual(toModes({ moments_mode: 'manual', recut_mode: 'junk' }), { moments: 'manual', recut: 'auto', youtube_copy: 'auto' });
+});
+
+// ── the send-back: a pressed button must not flip back to "waiting for you" ──
+
+test('re-cut: press, tick, tick — the subject is never waiting for Dane while its job is pending', async (t) => {
+  const q = tmpQueue(t);
+  const modes = modeCatalog({ modes: { recut: 'manual' }, requests: [press('recut', EDIT)] });
+  const catalog = recutCatalog(modes);
+  await watchSentBack({ queue: q, env: ENV, catalog });
+  assert.equal(waitingForDane(modes, 'recut', EDIT), false, 'after tick 1');
+  const second = await watchSentBack({ queue: q, env: ENV, catalog });
+  assert.equal(waitingForDane(modes, 'recut', EDIT), false, 'after tick 2, the job is still pending');
+  assert.equal(second.processed.length, 0);
+  assert.equal(q.listJobs({ stage: STAGE_RECUT }).length, 1);
+});
+
+test('re-cut: once the job has finished the request is deleted, and the finished job is never re-queued', async (t) => {
+  const q = tmpQueue(t);
+  const modes = modeCatalog({ modes: { recut: 'manual' }, requests: [press('recut', EDIT)] });
+  const catalog = recutCatalog(modes);
+  await watchSentBack({ queue: q, env: ENV, catalog });
+  settleJobs(q, STAGE_RECUT);
+  // The edit is no longer sent back in real life; here it still is, to prove no second job appears.
+  const after = await watchSentBack({ queue: q, env: ENV, catalog });
+  assert.deepEqual(modes.state.cleared, [`recut:${EDIT}`]);
+  assert.equal(after.processed.length, 0);
+  assert.equal(after.waitingForDane, 1);
+});
+
+test('YouTube text: press, tick, tick — still not waiting for Dane; deleted only after the job settles', async (t) => {
+  const q = tmpQueue(t);
+  const modes = modeCatalog({ modes: { youtube_copy: 'manual' }, requests: [press('youtube_copy', EDIT)] });
+  const catalog = youtubeCatalog(modes);
+  await watchYoutubeCopy({ queue: q, env: ENV, catalog });
+  await watchYoutubeCopy({ queue: q, env: ENV, catalog });
+  assert.equal(waitingForDane(modes, 'youtube_copy', EDIT), false);
+  assert.equal(q.listJobs({ stage: STAGE_YOUTUBE_COPY }).length, 1);
+  settleJobs(q, STAGE_YOUTUBE_COPY);
+  await watchYoutubeCopy({ queue: q, env: ENV, catalog });
+  assert.deepEqual(modes.state.cleared, [`youtube_copy:${EDIT}`]);
+});
+
+test('moments: press, tick, tick — still not waiting for Dane; deleted only after the job settles', async (t) => {
+  const q = tmpQueue(t);
+  const modes = modeCatalog({ modes: { moments: 'manual' }, requests: [press('moments', SRC)] });
+  const catalog = momentsCatalog(modes);
+  await watchRescores({ queue: q, env: ENV, catalog });
+  const second = await watchRescores({ queue: q, env: ENV, catalog });
+  assert.equal(waitingForDane(modes, 'moments', SRC), false);
+  assert.equal(second.processed.length, 0);
+  assert.equal(q.listJobs({ stage: STAGE_MOMENTS }).length, 1);
+  settleJobs(q, STAGE_MOMENTS);
+  const third = await watchRescores({ queue: q, env: ENV, catalog });
+  assert.deepEqual(modes.state.cleared, [`moments:${SRC}`]);
+  assert.equal(third.processed.length, 0);
+  assert.equal(q.listJobs({ stage: STAGE_MOMENTS }).length, 1, 'no second scoring job');
+});
+
+test('a second press while the job is live resets the request, queues nothing, and marks it queued again', async (t) => {
+  const q = tmpQueue(t);
+  const modes = modeCatalog({ modes: { moments: 'manual' }, requests: [press('moments', SRC)] });
+  const catalog = momentsCatalog(modes);
+  await watchRescores({ queue: q, env: ENV, catalog });
+  modes.state.requests[0].queuedAt = ''; // what the route's upsert does
+  const again = await watchRescores({ queue: q, env: ENV, catalog });
+  assert.equal(again.processed.length, 0);
+  assert.equal(q.listJobs({ stage: STAGE_MOMENTS }).length, 1);
+  assert.ok(modes.state.requests[0].queuedAt);
 });

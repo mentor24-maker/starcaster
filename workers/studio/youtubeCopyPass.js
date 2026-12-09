@@ -163,6 +163,7 @@ async function watchYoutubeCopy({ queue, env = process.env, options = {}, catalo
   if (!later.ok) return { ok: false, processed: [], skipped: [], failed: [], error: `approved edits could not be read: ${later.error}` };
   // Manual mode (SC-967): only edits whose "Write YouTube text" button was pressed.
   const stepModes = require('./stepModes.js');
+  await stepModes.settleRequests({ step: 'youtube_copy', stage: STAGE_YOUTUBE_COPY, queue, scope, catalog });
   const gate = await stepModes.stepGate({ step: 'youtube_copy', scope, catalog });
   const blocked = queue.listJobs({ stage: STAGE_YOUTUBE_COPY, state: 'blocked' });
   const processed = [];
@@ -172,7 +173,7 @@ async function watchYoutubeCopy({ queue, env = process.env, options = {}, catalo
     const missing = emptyFields(edit);
     if (!missing.length) continue;
     const id = text(edit.id);
-    const pressedAt = gate.requests.get(id.toLowerCase());
+    const pressedAt = gate.pending.get(id.toLowerCase());
     if (gate.manual && !pressedAt) { waitingForDane += 1; continue; }
     const pressedMs = Date.parse(pressedAt) || 0;
     // A press made after a block is a fresh ask: retry.
@@ -184,7 +185,7 @@ async function watchYoutubeCopy({ queue, env = process.env, options = {}, catalo
       continue;
     }
     const { job, created } = enqueueYoutubeCopy(queue, { editId: id, why: pressedAt ? `asked for at ${pressedAt}` : `missing ${missing.join(', ')}` });
-    if (pressedAt) await stepModes.answerRequest({ step: 'youtube_copy', subjectId: id, scope, catalog });
+    if (pressedAt) await stepModes.markQueued({ step: 'youtube_copy', subjectId: id, scope, catalog });
     if (created) processed.push({ editId: id, jobId: job.id });
     else skipped.push({ editId: id, why: `job ${job.id} is already waiting` });
   }

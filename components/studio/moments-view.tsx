@@ -100,8 +100,16 @@ export function notesLine(view: Pick<Moments, 'notesState' | 'notesError'>): str
  * The sentence shown instead of the list, or '' when there is a list to show.
  */
 export function momentsSentence(view: Pick<Moments, 'state' | 'error' | 'moments'> & Partial<Pick<Moments, 'manual'>>): string {
-  if (view.state === 'not_yet' && view.manual?.mode === 'manual') return 'Not scored yet. Scoring is set to Manual: it starts when you press Score moments.';
-  if (view.state === 'not_yet') return 'Not scored yet. Reel Spinner scores a recording on the Mac Mini after it is transcribed.';
+  if (view.state === 'not_yet' && view.manual?.mode === 'manual') {
+    return view.manual.cutsReady
+      ? 'Not scored yet. Scoring is set to Manual: it starts when you press Score moments.'
+      : 'Not scored yet. Scoring is set to Manual: the Score moments button appears here once this recording\'s cut marks are done.';
+  }
+  if (view.state === 'not_yet') {
+    return 'Not scored yet. Reel Spinner scores a recording on the Mac Mini after it is transcribed. '
+      + 'If scoring was Manual when this recording\'s cut marks finished and you have since switched it back to Auto, '
+      + 'this one stays unscored: set scoring to Manual again and press Score moments.';
+  }
   if (view.state === 'failed') return `Scoring failed: ${view.error || 'no reason was recorded'}`;
   if (!view.moments.length) return 'Scored, and nothing in this recording stood out as worth sharing.';
   return '';

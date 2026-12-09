@@ -5,3 +5,5 @@ Reel Spinner makes three paid AI calls: scoring a recording's best moments, re-c
 On Manual the step waits for a button: **Score moments** on a recording, **Re-cut now** and **Write YouTube text** on a rough cut. The screen says "waiting for you" in words, then "asked — waiting for the Mac Mini" once he has pressed it, so a held recording never looks stuck. Pressing twice still queues one job. If the choice cannot be read (for example the new database file has not been run yet), the worker treats the step as Manual and the screen says why, because spending by mistake is worse than waiting.
 
 One database file needs running: `docs/SQL/video_studio_step_modes.sql`.
+
+**Send-back fix (#1152):** a pressed button used to flip back to "waiting for you" about a minute later, because the Mac Mini deleted the request the moment it queued the job. The request now stays on file, stamped as queued, until the job finishes, so the card keeps saying "asked — waiting for the Mac Mini". The database file gained one column (`queued_at`). The screen also now says when the Score moments button will appear, and what to do if scoring was switched back to Auto after a Manual hold.

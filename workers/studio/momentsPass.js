@@ -559,9 +559,10 @@ async function watchRescores({ queue, env = process.env, options = {}, catalog =
   }
   // Manual mode (SC-967): a press of "Score moments" is asked for the same way a rescore is.
   const stepModes = require('./stepModes.js');
+  await stepModes.settleRequests({ step: 'moments', stage: STAGE_MOMENTS, queue, scope, catalog });
   const gate = await stepModes.stepGate({ step: 'moments', scope, catalog });
   const pressed = new Map();
-  for (const [id, at] of gate.requests) pressed.set(id, at);
+  for (const [id, at] of gate.pending) pressed.set(id, at);
   const requests = [...asked.data];
   for (const [id, at] of pressed) {
     const had = requests.find((r) => text(r.sourceId).toLowerCase() === id);
@@ -582,7 +583,7 @@ async function watchRescores({ queue, env = process.env, options = {}, catalog =
       continue;
     }
     const { job, created } = enqueueMoments(queue, { sourceId: id, why: `asked for at ${request.rescoreRequestedAt}` });
-    if (pressed.has(id.toLowerCase())) await stepModes.answerRequest({ step: 'moments', subjectId: id, scope, catalog });
+    if (pressed.has(id.toLowerCase())) await stepModes.markQueued({ step: 'moments', subjectId: id, scope, catalog });
     if (created) processed.push({ sourceId: id, jobId: job.id });
     else skipped.push({ sourceId: id, why: `job ${job.id} is already waiting` });
   }

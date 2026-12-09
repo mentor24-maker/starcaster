@@ -9,8 +9,9 @@
 --   2. video_studio_step_requests: one row per button press, naming the step
 --      and the recording (moments) or edit (re-cut, YouTube text). The Studio
 --      worker on the Mac Mini reads these once a minute and queues the job,
---      then deletes the row. A second press is the same row, so it queues
---      nothing new.
+--      stamps queued_at, and deletes the row only when the job is no longer
+--      live (so the screen says "queued", not "waiting for you", meanwhile).
+--      A second press is the same row, so it queues nothing new.
 --
 -- If this file has not been run, the worker cannot read the modes and counts
 -- every paid step as MANUAL (fails safe, like the Pause AI switch).
@@ -40,8 +41,11 @@ create table if not exists public.video_studio_step_requests (
   step           text not null check (step in ('moments','recut','youtube_copy')),
   subject_id     text not null,
   requested_at   timestamptz not null default now(),
+  queued_at      timestamptz,
   created_at     timestamptz not null default now()
 );
+
+alter table public.video_studio_step_requests add column if not exists queued_at timestamptz;
 
 create unique index if not exists idx_video_studio_step_requests_unique
   on public.video_studio_step_requests (project_id, step, subject_id);

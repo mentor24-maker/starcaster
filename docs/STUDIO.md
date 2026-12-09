@@ -1355,8 +1355,13 @@ automatic.
 
 A button press is a row in `video_studio_step_requests`
 (`docs/SQL/video_studio_step_modes.sql`); the worker on the Mini reads it about
-once a minute, queues the job and deletes the row, and the card then says
-"asked — waiting for the Mac Mini". Pressing twice queues one job. The choices
+once a minute and queues the job. The row stays on file, stamped `queued_at`,
+for as long as that job is pending or running, so the card keeps saying "asked
+— waiting for the Mac Mini"; the worker deletes the row when the job finishes
+(or is blocked, when the card goes back to "waiting for you"). Pressing twice
+queues one job. A recording whose cut marks finished while moments was Manual
+stays unscored if you switch back to Auto: set it to Manual and press the
+button. The choices
 are three columns on the Pause AI row. **If the SQL has not been run, or the
 choice cannot be read, the worker counts the step as Manual**: spending by
 mistake is worse than waiting, and the screen says why.
