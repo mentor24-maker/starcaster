@@ -498,8 +498,8 @@ async function handleRequest(req, res) {
     && !isSpiralityRoute
     && !isInviteVerifyRoute
     && !isResendInboundRoute
-    && !isAnthropicCostRead
     && !hasPublicTenantReadAccess
+    && !isAnthropicCostRead
     && !authUser
   ) {
 
