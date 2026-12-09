@@ -170,6 +170,7 @@ function setup(t, {
   const alarms = [];
   const options = {
     queue, owner: OWNER, catalog, drive, ffmpeg, query,
+    readAiPause: async () => ({ ok: true, status: 200, data: { paused: false } }), 
     env: { STUDIO_PROJECT_ID: PROJECT, STUDIO_DERIVED_DIR: derivedDir },
     probeDuration: () => 55,
     freeBytes: () => ({ ok: true, value: 100 * GB }),
@@ -371,7 +372,7 @@ test('ffmpeg missing is checked BEFORE the AI is paid', async (t) => {
   const s = setup(t);
   s.ffmpeg.refuse = '';
   const missing = () => ({ ok: false, reason: FAILURES.FFMPEG_MISSING, detail: 'not found' });
-  const report = await runRecut({ queue: s.queue, owner: OWNER, catalog: s.catalog, drive: s.drive, ffmpeg: missing,
+  const report = await runRecut({ readAiPause: async () => ({ ok: true, status: 200, data: { paused: false } }), queue: s.queue, owner: OWNER, catalog: s.catalog, drive: s.drive, ffmpeg: missing,
     query: async () => { throw new Error('must not be asked'); }, env: { STUDIO_PROJECT_ID: PROJECT } });
   assert.equal(report.released.length, 1);
   assert.match(report.released[0].reason, /ffmpeg is not installed/);

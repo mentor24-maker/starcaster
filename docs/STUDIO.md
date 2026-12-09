@@ -1220,6 +1220,32 @@ and prints it, writing nothing (one AI call). Files:
 (the watcher and the job), `lib/videoEditsStore.js` `fillYoutubeCopy` (the
 empty-only write).
 
+## Pause AI (Reel Spinner usage controls, SC-965)
+
+Reel Spinner spends AI credit on three steps: scoring moments, re-cuts from
+Dane's note, and the YouTube title/description/tags. The **Pause AI** button at
+the top of the Footage screen stops all three at once, without an agent session
+and without a restart.
+
+- **Where it lives:** table `video_studio_ai_pause`
+  (`docs/SQL/video_studio_ai_pause.sql`), one row per project. Not Doppler,
+  because a Doppler change needs a worker restart.
+- **What paused means:** the daemon reads the switch once per tick. Paused, it
+  skips the three paid kinds of job entirely, so they stay waiting with no AI
+  call, no attempt used and nothing marked failed or blocked, and the free
+  steps keep getting their turn. Each paid pass also checks the switch after
+  claiming a job and, if paused, puts the job back (`queue.release`) for 30
+  seconds; that is only a backstop for a pause that lands mid-tick. Turn the
+  switch off and the jobs run on the next tick.
+- **What keeps running:** download, transcription, cut marks, matching, rough
+  cut, final render and upload never ask the switch.
+- **Unreadable means paused.** If the database cannot be read, or the SQL file
+  has not been run, or no project is set, the worker pauses AI and logs why.
+- **The screen** says "AI paused since <time, Mountain> by <who>: N jobs
+  waiting". N is the worker's own count, written when it last held a job back.
+- **The log** has one line, `[studio] Pause AI switch: paused / running /
+  UNREADABLE`, each time the worker sees the switch change.
+
 ## Where the pieces live
 
 For an agent session working on this, not for day-to-day use.
@@ -1306,3 +1332,5 @@ For an agent session working on this, not for day-to-day use.
   `lib/studioFootage.js`, tests in `scripts/builder/studioFootage.test.js`).
   Previews come from Drive with the server's own Drive credential because the
   proxies live on the Mini's disk, which the website cannot reach.
+
+> **How the pause works (SC-965 fix):** the daemon asks the switch once per tick, only when a paid stage has work due. While paused it skips the paid stages entirely, so a backlog of held jobs never crowds out the free steps and costs no database traffic beyond that one read. The "N jobs waiting" count covers all three paid stages and is written at most once a minute; unpausing resets it.

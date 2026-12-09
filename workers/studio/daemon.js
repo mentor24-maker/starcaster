@@ -51,7 +51,8 @@ const os = require('node:os');
 const path = require('node:path');
 
 const { openQueue, STATES } = require('./queue.js');
-const { runIngest, STAGE_INGEST } = require('./ingest.js');
+const { runIngest, STAGE_INGEST, scopeFor } = require('./ingest.js');
+const { paidStagesHeld, PAID_STAGES } = require('./aiPause.js');
 const { watchDrive, STAGE_WATCH } = require('./drive.js');
 const { runProbe, STAGE_PROBE } = require('./probePass.js');
 const { runProxy, STAGE_PROXY } = require('./proxyPass.js');
@@ -510,6 +511,9 @@ async function tickOnce({
   drive,
   now = Date.now(),
   reap = true,
+  // SC-965: async () => { paused, reason }, or null for "no switch" (tests).
+  // Asked at most once per tick, and only when a paid stage has work due.
+  aiGate = null,
 }) {
   if (!queue) throw new Error('tickOnce needs a queue (workers/studio/queue.js)');
   const report = {
@@ -567,9 +571,16 @@ async function tickOnce({
     }
   }
 
+  let aiState;
   for (const stage of Object.keys(runners)) {
     const due = queue.waiting({ stage });
     if (!due || due.dueNow <= 0) continue;
+    // Paused: a paid stage is not due at all, so the tick falls through to the
+    // free steps instead of re-claiming a held job forever.
+    if (aiGate && PAID_STAGES.includes(stage)) {
+      if (aiState === undefined) aiState = await aiGate();
+      if (aiState && aiState.paused) { report.aiPaused = aiState.reason; continue; }
+    }
     report.stage = stage;
     report.ranStage = true;
     const before = stageFingerprint(queue, stage);
@@ -626,6 +637,8 @@ function formatTick(report) {
     // actually told, so say the true thing and name where the reason is.
     parts.push(`the ${report.stage} stage ran and claimed nothing — ${report.stillDue} job(s) still due`);
     parts.push('nothing moved, so the reason is on the queue, not here: read the blocked rows for this stage (the ingest health row names a missing STUDIO_PROJECT_ID, an unreadable cache disk or a full one)');
+  } else if (report.aiPaused) {
+    parts.push(report.aiPaused);
   } else if (!report.unhandled.length) {
     parts.push('nothing due');
   }
@@ -779,6 +792,7 @@ async function runDaemon(options = {}) {
   write(`[studio-daemon] starting as ${owner} — queue ${queueFile}, log ${logFile}`);
   if (writer && writer.problem) write(`[studio-daemon] ${writer.problem}`);
 
+  const aiScope = scopeFor(options, env);
   let lastReap = 0;
   let lastBeat = 0;
   const watchedAt = {};
@@ -802,6 +816,9 @@ async function runDaemon(options = {}) {
     const report = await tickOnce({
       queue, owner, env, runners, watchers, watchedAt, drive, now,
       reap: now - lastReap >= reapEveryMs,
+      aiGate: options.aiGate === undefined
+        ? () => paidStagesHeld({ queue, scope: aiScope, options: { log: write } })
+        : options.aiGate,
     });
     if (report.reaped) lastReap = now;
     summary.ticks += 1;

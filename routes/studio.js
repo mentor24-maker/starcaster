@@ -52,6 +52,7 @@ const {
 const googleDrive = require('../lib/googleDrive');
 const { checkEndpointLimit } = require('../lib/rateLimiter');
 const { handleMoments } = require('./studioMoments');
+const { handleAiPause } = require('./studioAiPause');
 const { handlePairs } = require('./studioPairs');
 const { handleRoughCuts } = require('./studioRoughCuts');
 const { listAudioPairs } = require('../lib/videoAudioPairsStore');
@@ -388,6 +389,7 @@ async function googleDriveMeta(token, fileId) {
 async function handle(req, res, pathname, method) {
   // Reel Spinner's moments and a rescore request; a pair's choice of sound.
   if (await handleMoments(req, res, pathname, method)) return true;
+  if (await handleAiPause(req, res, pathname, method)) return true;
   if (await handlePairs(req, res, pathname, method)) return true;
   if (await handleRoughCuts(req, res, pathname, method)) return true;
   if (method !== 'GET') return false;
