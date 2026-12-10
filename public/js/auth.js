@@ -254,7 +254,7 @@ App.auth._showApp = function _showApp() {
  */
 App.auth._hasNoWorkspace = function _hasNoWorkspace() {
   const projects = Array.isArray(App.state?.projects) ? App.state.projects : [];
-  return Boolean(App.auth.user) && projects.length === 0;
+  return Boolean(App.auth.user) && !App.auth._workspacesUnknown && projects.length === 0;
 };
 
 App.auth._applyNoWorkspaceView = function _applyNoWorkspaceView() {
@@ -302,6 +302,7 @@ App.auth._startMainApp = function _startMainApp() {
 };
 
 App.auth._syncProjectContext = async function _syncProjectContext() {
+  App.auth._workspacesUnknown = false;
   try {
     if (App.projectContext?.refreshFromServer) {
       await App.projectContext.refreshFromServer();
@@ -321,6 +322,8 @@ App.auth._syncProjectContext = async function _syncProjectContext() {
     }
   } catch (_) {
     // Non-fatal during auth boot; project context can still be selected later.
+    // But "the list never arrived" is not "belongs to no workspace" (SC-979).
+    App.auth._workspacesUnknown = true;
   }
 };
 
@@ -487,6 +490,49 @@ App.auth._confirmReset = async function _confirmReset(email, code, new_password)
 App.auth._me = async function _me() {
   const res = await App.api('/api/auth/me', { method: 'GET' });
   return res.user || res.data?.user || null;
+};
+
+// Seconds between tries when the start-up sign-in check cannot get an answer.
+App.auth.CHECK_RETRY_DELAYS_MS = [2000, 4000, 8000];
+
+App.auth._showServerNotice = function _showServerNotice(text, canRetry) {
+  const box = document.getElementById('authServerNotice');
+  if (!box) return;
+  box.classList.toggle('hidden', !text);
+  const message = document.getElementById('authServerNoticeText');
+  if (message) message.textContent = String(text || '');
+  const button = document.getElementById('authServerNoticeRetry');
+  if (button) {
+    button.classList.toggle('hidden', !canRetry);
+    button.onclick = () => window.location.reload();
+  }
+};
+
+/**
+ * The start-up sign-in check. Only a 401 means "signed out"; any other failure
+ * means nobody knows, so it asks again a few times before giving up (SC-979).
+ * The error it throws then carries `unreachable`.
+ */
+App.auth._checkSession = async function _checkSession() {
+  const delays = App.auth.CHECK_RETRY_DELAYS_MS;
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const user = await App.auth._me();
+      App.auth._showServerNotice('');
+      return user;
+    } catch (err) {
+      if (err?.status === 401) {
+        App.auth._showServerNotice('');
+        throw err;
+      }
+      if (attempt >= delays.length) {
+        err.unreachable = true;
+        throw err;
+      }
+      App.auth._showServerNotice("We couldn't reach the server. Trying again…", false);
+      await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+    }
+  }
 };
 
 App.auth._logout = async function _logout() {
@@ -658,7 +704,7 @@ App.auth.init = function init(bootMainApp) {
 
   App.auth._sessionCheckPending = true;
 
-  App.auth._me()
+  App.auth._checkSession()
     .then((user) => {
       App.auth.user = user;
       return App.auth._syncProjectContext().then(() => {
@@ -672,7 +718,18 @@ App.auth.init = function init(bootMainApp) {
       });
     })
     .catch((e) => {
-      if (e?.message !== 'Not authenticated') {
+      // No answer is not "signed out": keep what the browser remembers and do
+      // not show the login screen (SC-979). Public pages need no sign-in.
+      const requested = typeof App.getInitialPage === 'function' ? App.getInitialPage() : '';
+      const isPublicPage = [App.PUBLIC_LEGAL_PAGE_IDS, App.PUBLIC_ADMIN_PAGE_IDS]
+        .some((ids) => Array.isArray(ids) && ids.includes(requested));
+      if (e?.unreachable && !isPublicPage) {
+        console.error('Sign-in check failed:', e);
+        App.auth._showServerNotice("We couldn't reach the server. You have not been signed out. Please try again in a minute.", true);
+        return;
+      }
+      App.auth._showServerNotice('');
+      if (e?.message !== 'Not authenticated' && !e?.unreachable) {
         console.error('Core Boot Error:', e);
         App.notify('Boot Error: ' + (e?.message || e), true);
       }
