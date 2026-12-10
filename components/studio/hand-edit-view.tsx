@@ -1,0 +1,621 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useReloadOnShow } from './use-reload-on-show';
+
+/**
+ * Assets › Footage › Editor (video editor 2 of 6, SC-974).
+ *
+ * Dane builds an edit by hand: recordings from this project's catalog as
+ * clips, each with an in and an out time, in the order he puts them. Save
+ * writes the list of decisions through slice 1's API
+ * (routes/studioHandEdits.js), then READS IT BACK and shows what the database
+ * holds. Nothing is rendered here; preview and export are a later slice, and
+ * the browser cannot play the Mini's editing copies, so the helps for picking
+ * a time are the transcript and Drive's player.
+ *
+ * The format is docs/STUDIO.md's, checked by lib/handEditList.js on the
+ * server. Title cards and text overlays (a later slice) are not edited here
+ * but are carried through a save untouched.
+ *
+ * An unsaved edit survives a look at the Recordings list: the panel holds the
+ * draft in `draftRef`, tagged with its project.
+ */
+
+export const HAND_EDITS_PATH = '/api/studio/hand-edits';
+const FOOTAGE_PATH = '/api/studio/footage';
+/** The same event footage-panel.tsx listens for (PROJECT_SWITCH_EVENT there). */
+const PROJECT_SWITCH = 'projectContext:session-changed';
+/** lib/handEditList.js SLACK: rounding allowed past a recording's length. */
+const SLACK = 0.001;
+
+type Overlay = { text: string; start_s: number; end_s: number; position: string };
+
+export type EditItem =
+  | { type: 'clip'; source_id: string; in_s: number; out_s: number; overlays?: Overlay[] }
+  | { type: 'title_card'; text: string; seconds: number };
+
+export type HandEdit = {
+  id: string;
+  name: string;
+  formatVersion: number;
+  items: EditItem[];
+  updatedAt: string;
+};
+
+export type Recording = {
+  id: string;
+  name: string;
+  session: string;
+  durationS: number | null;
+  driveUrl: string | null;
+};
+
+type DraftItem =
+  | { key: number; type: 'clip'; source_id: string; inText: string; outText: string; overlays?: Overlay[] }
+  | { key: number; type: 'title_card'; text: string; seconds: number };
+
+export type Draft = {
+  /** Which edit on screen this is; a save's reply only touches the one that sent it. */
+  serial: number;
+  projectId: string;
+  /** '' until the first save. */
+  id: string;
+  name: string;
+  items: DraftItem[];
+  dirty: boolean;
+};
+
+type Api = (path: string, options?: RequestInit) => Promise<Record<string, any>>;
+
+type AppShape = {
+  api?: Api;
+  projectContext?: { getSessionProjectId?: () => string };
+  state?: { currentProjectId?: string };
+};
+
+function getApp(): AppShape | null {
+  return ((window as unknown as { App?: AppShape }).App) || null;
+}
+
+function currentProject(): string {
+  const app = getApp();
+  return String(app?.projectContext?.getSessionProjectId?.() || app?.state?.currentProjectId || '').trim();
+}
+
+/** The answer's data, or the server's own sentence thrown (App.api throws on a refusal too). */
+async function call<T>(path: string, options?: RequestInit): Promise<T> {
+  const api = getApp()?.api;
+  if (typeof api !== 'function') throw new Error('The admin app is still loading — try again in a moment.');
+  const body = await api(path, options);
+  if (!body?.ok) throw new Error(body?.error?.message || 'The server did not answer.');
+  return body.data as T;
+}
+
+const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+/** Seconds as m:ss (h:mm:ss past an hour), keeping any fraction down to a thousandth. */
+export function formatTime(seconds: number): string {
+  const ms = Math.max(0, Math.round(seconds * 1000));
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  const s = Math.floor((ms % 60000) / 1000);
+  const rest = ms % 1000;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const fraction = rest ? `.${String(rest).padStart(3, '0').replace(/0+$/, '')}` : '';
+  return `${h ? `${h}:${pad(m)}` : m}:${pad(s)}${fraction}`;
+}
+
+/** "1:05", "1:02:05.4" or plain seconds ("65") → seconds; null when it is none of those. */
+export function parseTime(text: string): number | null {
+  const value = String(text || '').trim();
+  if (/^\d+(\.\d+)?$/.test(value)) return Math.round(Number(value) * 1000) / 1000;
+  const match = value.match(/^(?:(\d+):)?(\d+):([0-5]?\d(?:\.\d+)?)$/);
+  if (!match) return null;
+  const [, h, m, s] = match;
+  if (h !== undefined && Number(m) > 59) return null;
+  return (Number(h || 0) * 3600000 + Number(m) * 60000 + Math.round(Number(s) * 1000)) / 1000;
+}
+
+/** Why this clip cannot be saved, as a sentence naming it; '' when it can. */
+export function clipProblem(
+  item: { inText: string; outText: string },
+  label: string,
+  durationS: number | null,
+): string {
+  const from = parseTime(item.inText);
+  const to = parseTime(item.outText);
+  for (const [which, text, value] of [['in', item.inText, from], ['out', item.outText, to]] as const) {
+    if (value === null) return `${label}: the ${which} time "${text}" is not a time — type minutes:seconds, like 1:05.`;
+  }
+  if ((from as number) >= (to as number)) {
+    return `${label}: its in point ${formatTime(from as number)} must be before its out point ${formatTime(to as number)}.`;
+  }
+  if (durationS !== null && (to as number) > durationS + SLACK) {
+    return `${label}: its out point ${formatTime(to as number)} is past the end of the recording (${formatTime(durationS)}).`;
+  }
+  return '';
+}
+
+let nextKey = 1;
+
+function toDraftItem(item: EditItem): DraftItem {
+  const key = nextKey++;
+  if (item.type === 'title_card') return { ...item, key };
+  return {
+    key,
+    type: 'clip',
+    source_id: item.source_id,
+    inText: formatTime(item.in_s),
+    outText: formatTime(item.out_s),
+    ...(item.overlays ? { overlays: item.overlays } : {}),
+  };
+}
+
+/** What is sent. Call only when every clip is free of problems. */
+function toEditItem(item: DraftItem): EditItem {
+  if (item.type === 'title_card') return { type: 'title_card', text: item.text, seconds: item.seconds };
+  return {
+    type: 'clip',
+    source_id: item.source_id,
+    in_s: parseTime(item.inText) as number,
+    out_s: parseTime(item.outText) as number,
+    ...(item.overlays ? { overlays: item.overlays } : {}),
+  };
+}
+
+const lengthOf = (item: EditItem) => (item.type === 'clip' ? item.out_s - item.in_s : item.seconds);
+const totalOf = (items: EditItem[]) => items.reduce((sum, item) => sum + lengthOf(item), 0);
+const countOf = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+function savedWhen(iso: string): string {
+  const d = new Date(iso);
+  return iso && !Number.isNaN(d.getTime()) ? d.toLocaleString() : '';
+}
+
+type FootageData = {
+  sessions: {
+    title: string;
+    sources: { id: string; fileName: string; durationS: number | null; driveUrl: string | null }[];
+  }[];
+  truncated: boolean;
+  readLimit: number;
+};
+
+type Segment = { start: number; end: number; text: string };
+
+function ClipTranscript({ sourceId }: { sourceId: string }): React.ReactElement {
+  const [segments, setSegments] = useState<Segment[] | null>(null);
+  const [note, setNote] = useState('');
+  useEffect(() => {
+    let cancelled = false;
+    call<{ state: string; reason: string; segments: Segment[] }>(
+      `/api/studio/sources/${encodeURIComponent(sourceId)}/transcript`,
+    ).then((data) => {
+      if (cancelled) return;
+      const lines = data.segments || [];
+      setSegments(lines);
+      if (!lines.length) {
+        setNote(data.state === 'done'
+          ? 'This transcript has no lines in it — nothing was heard as speech.'
+          : `No transcript: ${data.reason || data.state}`);
+      }
+    }).catch((err) => { if (!cancelled) setNote(`No transcript to show: ${messageOf(err)}`); });
+    return () => { cancelled = true; };
+  }, [sourceId]);
+
+  if (note) return <p className="studio-handedit-note">{note}</p>;
+  if (!segments) return <p className="studio-handedit-note">Loading the transcript…</p>;
+  return (
+    <ol className="studio-footage-transcript-lines" data-ui-no-sideways="clip transcript">
+      {segments.map((segment, i) => (
+        <li key={i}>
+          <span className="studio-footage-transcript-time">{formatTime(Math.floor(segment.start))}</span>
+          <span className="studio-footage-transcript-text">{segment.text}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export default function HandEditView({ draftRef }: {
+  draftRef: React.MutableRefObject<Draft | null>;
+}): React.ReactElement {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const [edits, setEdits] = useState<HandEdit[] | null>(null);
+  const [editsTruncated, setEditsTruncated] = useState(false);
+  const [listError, setListError] = useState('');
+  const [recordings, setRecordings] = useState<Recording[] | null>(null);
+  const [recordingsNote, setRecordingsNote] = useState('');
+  const [recordingsError, setRecordingsError] = useState('');
+  const [draft, setDraftState] = useState<Draft | null>(() => (
+    draftRef.current && draftRef.current.projectId === currentProject() ? draftRef.current : null
+  ));
+  const [readBack, setReadBack] = useState<HandEdit | null>(null);
+  const [refusal, setRefusal] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [filter, setFilter] = useState('');
+  const [pick, setPick] = useState('');
+  const [openTranscript, setOpenTranscript] = useState(0);
+  const loadSeq = useRef(0);
+  /** Moves on every change of draft, so a late reply never overwrites newer typing. */
+  const draftVersion = useRef(0);
+
+  const setDraft = useCallback((next: Draft | null) => {
+    draftVersion.current += 1;
+    draftRef.current = next;
+    setDraftState(next);
+  }, [draftRef]);
+
+  const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
+    const [list, footage] = await Promise.allSettled([
+      call<{ edits: HandEdit[]; truncated: boolean }>(HAND_EDITS_PATH),
+      call<FootageData>(FOOTAGE_PATH),
+    ]);
+    if (seq !== loadSeq.current) return;
+    if (list.status === 'fulfilled') {
+      setEdits(list.value.edits);
+      setEditsTruncated(Boolean(list.value.truncated));
+      setListError('');
+    } else {
+      setEdits(null);
+      setListError(`The saved edits could not be read: ${messageOf(list.reason)}`);
+    }
+    if (footage.status === 'fulfilled') {
+      setRecordings(footage.value.sessions.flatMap((session) => session.sources.map((source) => ({
+        id: source.id,
+        name: source.fileName || 'Unnamed file',
+        session: session.title,
+        durationS: source.durationS,
+        driveUrl: source.driveUrl,
+      }))));
+      setRecordingsNote(footage.value.truncated
+        ? `Only the newest ${footage.value.readLimit} rows of the catalog were read, so an older recording may be missing here.`
+        : '');
+      setRecordingsError('');
+    } else {
+      setRecordings(null);
+      setRecordingsError(`The recordings could not be read: ${messageOf(footage.reason)}`);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+  useReloadOnShow(hostRef, load);
+
+  useEffect(() => {
+    const onSwitch = () => {
+      loadSeq.current += 1;
+      setDraft(null);
+      setEdits(null);
+      setRecordings(null);
+      setReadBack(null);
+      setRefusal('');
+      setFilter('');
+      setPick('');
+      setSaving(false);
+      void load();
+    };
+    window.addEventListener(PROJECT_SWITCH, onSwitch);
+    return () => window.removeEventListener(PROJECT_SWITCH, onSwitch);
+  }, [load, setDraft]);
+
+  const byId = new Map((recordings || []).map((r) => [r.id, r]));
+  const nameOf = (sourceId: string) => {
+    const found = byId.get(sourceId);
+    if (found) return found.name;
+    return recordings ? 'a recording not in this list' : 'recording';
+  };
+
+  const mayLeave = () => !draft?.dirty
+    || window.confirm('This edit has changes that are not saved. Leave it and lose them?');
+
+  const show = (next: Draft | null) => {
+    setDraft(next);
+    setReadBack(null);
+    setRefusal('');
+    setOpenTranscript(0);
+  };
+
+  const draftFrom = (edit: HandEdit): Draft => ({
+    serial: nextKey++, projectId: currentProject(), id: edit.id, name: edit.name, items: edit.items.map(toDraftItem), dirty: false,
+  });
+
+  const change = (patch: Partial<Draft>) => {
+    if (!draft) return;
+    setDraft({ ...draft, ...patch, dirty: true });
+    setReadBack(null);
+    setRefusal('');
+  };
+
+  const items = draft?.items || [];
+  const setItem = (key: number, patch: { inText?: string; outText?: string }) => change({
+    items: items.map((item) => (item.key === key && item.type === 'clip' ? { ...item, ...patch } : item)),
+  });
+  const move = (index: number, by: number) => {
+    const next = [...items];
+    [next[index], next[index + by]] = [next[index + by], next[index]];
+    change({ items: next });
+  };
+
+  const labelOf = (item: DraftItem, index: number) => (item.type === 'clip'
+    ? `Clip ${index + 1} (${nameOf(item.source_id)})`
+    : `Title card ${index + 1}`);
+  const problems = items.map((item, i) => (item.type === 'clip'
+    ? clipProblem(item, labelOf(item, i), byId.get(item.source_id)?.durationS ?? null)
+    : ''));
+  const sound = items.filter((_, i) => !problems[i]).map(toEditItem);
+  const unsound = problems.filter(Boolean).length;
+
+  const needle = filter.trim().toLowerCase();
+  const matching = (recordings || []).filter((r) => !needle || r.session.toLowerCase().includes(needle));
+  const addable = matching.filter((r) => r.durationS !== null && r.durationS > 0);
+  const chosen = addable.find((r) => r.id === pick) || addable[0];
+  const sessionNames = [...new Set(matching.map((r) => r.session))];
+
+  const addClip = () => {
+    if (!chosen || chosen.durationS === null) return;
+    change({
+      items: [...items, {
+        key: nextKey++,
+        type: 'clip',
+        source_id: chosen.id,
+        inText: formatTime(0),
+        // Rounded DOWN, so a whole-recording clip never ends after the recording.
+        outText: formatTime(Math.floor(chosen.durationS * 1000) / 1000),
+      }],
+    });
+  };
+
+  const save = async () => {
+    if (!draft) return;
+    setReadBack(null);
+    const problem = !draft.name.trim() ? 'Give the edit a name.'
+      : !items.length ? 'Add at least one clip.'
+        : problems.find(Boolean) || '';
+    if (problem) {
+      setRefusal(`Not saved. ${problem}`);
+      return;
+    }
+    setRefusal('');
+    setSaving(true);
+    const sent = draftVersion.current;
+    const projectId = draft.projectId;
+    let id = draft.id;
+    try {
+      const written = await call<HandEdit>(id ? `${HAND_EDITS_PATH}/${id}` : HAND_EDITS_PATH, {
+        method: 'POST',
+        body: JSON.stringify({ name: draft.name.trim(), items: items.map(toEditItem) }),
+      });
+      id = written.id;
+      if (currentProject() !== projectId) return;
+      // From here on it is an existing edit, so a second Save never makes a copy.
+      if (draftRef.current && draftRef.current.serial === draft.serial) {
+        const untouched = draftVersion.current === sent;
+        draftRef.current = { ...draftRef.current, id };
+        setDraftState(draftRef.current);
+        try {
+          const saved = await call<HandEdit>(`${HAND_EDITS_PATH}/${id}`);
+          if (currentProject() !== projectId) return;
+          if (untouched && draftVersion.current === sent) {
+            setDraft({ ...draftFrom(saved), serial: draft.serial });
+            setReadBack(saved);
+          }
+        } catch (err) {
+          setRefusal(`Saved, but reading it back failed: ${messageOf(err)}`);
+        }
+      }
+      void load();
+    } catch (err) {
+      if (currentProject() === projectId) setRefusal(`Not saved. ${messageOf(err)}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div ref={hostRef} className="studio-handedit">
+      <div className="studio-handedit-bar">
+        <button
+          type="button"
+          className="btn btn-primary"
+          data-testid="studio-handedit-new"
+          onClick={() => {
+            if (!mayLeave()) return;
+            const today = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+            show({ serial: nextKey++, projectId: currentProject(), id: '', name: `Edit ${today}`, items: [], dirty: false });
+          }}
+        >
+          New edit
+        </button>
+        <button type="button" className="btn" onClick={() => void load()}>Refresh</button>
+      </div>
+
+      {listError ? <p className="studio-footage-error" role="alert">{listError}</p> : null}
+      {!edits && !listError ? <p className="studio-footage-empty">Loading the saved edits…</p> : null}
+      {edits && !edits.length ? (
+        <p className="studio-footage-empty" data-testid="studio-handedit-empty">No hand-made edits yet in this project.</p>
+      ) : null}
+      {edits && edits.length ? (
+        <ul className="studio-handedit-list">
+          {edits.map((edit) => {
+            const open = draft?.id === edit.id;
+            return (
+              <li key={edit.id}>
+                <span className="studio-handedit-title">{edit.name}</span>
+                <span className="studio-footage-session-meta">
+                  {`${countOf(edit.items.length, 'item')} · ${formatTime(totalOf(edit.items))}`}
+                  {savedWhen(edit.updatedAt) ? ` · saved ${savedWhen(edit.updatedAt)}` : ''}
+                </span>
+                <button
+                  type="button"
+                  className="btn"
+                  data-testid="studio-handedit-open"
+                  aria-expanded={open}
+                  onClick={() => { if (mayLeave()) show(open ? null : draftFrom(edit)); }}
+                >
+                  {open ? 'Close' : 'Open'}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      {editsTruncated ? <p className="studio-handedit-note">Only the most recently saved edits are listed.</p> : null}
+
+      {draft ? (
+        <section className="studio-handedit-editor" aria-label="Edit" data-testid="studio-handedit-editor">
+          <label className="studio-footage-filter studio-handedit-name">
+            <span>Name</span>
+            <input value={draft.name} data-testid="studio-handedit-name" onChange={(e) => change({ name: e.target.value })} />
+          </label>
+
+          {!items.length ? (
+            <p className="studio-footage-empty">No clips yet. Pick a recording below and press Add clip.</p>
+          ) : (
+            <ol className="studio-handedit-timeline">
+              {items.map((item, i) => {
+                const label = labelOf(item, i);
+                const recording = item.type === 'clip' ? byId.get(item.source_id) : undefined;
+                const from = item.type === 'clip' ? parseTime(item.inText) : null;
+                const to = item.type === 'clip' ? parseTime(item.outText) : null;
+                return (
+                  <li key={item.key} className="studio-handedit-clip" data-testid="studio-handedit-clip">
+                    <div className="studio-handedit-clip-head">
+                      <span className="studio-handedit-title">
+                        {item.type === 'clip' ? `${i + 1}. ${nameOf(item.source_id)}` : `${i + 1}. Title card: ${item.text}`}
+                      </span>
+                      <span className="studio-footage-session-meta">
+                        {item.type === 'title_card' ? `${item.seconds} s` : null}
+                        {recording ? `${recording.session} · recording ${recording.durationS === null ? 'length not known' : formatTime(recording.durationS)}` : null}
+                        {item.type === 'clip' && item.overlays?.length ? ` · ${countOf(item.overlays.length, 'text overlay')}` : ''}
+                      </span>
+                    </div>
+                    <div className="studio-handedit-controls">
+                      {item.type === 'clip' ? (
+                        <>
+                          <label className="studio-footage-filter studio-handedit-time">
+                            <span>In</span>
+                            <input
+                              value={item.inText}
+                              aria-label={`In time of clip ${i + 1}`}
+                              data-testid="studio-handedit-in"
+                              onChange={(e) => setItem(item.key, { inText: e.target.value })}
+                            />
+                          </label>
+                          <label className="studio-footage-filter studio-handedit-time">
+                            <span>Out</span>
+                            <input
+                              value={item.outText}
+                              aria-label={`Out time of clip ${i + 1}`}
+                              data-testid="studio-handedit-out"
+                              onChange={(e) => setItem(item.key, { outText: e.target.value })}
+                            />
+                          </label>
+                          <span className="studio-handedit-length">
+                            {!problems[i] && from !== null && to !== null ? `Runs ${formatTime(to - from)}` : ''}
+                          </span>
+                          <button
+                            type="button"
+                            className="btn"
+                            data-testid="studio-handedit-transcript"
+                            aria-expanded={openTranscript === item.key}
+                            onClick={() => setOpenTranscript((k) => (k === item.key ? 0 : item.key))}
+                          >
+                            {openTranscript === item.key ? 'Hide transcript' : 'Transcript'}
+                          </button>
+                          {recording?.driveUrl ? (
+                            <a href={recording.driveUrl} target="_blank" rel="noopener">Watch in Drive</a>
+                          ) : null}
+                        </>
+                      ) : null}
+                      <div className="studio-handedit-order">
+                        <button type="button" className="btn" aria-label={`Move ${label} up`} disabled={i === 0} onClick={() => move(i, -1)}>
+                          Up
+                        </button>
+                        <button type="button" className="btn" aria-label={`Move ${label} down`} disabled={i === items.length - 1} onClick={() => move(i, 1)}>
+                          Down
+                        </button>
+                        <button type="button" className="btn" aria-label={`Remove ${label}`} onClick={() => change({ items: items.filter((x) => x.key !== item.key) })}>
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                    {problems[i] ? <p className="studio-footage-error" role="alert">{problems[i]}</p> : null}
+                    {item.type === 'clip' && openTranscript === item.key ? <ClipTranscript sourceId={item.source_id} /> : null}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+
+          <p className="studio-handedit-total" data-testid="studio-handedit-total">
+            {`Total length ${formatTime(totalOf(sound))}`}
+            {unsound ? ` — not counting ${countOf(unsound, 'clip')} with a problem` : ''}
+          </p>
+
+          <div className="studio-handedit-add" role="group" aria-label="Add a clip">
+            <label className="studio-footage-filter">
+              <span>Session</span>
+              <input type="search" value={filter} placeholder="Search session names" data-testid="studio-handedit-filter" onChange={(e) => setFilter(e.target.value)} />
+            </label>
+            <label className="studio-footage-filter studio-handedit-recording">
+              <span>Recording</span>
+              <select value={chosen?.id || ''} data-testid="studio-handedit-recording" onChange={(e) => setPick(e.target.value)}>
+                {sessionNames.map((session) => (
+                  <optgroup key={session} label={session}>
+                    {matching.filter((r) => r.session === session).map((r) => {
+                      const known = r.durationS !== null && r.durationS > 0;
+                      return (
+                        <option key={r.id} value={r.id} disabled={!known}>
+                          {`${r.name} (${known ? formatTime(r.durationS as number) : 'length not known yet'})`}
+                        </option>
+                      );
+                    })}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            <button type="button" className="btn" data-testid="studio-handedit-add" disabled={!chosen} onClick={addClip}>
+              Add clip
+            </button>
+          </div>
+          {recordingsError ? <p className="studio-footage-error" role="alert">{recordingsError}</p> : null}
+          {recordings && !recordings.length ? (
+            <p className="studio-handedit-note">No recordings in this project's catalog yet, so there is nothing to add.</p>
+          ) : null}
+          {recordings && recordings.length && !matching.length ? (
+            <p className="studio-handedit-note">{`No recording's session name contains "${filter.trim()}".`}</p>
+          ) : null}
+          {matching.length && !addable.length ? (
+            <p className="studio-handedit-note">The length of these recordings is not known yet, so they cannot be added.</p>
+          ) : null}
+          {recordingsNote ? <p className="studio-handedit-note">{recordingsNote}</p> : null}
+
+          <div className="studio-handedit-bar">
+            <button type="button" className="btn btn-save" data-testid="studio-handedit-save" disabled={saving} onClick={() => void save()}>
+              {saving ? 'Saving…' : 'Save'}
+            </button>
+            <span className="studio-handedit-note">{draft.dirty ? 'Not saved yet.' : ''}</span>
+          </div>
+          {refusal ? <p className="studio-footage-error" role="alert" data-testid="studio-handedit-refusal">{refusal}</p> : null}
+
+          {readBack ? (
+            <div className="studio-handedit-saved" data-testid="studio-handedit-readback">
+              <p>
+                {`Saved. Read back from the database: "${readBack.name}", ${countOf(readBack.items.length, 'item')}, ${formatTime(totalOf(readBack.items))}.`}
+              </p>
+              <ol>
+                {readBack.items.map((item, i) => (
+                  <li key={i}>
+                    {item.type === 'clip'
+                      ? `${nameOf(item.source_id)}: ${formatTime(item.in_s)} to ${formatTime(item.out_s)}`
+                      : `Title card: ${item.text} (${item.seconds} s)`}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+    </div>
+  );
+}

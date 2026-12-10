@@ -39,6 +39,7 @@ const crmConfigStore = require(path.join(ROOT, 'lib/crmConfigStore.js'));
 const crmFormsStore = require(path.join(ROOT, 'lib/crmFormsStore.js'));
 const videoSessionsStore = require(path.join(ROOT, 'lib/videoSessionsStore.js'));
 const videoSourcesStore = require(path.join(ROOT, 'lib/videoSourcesStore.js'));
+const videoHandEditsStore = require(path.join(ROOT, 'lib/videoHandEditsStore.js'));
 const videoTranscriptsStore = require(path.join(ROOT, 'lib/videoTranscriptsStore.js'));
 const videoMomentsStore = require(path.join(ROOT, 'lib/videoMomentsStore.js'));
 const videoAudioPairsStore = require(path.join(ROOT, 'lib/videoAudioPairsStore.js'));
@@ -1958,6 +1959,21 @@ async function seedStudioFootage(scope) {
         must(await videoEditsStore.reviewEdit(created.id, { status: 'sent_back', daneNote: plan.sendBack }, scope), 'send back rough cut');
       }
     }
+  }
+  // Video editor 2 of 6 (SC-974): one hand-made edit for Footage › Editor, with
+  // the long file name, an overlay and a title card, so the timeline draws
+  // every kind of row. Found by name, so a re-seed changes nothing.
+  const handEditName = 'Match-play highlights — the tiebreak, the follow-through drill and the coach cam outro';
+  const handEdits = lookup(await videoHandEditsStore.listHandEdits(200, scope), 'list hand-made edits') || [];
+  if (idByHash['fixture-footage-01'] && idByHash['fixture-footage-05'] && !handEdits.some((e) => e.name === handEditName)) {
+    must(await videoHandEditsStore.createHandEdit({
+      name: handEditName,
+      items: [
+        { type: 'clip', source_id: idByHash['fixture-footage-01'], in_s: 754, out_s: 790.5 },
+        { type: 'title_card', text: 'Delray Beach Tennis Center', seconds: 3 },
+        { type: 'clip', source_id: idByHash['fixture-footage-05'], in_s: 2, out_s: 45.9, overlays: [{ text: 'Coach cam', start_s: 1, end_s: 5, position: 'bottom' }] },
+      ],
+    }, scope), 'create hand-made edit');
   }
   return { made, found };
 }

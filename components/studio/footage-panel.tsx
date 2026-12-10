@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import MomentsView from './moments-view';
 import RoughCutsView from './rough-cuts-view';
+import HandEditView, { type Draft } from './hand-edit-view';
 import AiControls from './ai-controls';
 import PairLines, { type PairView } from './pair-lines';
 import { AiCostCell, AiCostList, type AiCosts } from './ai-cost';
@@ -808,7 +809,9 @@ export default function FootagePanel(): React.ReactElement {
   const [searchNote, setSearchNote] = useState('');
   const [searching, setSearching] = useState(false);
   const searchSeq = useRef(0);
-  const [screen, setScreen] = useState<'recordings' | 'roughCuts'>('recordings');
+  const [screen, setScreen] = useState<'recordings' | 'roughCuts' | 'editor'>('recordings');
+  // The Editor's unsaved edit, held here so a look at another screen keeps it.
+  const editorDraft = useRef<Draft | null>(null);
 
   const clearSearch = useCallback(() => {
     searchSeq.current += 1;
@@ -972,6 +975,16 @@ export default function FootagePanel(): React.ReactElement {
       >
         Rough cuts
       </button>
+      <button
+        type="button"
+        className="btn"
+        aria-pressed={screen === 'editor'}
+        aria-expanded={screen === 'editor'}
+        data-testid="studio-screen-editor"
+        onClick={() => setScreen((s) => (s === 'editor' ? 'recordings' : 'editor'))}
+      >
+        Editor
+      </button>
     </div>
   );
 
@@ -981,6 +994,16 @@ export default function FootagePanel(): React.ReactElement {
         {switcher}
         <AiControls />
         <RoughCutsView />
+      </div>
+    );
+  }
+
+  if (screen === 'editor') {
+    // No AI here, so none of the AI switches.
+    return (
+      <div ref={hostRef} className="studio-footage-panel">
+        {switcher}
+        <HandEditView draftRef={editorDraft} />
       </div>
     );
   }
