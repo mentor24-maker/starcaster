@@ -1271,7 +1271,7 @@ first stops the day. The site-wide AI spend alarm is separate and unchanged.
 ## What each recording cost (SC-969)
 
 Assets › Footage has an **AI Cost** column: "AI cost: $0.04 (3 calls)". Press
-it to list each call: the step (scoring moments, re-cut, YouTube text), the
+**Show Calls** under it to list each call: the step (scoring moments, re-cut, YouTube text), the
 model, tokens in and out, dollars and the time in Mountain time. Observe ›
 Dashboard lists the last 30 days by recording under the AI spend line.
 

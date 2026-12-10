@@ -21,13 +21,13 @@ describe("AI cost per recording (SC-969)", () => {
   it("never reads as $0 for a recording with no tagged calls", () => {
     expect(aiCostText(costs, "z", "2026-12-01T00:00:00Z")).toBe("AI cost: not tracked before Dec 10, 2026");
     expect(aiCostText(costs, "z", "2026-12-11T00:00:00Z")).toBe("AI cost: no AI calls yet");
-    expect(aiCostText({ since: "", bySource: {} }, "z", "2026-12-01T00:00:00Z")).toBe("AI cost: none recorded yet");
     expect(aiCostText(null, "z")).toBe("AI cost could not be read");
   });
 
   it("gives times in Mountain time", () => {
     expect(mountainTime("2026-12-10T19:30:00Z")).toBe("Dec 10, 12:30 PM Mountain");
     expect(dollars(0)).toBe("$0.00");
+    expect(dollars(0.0004)).toBe("<$0.001");
   });
 
   it("names a recording on the Observe line, or its id when the name is unknown", () => {

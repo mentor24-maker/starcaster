@@ -20,7 +20,7 @@ export type AiCostTally = { calls: number; costUsd: number; unpricedCalls: numbe
 
 export type AiCosts = {
   bySource: Record<string, AiCostTally>;
-  /** The oldest call that named its recording; '' when none has yet. */
+  /** The day calls started naming their recording (the server's FIRST_POSSIBLE). */
   since: string;
   truncated?: boolean;
 };
@@ -28,7 +28,8 @@ export type AiCosts = {
 const TIME_ZONE = 'America/Denver';
 
 export function dollars(usd: number): string {
-  // Under a cent still has to read as something: $0.004, not $0.00.
+  // Under a cent still has to read as something: $0.004, not $0.00 or $0.000.
+  if (usd > 0 && usd < 0.001) return '<$0.001';
   return usd > 0 && usd < 0.00995 ? `$${usd.toFixed(3)}` : `$${usd.toFixed(2)}`;
 }
 
@@ -44,7 +45,7 @@ export function mountainTime(iso: string): string {
 
 /** Could this recording have had calls that no row ties to it? */
 function olderThanTracking(costs: AiCosts, addedAt?: string): boolean {
-  return Boolean(costs.since && addedAt) && Date.parse(addedAt as string) < Date.parse(costs.since);
+  return Boolean(addedAt) && Date.parse(addedAt as string) < Date.parse(costs.since);
 }
 
 /** The one line a recording shows. */
@@ -52,7 +53,6 @@ export function aiCostText(costs: AiCosts | null | undefined, sourceId: string, 
   if (!costs) return 'AI cost could not be read';
   const tally = costs.bySource[sourceId.toLowerCase()];
   if (!tally) {
-    if (!costs.since) return 'AI cost: none recorded yet';
     return olderThanTracking(costs, addedAt) ? `AI cost: not tracked before ${day(costs.since)}` : 'AI cost: no AI calls yet';
   }
   const calls = `${tally.calls} call${tally.calls === 1 ? '' : 's'}`;
@@ -61,7 +61,7 @@ export function aiCostText(costs: AiCosts | null | undefined, sourceId: string, 
   return `AI cost: ${dollars(tally.costUsd)} (${calls}${unpriced})`;
 }
 
-export function AiCostButton({ costs, sourceId, addedAt, open, onOpen }: {
+export function AiCostCell({ costs, sourceId, addedAt, open, onOpen }: {
   costs: AiCosts | null | undefined;
   sourceId: string;
   addedAt?: string;
@@ -69,13 +69,16 @@ export function AiCostButton({ costs, sourceId, addedAt, open, onOpen }: {
   onOpen: () => void;
 }): React.ReactElement {
   const text = aiCostText(costs, sourceId, addedAt);
-  if (!costs?.bySource[sourceId.toLowerCase()]) {
-    return <span className="studio-footage-cost-state">{text}</span>;
-  }
+  // The words are plain text that wraps; the button stays a one-line button.
   return (
-    <button type="button" className="btn studio-footage-cost-open" data-testid="studio-ai-cost-open" aria-expanded={open} onClick={onOpen}>
-      {text}
-    </button>
+    <div className="studio-footage-cost">
+      <span className="studio-footage-cost-text">{text}</span>
+      {costs?.bySource[sourceId.toLowerCase()] ? (
+        <button type="button" className="btn btn-sm studio-footage-cost-open" data-testid="studio-ai-cost-open" aria-expanded={open} onClick={onOpen}>
+          Show Calls
+        </button>
+      ) : null}
+    </div>
   );
 }
 

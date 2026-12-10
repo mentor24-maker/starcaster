@@ -3,7 +3,7 @@ import MomentsView from './moments-view';
 import RoughCutsView from './rough-cuts-view';
 import AiControls from './ai-controls';
 import PairLines, { type PairView } from './pair-lines';
-import { AiCostButton, AiCostList, type AiCosts } from './ai-cost';
+import { AiCostCell, AiCostList, type AiCosts } from './ai-cost';
 
 /**
  * Assets › Footage — every video file the Studio pipeline has catalogued,
@@ -1160,7 +1160,7 @@ export default function FootagePanel(): React.ReactElement {
                         />
                       </td>
                       <td className="studio-footage-cost-cell">
-                        <AiCostButton
+                        <AiCostCell
                           costs={data?.aiCost}
                           sourceId={source.id}
                           addedAt={source.addedAt}

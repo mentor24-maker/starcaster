@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { costByRecording } = require('../../lib/studioRecordingCost');
-const { readRecordingCosts, nameRecordings } = require('../../lib/studioRecordingCostStore');
+const { readRecordingCosts, nameRecordings, FIRST_POSSIBLE } = require('../../lib/studioRecordingCostStore');
 const { generate, AI_PROVIDERS } = require('../../lib/aiClient');
 const { writeYoutubeCopy } = require('../../workers/studio/youtubeCopy');
 const { recutFromNote } = require('../../workers/studio/recut');
@@ -19,7 +19,7 @@ const row = (source, model, extra = {}) => ({
 test('the cost of a recording is the sum of its rows; unpriced is counted, never $0', () => {
   const one = costByRecording([row('A', 'claude-sonnet-5-5')]).bySource.a.costUsd;
   assert.ok(one > 0);
-  const { bySource, since } = costByRecording([
+  const { bySource } = costByRecording([
     row('a', 'claude-sonnet-5-5'),
     row('a', 'claude-sonnet-5-5', { created_at: '2026-12-09T09:00:00Z' }),
     row('a', 'mystery-model'),
@@ -30,7 +30,9 @@ test('the cost of a recording is the sum of its rows; unpriced is counted, never
   assert.strictEqual(bySource.a.costUsd, one * 2);
   assert.strictEqual(bySource.a.items.filter((c) => c.costUsd === null).length, 1);
   assert.strictEqual(bySource.b.items[0].costUsd, null);
-  assert.strictEqual(since, '2026-12-09T09:00:00Z');
+  const noTokens = row('c', 'claude-sonnet-5-5');
+  noTokens.metadata.tokens_known = false;
+  assert.strictEqual(costByRecording([noTokens]).bySource.c.items[0].costUsd, null);
 });
 
 test('the read is one project’s tagged rows, and a refusal is not an empty answer', async () => {
@@ -42,6 +44,18 @@ test('the read is one project’s tagged rows, and a refusal is not an empty ans
   const bad = await readRecordingCosts({ projectId: 'p1' }, { query: async () => ({ ok: false, status: 503, error: 'down' }) });
   assert.deepStrictEqual([bad.ok, bad.error], [false, 'down']);
   assert.strictEqual((await readRecordingCosts({})).ok, false);
+});
+
+test('tracking dates from its start, and pages follow the last row, not an offset', async () => {
+  const asked = [];
+  const full = Array.from({ length: 1000 }, (_, i) => row('a', 'claude-sonnet-5-5', { id: 2000 - i }));
+  const res = await readRecordingCosts({ projectId: 'p1' }, {
+    query: async (q) => { asked.push(q.query); return { ok: true, data: asked.length === 1 ? full : [] }; },
+  });
+  assert.strictEqual(res.data.since, FIRST_POSSIBLE);
+  assert.strictEqual(res.data.truncated, false);
+  assert.doesNotMatch(asked[1], /offset=/);
+  assert.match(asked[1], /or=\(created_at\.lt\.2026-12-10T10%3A00%3A00Z,and\(created_at\.eq\.[^,]+,id\.lt\.1001\)\)/);
 });
 
 test('the Observe rows get file names, and keep their row when the names cannot be read', async () => {

@@ -239,7 +239,9 @@ async function handle(req, res, pathname, method) {
         const payload = await getAiSpendSummary(20000, scope, req.query?.since || null);
         if (!payload.ok) return sendErr(res, 500, payload.error), true;
         const { nameRecordings } = require('../lib/studioRecordingCostStore');
-        const byRecording = await nameRecordings(payload.data.byRecording, scope);
+        // A failed name lookup costs the names, never the whole spend line.
+        const byRecording = await nameRecordings(payload.data.byRecording, scope)
+          .catch(() => payload.data.byRecording);
         return sendOk(res, 200, { ...payload.data, byRecording }), true;
      }
      if (pathname === '/api/observe/ai-quota') {

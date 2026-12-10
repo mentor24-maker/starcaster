@@ -1918,10 +1918,11 @@ async function seedStudioFootage(scope) {
       ['studio_youtube_copy', 'claude-sonnet-5-5', 1800],
       ['studio_recut', 'fixture-model-with-no-price-and-a-rather-long-name', 9000],
     ]) {
-      await recordAiUsage({
+      const wrote = await recordAiUsage({
         provider: 'anthropic', model, feature, scope, subject: { sourceId: costId },
         usage: { promptTokens, completionTokens: 600, totalTokens: promptTokens + 600 },
       });
+      if (!wrote?.recorded) throw new Error(`seed: the ${feature} usage row was not recorded`);
     }
   }
   // Reel Spinner 3b (SC-832): one pair lined up, one refused with its reason,
