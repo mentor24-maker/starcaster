@@ -1,4 +1,4 @@
-## 2026-12-10 — Add an editor screen to Footage for putting clips on a timeline (#PR)
+## 2026-12-10 — Add an editor screen to Footage for putting clips on a timeline (#1160)
 
 Assets › Footage has a third button, **Editor**, beside Recordings and Rough
 cuts. Press **New edit**, add recordings as clips, type where each one starts
