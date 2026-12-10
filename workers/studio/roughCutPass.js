@@ -346,21 +346,21 @@ async function ensureEdits({ catalog, sourceId, plan, moments, scope }) {
   return { ok: true, edits: again.data, created };
 }
 
-/** The Rough cuts folder's id, found or made once and remembered on this machine. */
-async function roughCutsFolder({ drive, token, queue, env }) {
-  const cached = typeof queue.cacheGet === 'function' ? text(queue.cacheGet(FOLDER_CACHE_KEY)) : '';
+/** One folder inside the Studio folder (Rough cuts unless named): found or made once and remembered on this machine. */
+async function studioFolder({ drive, token, queue, env, name = ROUGH_CUTS_FOLDER, cacheKey = FOLDER_CACHE_KEY }) {
+  const cached = typeof queue.cacheGet === 'function' ? text(queue.cacheGet(cacheKey)) : '';
   if (cached) return { ok: true, id: cached };
   const parent = text(env.STUDIO_DRIVE_FOLDER_ID) || STUDIO_FOLDER_ID;
-  const found = await drive.findFolderByName(token, parent, ROUGH_CUTS_FOLDER);
-  if (!found.ok) return { ok: false, error: `could not look for the Rough cuts folder in the Studio folder (${parent}): ${found.error}` };
+  const found = await drive.findFolderByName(token, parent, name);
+  if (!found.ok) return { ok: false, error: `could not look for the ${name} folder in the Studio folder (${parent}): ${found.error}` };
   let id = text(found.data && found.data.id);
   if (!id) {
-    const made = await drive.createFolder(token, parent, ROUGH_CUTS_FOLDER);
-    if (!made.ok) return { ok: false, error: `could not make the Rough cuts folder in the Studio folder (${parent}): ${made.error}` };
+    const made = await drive.createFolder(token, parent, name);
+    if (!made.ok) return { ok: false, error: `could not make the ${name} folder in the Studio folder (${parent}): ${made.error}` };
     id = text(made.data && made.data.id);
-    if (!id) return { ok: false, error: 'Drive made the Rough cuts folder but returned no id' };
+    if (!id) return { ok: false, error: `Drive made the ${name} folder but returned no id` };
   }
-  if (typeof queue.cacheSet === 'function') queue.cacheSet(FOLDER_CACHE_KEY, id, { ttlMs: 30 * 24 * 60 * 60 * 1000 });
+  if (typeof queue.cacheSet === 'function') queue.cacheSet(cacheKey, id, { ttlMs: 30 * 24 * 60 * 60 * 1000 });
   return { ok: true, id };
 }
 
@@ -369,11 +369,11 @@ async function roughCutsFolder({ drive, token, queue, env }) {
  * The upload counts only when Drive reports the same number of bytes as the
  * file on disk.
  */
-async function uploadRender({ drive, queue, env, file, bytes, name }) {
+async function uploadRender({ drive, queue, env, file, bytes, name, folderName, cacheKey }) {
   const tokenRes = await drive.getAccessToken();
   if (!tokenRes.ok) return { ok: false, error: `Drive sign-in failed: ${tokenRes.error}` };
   const token = tokenRes.data.accessToken;
-  const folder = await roughCutsFolder({ drive, token, queue, env });
+  const folder = await studioFolder({ drive, token, queue, env, name: folderName, cacheKey });
   if (!folder.ok) return { ok: false, error: folder.error };
   const started = Date.now();
   // `withSize`: Drive leaves `size` out unless asked, and without it this

@@ -76,6 +76,10 @@ const {
 const {
   runUpload, watchFinished, STAGE_UPLOAD, STAGE_UPLOAD_WATCH, UPLOAD_WATCH_EVERY_MS,
 } = require('./uploadPass.js');
+const {
+  runHandEditRender, watchHandEditRenders, STAGE_HAND_EDIT_RENDER, STAGE_HAND_EDIT_RENDER_WATCH,
+  WATCH_EVERY_MS: HAND_EDIT_RENDER_WATCH_EVERY_MS,
+} = require('./handEditRenderPass.js');
 const { sweepReadyOriginals } = require('./evict.js');
 
 /** How long to wait after a tick that found nothing to do. */
@@ -200,6 +204,13 @@ const STAGE_RUNNERS = {
     label: 'finished video',
     run: ({ queue, owner, env }) => runFinalRender({ queue, owner, env, max: 1 }),
   },
+  // A preview or export Dane pressed for in the video editor: he is waiting,
+  // so it goes ahead of every backlog. Free (no AI call), one at a time
+  // (workers/studio/handEditRenderPass.js, SC-975).
+  [STAGE_HAND_EDIT_RENDER]: {
+    label: 'hand-edit render',
+    run: ({ queue, owner, env }) => runHandEditRender({ queue, owner, env, max: 1 }),
+  },
   // Right behind the finished video: the last step, and each finished file
   // takes disk until it is up. One at a time; a long upload beats its lease
   // after every 8 MB piece (workers/studio/uploadPass.js, Reel Spinner 6c).
@@ -295,6 +306,13 @@ const WATCHERS = {
     label: 'finished-video watch',
     everyMs: FINAL_RENDER_WATCH_EVERY_MS,
     run: ({ queue, env }) => watchApproved({ queue, env }),
+  },
+  // Clock-driven for the same reason: Preview and Export are rows the website
+  // writes.
+  [STAGE_HAND_EDIT_RENDER_WATCH]: {
+    label: 'hand-edit render watch',
+    everyMs: HAND_EDIT_RENDER_WATCH_EVERY_MS,
+    run: ({ queue, env }) => watchHandEditRenders({ queue, env }),
   },
   // Clock-driven for the same reason: `finished` is a status on the edit's
   // row, and the upload is the step after it.
@@ -665,6 +683,7 @@ function formatWatch(w) {
   if (w.stage === STAGE_RECUT_WATCH) return formatRecutWatch(w.label, r);
   if (w.stage === STAGE_YOUTUBE_COPY_WATCH) return formatYoutubeCopyWatch(w.label, r);
   if (w.stage === STAGE_FINAL_RENDER_WATCH) return formatFinalRenderWatch(w.label, r);
+  if (w.stage === STAGE_HAND_EDIT_RENDER_WATCH) return formatHandEditRenderWatch(w.label, r);
   if (w.stage === STAGE_UPLOAD_WATCH) return formatUploadWatch(w.label, r);
   if (r.blocked) return `${w.label} BLOCKED (${r.blocked.kind}): ${r.blocked.reason}`;
   const queued = Array.isArray(r.processed) ? r.processed.length : 0;
@@ -714,6 +733,13 @@ function formatFinalRenderWatch(label, r) {
   const bits = [`${label} OK: ${(r.processed || []).length} approved edit(s) queued to finish, ${(r.skipped || []).length} already waiting or blocked`];
   if (r.truncated) bits.push('more approved edits than one read takes; the rest are read next minute');
   return bits.join(', ');
+}
+
+/** The hand-edit render watch's outcome, in the tick line. Same three words again. */
+function formatHandEditRenderWatch(label, r) {
+  if (r.notConfigured) return `${label} OFF: ${r.notConfigured}`;
+  if (!r.ok) return `${label} COULD NOT TELL: ${r.error || 'no reason given'}`;
+  return `${label} OK: ${(r.processed || []).length} render(s) queued, ${(r.skipped || []).length} already waiting or given up`;
 }
 
 /** The upload watch's outcome, in the tick line. Same three words again. */

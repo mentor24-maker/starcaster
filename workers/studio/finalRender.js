@@ -255,8 +255,9 @@ function pictureFacts(probeJson) {
  * where it starts and ends; `toleranceS` allows one frame per stretch and
  * card, and never less than a tenth of a second.
  */
-function lengthCheck({ ranges, fps, actualS }) {
-  const expected = expectedLengthS(ranges);
+function lengthCheck({ ranges, fps, actualS, expectedS, sum = 'the cards and the kept stretches' }) {
+  // `expectedS` is for a video with no cards (handEditRender.js).
+  const expected = expectedS === undefined ? expectedLengthS(ranges) : round(expectedS);
   const frame = 1 / (positive(fps) || 30);
   const toleranceS = round(Math.max(0.1, frame * ((Array.isArray(ranges) ? ranges.length : 0) + 2)));
   const actual = Number(actualS);
@@ -266,7 +267,7 @@ function lengthCheck({ ranges, fps, actualS }) {
   const offS = round(actual - expected);
   if (Math.abs(offS) > toleranceS) {
     return { ok: false, expectedS: expected, actualS: actual, offS, toleranceS,
-      why: `the finished file runs ${round(actual)} s, but the cards and the kept stretches add up to ${expected} s (${offS > 0 ? '+' : ''}${offS} s, more than the ${toleranceS} s allowed)` };
+      why: `the finished file runs ${round(actual)} s, but ${sum} add up to ${expected} s (${offS > 0 ? '+' : ''}${offS} s, more than the ${toleranceS} s allowed)` };
   }
   return { ok: true, expectedS: expected, actualS: actual, offS, toleranceS };
 }

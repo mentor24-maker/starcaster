@@ -1315,8 +1315,8 @@ Dashboard lists the last 30 days by recording under the AI spend line.
 
 ## Hand-made edits (video editor, SC-966)
 
-The video editor is being built in six slices. This first one only stores the
-edit: no screen yet, nothing rendered, no AI.
+The video editor is being built in six slices: the saved edit, the screen,
+then Preview and Export. None of it uses AI.
 
 ### Can the rough-cut / re-cut records hold a hand-made edit?
 
@@ -1379,10 +1379,47 @@ order, and the total length follows the trims. **Save** writes through the API
 above and then shows the edit as read back from the database.
 
 To find a time, each clip shows the recording's transcript where there is one
-and a link to Drive's player. There is no playback of the edit yet: the Mini's
-editing copies are out of the browser's reach, and preview and export are a
-later step. Title cards and text overlays are not edited here yet; a saved edit
+and a link to Drive's player. There is no playback on the screen: the Mini's
+editing copies are out of the browser's reach, so a preview is a video in
+Drive. Title cards and text overlays are not edited here yet; a saved edit
 that has them keeps them.
+
+### Preview and Export (SC-975)
+
+**Preview** makes a small, quick video (longer side 854, in
+`Studio › Edit previews`). **Export** makes the full-quality MP4 with the
+finished video's YouTube settings (in `Studio › Edits`). Both are cut from each
+recording's ORIGINAL, in the saved order. No AI is called, and nothing is
+uploaded to YouTube.
+
+**How it gets there.** The button writes a row in `video_hand_edit_renders`
+(`docs/SQL/video_hand_edit_renders_setup.sql`, run once): `requested`. The
+Mini looks once a minute, queues one `hand_edit_render` job, and moves it to
+`rendering`, then `ready` with the Drive link, or `failed` with the reason. It
+is a row of its own, not a field on the edit, so a status change is not a save.
+Files: `workers/studio/handEditRender.js` (what ffmpeg is told) and
+`handEditRenderPass.js` (the watcher and the job). The Studio worker must be
+restarted once this ships:
+`launchctl kickstart -k gui/$(id -u)/com.starcaster.studio-worker` on the Mini.
+
+**What the video is.** The first clip's recording sets the picture size and
+frame rate; another shape is scaled to fit with black around it. Each clip
+plays its own sound (silence if it has none), at the finished video's loudness.
+A rough cut's lined-up partner sound is not used. An edit with a title card or
+a text overlay is refused until those are drawn.
+
+**Out of date** shows beside a render when the edit's list changed after the
+render read it. Renaming an edit does not count.
+
+**Before anything is downloaded** it checks the Mini's disk (originals, the
+video, plus 5 GB) and the room on mentor24's Drive (the video plus 1 GB), and
+fails with both numbers if either is short.
+
+**When it fails** the reason is on the edit and on the bus once; press the
+button again. Only the database or Drive not answering is retried by itself
+(every 15 minutes, with the reason shown). Downloaded originals are deleted
+after success and failure alike. Older previews stay in Drive until deleted by
+hand.
 
 ## Where the pieces live
 
