@@ -414,6 +414,20 @@
   font-weight: 600;
 }
 
+/* Shown instead of the login screen when the sign-in check gets no answer. */
+.auth-server-notice {
+  max-width: 28rem;
+  margin: 20vh auto 0;
+  padding: 1.5rem;
+  text-align: center;
+  color: var(--ink-primary);
+}
+
+.auth-server-notice.hidden,
+.auth-server-notice .hidden {
+  display: none;
+}
+
 .auth-welcome-name {
   margin: 0;
   color: var(--ink-primary);

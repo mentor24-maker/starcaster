@@ -27,7 +27,7 @@ const clientDomainApiFence = require('../lib/clientDomainApiFence');
 const { handleProjectDelete } = require('../lib/projectDeleteHandler');
 const { checkLimit } = require('../lib/rateLimiter');
 const { getProviderValues } = require('../lib/apiSettings');
-const { getUserFromSessionToken, getAuthSession } = require('../lib/authStore');
+const { getUserFromSessionToken, getAuthSession, AuthCheckUnavailableError } = require('../lib/authStore');
 const { getAdminSession } = require('../lib/projectAdminStore');
 const { resolveCurrentProject } = require('../lib/projectsStore');
 const connectionsRegistry = require('../lib/connections/registry');
@@ -431,7 +431,19 @@ async function handleRequest(req, res) {
   // On a client's domain a project-admin path answers only to the client's
   // own admin sign-in: the StarCaster session is not even looked up, so it
   // can neither stand in for one nor outrank one sent alongside it.
-  const authSession = clientDomainAdminOnly ? null : await getAuthSession(sessionToken);
+  // A session that could not be checked grants nothing, and is never reported
+  // as signed out: routes/http.js turns any AUTH_REQUIRED refusal below into a
+  // "try again" 503 while this flag is set (SC-979). Routes open to everybody
+  // carry on as for an anonymous visitor.
+  let authSession = null;
+  if (!clientDomainAdminOnly) {
+    try {
+      authSession = await getAuthSession(sessionToken);
+    } catch (error) {
+      if (!(error instanceof AuthCheckUnavailableError)) throw error;
+      res.authCheckUnavailable = true;
+    }
+  }
   let authUser = authSession?.user || null;
 
   req.authSession = authSession || null;

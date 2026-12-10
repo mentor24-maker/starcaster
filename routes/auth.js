@@ -4,6 +4,7 @@ const {
   parseJsonBody,
   sendOk,
   sendErr,
+  sendAuthCheckUnavailable,
   normalizeEmail,
   parseCookies,
 } = require('./http');
@@ -15,7 +16,8 @@ const {
   deleteSession,
   getUserFromSessionToken,
   findUserByEmail,
-  updateUserPassword
+  updateUserPassword,
+  AuthCheckUnavailableError
 } = require('../lib/authStore');
 
 const { sendEmail } = require('../lib/mailer');
@@ -114,7 +116,13 @@ async function handle(req, res, pathname, method) {
 
   if (pathname === '/api/auth/me' && method === 'GET') {
     const token = readSessionToken(req);
-    const user = await getUserFromSessionToken(token);
+    let user;
+    try {
+      user = await getUserFromSessionToken(token);
+    } catch (error) {
+      if (!(error instanceof AuthCheckUnavailableError)) throw error;
+      return sendAuthCheckUnavailable(res), true;
+    }
     if (!user) return sendErr(res, 401, 'Not authenticated', { code: 'AUTH_REQUIRED' }), true;
     return sendOk(res, 200, { user }, { user }), true;
   }
@@ -283,7 +291,13 @@ async function handle(req, res, pathname, method) {
     }
 
     const resetTokenStruct = `OTP:${email}:${code}`;
-    const mappedUser = await getUserFromSessionToken(resetTokenStruct);
+    let mappedUser;
+    try {
+      mappedUser = await getUserFromSessionToken(resetTokenStruct);
+    } catch (error) {
+      if (!(error instanceof AuthCheckUnavailableError)) throw error;
+      return sendAuthCheckUnavailable(res), true;
+    }
 
     if (!mappedUser || mappedUser.email !== email) {
       return sendErr(res, 401, 'Invalid or expired secure reset code.', { code: 'INVALID_OTP' }), true;
