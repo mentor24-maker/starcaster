@@ -25,7 +25,11 @@
  *   POST …/rough-cuts/:id/review               verdict on each
  *                                              (routes/studioRoughCuts.js)
  *
- * Read-only but for the rescore flag, the choice of sound and the verdict on a rough cut. The pipeline writes the catalog from
+ *   GET/POST /api/studio/hand-edits[/:id]      edits made by hand in the video
+ *                                              editor (routes/studioHandEdits.js)
+ *
+ * Read-only but for the rescore flag, the choice of sound, the verdict on a rough cut
+ * and hand-made edits. The pipeline writes the catalog from
  * the Mac Mini (workers/studio/).
  *
  * WHERE THE PICTURES COME FROM. Nothing in the pipeline makes a thumbnail of
@@ -55,6 +59,7 @@ const { handleMoments } = require('./studioMoments');
 const { handleAiPause } = require('./studioAiPause');
 const { handlePairs } = require('./studioPairs');
 const { handleRoughCuts } = require('./studioRoughCuts');
+const { handleHandEdits } = require('./studioHandEdits');
 const { listAudioPairs } = require('../lib/videoAudioPairsStore');
 const { readRecordingCosts } = require('../lib/studioRecordingCostStore');
 
@@ -397,6 +402,7 @@ async function handle(req, res, pathname, method) {
   if (await handleAiPause(req, res, pathname, method)) return true;
   if (await handlePairs(req, res, pathname, method)) return true;
   if (await handleRoughCuts(req, res, pathname, method)) return true;
+  if (await handleHandEdits(req, res, pathname, method)) return true;
   if (method !== 'GET') return false;
 
   if (pathname === '/api/studio/footage') {

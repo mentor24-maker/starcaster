@@ -1313,6 +1313,61 @@ Dashboard lists the last 30 days by recording under the AI spend line.
   are logged without a recording:
   `launchctl kickstart -k gui/$(id -u)/com.starcaster.studio-worker` on the Mini.
 
+## Hand-made edits (video editor, SC-966)
+
+The video editor is being built in six slices. This first one only stores the
+edit: no screen yet, nothing rendered, no AI.
+
+### Can the rough-cut / re-cut records hold a hand-made edit?
+
+**No, so hand-made edits have their own table.** The rough cuts and re-cuts live
+in `video_edits` (`docs/SQL/video_reel_spinner_setup.sql`), and a timeline does
+not fit it:
+
+- Each row belongs to **one recording** (`source_id` is required), and
+  `keep_ranges` is stretches of that one recording. A timeline mixes clips from
+  several.
+- `keep_ranges` must be in time order and cannot overlap. A timeline is in
+  whatever order you put it.
+- There is room for **one full edit per recording** and one short per moment.
+- Its statuses are Reel Spinner's review-and-upload steps, which the Mac Mini
+  acts on.
+- It has no place for title cards or text.
+
+Stretching it would have meant changing what Reel Spinner relies on.
+
+### What is saved
+
+Table `video_hand_edits` (`docs/SQL/video_hand_edits_setup.sql`), one row per
+edit: a name, the project, a format version (now **1**) and the ordered list:
+
+```json
+[
+  { "type": "title_card", "text": "Delray Beach", "seconds": 3 },
+  { "type": "clip", "source_id": "<recording id>", "in_s": 12.5, "out_s": 40,
+    "overlays": [ { "text": "Court one", "start_s": 1, "end_s": 5.5, "position": "bottom" } ] }
+]
+```
+
+- `in_s` and `out_s` are seconds into the recording.
+- An overlay's `start_s` and `end_s` are seconds from the start of the clip as
+  it plays. `position` is `top`, `middle` or `bottom`.
+- A later slice that adds a field raises the version; the new field is optional,
+  so older edits stay valid. A field the current version does not know is refused.
+
+**Every save is kept.** The database copies each one, with when it was saved,
+into `video_hand_edit_versions`. That history is what AI would learn from in v2.
+
+**Checked on every save** by `lib/handEditList.js`, which the Mac Mini will call
+too before rendering: at least one item; every recording belongs to this
+project and has a known length; in is before out; out is within the recording;
+overlays fit inside their clip. A refusal names the item and the reason, and
+nothing is written.
+
+**For the editor screen:** `GET` and `POST /api/studio/hand-edits`, and `GET`
+and `POST /api/studio/hand-edits/:id` (`routes/studioHandEdits.js`, store
+`lib/videoHandEditsStore.js`).
+
 ## Where the pieces live
 
 For an agent session working on this, not for day-to-day use.
