@@ -113,6 +113,19 @@ export async function redirectAfterAdminLogout(loginPath = ADMIN_LOGIN_PATH): Pr
   window.location.href = loginPath;
 }
 
+/**
+ * The server could not check the sign-in (SC-980). It is NOT "signed out":
+ * nothing may send the person to the login page or show the login form on it.
+ */
+export function isAuthCheckUnavailable(status: number, body: unknown): boolean {
+  if (status !== 503 || !body || typeof body !== "object") return false;
+  const error = (body as { error?: { code?: unknown } }).error;
+  return error?.code === "AUTH_CHECK_UNAVAILABLE";
+}
+
+export const AUTH_CHECK_UNAVAILABLE_MESSAGE =
+  "We couldn't reach the server to check your sign-in. Please try again in a moment.";
+
 export function readApiErrorMessage(body: unknown, fallback: string): string {
   if (!body || typeof body !== "object") return fallback;
   const record = body as Record<string, unknown>;

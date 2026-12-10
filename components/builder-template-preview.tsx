@@ -111,7 +111,9 @@ import { BuilderOnlyNote } from "./builder/builder-only-note";
 import { parseBreadcrumbItems } from "./builder/builder-breadcrumb-module-settings";
 import {
   ADMIN_LOGIN_PATH,
+  AUTH_CHECK_UNAVAILABLE_MESSAGE,
   getAdminAuthHeaders,
+  isAuthCheckUnavailable,
   isAdminLogoutHref,
   isAdminNavCookieSet,
   readApiErrorMessage,
@@ -13644,7 +13646,7 @@ function AdminTeamUsersPreview({
           window.location.href = "/admin-login";
           return;
         }
-        setLoadError(d.error || "Failed to load team members");
+        setLoadError(readApiErrorMessage(d, "Failed to load team members"));
         return;
       }
       const list = Array.isArray(d.adminUsers) ? d.adminUsers : Array.isArray(d.data) ? d.data : [];
@@ -13671,7 +13673,7 @@ function AdminTeamUsersPreview({
         body: JSON.stringify({ email: addEmail, password: addPassword, role: addRole, projectId }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setAddError(d.error || "Failed to add team member"); return; }
+      if (!r.ok) { setAddError(readApiErrorMessage(d, "Failed to add team member")); return; }
       const created = (d.adminUser || d.data || d) as AdminTeamUser;
       setUsers((prev) => [...prev, created]);
       setShowAddForm(false);
@@ -13694,7 +13696,7 @@ function AdminTeamUsersPreview({
         body: JSON.stringify({ role: editRole }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { setEditError(d.error || "Failed to update role"); return; }
+      if (!r.ok) { setEditError(readApiErrorMessage(d, "Failed to update role")); return; }
       const updated = (d.adminUser || d.data || d) as AdminTeamUser;
       setUsers((prev) => prev.map((u) => u.id === userId ? updated : u));
       setEditUserId(null);
@@ -13949,7 +13951,10 @@ function AdminLoginPreview({
   const buttonText         = settings.buttonText || "Sign In";
   const showForgotPassword = settings.showForgotPassword !== "false";
 
-  const [authState, setAuthState]     = useState<"loading" | "authed" | "unauthed">("loading");
+  // "unreachable": the server could not check the sign-in, so we do not know
+  // whether this person is signed in and must not show them the form (SC-980).
+  const [authState, setAuthState]     = useState<"loading" | "authed" | "unauthed" | "unreachable">("loading");
+  const [checkRound, setCheckRound]   = useState(0);
   const [adminEmail, setAdminEmail]   = useState("");
   const [email, setEmail]             = useState("");
   const [password, setPassword]       = useState("");
@@ -13973,20 +13978,37 @@ function AdminLoginPreview({
   const isPreview = typeof window !== "undefined" && window.location.pathname.includes("builder-preview");
 
   useEffect(() => {
-    fetch("/api/admin/auth/me", { credentials: "include", headers: getAdminAuthHeaders() })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        const adminUser = d?.adminUser ?? d?.data?.adminUser;
-        if (adminUser) {
-          setAdminEmail(adminUser.email || "");
-          setAuthState("authed");
-          if (!isPreview) window.location.href = successRedirect;
-        } else {
-          setAuthState("unauthed");
-        }
-      })
-      .catch(() => setAuthState("unauthed"));
-  }, []);
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let tries = 0;
+    const check = () => {
+      fetch("/api/admin/auth/me", { credentials: "include", headers: getAdminAuthHeaders() })
+        .then(async (r) => {
+          const d = await r.json().catch(() => null);
+          if (cancelled) return;
+          if (isAuthCheckUnavailable(r.status, d)) {
+            setAuthState("unreachable");
+            tries += 1;
+            if (tries < 3) timer = setTimeout(check, 3000);
+            return;
+          }
+          const adminUser = r.ok ? d?.adminUser ?? d?.data?.adminUser : null;
+          if (adminUser) {
+            setAdminEmail(adminUser.email || "");
+            setAuthState("authed");
+            if (!isPreview) window.location.href = successRedirect;
+          } else {
+            setAuthState("unauthed");
+          }
+        })
+        .catch(() => { if (!cancelled) setAuthState("unauthed"); });
+    };
+    check();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [checkRound]);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -14111,6 +14133,19 @@ function AdminLoginPreview({
 
   if (!isPreview && (authState === "loading" || authState === "authed")) {
     return null;
+  }
+
+  if (!isPreview && authState === "unreachable") {
+    return (
+      <div className="builder-module-runtime-wrapper" style={{ padding: "1rem" }}>
+        <div style={cardStyle} role="alert">
+          <p style={{ margin: 0, fontSize: 14, color: "#18324a" }}>{AUTH_CHECK_UNAVAILABLE_MESSAGE}</p>
+          <button type="button" style={btnStyle} onClick={() => setCheckRound((n) => n + 1)}>
+            Try again
+          </button>
+        </div>
+      </div>
+    );
   }
 
   if (showForgot) {
@@ -14615,6 +14650,7 @@ function AdminSupportFormPreview({
 
   const [history, setHistory] = useState<SupportRequestRecord[]>([]);
   const [historyLoading, setHistoryLoading] = useState(showHistory);
+  const [historyError, setHistoryError] = useState("");
 
   // Support contact details come from StarCaster > Settings > Projects > Edit.
   // They are platform-only settings that a tenant may READ but not write, so
@@ -14654,7 +14690,12 @@ function AdminSupportFormPreview({
           window.location.href = "/admin-login";
           return null;
         }
-        if (!r.ok) return null;
+        if (!r.ok) {
+          const body = await r.json().catch(() => ({}));
+          // An empty list here would say "you haven't sent any" (SC-980).
+          setHistoryError(readApiErrorMessage(body, "Could not load your requests."));
+          return null;
+        }
         return r.json().catch(() => null);
       })
       .then((d) => {
@@ -14891,6 +14932,8 @@ function AdminSupportFormPreview({
           <h4 style={{ margin: "0 0 10px", fontSize: 15, fontWeight: 700 }}>{historyTitle}</h4>
           {historyLoading ? (
             <p className="builder-module-runtime-note">Loading your requests…</p>
+          ) : historyError && history.length === 0 ? (
+            <p className="builder-module-runtime-note">{historyError}</p>
           ) : history.length === 0 ? (
             <p className="builder-module-runtime-note">You haven&rsquo;t sent any support requests yet.</p>
           ) : (
@@ -14948,7 +14991,12 @@ function AdminModulesPreview({
           window.location.href = "/admin-login";
           return null;
         }
-        return r.ok ? r.json() : null;
+        if (!r.ok) {
+          return r.json().catch(() => ({})).then((body) => {
+            throw new Error(readApiErrorMessage(body, "Failed to load module settings"));
+          });
+        }
+        return r.json();
       })
       .then((d) => {
         if (!d) return;
@@ -14957,7 +15005,7 @@ function AdminModulesPreview({
           setEnabledModules(mods as Record<string, boolean>);
         }
       })
-      .catch(() => setLoadError("Failed to load module settings"))
+      .catch((e: Error) => setLoadError(e.message || "Failed to load module settings"))
       .finally(() => setLoading(false));
   }, []);
 
@@ -14972,7 +15020,7 @@ function AdminModulesPreview({
         body: JSON.stringify({ projectId, modules: { [key]: enabled } }),
       });
       const d = await r.json().catch(() => ({}));
-      if (!r.ok) { alert(d.error || "Failed to update module"); return; }
+      if (!r.ok) { alert(readApiErrorMessage(d, "Failed to update module")); return; }
       const updated = d.enabledModules ?? d.data ?? d;
       if (updated && typeof updated === "object") setEnabledModules(updated as Record<string, boolean>);
     } catch {

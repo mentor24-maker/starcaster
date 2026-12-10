@@ -22,7 +22,9 @@ import {
 import {
   ADMIN_LOGIN_PATH,
   adminCornerLink,
+  AUTH_CHECK_UNAVAILABLE_MESSAGE,
   getAdminAuthHeaders,
+  isAuthCheckUnavailable,
   isAdminNavCookieSet,
   redirectAfterAdminLogout,
 } from "@/lib/public-admin-session";
@@ -242,12 +244,15 @@ async function fetchPublicPage(projectId: string, slug: string): Promise<PublicP
   };
 }
 
-async function fetchPrivatePages(projectId: string): Promise<SitePage[] | "unauthorized"> {
+async function fetchPrivatePages(projectId: string): Promise<SitePage[] | "unauthorized" | "unreachable"> {
   const res = await fetch(
     `/api/public/admin-pages?projectId=${encodeURIComponent(projectId)}`,
     { credentials: "include", headers: getAdminAuthHeaders() }
   );
   if (res.status === 401) return "unauthorized";
+  if (res.status === 503 && isAuthCheckUnavailable(res.status, await res.clone().json().catch(() => null))) {
+    return "unreachable";
+  }
   if (!res.ok) return [];
   const data = await res.json() as { pages?: unknown[]; pageAddresses?: unknown; siteWideBugReport?: unknown };
   const pages = Array.isArray(data.pages) ? data.pages : [];
@@ -289,6 +294,9 @@ export function BuilderPublicSitePage({ projectId }: Props) {
   const [themeShellBackground, setThemeShellBackground] = useState<ThemeShellBackgroundSource>(null);
   const [loaded, setLoaded] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
+  // An admin page whose sign-in could not be checked (SC-980): say so and
+  // stay on this address, never the login page and never "unavailable".
+  const [signInUnchecked, setSignInUnchecked] = useState(false);
   const [isAdminNav, setIsAdminNav] = useState(false);
   const adminLinkRef = useRef<HTMLAnchorElement>(null);
 
@@ -351,6 +359,10 @@ export function BuilderPublicSitePage({ projectId }: Props) {
           if (privatePages === "unauthorized") {
             setRedirecting(true);
             window.location.href = "/admin-login";
+            return { kind: "coming-soon" };
+          }
+          if (privatePages === "unreachable") {
+            setSignInUnchecked(true);
             return { kind: "coming-soon" };
           }
           // Private pages keep their own flow, untouched by SC-929.
@@ -454,6 +466,15 @@ export function BuilderPublicSitePage({ projectId }: Props) {
     return (
       <div style={{ fontFamily: "sans-serif", padding: "4rem", textAlign: "center", color: "#333" }}>
         <p>Loading…</p>
+      </div>
+    );
+  }
+
+  if (signInUnchecked) {
+    return (
+      <div role="alert" style={{ fontFamily: "sans-serif", padding: "4rem", textAlign: "center", color: "#333" }}>
+        <p>{AUTH_CHECK_UNAVAILABLE_MESSAGE}</p>
+        <p><button type="button" onClick={() => window.location.reload()}>Try again</button></p>
       </div>
     );
   }
