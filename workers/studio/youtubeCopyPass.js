@@ -318,7 +318,7 @@ async function youtubeCopyJob({
     quote,
     card: card.card,
     attribution: credit.attribution,
-  }, { door, config, scope });
+  }, { door, config, scope, subject: { sourceId, editId } });
   Object.assign(base, { model: answer.model || '', usage: answer.usage || null });
 
   if (answer.state === 'failed') {

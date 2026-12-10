@@ -309,6 +309,7 @@ async function queryThroughDoor(system, user, options = {}, door = generate) {
   return door({
     feature: FEATURE,
     scope: options.scope || null,
+    subject: options.subject || null,
     system,
     messages: user,
     json: true,
@@ -345,7 +346,7 @@ async function recutFromNote(input, deps = {}) {
   const { system, user } = buildRecutPrompt(input);
   let res;
   try {
-    res = await query(system, user, { ...config, scope: deps.scope || null });
+    res = await query(system, user, { ...config, scope: deps.scope || null, subject: deps.subject || null });
   } catch (err) {
     return { state: 'failed', machine: false, reason: `the call to the AI door failed: ${err && err.message ? err.message : err}`, code: 'no_answer', skipped: [] };
   }

@@ -1905,6 +1905,26 @@ async function seedStudioFootage(scope) {
       made += 1;
     }
   }
+  // What a recording cost in AI (SC-969): three calls on the long-named file,
+  // one on a model with no rate, so the cell and its list are measured with a
+  // real total and a "not priced" line. Added once.
+  const costId = idByHash['fixture-footage-01'];
+  const { readRecordingCosts } = require(path.join(ROOT, 'lib/studioRecordingCostStore.js'));
+  const costs = lookup(await readRecordingCosts(scope), 'read recording costs');
+  if (costId && !costs.bySource[String(costId).toLowerCase()]) {
+    const { recordAiUsage } = require(path.join(ROOT, 'lib/aiUsage.js'));
+    for (const [feature, model, promptTokens] of [
+      ['studio_reel_moments', 'claude-sonnet-5-5', 21000],
+      ['studio_youtube_copy', 'claude-sonnet-5-5', 1800],
+      ['studio_recut', 'fixture-model-with-no-price-and-a-rather-long-name', 9000],
+    ]) {
+      const wrote = await recordAiUsage({
+        provider: 'anthropic', model, feature, scope, subject: { sourceId: costId },
+        usage: { promptTokens, completionTokens: 600, totalTokens: promptTokens + 600 },
+      });
+      if (!wrote?.recorded) throw new Error(`seed: the ${feature} usage row was not recorded`);
+    }
+  }
   // Reel Spinner 3b (SC-832): one pair lined up, one refused with its reason,
   // so the File column measures the long "recorded together with" lines.
   // Upserts, so a re-seed changes nothing.

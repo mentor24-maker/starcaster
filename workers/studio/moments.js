@@ -143,6 +143,7 @@ async function queryThroughDoor(system, user, options = {}, door = generate) {
   const res = await door({
     feature: options.feature || FEATURE,
     scope: options.scope || null,
+    subject: options.subject || null,
     system,
     messages: user,
     tier: options.tier || DEFAULT_TIER,
@@ -493,6 +494,7 @@ function checkAnswer(answer, { words, marks, durationS }) {
  * @param {Function} [deps.query]  `(system, user, options) → { ok, text, usage, model, provider, error, code }`; the AI door by default
  * @param {object}   [deps.config] `{ tier, maxTokens, timeoutMs }`; momentsConfig() by default
  * @param {object}   [deps.scope]  project scope for usage metering
+ * @param {object}   [deps.subject] `{ sourceId }`, so the call's cost is the recording's
  */
 async function scoreMoments(input, deps = {}) {
   const config = deps.config || momentsConfig();
@@ -517,6 +519,7 @@ async function scoreMoments(input, deps = {}) {
       timeoutMs: config.timeoutMs,
       feature: FEATURE,
       scope: deps.scope || null,
+      subject: deps.subject || null,
     });
   } catch (err) {
     return failed(`the call to the AI door failed: ${err && err.message ? err.message : err}`, true, { callCode: 'no_answer' });

@@ -395,7 +395,7 @@ async function momentsJob({
     marks: Array.isArray(cuts.data.marks) ? cuts.data.marks : [],
     durationS,
     brief: { text: briefText, fingerprint: text(brief.data && brief.data.fingerprint) },
-  }, { config, scope });
+  }, { config, scope, subject: { sourceId } });
 
   if (result.state === MOMENTS_DONE) {
     const spend = describeSpend(result);
