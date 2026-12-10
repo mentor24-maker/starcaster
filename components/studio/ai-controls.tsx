@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
 import AiModesBar, { type Modes } from './ai-modes-bar';
 import AiPauseBar from './ai-pause-bar';
+import DailyLimitBar from './daily-limit-bar';
 
-/** The two AI control lines on the Footage screen, sharing one set of choices. */
+/** The AI control lines on the Footage screen, sharing one set of facts. */
 export default function AiControls(): React.ReactElement {
   const [modes, setModes] = useState<Modes | null>(null);
+  const [held, setHeld] = useState(false);
   return (
     <>
-      <AiPauseBar modes={modes} />
+      <AiPauseBar modes={modes} held={held} />
       <AiModesBar onModes={setModes} />
+      <DailyLimitBar onHeld={setHeld} />
     </>
   );
 }

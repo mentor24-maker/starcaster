@@ -1246,6 +1246,28 @@ and without a restart.
 - **The log** has one line, `[studio] Pause AI switch: paused / running /
   UNREADABLE`, each time the worker sees the switch change.
 
+## Daily AI limit (SC-968)
+
+Reel Spinner can spend no more than the limit on AI in one day. It is set on the
+Footage screen, under the Auto / Manual choices: a dollar amount (starts at
+**$1.00**) and a number of AI calls (starts at **20**). Whichever is reached
+first stops the day. The site-wide AI spend alarm is separate and unchanged.
+
+- **What is counted:** today's `observe_usage_logs` rows for `studio_reel_moments`,
+  `studio_recut` and `studio_youtube_copy` in this project, priced by
+  `lib/aiPricing.js`. A call whose model has no price there still counts toward
+  the call limit and is named as unpriced.
+- **At or over the limit:** the paid job waits. No attempt is used and nothing is
+  marked failed or blocked. It runs by itself after midnight **Mountain time**,
+  or within about a minute of raising the limit. The free steps keep running.
+- **Spend that cannot be read** counts as over the limit.
+- **The bus** hears once that day: "Reel Spinner hit today's AI limit ($1.00):
+  3 jobs waiting until tomorrow."
+- **One job can pass the limit by its own cost:** the check is made before a
+  call, and a call's price is only known after it.
+- **Changing the limit** needs `docs/SQL/video_studio_daily_limit.sql` run once.
+  Until then the starting $1.00 / 20 calls applies.
+
 ## Where the pieces live
 
 For an agent session working on this, not for day-to-day use.

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useReloadOnShow } from './use-reload-on-show';
 
 /**
  * Auto or Manual for each paid Reel Spinner step (SC-967). Reads and sets
@@ -38,6 +39,7 @@ export default function AiModesBar({ onModes }: { onModes?: (modes: Modes | null
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const seq = useRef(0);
+  const hostRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => { onModes?.(modes); }, [modes, onModes]);
 
@@ -65,6 +67,8 @@ export default function AiModesBar({ onModes }: { onModes?: (modes: Modes | null
     return () => window.removeEventListener(PROJECT_SWITCH_EVENT, onSwitch);
   }, [load]);
 
+  useReloadOnShow(hostRef, load);
+
   const choose = async (step: StepKey, mode: 'auto' | 'manual') => {
     const api = getApi();
     if (!api) return;
@@ -81,7 +85,7 @@ export default function AiModesBar({ onModes }: { onModes?: (modes: Modes | null
   };
 
   return (
-    <div className="studio-ai-modes" data-testid="studio-ai-modes" role="group" aria-label="Auto or Manual for each paid step">
+    <div ref={hostRef} className="studio-ai-modes" data-testid="studio-ai-modes" role="group" aria-label="Auto or Manual for each paid step">
       {modes ? (
         <>
           {STEP_LABELS.map(({ key, label }) => (

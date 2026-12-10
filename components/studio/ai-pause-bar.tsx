@@ -48,7 +48,8 @@ export function pausedSentence(p: AiPause): string {
  * cannot contradict the Auto / Manual line under it. Choices not read yet (or
  * unreadable, when the worker holds every paid step) claim nothing.
  */
-export function runningSentence(modes: Modes | null | undefined): string {
+export function runningSentence(modes: Modes | null | undefined, held = false): string {
+  if (held) return 'AI is not paused, but the daily limit below is holding paid jobs.';
   if (!modes) return 'AI is not paused.';
   const auto = STEP_LABELS.filter((s) => modes[s.key] === 'auto').map((s) => s.running);
   if (!auto.length) return 'AI is not paused, but every paid step is Manual, so none starts until you press its button.';
@@ -57,7 +58,7 @@ export function runningSentence(modes: Modes | null | undefined): string {
   return `AI is running: ${names} start${auto.length || last === 're-cuts' ? '' : 's'} automatically.`;
 }
 
-export default function AiPauseBar({ modes }: { modes?: Modes | null }): React.ReactElement {
+export default function AiPauseBar({ modes, held }: { modes?: Modes | null; held?: boolean }): React.ReactElement {
   const [state, setState] = useState<AiPause | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -141,7 +142,7 @@ export default function AiPauseBar({ modes }: { modes?: Modes | null }): React.R
           <span data-testid="studio-ai-pause-status">
             {state.paused
               ? pausedSentence(state)
-              : runningSentence(modes)}
+              : runningSentence(modes, held)}
           </span>
         </>
       ) : (

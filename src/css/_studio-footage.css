@@ -612,3 +612,30 @@ table.studio-footage-table:not(.builder-module-preview-table):not(.builder-previ
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* Daily AI limit (SC-968, components/studio/daily-limit-bar.tsx). */
+.studio-ai-limit,
+.studio-ai-limit-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  min-width: 0;
+}
+.studio-ai-limit {
+  overflow-wrap: anywhere;
+}
+.studio-ai-limit-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.studio-ai-limit-field span {
+  white-space: nowrap;
+}
+.studio-ai-limit-field input {
+  width: 6rem;
+}
+.studio-ai-limit-form .btn {
+  margin: 0;
+}

@@ -13,6 +13,8 @@
 const { sendOk, sendErr, parseJsonBody } = require('./http');
 const { getAiPause, setAiPause } = require('../lib/videoStudioAiPauseStore');
 const modesStore = require('../lib/videoStudioStepModesStore');
+const limitStore = require('../lib/videoStudioDailyLimitStore');
+const { reached } = require('../lib/studioDailyLimit');
 const { getSourceById } = require('../lib/videoSourcesStore');
 const { getEditById } = require('../lib/videoEditsStore');
 
@@ -110,8 +112,52 @@ async function handleStepModes(req, res, pathname, method) {
   return false;
 }
 
+/**
+ * The daily AI limit and today's spend against it (SC-968).
+ *
+ *   GET /api/studio/daily-limit   { limitUsd, limitCalls, canSave, spentUsd,
+ *                                   calls, unpricedCalls, unpricedModels,
+ *                                   reached: 'usd'|'calls'|'', spendError }
+ *   PUT /api/studio/daily-limit   body { limitUsd, limitCalls }
+ *
+ * An unreadable spend is `spendError` with no number, never $0: the worker
+ * counts it as over the limit.
+ */
+async function handleDailyLimit(req, res, pathname, method) {
+  if (pathname !== '/api/studio/daily-limit') return false;
+  const scope = requestScope(req);
+  if (method !== 'GET' && method !== 'PUT') {
+    sendErr(res, 405, 'Use GET to read the limit or PUT to set it', { code: 'METHOD_NOT_ALLOWED' });
+    return true;
+  }
+  if (method === 'PUT') {
+    const body = await parseJsonBody(req).catch(() => null);
+    const saved = await limitStore.setLimits({ limitUsd: body?.limitUsd, limitCalls: body?.limitCalls }, scope);
+    if (!saved.ok) {
+      sendErr(res, saved.status || 500, `The daily limit was not saved: ${saved.error}`);
+      return true;
+    }
+    const back = await limitStore.getLimits(scope);
+    if (!back.ok || back.data.limitUsd !== body.limitUsd || back.data.limitCalls !== body.limitCalls) {
+      sendErr(res, 502, 'The database answered, but the daily limit did not read back as set');
+      return true;
+    }
+  }
+  const limits = await limitStore.getLimits(scope);
+  if (!limits.ok) {
+    sendErr(res, limits.status || 500, `Could not read the daily AI limit: ${limits.error}`);
+    return true;
+  }
+  const spend = await limitStore.getTodaySpend(scope);
+  sendOk(res, 200, spend.ok
+    ? { ...limits.data, ...spend.data, reached: reached(spend.data, limits.data), spendError: '' }
+    : { ...limits.data, spentUsd: null, calls: null, unpricedCalls: 0, unpricedModels: [], reached: '', spendError: String(spend.error || 'no answer') });
+  return true;
+}
+
 async function handleAiPause(req, res, pathname, method) {
   if (await handleStepModes(req, res, pathname, method)) return true;
+  if (await handleDailyLimit(req, res, pathname, method)) return true;
   if (pathname !== '/api/studio/ai-pause') return false;
   const scope = requestScope(req);
   if (method === 'GET') {
@@ -143,4 +189,4 @@ async function handleAiPause(req, res, pathname, method) {
   return true;
 }
 
-module.exports = { handleAiPause, handleStepModes };
+module.exports = { handleAiPause, handleStepModes, handleDailyLimit };
