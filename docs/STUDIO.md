@@ -1220,6 +1220,36 @@ and prints it, writing nothing (one AI call). Files:
 (the watcher and the job), `lib/videoEditsStore.js` `fillYoutubeCopy` (the
 empty-only write).
 
+## Which AI model each step uses (SC-970)
+
+Reel Spinner asks for a **tier**, not a model: `strong` (the better writer) or
+`fast` (the cheaper one). The AI door turns the tier into a model using
+Settings › APIs, so the model can change without any change to this pipeline.
+All three paid steps run on `strong`.
+
+| Step | Tier | Setting in Doppler `prd` | Why |
+|---|---|---|---|
+| Scoring moments | `strong` | `STUDIO_MOMENTS_TIER` | It judges the recording against Dane's notes. Not compared side by side; that happens only if he asks |
+| Re-cut from your note | `strong` | `STUDIO_RECUT_TIER` | A note is his judgment about his own words |
+| YouTube title, description, tags | `strong` | `STUDIO_YOUTUBE_COPY_TIER` | Dane compared the cheaper models on 2026-12-10 and kept Sonnet 5.5 |
+
+None of the three settings needs to exist: unset, or anything other than
+`fast` or `strong`, means `strong`. Setting one needs a worker restart.
+
+**The 2026-12-10 comparison** (three videos, previews only; the full text is on
+ticket SC-970):
+
+| Model | Cost for the three | What happened |
+|---|---|---|
+| Sonnet 5.5 | about 5.1 cents | Most detailed, names right. **Kept** |
+| Haiku 4.5 | about 1.3 cents | Noticeably thinner; added a complaint to one description |
+| Haiku 5.5 | about 0.3 cents | Wrote "DAO movement" for DEO and "Radium" for Raydium |
+
+The saving is about 2 cents a video, and a wrong movement name costs more than
+that. On that date `fast` on Anthropic meant **Haiku 4.5** on the live site
+(the fast model saved in Settings › APIs), not Haiku 5.5. Changing that saved
+model changes every StarCaster job that uses `fast`, not only Reel Spinner.
+
 ## Pause AI (Reel Spinner usage controls, SC-965)
 
 Reel Spinner spends AI credit on three steps: scoring moments, re-cuts from
