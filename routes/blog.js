@@ -1,6 +1,6 @@
 'use strict';
 
-const { sendOk, sendErr, parseJsonBody, getUrlObj } = require('./http');
+const { sendOk, sendErr, parseJsonBody, getUrlObj, sendAuthCheckUnavailable } = require('./http');
 const { listCategories, getCategory, getCategoryBySlug, createCategory, updateCategory, deleteCategory } = require('../lib/blogCategoriesStore');
 const { listPosts, getPost, getPostBySlug, createPost, updatePost, deletePost } = require('../lib/blogPostsStore');
 const { getCardTemplate, saveCardTemplate } = require('../lib/blogCardTemplateStore');
@@ -145,7 +145,14 @@ async function handle(req, res, pathname, method) {
       // tenant admin, so ask for that session here — and serve the draft only
       // to an admin of THIS post's project. Everyone else is a visitor: 404,
       // in the same words, so a draft's existence is not announced (86bbvtzt1).
-      const adminSession = await getAdminSession(readAdminSessionToken(req));
+      let adminSession;
+      try {
+        adminSession = await getAdminSession(readAdminSessionToken(req));
+      } catch (error) {
+        if (error.code !== 'AUTH_CHECK_UNAVAILABLE') throw error;
+        // "Post not found" would tell an admin their draft does not exist (SC-980).
+        return sendAuthCheckUnavailable(res), true;
+      }
       if (!canPreviewDraft(post, adminSession)) {
         return sendErr(res, 404, 'Post not found', { code: 'NOT_FOUND' }), true;
       }

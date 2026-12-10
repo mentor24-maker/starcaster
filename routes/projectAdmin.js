@@ -6,6 +6,7 @@ const {
   sendErr,
   parseCookies,
   getUrlObj,
+  sendAuthCheckUnavailable,
 } = require('./http');
 
 const {
@@ -179,7 +180,13 @@ async function handle(req, res, pathname, method) {
   // GET /api/admin/auth/me
   if (pathname === '/api/admin/auth/me' && method === 'GET') {
     const token = readAdminSessionToken(req);
-    const session = await getAdminSession(token);
+    let session;
+    try {
+      session = await getAdminSession(token);
+    } catch (error) {
+      if (error.code !== 'AUTH_CHECK_UNAVAILABLE') throw error;
+      return sendAuthCheckUnavailable(res), true;
+    }
     if (!session) {
       return sendErr(res, 401, 'Not authenticated', { code: 'ADMIN_AUTH_REQUIRED' }), true;
     }

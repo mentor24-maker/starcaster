@@ -1,6 +1,6 @@
 'use strict';
 
-const { sendJson, sendErr, sendStatus, isHeadRequest, getUrlObj, getPublicSiteDomainParam, parseJsonBody } = require('./http');
+const { sendJson, sendErr, sendStatus, sendAuthCheckUnavailable, isHeadRequest, getUrlObj, getPublicSiteDomainParam, parseJsonBody } = require('./http');
 const { findProjectByDomain, getPublicProjectById } = require('../lib/projectsStore');
 const {
   listPublishedPagesForProject,
@@ -57,6 +57,21 @@ function respondJson(res, req, status, payload) {
 function respondErr(res, req, status, message, opts = {}) {
   if (isHeadRequest(req)) return sendStatus(res, status);
   return sendErr(res, status, message, opts);
+}
+
+/**
+ * The admin session for a VISITOR-TIER decision only. A check that could not
+ * be made reads as "not signed in" here on purpose (SC-980): the answer is
+ * just the lowest tier, nothing is let in and nobody is signed out. Never use
+ * this to decide whether to refuse a request — answer 503 there.
+ */
+async function adminSessionOrVisitor(token) {
+  try {
+    return await getAdminSession(token);
+  } catch (error) {
+    if (error.code !== 'AUTH_CHECK_UNAVAILABLE') throw error;
+    return null;
+  }
 }
 
 async function handle(req, res, pathname, method) {
@@ -234,7 +249,14 @@ async function handle(req, res, pathname, method) {
   // GET /api/public/admin-pages?projectId=... — restricted admin site pages (admin session required)
   if (pathname === '/api/public/admin-pages' && (readMethod === 'GET' || readMethod === 'HEAD')) {
     const token = projectAdmin.readAdminSessionToken(req);
-    const session = await getAdminSession(token);
+    let session;
+    try {
+      session = await getAdminSession(token);
+    } catch (error) {
+      if (error.code !== 'AUTH_CHECK_UNAVAILABLE') throw error;
+      if (isHeadRequest(req)) return sendStatus(res, 503), true;
+      return sendAuthCheckUnavailable(res), true;
+    }
     if (!session) {
       return respondErr(res, req, 401, 'Admin authentication required', { code: 'ADMIN_AUTH_REQUIRED' }), true;
     }
@@ -316,7 +338,7 @@ async function handle(req, res, pathname, method) {
     if (!resolved.ok) return respondErr(res, req, resolved.status, resolved.error, { code: resolved.code }), true;
     let tier = 'public';
     const token = projectAdmin.readAdminSessionToken(req);
-    const session = token ? await getAdminSession(token) : null;
+    const session = token ? await adminSessionOrVisitor(token) : null;
     if (session && String(session.projectId) === String(resolved.projectId)) {
       tier = session.adminUser?.isStaff || session.adminUser?.role === 'admin' ? 'staff' : 'client';
     }
@@ -392,7 +414,7 @@ async function handle(req, res, pathname, method) {
     let ownerUserId = '';
     if (viewerTier === 'client' || viewerTier === 'staff') {
       const token = projectAdmin.readAdminSessionToken(req);
-      const session = await getAdminSession(token);
+      const session = await adminSessionOrVisitor(token);
       if (session && String(session.projectId) === String(scopedProjectId)) {
         ownerUserId = session.adminUserId;
       } else {

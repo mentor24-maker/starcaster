@@ -53,7 +53,9 @@ App.projectAdmin = (function () {
     if (token) headers['Authorization'] = `Bearer ${token}`;
     const res = await fetch(pathname, { credentials: 'include', ...options, headers });
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw Object.assign(new Error(body?.error?.message || body?.error || 'Request failed'), { status: res.status });
+    if (!res.ok) {
+      throw Object.assign(new Error(body?.error?.message || body?.error || 'Request failed'), { status: res.status, code: body?.error?.code });
+    }
     return body;
   }
 
@@ -62,7 +64,18 @@ App.projectAdmin = (function () {
   // ---------------------------------------------------------------------------
   function el(id) { return document.getElementById(id); }
 
+  // The login card with the form hidden: we do not know that they are signed
+  // out, so we neither ask them to sign in nor drop their token.
+  function showCheckFailedView(message) {
+    el('adminLoginView')?.classList.remove('hidden');
+    el('adminAppView')?.classList.add('hidden');
+    el('adminLoginForm')?.classList.add('hidden');
+    const msgEl = el('adminLoginMessage');
+    if (msgEl) msgEl.textContent = message + ' Reload the page to try again.';
+  }
+
   function showLoginView() {
+    el('adminLoginForm')?.classList.remove('hidden');
     el('adminLoginView')?.classList.remove('hidden');
     el('adminAppView')?.classList.add('hidden');
     const msgEl = el('adminLoginMessage');
@@ -117,7 +130,11 @@ App.projectAdmin = (function () {
     try {
       const body = await adminFetch('/api/admin/auth/me', { method: 'GET' });
       return body?.data || null;
-    } catch { return null; }
+    } catch (err) {
+      // Could not check is not signed out (SC-980).
+      if (err?.status === 503 && err?.code === 'AUTH_CHECK_UNAVAILABLE') return { unavailable: err.message };
+      return null;
+    }
   }
 
   async function login(projectId, email, password) {
@@ -199,7 +216,9 @@ App.projectAdmin = (function () {
 
     // Check for an existing admin session
     const session = await checkAdminSession();
-    if (session?.adminUser) {
+    if (session?.unavailable) {
+      showCheckFailedView(session.unavailable);
+    } else if (session?.adminUser) {
       const pid = String(session.projectId || hashProjectId || '').trim();
       showAppView(session.adminUser, pid);
     } else {

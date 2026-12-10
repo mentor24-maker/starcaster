@@ -21,7 +21,7 @@
  *   for expensive operations (acquire, openclaw, import).
  */
 
-const { sendJson, sendErr, setCors, getUrlObj, normalizeApiPathname, getClientHost } = require('./http');
+const { sendJson, sendErr, setCors, getUrlObj, normalizeApiPathname, getClientHost, sendAuthCheckUnavailable } = require('./http');
 const { isSystemHost } = require('../lib/publicSiteHosts');
 const clientDomainApiFence = require('../lib/clientDomainApiFence');
 const { handleProjectDelete } = require('../lib/projectDeleteHandler');
@@ -456,7 +456,15 @@ async function handleRequest(req, res) {
   if (!authUser && acceptsProjectAdminSession(pathname, { isPublicCrmRoute, method, req })) {
     const adminToken = projectAdmin.readAdminSessionToken(req);
     if (adminToken) {
-      const adminSession = await getAdminSession(adminToken);
+      let adminSession = null;
+      try {
+        adminSession = await getAdminSession(adminToken);
+      } catch (error) {
+        if (!(error instanceof AuthCheckUnavailableError)) throw error;
+        // Same flag as the StarCaster sign-in above: nothing is granted, and
+        // a refusal below becomes "try again" rather than "signed out" (SC-980).
+        res.authCheckUnavailable = true;
+      }
       if (adminSession) {
         authUser = {
           id: adminSession.adminUserId,
@@ -477,7 +485,8 @@ async function handleRequest(req, res) {
 
   if (clientDomainAdminOnly && !authUser?.isProjectAdmin) {
     // It carried something that looked like a project-admin credential, but
-    // it is not a live project-admin session.
+    // it is not a live project-admin session — or we could not find out which.
+    if (res.authCheckUnavailable) return sendAuthCheckUnavailable(res);
     return sendClientDomainFence(res);
   }
 
