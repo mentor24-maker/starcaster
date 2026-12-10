@@ -3,6 +3,7 @@ import MomentsView from './moments-view';
 import RoughCutsView from './rough-cuts-view';
 import AiControls from './ai-controls';
 import PairLines, { type PairView } from './pair-lines';
+import { AiCostCell, AiCostList, type AiCosts } from './ai-cost';
 
 /**
  * Assets › Footage — every video file the Studio pipeline has catalogued,
@@ -52,6 +53,8 @@ type SourceRow = {
   fileName: string;
   /** Drive's own player for the ORIGINAL; null when there is no Drive file. */
   driveUrl: string | null;
+  /** When the catalog took the file; calls made before tracking began are not known. */
+  addedAt?: string;
   /** lib/studioFootage.js transcriptStateFor. */
   transcript: TranscriptState;
   /** lib/studioFootage.js cutMarksStateFor (Reel Spinner 1d). */
@@ -116,6 +119,9 @@ type Footage = {
   cutMarksError?: string;
   /** Why the iPhone/Zoom pairs could not be read; '' when they were. */
   pairsError?: string;
+  /** lib/studioRecordingCost.js; null when it could not be read. */
+  aiCost?: AiCosts | null;
+  aiCostError?: string;
 };
 
 type AppShape = {
@@ -795,6 +801,7 @@ export default function FootagePanel(): React.ReactElement {
   const [search, setSearch] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [openTranscript, setOpenTranscript] = useState('');
+  const [openCost, setOpenCost] = useState('');
   const requestSeq = useRef(0);
   const [said, setSaid] = useState('');
   const [answer, setAnswer] = useState<SearchAnswer | null>(null);
@@ -1079,6 +1086,8 @@ export default function FootagePanel(): React.ReactElement {
           {anyStandInDate ? ' A date marked * is not the file\'s own recording date yet — hover it to see which date it is.' : ''}
           {data.transcriptsError ? ` Transcript status could not be read: ${data.transcriptsError}` : ''}
           {data.pairsError ? ` Which recordings were made together could not be read: ${data.pairsError}` : ''}
+          {data.aiCostError ? ` What each recording cost in AI could not be read: ${data.aiCostError}` : ''}
+          {data.aiCost?.truncated ? ' There are more AI calls than one read takes, so AI costs are a minimum.' : ''}
         </p>
       ) : null}
 
@@ -1109,6 +1118,7 @@ export default function FootagePanel(): React.ReactElement {
                   <th scope="col">Recorded</th>
                   <th scope="col">Stage</th>
                   <th scope="col">Transcript</th>
+                  <th scope="col">AI Cost</th>
                 </tr>
               </thead>
               <tbody>
@@ -1149,6 +1159,15 @@ export default function FootagePanel(): React.ReactElement {
                           onOpen={() => setOpenTranscript((id) => (id === source.id ? '' : source.id))}
                         />
                       </td>
+                      <td className="studio-footage-cost-cell">
+                        <AiCostCell
+                          costs={data?.aiCost}
+                          sourceId={source.id}
+                          addedAt={source.addedAt}
+                          open={openCost === source.id}
+                          onOpen={() => setOpenCost((id) => (id === source.id ? '' : source.id))}
+                        />
+                      </td>
                     </tr>
                   );
                 })}
@@ -1157,6 +1176,16 @@ export default function FootagePanel(): React.ReactElement {
           </div>
           {session.sources.filter((f) => f.id === openTranscript && f.transcript?.state === 'done').map((f) => (
             <TranscriptView key={f.id} source={f} onClose={() => setOpenTranscript('')} />
+          ))}
+          {session.sources.filter((f) => f.id === openCost && data?.aiCost?.bySource[f.id.toLowerCase()]).map((f) => (
+            <AiCostList
+              key={f.id}
+              costs={data?.aiCost as AiCosts}
+              sourceId={f.id}
+              addedAt={f.addedAt}
+              fileName={f.fileName}
+              onClose={() => setOpenCost('')}
+            />
           ))}
         </section>
       ))}

@@ -238,7 +238,11 @@ async function handle(req, res, pathname, method) {
      if (pathname === '/api/observe/ai-spend') {
         const payload = await getAiSpendSummary(20000, scope, req.query?.since || null);
         if (!payload.ok) return sendErr(res, 500, payload.error), true;
-        return sendOk(res, 200, payload.data), true;
+        const { nameRecordings } = require('../lib/studioRecordingCostStore');
+        // A failed name lookup costs the names, never the whole spend line.
+        const byRecording = await nameRecordings(payload.data.byRecording, scope)
+          .catch(() => payload.data.byRecording);
+        return sendOk(res, 200, { ...payload.data, byRecording }), true;
      }
      if (pathname === '/api/observe/ai-quota') {
         // Settings › AI Quota: the last 30 days of spend, plus every job that

@@ -117,6 +117,7 @@ const SCREENS = [
   // because "transcript open" is also an `open` entry on this page and the two
   // would otherwise both write assetsFootagePage-opened-<width>.png.
   { id: 'assetsFootagePage', label: 'Assets: Footage, rough cuts', open: '[data-testid="studio-screen-roughcuts"]', shot: 'roughcuts' },
+  { id: 'assetsFootagePage', label: 'Assets: Footage, AI calls open', open: '[data-testid="studio-ai-cost-open"]', shot: 'aicost' },
   { id: 'contactsPage', label: 'Contacts' },
   { id: 'acquireYoutubePage', label: 'Acquire: YouTube' },
   { id: 'acquireWebPage', label: 'Acquire: Web' },
