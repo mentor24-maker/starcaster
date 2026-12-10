@@ -759,6 +759,15 @@ App.api = async function api(path, options = {}) {
       }
       // Upstream 401s (e.g. X API Unauthorized on publish) must not clear the app session.
     }
+    // The server could not check the sign-in: still signed in, just try again
+    // (SC-979). One notice for the burst of requests a screen makes. At
+    // start-up App.auth.init says it instead.
+    if (res.status === 503 && err?.code === 'AUTH_CHECK_UNAVAILABLE'
+      && App.auth?.user && !App.auth._sessionCheckPending
+      && Date.now() - (App.authCheckNoticeAt || 0) > 10000) {
+      App.authCheckNoticeAt = Date.now();
+      App.notify(text, true);
+    }
     const jsErr = new Error(String(text).trim());
     // The HTTP status of a STRUCTURED refusal. Its presence is the signal: the
     // server answered a JSON error envelope, so it decided — as opposed to the

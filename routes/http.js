@@ -340,12 +340,23 @@ function sendOk(res, status, data, legacyKeys = {}, meta = {}) {
  * @param {Array}  [opts.details] - Array of detail strings (e.g. validation errors)
  */
 function sendErr(res, status, message, { code = null, details = [] } = {}) {
+  // The session could not be checked on this request (routes/index.js), so
+  // "you are not signed in" is not something this server knows. Saying it
+  // would sign the browser out (SC-979).
+  if (res.authCheckUnavailable && status === 401 && code === 'AUTH_REQUIRED') {
+    return sendAuthCheckUnavailable(res);
+  }
   const error = { message: String(message || 'An error occurred') };
   if (code)           error.code    = code;
   if (details.length) error.details = details;
   return sendJson(res, status, { ok: false, error });
 }
+function sendAuthCheckUnavailable(res) {
+  const { AUTH_CHECK_UNAVAILABLE, AUTH_CHECK_UNAVAILABLE_MESSAGE } = require('../lib/authStore');
+  return sendErr(res, 503, AUTH_CHECK_UNAVAILABLE_MESSAGE, { code: AUTH_CHECK_UNAVAILABLE });
+}
 module.exports = {
+  sendAuthCheckUnavailable,
   sendJson,
   sendStatus,
   isHeadRequest,
