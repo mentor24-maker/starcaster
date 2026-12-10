@@ -668,3 +668,111 @@ table.studio-footage-table:not(.builder-module-preview-table):not(.builder-previ
   padding-left: 1.2rem;
   overflow-wrap: anywhere;
 }
+
+/* Footage › Editor (SC-974, components/studio/hand-edit-view.tsx). Every box
+   wraps and may shrink (T0, T8): clip and recording names are long. */
+.studio-handedit,
+.studio-handedit-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.studio-handedit-bar,
+.studio-handedit-controls,
+.studio-handedit-add,
+.studio-handedit-clip-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 1rem;
+  min-width: 0;
+}
+
+.studio-handedit-list,
+.studio-handedit-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.studio-handedit-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border-light);
+  min-width: 0;
+}
+
+.studio-handedit-list li .btn,
+.studio-handedit-order {
+  margin-left: auto;
+}
+
+.studio-handedit-title {
+  font-weight: 600;
+  min-width: 0;
+  /* A name is what the row is for — wrap it, never clip it (T-1). */
+  overflow-wrap: anywhere;
+}
+
+.studio-handedit-name input {
+  width: min(32rem, 100%);
+}
+
+.studio-handedit-clip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  min-width: 0;
+}
+
+.studio-handedit-clip + .studio-handedit-clip {
+  margin-top: 0.5rem;
+}
+
+.studio-handedit-clip-head {
+  align-items: baseline;
+}
+
+.studio-handedit-time input {
+  width: 8rem;
+}
+
+.studio-handedit-length,
+.studio-handedit-total {
+  margin: 0;
+  font-weight: 600;
+}
+
+.studio-handedit-order {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.studio-handedit-recording {
+  flex: 1 1 16rem;
+  max-width: 40rem;
+}
+
+.studio-handedit-recording select {
+  width: 100%;
+  min-width: 0;
+}
+
+.studio-handedit-note,
+.studio-handedit-saved p {
+  margin: 0;
+}
+
+.studio-handedit-saved {
+  overflow-wrap: anywhere;
+}

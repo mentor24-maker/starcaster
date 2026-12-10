@@ -1,0 +1,249 @@
+// @vitest-environment jsdom
+import { act, Simulate } from "react-dom/test-utils";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import FootagePanel from "./footage-panel";
+// The server's own rules, so the stand-in refuses exactly what the real one does.
+import handEditList from "../../lib/handEditList.js";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const RECORDINGS = [
+  { id: "rec-a", fileName: "court.MOV", durationS: 90, driveUrl: "https://drive.google.com/file/d/a/view" },
+  { id: "rec-b", fileName: "coach.MOV", durationS: 45.9, driveUrl: null },
+];
+const FOOTAGE = {
+  totalSources: 2,
+  undated: 0,
+  newestAddedAt: "",
+  stateCounts: {},
+  lanes: [],
+  truncated: false,
+  readLimit: 1000,
+  sessions: [
+    { id: "s1", title: "Match day", recordedAt: "", state: "", sources: [RECORDINGS[0]] },
+    { id: "s2", title: "Adult clinic", recordedAt: "", state: "", sources: [RECORDINGS[1]] },
+  ].map((s) => ({
+    ...s,
+    sources: s.sources.map((r) => ({
+      ...r, lane: "iphone", layerRole: "subject", width: 1, height: 1, state: "probed", date: "",
+      dateSource: "none", hasDriveFile: false, transcript: { state: "not_yet", reason: "" },
+    })),
+  })),
+};
+
+type Stored = { id: string; name: string; formatVersion: number; items: any[]; updatedAt: string };
+
+let stored: Stored[] = [];
+let writes: { path: string; body: any }[] = [];
+let container: HTMLDivElement;
+let root: Root | null = null;
+
+async function serve(path: string, options?: RequestInit): Promise<Record<string, any>> {
+  if (path.startsWith("/api/studio/footage")) return { ok: true, data: FOOTAGE };
+  if (path.endsWith("/transcript")) {
+    return { ok: true, data: { state: "done", reason: "", segments: [{ start: 12.9, end: 18, text: "Today we talk about serving." }] } };
+  }
+  const one = path.match(/^\/api\/studio\/hand-edits\/([^/]+)$/);
+  if (options?.method === "POST") {
+    const body = JSON.parse(String(options.body));
+    writes.push({ path, body });
+    const recordings = new Map(RECORDINGS.map((r) => [r.id, { projectId: "p1", durationS: r.durationS }]));
+    const checked = handEditList.checkHandEdit(body, { projectId: "p1", recordings });
+    if (!checked.ok) throw new Error(checked.error);
+    const edit = { id: one ? one[1] : `edit-${stored.length + 1}`, ...checked.value, updatedAt: "2026-12-10T10:00:00Z" } as Stored;
+    stored = [edit, ...stored.filter((e) => e.id !== edit.id)];
+    return { ok: true, data: edit };
+  }
+  if (one) return { ok: true, data: JSON.parse(JSON.stringify(stored.find((e) => e.id === one[1]))) };
+  if (path === "/api/studio/hand-edits") return { ok: true, data: { edits: JSON.parse(JSON.stringify(stored)), truncated: false } };
+  return { ok: true, data: {} };
+}
+const api = vi.fn(serve);
+
+async function flush() {
+  await act(async () => {
+    for (let i = 0; i < 10; i += 1) await Promise.resolve();
+  });
+}
+
+const all = <T extends Element = HTMLElement>(testId: string) =>
+  Array.from(container.querySelectorAll<Element>(`[data-testid="${testId}"]`)) as T[];
+const one = <T extends Element = HTMLElement>(testId: string) => all<T>(testId)[0];
+const button = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+
+async function press(el: Element) {
+  await act(async () => { (el as HTMLElement).click(); });
+  await flush();
+}
+
+async function type(el: Element, value: string) {
+  await act(async () => { Simulate.change(el, { target: { value } } as never); });
+}
+
+async function mount() {
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () => { root!.render(<FootagePanel />); });
+  await flush();
+  await press(one("studio-screen-editor"));
+}
+
+function unmount() {
+  act(() => root?.unmount());
+  root = null;
+  container.remove();
+}
+
+async function addClip(recordingId: string) {
+  await type(one("studio-handedit-recording"), recordingId);
+  await press(one("studio-handedit-add"));
+}
+
+const times = () => all("studio-handedit-clip").map((clip) => [
+  clip.querySelector(".studio-handedit-title")!.textContent,
+  clip.querySelector<HTMLInputElement>('[data-testid="studio-handedit-in"]')!.value,
+  clip.querySelector<HTMLInputElement>('[data-testid="studio-handedit-out"]')!.value,
+]);
+
+async function trim(index: number, from: string, to: string) {
+  await type(all("studio-handedit-in")[index], from);
+  await type(all("studio-handedit-out")[index], to);
+}
+
+const total = () => one("studio-handedit-total").textContent;
+
+beforeEach(() => {
+  stored = [];
+  writes = [];
+  api.mockClear();
+  (window as any).App = { api, state: { currentProjectId: "p1" } };
+});
+
+afterEach(() => {
+  if (root) unmount();
+  delete (window as any).App;
+  vi.restoreAllMocks();
+});
+
+describe("Footage › Editor", () => {
+  it("says why the list is empty", async () => {
+    await mount();
+    expect(one("studio-handedit-empty").textContent).toBe("No hand-made edits yet in this project.");
+  });
+
+  it("adds clips from two recordings, trims, reorders, saves, and shows the same after a reload", async () => {
+    await mount();
+    await press(one("studio-handedit-new"));
+    await addClip("rec-a");
+    await addClip("rec-b");
+    await addClip("rec-a");
+    // A new clip is the whole recording.
+    expect(times().map((c) => c.slice(1))).toEqual([["0:00", "1:30"], ["0:00", "0:45.9"], ["0:00", "1:30"]]);
+
+    await trim(0, "0:10", "0:20");
+    await trim(1, "0:05.5", "0:15.5");
+    await trim(2, "1:00", "1:30");
+    expect(total()).toBe("Total length 0:50");
+    await press(button("Move Clip 3 (court.MOV) up"));
+    await press(button("Move Clip 1 (court.MOV) down"));
+    const wanted = [["1. court.MOV", "1:00", "1:30"], ["2. court.MOV", "0:10", "0:20"], ["3. coach.MOV", "0:05.5", "0:15.5"]];
+    expect(times()).toEqual(wanted);
+
+    await press(one("studio-handedit-save"));
+    expect(writes[0].body.items).toEqual([
+      { type: "clip", source_id: "rec-a", in_s: 60, out_s: 90 },
+      { type: "clip", source_id: "rec-a", in_s: 10, out_s: 20 },
+      { type: "clip", source_id: "rec-b", in_s: 5.5, out_s: 15.5 },
+    ]);
+    expect(one("studio-handedit-readback").textContent).toContain("Read back from the database");
+    expect(one("studio-handedit-readback").textContent).toContain("coach.MOV: 0:05.5 to 0:15.5");
+
+    // A second Save writes the same edit, never a copy.
+    await press(one("studio-handedit-save"));
+    expect(writes[1].path).toBe("/api/studio/hand-edits/edit-1");
+    expect(stored).toHaveLength(1);
+
+    unmount();
+    await mount();
+    await press(one("studio-handedit-open"));
+    expect(times()).toEqual(wanted);
+    expect(total()).toBe("Total length 0:50");
+  });
+
+  it("removes a clip", async () => {
+    await mount();
+    await press(one("studio-handedit-new"));
+    await addClip("rec-a");
+    await addClip("rec-b");
+    await press(button("Remove Clip 1 (court.MOV)"));
+    expect(times().map((c) => c[0])).toEqual(["1. coach.MOV"]);
+  });
+
+  it.each([
+    ["0:00", "2:00", "Clip 2 (coach.MOV): its out point 2:00 is past the end of the recording (0:45.9)."],
+    ["0:40", "0:20", "Clip 2 (coach.MOV): its in point 0:40 must be before its out point 0:20."],
+    ["soon", "0:20", 'Clip 2 (coach.MOV): the in time "soon" is not a time'],
+  ])("refuses in %s, out %s, naming the clip and why, and writes nothing", async (from, to, sentence) => {
+    await mount();
+    await press(one("studio-handedit-new"));
+    await addClip("rec-a");
+    await addClip("rec-b");
+    await trim(1, from, to);
+    await press(one("studio-handedit-save"));
+    expect(one("studio-handedit-refusal").textContent).toContain(`Not saved. ${sentence}`);
+    expect(writes).toHaveLength(0);
+  });
+
+  it("keeps a title card and text overlays through a save", async () => {
+    const items = [
+      { type: "title_card", text: "Delray", seconds: 3 },
+      { type: "clip", source_id: "rec-a", in_s: 1, out_s: 9, overlays: [{ text: "Court one", start_s: 1, end_s: 5, position: "bottom" }] },
+    ];
+    stored = [{ id: "edit-9", name: "Old", formatVersion: 1, items, updatedAt: "" }];
+    await mount();
+    await press(one("studio-handedit-open"));
+    await type(one("studio-handedit-name"), "Renamed");
+    await press(one("studio-handedit-save"));
+    expect(writes[0].body).toEqual({ name: "Renamed", items });
+  });
+
+  it("does not give a second edit the first one's id when its save answers late", async () => {
+    await mount();
+    await press(one("studio-handedit-new"));
+    await addClip("rec-a");
+    let answer = () => {};
+    api.mockImplementationOnce(async (path, options) => {
+      await new Promise<void>((resolve) => { answer = resolve; });
+      return serve(path, options);
+    });
+    await press(one("studio-handedit-save"));
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    await press(one("studio-handedit-new"));
+    await addClip("rec-b");
+    await act(async () => { answer(); });
+    await flush();
+    await press(one("studio-handedit-save"));
+    expect(writes.map((w) => w.path)).toEqual(["/api/studio/hand-edits", "/api/studio/hand-edits"]);
+    expect(stored).toHaveLength(2);
+  });
+
+  it("keeps an unsaved edit across a look at the recordings", async () => {
+    await mount();
+    await press(one("studio-handedit-new"));
+    await addClip("rec-a");
+    await press(one("studio-screen-recordings"));
+    await press(one("studio-screen-editor"));
+    expect(times().map((c) => c[0])).toEqual(["1. court.MOV"]);
+  });
+
+  it("shows a clip's transcript and a Drive link", async () => {
+    await mount();
+    await press(one("studio-handedit-new"));
+    await addClip("rec-a");
+    await press(one("studio-handedit-transcript"));
+    expect(container.textContent).toContain("Today we talk about serving.");
+    expect(container.querySelector('a[href="https://drive.google.com/file/d/a/view"]')).not.toBeNull();
+  });
+});

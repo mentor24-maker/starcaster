@@ -118,6 +118,16 @@ const SCREENS = [
   // would otherwise both write assetsFootagePage-opened-<width>.png.
   { id: 'assetsFootagePage', label: 'Assets: Footage, rough cuts', open: '[data-testid="studio-screen-roughcuts"]', shot: 'roughcuts' },
   { id: 'assetsFootagePage', label: 'Assets: Footage, AI calls open', open: '[data-testid="studio-ai-cost-open"]', shot: 'aicost' },
+  // Footage › Editor (SC-974): the saved-edit list, then one edit opened.
+  { id: 'assetsFootagePage', label: 'Assets: Footage, editor list', open: '[data-testid="studio-screen-editor"]', ready: '[data-testid="studio-handedit-open"]', shot: 'editor' },
+  {
+    id: 'assetsFootagePage',
+    label: 'Assets: Footage, editor with an edit open',
+    tab: { pick: '[data-testid="studio-screen-editor"]', back: '[data-testid="studio-screen-recordings"]' },
+    open: '[data-testid="studio-handedit-open"]',
+    ready: '[data-testid="studio-handedit-clip"]',
+    shot: 'editor-open',
+  },
   { id: 'contactsPage', label: 'Contacts' },
   { id: 'acquireYoutubePage', label: 'Acquire: YouTube' },
   { id: 'acquireWebPage', label: 'Acquire: Web' },

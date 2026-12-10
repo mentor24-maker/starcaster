@@ -1368,6 +1368,22 @@ nothing is written.
 and `POST /api/studio/hand-edits/:id` (`routes/studioHandEdits.js`, store
 `lib/videoHandEditsStore.js`).
 
+### Assets › Footage › Editor
+
+The screen for building an edit by hand
+(`components/studio/hand-edit-view.tsx`). **Editor** lists the saved edits and
+**New edit**. Inside an edit: **Add clip** picks a recording from this
+project's catalog (filtered by session name), each clip has an **In** and
+**Out** time typed as minutes:seconds, **Up**, **Down** and **Remove** set the
+order, and the total length follows the trims. **Save** writes through the API
+above and then shows the edit as read back from the database.
+
+To find a time, each clip shows the recording's transcript where there is one
+and a link to Drive's player. There is no playback of the edit yet: the Mini's
+editing copies are out of the browser's reach, and preview and export are a
+later step. Title cards and text overlays are not edited here yet; a saved edit
+that has them keeps them.
+
 ## Where the pieces live
 
 For an agent session working on this, not for day-to-day use.
