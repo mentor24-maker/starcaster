@@ -1,4 +1,4 @@
-## 2026-12-10 — Switch Reel Spinner's YouTube text to the cheaper AI model if it writes as well (#PR)
+## 2026-12-10 — Switch Reel Spinner's YouTube text to the cheaper AI model if it writes as well (#1158)
 
 We wrote the YouTube title, description and tags for three videos with three
 AI models. The cheaper ones saved about two cents a video, but one got your
