@@ -1268,6 +1268,21 @@ first stops the day. The site-wide AI spend alarm is separate and unchanged.
 - **Changing the limit** needs `docs/SQL/video_studio_daily_limit.sql` run once.
   Until then the starting $1.00 / 20 calls applies.
 
+## What each recording cost (SC-969)
+
+Assets › Footage has an **AI Cost** column: "AI cost: $0.04 (3 calls)". Press
+it to list each call: the step (scoring moments, re-cut, YouTube text), the
+model, tokens in and out, dollars and the time in Mountain time. Observe ›
+Dashboard lists the last 30 days by recording under the AI spend line.
+
+- Each paid call's usage row names its recording (`metadata.source_id`, and
+  `edit_id` for a re-cut or YouTube text). Calls made before this existed name
+  none, so an older file reads **not tracked before <date>**, never $0.
+- A model with no rate in `lib/aiPricing.js` reads **not priced**.
+- The Studio worker must have been restarted since this shipped, or its calls
+  are logged without a recording:
+  `launchctl kickstart -k gui/$(id -u)/com.starcaster.studio-worker` on the Mini.
+
 ## Where the pieces live
 
 For an agent session working on this, not for day-to-day use.

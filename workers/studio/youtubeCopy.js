@@ -307,6 +307,7 @@ async function writeYoutubeCopy(input, deps = {}) {
     res = await door({
       feature: FEATURE,
       scope: deps.scope || null,
+      subject: deps.subject || null,
       system,
       messages: user,
       json: false,

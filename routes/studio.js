@@ -56,6 +56,7 @@ const { handleAiPause } = require('./studioAiPause');
 const { handlePairs } = require('./studioPairs');
 const { handleRoughCuts } = require('./studioRoughCuts');
 const { listAudioPairs } = require('../lib/videoAudioPairsStore');
+const { readRecordingCosts } = require('../lib/studioRecordingCostStore');
 
 /** The most rows one read takes. resolveLimit's own ceiling. */
 const READ_LIMIT = 1000;
@@ -165,11 +166,13 @@ async function sendFootage(req, res, urlObj) {
   if (!sessions.ok) return sendErr(res, sessions.status || 500, `Could not read the sessions: ${sessions.error}`);
   if (!sources.ok) return sendErr(res, sources.status || 500, `Could not read the files: ${sources.error}`);
 
-  const [transcripts, cutMarks, pairs] = await Promise.all([
+  const [transcripts, cutMarks, pairs, costs] = await Promise.all([
     readTranscriptStates(sources.data, scope),
     readCutMarkStates(sources.data, scope),
     // Same terms as the states: a failed read keeps the list up and says so.
     listAudioPairs(PAIR_READ_LIMIT, scope),
+    // What each recording cost in AI (SC-969), on the same terms.
+    readRecordingCosts(scope),
   ]);
   const view = buildFootage({
     sessions: sessions.data,
@@ -189,6 +192,8 @@ async function sendFootage(req, res, urlObj) {
     transcriptsError: transcripts.error,
     cutMarksError: cutMarks.error,
     pairsError: pairs.ok ? '' : (pairs.error || `status ${pairs.status}`),
+    aiCost: costs.ok ? costs.data : null,
+    aiCostError: costs.ok ? '' : (costs.error || `status ${costs.status}`),
   });
 }
 

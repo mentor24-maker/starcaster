@@ -639,3 +639,23 @@ table.studio-footage-table:not(.builder-module-preview-table):not(.builder-previ
 .studio-ai-limit-form .btn {
   margin: 0;
 }
+
+/* What each recording cost in AI (SC-969). */
+.studio-footage-cost-state,
+.studio-footage-cost-open {
+  display: inline-block;
+  font-size: var(--text-sm);
+  max-width: 8.5rem;
+  white-space: normal;
+  text-align: left;
+}
+
+.studio-footage-cost-state {
+  color: var(--ink-secondary);
+}
+
+.studio-footage-cost-lines {
+  margin: 0;
+  padding-left: 1.2rem;
+  overflow-wrap: anywhere;
+}

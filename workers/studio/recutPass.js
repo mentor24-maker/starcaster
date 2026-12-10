@@ -362,7 +362,7 @@ async function recutJob({
     audioSourceId: edit.audioSourceId,
     pair,
     otherDurationS,
-  }, { query, config, scope });
+  }, { query, config, scope, subject: { sourceId, editId: edit.id } });
   Object.assign(base, { model: answer.model || '', usage: answer.usage || null });
 
   if (answer.state === 'failed') {
