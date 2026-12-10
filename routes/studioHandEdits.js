@@ -1,0 +1,76 @@
+'use strict';
+
+/**
+ * Hand-made video edits, for the editor screen (SC-966). Dispatched from
+ * routes/studio.js.
+ *
+ *   GET  /api/studio/hand-edits        this project's edits, newest save first
+ *   POST /api/studio/hand-edits        create   { name, items, formatVersion? }
+ *   GET  /api/studio/hand-edits/:id    read one
+ *   POST /api/studio/hand-edits/:id    save     { name, items, formatVersion? }
+ *
+ * What is checked, and the shape of `items`, is lib/handEditList.js.
+ */
+
+const { sendOk, sendErr, parseJsonBody } = require('./http');
+const store = require('../lib/videoHandEditsStore');
+
+const LIST_PATH = '/api/studio/hand-edits';
+const ONE_PATH = /^\/api\/studio\/hand-edits\/([^/]+)$/;
+const LIST_LIMIT = 500;
+
+function requestScope(req) {
+  return {
+    projectId: String(req?.projectContext?.project?.id || '').trim(),
+    userId: String(req?.authUser?.id || '').trim(),
+  };
+}
+
+function sendResult(res, result, what, status = 200) {
+  if (result.ok) return sendOk(res, status, result.data);
+  return sendErr(res, result.status || 500, result.error || what, {
+    code: result.status === 404 ? 'NOT_FOUND' : result.status === 400 ? 'VALIDATION_ERROR' : undefined,
+  });
+}
+
+/** true when this module answered the request. */
+async function handleHandEdits(req, res, pathname, method) {
+  const path = String(pathname || '');
+  const match = path.match(ONE_PATH);
+  if (path !== LIST_PATH && !match) return false;
+  if (method !== 'GET' && method !== 'POST') {
+    sendErr(res, 405, 'Read an edit with GET, save it with POST', { code: 'METHOD_NOT_ALLOWED' });
+    return true;
+  }
+  const scope = requestScope(req);
+  if (!scope.projectId) {
+    sendErr(res, 400, 'No active project', { code: 'PROJECT_REQUIRED' });
+    return true;
+  }
+  const id = match ? match[1] : '';
+
+  if (method === 'GET') {
+    if (match) {
+      sendResult(res, await store.getHandEdit(id, scope), 'Could not read the edit');
+      return true;
+    }
+    const listed = await store.listHandEdits(LIST_LIMIT, scope);
+    sendResult(res, listed.ok
+      ? { ok: true, data: { edits: listed.data, truncated: listed.data.length >= LIST_LIMIT } }
+      : listed, 'Could not read the edits');
+    return true;
+  }
+
+  let body;
+  try {
+    body = (await parseJsonBody(req)) || {};
+  } catch (err) {
+    sendErr(res, 400, err.message || 'Invalid JSON body', { code: 'VALIDATION_ERROR' });
+    return true;
+  }
+  if (match) sendResult(res, await store.saveHandEdit(id, body, scope), 'The edit was not saved');
+  else sendResult(res, await store.createHandEdit(body, scope), 'The edit was not saved', 201);
+  return true;
+}
+
+module.exports = { handleHandEdits };

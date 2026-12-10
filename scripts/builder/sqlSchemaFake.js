@@ -420,6 +420,8 @@ function parseSchemaText(sqlText) {
   const readonlyReadable = new Set();
   /** function name → the column its before-update trigger stamps. */
   const triggerFunctions = new Map();
+  const copyFunctions = new Map();
+  const copyTriggers = new Map();
   /** table → (trigger name → column stamped on every update). */
   const triggers = new Map();
 
@@ -601,6 +603,32 @@ function parseSchemaText(sqlText) {
       continue;
     }
 
+    /*
+     * The history trigger (video_hand_edits_setup.sql), IMPLEMENTED: after an
+     * insert or update, copy the named columns of the row into another table.
+     * Only this exact shape — one insert of `new.<column>` values.
+     */
+    match = /^create or replace function (?:public\.)?([a-z_][a-z0-9_]*)\(\) returns trigger language plpgsql as \$\$ begin insert into (?:public\.)?([a-z_][a-z0-9_]*) \(([a-z0-9_, ]+)\) values \(((?:new\.[a-z_][a-z0-9_]*(?:, )?)+)\); return new; end; \$\$$/i.exec(normalized);
+    if (match) {
+      const into = match[3].split(',').map((column) => column.trim());
+      const from = match[4].split(',').map((value) => value.trim().replace(/^new\./i, ''));
+      if (into.length !== from.length) throw new Error(`sqlSchemaFake: ${match[1]}() inserts ${into.length} columns from ${from.length} values`);
+      copyFunctions.set(match[1].toLowerCase(), { table: match[2], into, from });
+      continue;
+    }
+
+    match = /^create trigger [a-z_][a-z0-9_]* after insert or update on (?:public\.)?([a-z_][a-z0-9_]*) for each row execute function (?:public\.)?([a-z_][a-z0-9_]*)\(\)$/i.exec(normalized);
+    if (match) {
+      const copy = copyFunctions.get(match[2].toLowerCase());
+      if (!copy) throw new Error(`sqlSchemaFake: trigger calls ${match[2]}(), which this fake did not parse`);
+      for (const [name, columns] of [[match[1], copy.from], [copy.table, copy.into]]) {
+        const missing = columns.find((column) => !tables.get(name)?.columns.has(column));
+        if (missing) throw new Error(`sqlSchemaFake: history trigger names ${name}.${missing}, which does not exist`);
+      }
+      copyTriggers.set(match[1], copy);
+      continue;
+    }
+
     match = /^drop trigger if exists ([a-z_][a-z0-9_]*) on (?:public\.)?([a-z_][a-z0-9_]*)$/i.exec(normalized);
     if (match) {
       const dropped = triggers.get(match[2].toLowerCase());
@@ -632,7 +660,7 @@ function parseSchemaText(sqlText) {
     throw new Error(`sqlSchemaFake: unsupported statement — ${normalized.slice(0, 120)}`);
   }
 
-  return { tables, indexes, rlsEnabled, readonlyReadable, triggers, statements: statements.map((s) => s.trim()).filter(Boolean) };
+  return { tables, indexes, rlsEnabled, readonlyReadable, triggers, copyTriggers, statements: statements.map((s) => s.trim()).filter(Boolean) };
 }
 
 function parseSchemaFile(filePath) {
@@ -1263,6 +1291,19 @@ function createFakeDb(schema, { idPrefix = 'row' } = {}) {
     return result;
   }
 
+  /** The after-insert-or-update history triggers. A copy that breaks a
+   *  constraint fails the write, as it would in Postgres. */
+  function copyRow(tableName, row) {
+    const copy = schema.copyTriggers?.get(tableName);
+    if (!copy) return;
+    const input = {};
+    copy.into.forEach((column, i) => { input[column] = structuredClone(row[copy.from[i]]); });
+    const next = applyDefaults(schema.tables.get(copy.table), input);
+    const broken = violation(schema.tables.get(copy.table), next) || foreignKeyViolation(copy.table, next);
+    if (broken) throw new Error(`sqlSchemaFake: history trigger on ${tableName} failed: ${broken}`);
+    data.get(copy.table).push(next);
+  }
+
   async function sbQuery({
     method = 'GET', table: tableName = '', query = '', body = undefined, headers = {},
   } = {}) {
@@ -1370,6 +1411,7 @@ function createFakeDb(schema, { idPrefix = 'row' } = {}) {
         const dangling = foreignKeyViolation(tableName, row);
         if (dangling) return { ok: false, status: 409, error: dangling };
         data.get(tableName).push(row);
+        copyRow(tableName, row);
         created.push({ ...row });
       }
       // 201 either way; the BODY is what the header decides. See above.
@@ -1408,6 +1450,7 @@ function createFakeDb(schema, { idPrefix = 'row' } = {}) {
         for (const column of (schema.triggers?.get(tableName) || new Map()).values()) {
           row[column] = new Date().toISOString();
         }
+        copyRow(tableName, row);
         updated.push({ ...row });
       }
       // PostgREST answers 204, not 200, when no representation was asked for.
