@@ -246,4 +246,38 @@ describe("Footage › Editor", () => {
     expect(container.textContent).toContain("Today we talk about serving.");
     expect(container.querySelector('a[href="https://drive.google.com/file/d/a/view"]')).not.toBeNull();
   });
+
+  it("asks for a preview of the saved edit only, and shows where it has got to", async () => {
+    const renders: Record<string, any> = { preview: null, export: null };
+    api.mockImplementation(async (path: string, options?: RequestInit) => {
+      if (!path.endsWith("/renders")) return serve(path, options);
+      if (options?.method === "POST") {
+        const { kind } = JSON.parse(String(options.body));
+        renders[kind] = { status: "requested", requestedAt: "", link: "", message: "" };
+      }
+      return { ok: true, data: { ...renders } };
+    });
+    await mount();
+    await press(one("studio-handedit-new"));
+    await addClip("rec-a");
+    expect(one("studio-handedit-preview")).toBeUndefined();
+    await press(one("studio-handedit-save"));
+    await press(one("studio-handedit-preview"));
+    expect(one("studio-handedit-preview-status").textContent).toBe("Waiting for the Mac Mini.");
+    expect(one<HTMLButtonElement>("studio-handedit-preview").disabled).toBe(true);
+    expect(one<HTMLButtonElement>("studio-handedit-export").disabled).toBe(false);
+
+    renders.preview = { status: "ready", requestedAt: "", link: "https://drive.google.com/file/d/p/view", message: "", outOfDate: true };
+    renders.export = { status: "failed", requestedAt: "", link: "", message: "not enough room" };
+    await press(one("studio-screen-recordings"));
+    await press(one("studio-screen-editor"));
+    expect(one("studio-handedit-preview-status").textContent).toBe("Preview ready. Out of date: the edit has changed since this was made.");
+    expect(one("studio-handedit-export-status").textContent).toBe("Failed: not enough room");
+    expect(container.querySelector('a[href="https://drive.google.com/file/d/p/view"]')).not.toBeNull();
+
+    // An unsaved change: neither can be asked for until it is saved.
+    await trim(0, "0:01", "0:10");
+    expect(one<HTMLButtonElement>("studio-handedit-preview").disabled).toBe(true);
+    api.mockImplementation(serve);
+  });
 });

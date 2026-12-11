@@ -672,7 +672,8 @@ table.studio-footage-table:not(.builder-module-preview-table):not(.builder-previ
 /* Footage › Editor (SC-974, components/studio/hand-edit-view.tsx). Every box
    wraps and may shrink (T0, T8): clip and recording names are long. */
 .studio-handedit,
-.studio-handedit-editor {
+.studio-handedit-editor,
+.studio-handedit-renders {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;

@@ -8,9 +8,10 @@ import { useReloadOnShow } from './use-reload-on-show';
  * clips, each with an in and an out time, in the order he puts them. Save
  * writes the list of decisions through slice 1's API
  * (routes/studioHandEdits.js), then READS IT BACK and shows what the database
- * holds. Nothing is rendered here; preview and export are a later slice, and
- * the browser cannot play the Mini's editing copies, so the helps for picking
- * a time are the transcript and Drive's player.
+ * holds. Preview and Export ask the Mac Mini to render the SAVED list
+ * (workers/studio/handEditRenderPass.js) and show where that has got to. The
+ * browser cannot play the Mini's editing copies, so the helps for picking a
+ * time are the transcript and Drive's player.
  *
  * The format is docs/STUDIO.md's, checked by lib/handEditList.js on the
  * server. Title cards and text overlays (a later slice) are not edited here
@@ -213,6 +214,108 @@ function ClipTranscript({ sourceId }: { sourceId: string }): React.ReactElement 
         </li>
       ))}
     </ol>
+  );
+}
+
+export type Render = {
+  status: 'requested' | 'rendering' | 'ready' | 'failed';
+  requestedAt: string;
+  link: string;
+  message: string;
+  outOfDate?: boolean;
+};
+type Renders = { preview: Render | null; export: Render | null };
+
+/** How often a render that is on its way is looked at again. */
+export const RENDER_POLL_MS = 10000;
+
+const RENDER_KINDS = [
+  { kind: 'preview', button: 'Preview', ready: 'Preview ready', link: 'Watch the preview in Drive' },
+  { kind: 'export', button: 'Export', ready: 'Exported', link: 'Open the MP4 in Drive' },
+] as const;
+
+const onItsWay = (render: Render | null) => render?.status === 'requested' || render?.status === 'rendering';
+
+function renderLine(render: Render, ready: string): string {
+  if (render.status === 'requested') return render.message || 'Waiting for the Mac Mini.';
+  if (render.status === 'rendering') return 'The Mac Mini is rendering it.';
+  if (render.status === 'failed') return `Failed: ${render.message || 'no reason was given'}`;
+  return `${ready}.`;
+}
+
+/**
+ * Preview and Export for one saved edit. `savedAt` changes with every save, so
+ * "out of date" is read again after one.
+ */
+function RenderControls({ editId, unsaved, savedAt }: { editId: string; unsaved: boolean; savedAt: string }): React.ReactElement {
+  const [renders, setRenders] = useState<Renders | null>(null);
+  const [error, setError] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    call<Renders>(`${HAND_EDITS_PATH}/${editId}/renders`).then((data) => {
+      if (cancelled) return;
+      setRenders({ preview: data?.preview || null, export: data?.export || null });
+      setError('');
+    }).catch((err) => { if (!cancelled) setError(`Preview and export could not be read: ${messageOf(err)}`); });
+    return () => { cancelled = true; };
+  }, [editId, savedAt, tick]);
+
+  const waiting = Boolean(renders && (onItsWay(renders.preview) || onItsWay(renders.export)));
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const timer = window.setInterval(() => setTick((n) => n + 1), RENDER_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [waiting]);
+
+  const ask = async (kind: string) => {
+    setAsking(true);
+    setError('');
+    try {
+      await call(`${HAND_EDITS_PATH}/${editId}/renders`, { method: 'POST', body: JSON.stringify({ kind }) });
+      setTick((n) => n + 1);
+    } catch (err) {
+      setError(`The Mac Mini was not asked: ${messageOf(err)}`);
+    } finally {
+      setAsking(false);
+    }
+  };
+
+  return (
+    <div className="studio-handedit-renders" data-testid="studio-handedit-renders">
+      {RENDER_KINDS.map(({ kind, button, ready, link }) => {
+        const render = renders?.[kind] || null;
+        return (
+          <div className="studio-handedit-bar" key={kind}>
+            <button
+              type="button"
+              className="btn"
+              data-testid={`studio-handedit-${kind}`}
+              disabled={unsaved || asking || !renders || onItsWay(render)}
+              onClick={() => void ask(kind)}
+            >
+              {button}
+            </button>
+            {render ? (
+              <span
+                className={render.status === 'failed' ? 'studio-footage-error' : 'studio-handedit-note'}
+                data-testid={`studio-handedit-${kind}-status`}
+              >
+                {renderLine(render, ready)}
+                {render.outOfDate ? ' Out of date: the edit has changed since this was made.' : ''}
+              </span>
+            ) : null}
+            {render?.status === 'ready' && render.link ? (
+              <a href={render.link} target="_blank" rel="noopener">{link}</a>
+            ) : null}
+          </div>
+        );
+      })}
+      {unsaved ? <p className="studio-handedit-note">Save the edit to preview or export it.</p> : null}
+      {error ? <p className="studio-footage-error" role="alert">{error}</p> : null}
+    </div>
   );
 }
 
@@ -597,6 +700,15 @@ export default function HandEditView({ draftRef }: {
             <span className="studio-handedit-note">{draft.dirty ? 'Not saved yet.' : ''}</span>
           </div>
           {refusal ? <p className="studio-footage-error" role="alert" data-testid="studio-handedit-refusal">{refusal}</p> : null}
+
+          {draft.id ? (
+            <RenderControls
+              key={draft.id}
+              editId={draft.id}
+              unsaved={draft.dirty}
+              savedAt={edits?.find((e) => e.id === draft.id)?.updatedAt || ''}
+            />
+          ) : null}
 
           {readBack ? (
             <div className="studio-handedit-saved" data-testid="studio-handedit-readback">

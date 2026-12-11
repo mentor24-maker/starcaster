@@ -8,6 +8,8 @@
  *   POST /api/studio/hand-edits        create   { name, items, formatVersion? }
  *   GET  /api/studio/hand-edits/:id    read one
  *   POST /api/studio/hand-edits/:id    save     { name, items, formatVersion? }
+ *   GET  /api/studio/hand-edits/:id/renders  where its preview and export have got to
+ *   POST /api/studio/hand-edits/:id/renders  ask for one   { kind: 'preview' | 'export' }
  *
  * What is checked, and the shape of `items`, is lib/handEditList.js.
  */
@@ -17,6 +19,7 @@ const store = require('../lib/videoHandEditsStore');
 
 const LIST_PATH = '/api/studio/hand-edits';
 const ONE_PATH = /^\/api\/studio\/hand-edits\/([^/]+)$/;
+const RENDERS_PATH = /^\/api\/studio\/hand-edits\/([^/]+)\/renders$/;
 const LIST_LIMIT = 500;
 
 function requestScope(req) {
@@ -37,7 +40,8 @@ function sendResult(res, result, what, status = 200) {
 async function handleHandEdits(req, res, pathname, method) {
   const path = String(pathname || '');
   const match = path.match(ONE_PATH);
-  if (path !== LIST_PATH && !match) return false;
+  const renders = path.match(RENDERS_PATH);
+  if (path !== LIST_PATH && !match && !renders) return false;
   if (method !== 'GET' && method !== 'POST') {
     sendErr(res, 405, 'Read an edit with GET, save it with POST', { code: 'METHOD_NOT_ALLOWED' });
     return true;
@@ -50,6 +54,10 @@ async function handleHandEdits(req, res, pathname, method) {
   const id = match ? match[1] : '';
 
   if (method === 'GET') {
+    if (renders) {
+      sendResult(res, await store.getRenders(renders[1], scope), 'Could not read the preview and export');
+      return true;
+    }
     if (match) {
       sendResult(res, await store.getHandEdit(id, scope), 'Could not read the edit');
       return true;
@@ -66,6 +74,11 @@ async function handleHandEdits(req, res, pathname, method) {
     body = (await parseJsonBody(req)) || {};
   } catch (err) {
     sendErr(res, 400, err.message || 'Invalid JSON body', { code: 'VALIDATION_ERROR' });
+    return true;
+  }
+  if (renders) {
+    const asked = await store.requestRender(renders[1], String(body.kind || ''), scope);
+    sendResult(res, asked, 'The Mac Mini was not asked');
     return true;
   }
   if (match) sendResult(res, await store.saveHandEdit(id, body, scope), 'The edit was not saved');

@@ -734,6 +734,7 @@ module.exports = {
   exhaustedFailure,
   blockedHold,
   realCatalog,
+  fetchFromDrive,
   realProbe,
   realPictureDuration,
   realDrawCards,
