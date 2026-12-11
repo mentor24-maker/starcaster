@@ -411,8 +411,8 @@ function RoughCutItem({ edit, momentsError, onVerdict, manual, onAsk, onStart, s
       {edit.startAt?.canSet && !startAtError ? (
         <form className="studio-roughcut-startat" onSubmit={recut} aria-label="Re-cut from a later start" data-testid="studio-roughcut-startat">
           <label className="studio-footage-filter" htmlFor={`roughcut-start-${edit.id}`}>
-            <span>Start at</span>
-            <span className="studio-roughcut-count">Free — no AI</span>
+            <span>Start At</span>
+            <span className="studio-roughcut-count">Free — No AI</span>
           </label>
           <input
             id={`roughcut-start-${edit.id}`}
