@@ -1,0 +1,3 @@
+## 2026-12-11 — Reel Spinner cuts too close to the words: a setting for how hard it trims (#1169)
+
+Reel Spinner's trimming numbers were fixed in code, so Dane could not make cuts looser after his first real rough cut felt jammed together. Assets › Footage now has a **Trimming** line with Gentle, Normal and Tight. Normal is exactly what it has always done. Gentle only shortens longer silences, leaves more of each, and keeps a little quiet beside a removed "um". Tight shortens sooner and leaves less. The choice applies to recordings cut from now on; nothing already cut changes. The database file `video_studio_trim_strength.sql` must be run once before the choice can be saved; until then the screen says so and cutting stays on Normal.
