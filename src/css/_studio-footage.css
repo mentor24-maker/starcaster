@@ -777,3 +777,21 @@ table.studio-footage-table:not(.builder-module-preview-table):not(.builder-previ
 .studio-handedit-saved {
   overflow-wrap: anywhere;
 }
+
+/* Words on a title card or over a clip (SC-976). */
+.studio-handedit-words {
+  flex: 1 1 18rem;
+}
+
+.studio-handedit-words input {
+  width: 100%;
+}
+
+.studio-handedit-overlays {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}

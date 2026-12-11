@@ -40,23 +40,23 @@ const clip = (sourceId, inS, outS) => ({ type: 'clip', source_id: sourceId, in_s
 // ── The ffmpeg plan ─────────────────────────────────────────────────────────
 
 const THREE = [
-  { sourceId: 'b', inS: 30, outS: 34.5, path: '/o/b.mov', hasAudio: true },
-  { sourceId: 'a', inS: 2, outS: 5, path: '/o/a.mov', hasAudio: false },
-  { sourceId: 'b', inS: 1, outS: 3, path: '/o/b.mov', hasAudio: true },
+  { type: 'clip', sourceId: 'b', inS: 30, outS: 34.5, path: '/o/b.mov', hasAudio: true },
+  { type: 'clip', sourceId: 'a', inS: 2, outS: 5, path: '/o/a.mov', hasAudio: false },
+  { type: 'clip', sourceId: 'b', inS: 1, outS: 3, path: '/o/b.mov', hasAudio: true },
 ];
 
 test('the plan cuts each clip at its in and out points, in the saved order', () => {
-  const args = plan.renderArgs({ kind: 'export', clips: THREE, scriptPath: '/s', outPath: '/out.mp4', fps: 30 });
+  const args = plan.renderArgs({ kind: 'export', parts: THREE, scriptPath: '/s', outPath: '/out.mp4', fps: 30 });
   const inputs = args.flatMap((a, i) => (a === '-i' ? [[args[i - 3], args[i - 1], args[i + 1]]] : []));
   assert.deepEqual(inputs, [['30', '4.5', '/o/b.mov'], ['2', '3', '/o/a.mov'], ['1', '2', '/o/b.mov']]);
-  const script = plan.filterScript({ clips: THREE, width: 1920, height: 1080, rate: '30' });
+  const script = plan.filterScript({ parts: THREE, width: 1920, height: 1080, rate: '30' });
   assert.match(script, /\[v0\]\[a0\]\[v1\]\[a1\]\[v2\]\[a2\]concat=n=3:v=1:a=1/);
   assert.match(script, /aevalsrc=0[^\n]*d=3,[^\n]*\[a1\]/, 'a recording with no sound plays silent');
   assert.match(script, /atrim=duration=9\.5\[outa\]/);
 });
 
 test('an export has the finished video\'s settings, a preview is small and quick', () => {
-  const of = (kind) => plan.renderArgs({ kind, clips: THREE, scriptPath: '/s', outPath: '/o', fps: 30 }).join(' ');
+  const of = (kind) => plan.renderArgs({ kind, parts: THREE, scriptPath: '/s', outPath: '/o', fps: 30 }).join(' ');
   for (const part of ['-c:v libx264', '-profile:v high', '-crf 18', '-pix_fmt yuv420p', '-c:a aac', '-b:a 384k', '-ar 48000', '+faststart']) {
     assert.ok(of('export').includes(part), part);
   }
@@ -66,9 +66,27 @@ test('an export has the finished video\'s settings, a preview is small and quick
   assert.deepEqual(plan.pictureSize({ width: 1920, height: 1080 }, 'export'), { width: 1920, height: 1080 });
 });
 
-test('a title card or a text overlay is refused, not silently left out', () => {
-  assert.match(plan.clipsOf([clip('a', 0, 1), { type: 'title_card', text: 'x', seconds: 3 }]).why, /item 2 has a title card/);
-  assert.match(plan.clipsOf([{ ...clip('a', 0, 1), overlays: [{ text: 'x' }] }]).why, /item 1 has a text overlay/);
+const WORDS = plan.partsOf([
+  { type: 'title_card', text: 'Test intro', seconds: 3 },
+  { ...clip('a', 10, 15), overlays: [{ text: 'Hello', start_s: 1, end_s: 2.5, position: 'top' }] },
+  clip('b', 0, 2),
+]).parts;
+
+test('a title card is its own stretch, and text is laid over its own clip for its own time', () => {
+  const parts = [
+    { ...WORDS[0], picture: '/w/card.png' },
+    { ...WORDS[1], path: '/o/a.mov', hasAudio: true, overlays: [{ ...WORDS[1].overlays[0], picture: '/w/hello.png' }] },
+    { ...WORDS[2], path: '/o/b.mov', hasAudio: true },
+  ];
+  const args = plan.renderArgs({ kind: 'preview', parts, scriptPath: '/s', outPath: '/o', fps: 30, rate: '30/1' }).join(' ');
+  assert.ok(args.includes('-loop 1 -framerate 30/1 -t 3 -i /w/card.png -ss 10 -t 5 -i /o/a.mov -ss 0 -t 2 -i /o/b.mov -i /w/hello.png'), args);
+  const script = plan.filterScript({ parts, width: 854, height: 480, rate: '30/1' });
+  assert.match(script, /\[0:v\][^\n]*trim=duration=3,setpts=PTS-STARTPTS\[v0\];/);
+  assert.match(script, /aevalsrc=0[^\n]*d=3,[^\n]*\[a0\];/, 'a card is silent');
+  assert.match(script, /\[3:v\]scale=854:480[^\n]*\[o3\];/);
+  assert.match(script, /\[b1\]\[o3\]overlay=x=\(W-w\)\/2:y=0:enable='gte\(t,1\)\*lt\(t,2\.5\)',format=yuv420p\[v1\];/);
+  assert.match(script, /concat=n=3:v=1:a=1/);
+  assert.equal(plan.totalSeconds(parts), 10);
 });
 
 test('out of date: the list changed since the render read it; key order does not count', () => {
@@ -171,6 +189,13 @@ async function setup(t) {
   return { ...ctx, queue, editId, ids, options, opened, uploads, alarms, scripts, state, watch, run, renders, dir };
 }
 
+async function editWith(s, items) {
+  const saved = await s.store.saveHandEdit(s.editId, { name: 'Courts', items }, SCOPE);
+  assert.equal(saved.ok, true, JSON.stringify(saved));
+  await s.store.requestRender(s.editId, 'preview', SCOPE);
+  await s.watch();
+}
+
 const leftovers = (s) => {
   const work = path.join(s.dir, 'finished', '.work');
   return fs.existsSync(work) ? fs.readdirSync(work) : [];
@@ -247,7 +272,7 @@ test('a video of the wrong length is not uploaded', async (t) => {
   await s.store.requestRender(s.editId, 'preview', SCOPE);
   await s.watch();
   await s.run();
-  assert.match((await s.renders()).preview.message, /wrong length.*the clips add up to 9\.5 s/);
+  assert.match((await s.renders()).preview.message, /wrong length.*the clips and cards add up to 9\.5 s/);
   assert.equal(s.uploads.length, 0);
 });
 
@@ -273,4 +298,47 @@ test('a job the queue gave up on is written as failed, not left rendering', asyn
   assert.equal(preview.status, 'failed');
   assert.match(preview.message, /gave up on it: the worker died/);
   assert.equal(s.alarms.length, 1);
+});
+
+test('cards and text are drawn and handed to ffmpeg; the pictures go afterwards', async (t) => {
+  const s = await setup(t);
+  const drawn = [];
+  s.options.drawPictures = async (drawings, dir) => {
+    for (const [n, d] of drawings.entries()) {
+      d.target.picture = path.join(dir, `words-${n + 1}.png`);
+      drawn.push([d.where, d.seeThrough]);
+    }
+    return { ok: true };
+  };
+  await editWith(s, [
+    { type: 'title_card', text: 'Test intro', seconds: 3 },
+    { ...clip(s.ids[0], 0, 6.5), overlays: [{ text: 'Hello', start_s: 0, end_s: 2, position: 'bottom' }] },
+  ]);
+  const report = await s.run();
+  assert.equal(report.ready.length, 1, JSON.stringify(report));
+  assert.deepEqual(drawn, [['item 1 (title card)', false], ['item 2 (clip), text 1', true]]);
+  assert.equal(s.scripts[0].filter((a) => /words-\d\.png$/.test(a)).length, 2);
+  assert.deepEqual(leftovers(s), []);
+});
+
+test('an edit of title cards alone renders, with no recording to fetch', async (t) => {
+  const s = await setup(t);
+  s.state.lengthS = 4;
+  s.options.drawPictures = async (drawings) => { drawings[0].target.picture = '/w/card.png'; return { ok: true }; };
+  await editWith(s, [{ type: 'title_card', text: 'Only words', seconds: 4 }]);
+  const report = await s.run();
+  assert.equal(report.ready.length, 1, JSON.stringify(report));
+  assert.deepEqual(s.opened, []);
+});
+
+test('words too long to fit fail the render with a sentence, before anything is downloaded', async (t) => {
+  const s = await setup(t);
+  const long = 'Wonderful '.repeat(45).trim();
+  await editWith(s, [{ ...clip(s.ids[0], 0, 9.5), overlays: [{ text: long, start_s: 0, end_s: 2, position: 'top' }] }]);
+  await s.run();
+  const { preview } = await s.renders();
+  assert.equal(preview.status, 'failed');
+  assert.match(preview.message, /item 1 \(clip\), text 1: the words are too long to fit on screen \(449 characters\)/);
+  assert.deepEqual(s.opened, []);
+  assert.equal(s.uploads.length, 0);
 });

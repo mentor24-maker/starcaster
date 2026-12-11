@@ -29,6 +29,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const plan = require('./handEditRender.js');
+const cards = require('./cards.js');
 const finished = require('./finalRender.js');
 const final = require('./finalRenderPass.js');
 const rough = require('./roughCutPass.js');
@@ -89,6 +90,45 @@ function realAlarm(reason, { run = spawnSync, env = process.env } = {}) {
     '--job', ALARM_JOB, '--status', 'failed', '--reason', reason,
   ], { env, encoding: 'utf8', timeout: 60 * 1000 });
   return { said: text(res && (res.stderr || res.stdout)) };
+}
+
+/**
+ * Lay out every card and overlay, before anything is downloaded, so words that
+ * do not fit are refused at once. `{ ok, drawings }` or `{ ok: false, why }`;
+ * each drawing names the part or overlay its picture belongs to.
+ */
+function layoutPictures(parts) {
+  const drawings = [];
+  for (const [i, part] of parts.entries()) {
+    if (part.type === 'card') {
+      const card = cards.handCard(part.text);
+      if (!card.ok) return { ok: false, why: `item ${i + 1} (title card): ${card.reason}` };
+      drawings.push({ target: part, html: card.html, seeThrough: false, where: `item ${i + 1} (title card)` });
+    }
+    for (const [j, overlay] of (part.overlays || []).entries()) {
+      const where = `item ${i + 1} (clip), text ${j + 1}`;
+      const card = cards.overlayCard(overlay.text, overlay.position);
+      if (!card.ok) return { ok: false, why: `${where}: ${card.reason}` };
+      drawings.push({ target: overlay, html: card.html, seeThrough: true, where });
+    }
+  }
+  return { ok: true, drawings };
+}
+
+/** Draw each laid-out picture into `dir` and set it as its target's `picture`. */
+async function realDrawPictures(drawings, dir) {
+  const browser = await cards.openBrowser();
+  try {
+    for (const [n, drawing] of drawings.entries()) {
+      const outFile = path.join(dir, `words-${n + 1}.png`);
+      const drawn = await cards.renderCard({ html: drawing.html, outFile, browser, seeThrough: drawing.seeThrough });
+      if (!drawn.ok) return { ok: false, why: `${drawing.where}: ${drawn.reason}` };
+      drawing.target.picture = outFile;
+    }
+    return { ok: true };
+  } finally {
+    await browser.close();
+  }
 }
 
 const subjectOf = (editId, kind) => `${editId}:${kind}`;
@@ -154,6 +194,7 @@ async function handEditRenderJob({
   exists = fs.existsSync,
   freeBytes = (dir) => require('./ingest.js').freeBytesFor(dir),
   alarm = realAlarm,
+  drawPictures = realDrawPictures,
   io = fs,
   homedir = os.homedir(),
 }) {
@@ -219,10 +260,13 @@ async function handEditRenderJob({
     { projectId: scope.projectId, recordings: sources },
   );
   if (!sound.ok) return failIt(sound.error);
-  const wanted = plan.clipsOf(edit.items);
+  const wanted = plan.partsOf(edit.items);
   if (!wanted.ok) return failIt(wanted.why);
-  const clips = wanted.clips;
-  const totalS = plan.totalSeconds(clips);
+  const parts = wanted.parts;
+  const clips = parts.filter((p) => p.type === 'clip');
+  const totalS = plan.totalSeconds(parts);
+  const laid = layoutPictures(parts);
+  if (!laid.ok) return failIt(laid.why);
 
   const ffmpegCheck = ffmpeg(['-hide_banner', '-version'], { timeoutMs: 30 * 1000 });
   if (!ffmpegCheck.ok && ffmpegCheck.reason === FAILURES.FFMPEG_MISSING) {
@@ -249,10 +293,10 @@ async function handEditRenderJob({
     originals.set(id, { driveFileId, ext });
     downloadBytes += Number(meta.data && meta.data.size) || 0;
   }
-  const first = sources.get(clips[0].sourceId);
+  const first = clips.length ? sources.get(clips[0].sourceId) : plan.CARD_PICTURE;
   const outputBytes = kind === 'preview'
     ? rough.estimateBytes(totalS)
-    : finished.estimateOutputBytes({ ranges: plan.rangesOf(clips), width: first.width, height: first.height, fps: first.fps });
+    : finished.estimateOutputBytes({ ranges: plan.rangesOf(parts), width: first.width, height: first.height, fps: first.fps });
 
   io.mkdirSync(finishedDir, { recursive: true });
   const free = freeBytes(finishedDir);
@@ -286,6 +330,15 @@ async function handEditRenderJob({
 
   try {
     io.mkdirSync(work, { recursive: true });
+    if (laid.drawings.length) {
+      let drawn;
+      try {
+        drawn = await drawPictures(laid.drawings, work);
+      } catch (err) {
+        drawn = { ok: false, why: err.message };
+      }
+      if (!drawn.ok) return await failIt(`the words could not be drawn: ${drawn.why}`);
+    }
     let n = 0;
     for (const [id, original] of originals) {
       if (original.path) continue;
@@ -309,20 +362,22 @@ async function handEditRenderJob({
       const streams = (probed.data && probed.data.streams) || [];
       facts.set(id, { data: probed.data, hasAudio: streams.some((s) => s && s.codec_type === 'audio') });
     }
-    const picture = finished.pictureFacts(facts.get(clips[0].sourceId).data);
+    const picture = clips.length ? finished.pictureFacts(facts.get(clips[0].sourceId).data) : { ok: true, ...plan.CARD_PICTURE };
     if (!picture.ok) return await failIt(`the first clip's recording: ${picture.why}`);
 
-    const ready = clips.map((c) => ({ ...c, path: originals.get(c.sourceId).path, hasAudio: facts.get(c.sourceId).hasAudio }));
+    const ready = parts.map((p) => (p.type === 'clip'
+      ? { ...p, path: originals.get(p.sourceId).path, hasAudio: facts.get(p.sourceId).hasAudio }
+      : p));
     const script = path.join(work, 'filter.txt');
     const out = path.join(work, 'render.mp4');
-    io.writeFileSync(script, plan.filterScript({ clips: ready, ...plan.pictureSize(picture, kind), rate: picture.rate }));
+    io.writeFileSync(script, plan.filterScript({ parts: ready, ...plan.pictureSize(picture, kind), rate: picture.rate }));
     if (!beat(renderLeaseMs)) return lostIt(`the lease on job ${job.id} was lost before the render started`);
-    const ran = ffmpeg(plan.renderArgs({ kind, clips: ready, scriptPath: script, outPath: out, fps: picture.fps }), { timeoutMs: renderTimeoutMs });
+    const ran = ffmpeg(plan.renderArgs({ kind, parts: ready, scriptPath: script, outPath: out, fps: picture.fps, rate: picture.rate }), { timeoutMs: renderTimeoutMs });
     if (!ran.ok) {
       const detail = text(ran.detail);
       return await failIt(`ffmpeg could not render it: ${detail.length > 600 ? `…${detail.slice(-600)}` : detail}`);
     }
-    const length = plan.lengthCheck({ clips: ready, fps: picture.fps, actualS: pictureDuration(out) });
+    const length = plan.lengthCheck({ parts: ready, fps: picture.fps, actualS: pictureDuration(out) });
     if (!length.ok) return await failIt(`the video came out the wrong length: ${length.why}`);
 
     const bytes = io.statSync(out).size;
