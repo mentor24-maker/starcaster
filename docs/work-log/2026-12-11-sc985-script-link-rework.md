@@ -1,0 +1,3 @@
+## 2026-12-11 — Tie each recording to the teleprompter script it was read from (#1168), review fixes
+
+Review found that in production today (where neither SQL file has been run) Footage would have told Dane to run the recording-link file first, which fails because the scripts table does not exist yet. Footage now says which file is actually missing: the scripts table's file first, then the recording-link file. That sentence is shown once at the top of Footage instead of under every recording. The Clear button now looks like the app's other buttons, a malformed recording id answers "400 not valid" instead of crashing, and the empty "Change script…" list no longer appears when the only saved script is the one already chosen.

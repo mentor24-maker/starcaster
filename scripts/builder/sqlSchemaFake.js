@@ -552,13 +552,24 @@ function parseSchemaText(sqlText) {
       if (!target) throw new Error(`sqlSchemaFake: alter table ${tableName} before it is created`);
       const column = parseColumn(definition);
       if (!column) throw new Error(`sqlSchemaFake: could not parse added column — ${definition}`);
-      if (column.primaryKey || column.unique || column.references) {
+      if (column.primaryKey || column.unique) {
         throw new Error(
           `sqlSchemaFake: added column ${tableName}.${column.name} carries a constraint this fake does not apply on ALTER. `
           + 'Implement it or the fake would be enforcing less than the SQL says.'
         );
       }
-      if (!target.columns.has(column.name)) target.columns.set(column.name, column);
+      if (!target.columns.has(column.name)) {
+        target.columns.set(column.name, column);
+        // A foreign key added with the column is enforced like one on CREATE.
+        if (column.references) {
+          target.foreignKeys.push({
+            column: column.name,
+            refTable: column.references.table,
+            refColumn: column.references.column,
+            onDelete: column.references.onDelete,
+          });
+        }
+      }
       continue;
     }
 
@@ -1467,8 +1478,10 @@ function createFakeDb(schema, { idPrefix = 'row' } = {}) {
       // Everything else about a DELETE is ordinary: match the filter, drop the
       // rows, and answer 204 unless a representation was asked for, exactly as
       // PostgREST does.
-      const referenced = [...schema.tables.values()].filter((other) =>
-        (other.foreignKeys || []).some((fk) => fk.refTable === tableName));
+      // `on delete set null` IS simulated (SC-985): the child column is emptied.
+      const referencing = [...schema.tables.values()].flatMap((other) =>
+        (other.foreignKeys || []).filter((fk) => fk.refTable === tableName).map((fk) => ({ other, fk })));
+      const referenced = referencing.filter(({ fk }) => fk.onDelete !== 'set null').map(({ other }) => other);
       if (referenced.length) {
         throw new Error(
           `sqlSchemaFake: DELETE from "${tableName}" is not implemented, because `
@@ -1481,6 +1494,11 @@ function createFakeDb(schema, { idPrefix = 'row' } = {}) {
       if (rows && rows.error) return { ok: false, status: 400, error: rows.error };
       const remaining = data.get(tableName).filter((row) => !rows.includes(row));
       const removed = rows.map((row) => ({ ...row }));
+      for (const { other, fk } of referencing) {
+        for (const child of data.get(other.name) || []) {
+          if (rows.some((gone) => gone[fk.refColumn] === child[fk.column])) child[fk.column] = null;
+        }
+      }
       data.set(tableName, remaining);
       // PostgREST answers 204 with an empty body unless asked for the rows.
       return representation

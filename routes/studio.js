@@ -32,6 +32,10 @@
  *                                              scripts saved from the Teleprompter
  *                                              (routes/studioTeleprompterScripts.js)
  *
+ *   POST /api/studio/sessions/:id/script      tie a recording to the saved script it
+ *                                              was read from, or clear it
+ *                                              (routes/studioSessionScript.js)
+ *
  * Read-only but for the rescore flag, the choice of sound, the verdict on a rough cut
  * and hand-made edits. The pipeline writes the catalog from
  * the Mac Mini (workers/studio/).
@@ -48,7 +52,7 @@
  */
 
 const { sendOk, sendErr, getUrlObj } = require('./http');
-const { listSessions } = require('../lib/videoSessionsStore');
+const { listSessions, SCRIPT_LINK_SQL_NOT_RUN } = require('../lib/videoSessionsStore');
 const { listSources, getSourceById } = require('../lib/videoSourcesStore');
 const { buildFootage, readFilters, buildSearchResults, cutsViewFor } = require('../lib/studioFootage');
 const {
@@ -65,6 +69,8 @@ const { handlePairs } = require('./studioPairs');
 const { handleRoughCuts } = require('./studioRoughCuts');
 const { handleHandEdits } = require('./studioHandEdits');
 const { handleTeleprompterScripts } = require('./studioTeleprompterScripts');
+const { handleSessionScript } = require('./studioSessionScript');
+const { listScripts } = require('../lib/teleprompterScriptsStore');
 const { listAudioPairs } = require('../lib/videoAudioPairsStore');
 const { readRecordingCosts } = require('../lib/studioRecordingCostStore');
 
@@ -157,6 +163,26 @@ async function readStatesInBatches(sourceRows, scope, listStates, maxIds) {
   return { states: Object.assign({}, ...results.map((r) => r.data)), error: '' };
 }
 
+/**
+ * Whether recordings can be tied to scripts here, and the scripts to pick from.
+ * Three answers the screen must not blur: `ready`; `not-set-up` (the table or
+ * the script_id column is missing, so a picker would only fail); `unreadable`
+ * (the database did not answer — say so, do not claim nothing is set up).
+ */
+function scriptLinkView(sessionRows, scripts) {
+  if (scripts.notSetUp) return { state: 'not-set-up', scripts: [], error: scripts.error };
+  if (!scripts.ok) return { state: 'unreadable', scripts: [], error: scripts.error || `status ${scripts.status}` };
+  // scriptId is null (not '') on a row when the column is not in the database.
+  if (sessionRows.some((row) => row.scriptId === null)) {
+    return { state: 'not-set-up', scripts: [], error: SCRIPT_LINK_SQL_NOT_RUN };
+  }
+  return {
+    state: 'ready',
+    scripts: scripts.data.map((s) => ({ id: s.id, title: s.title })),
+    error: '',
+  };
+}
+
 async function sendFootage(req, res, urlObj) {
   const params = urlObj.searchParams;
   const read = readFilters({
@@ -176,13 +202,15 @@ async function sendFootage(req, res, urlObj) {
   if (!sessions.ok) return sendErr(res, sessions.status || 500, `Could not read the sessions: ${sessions.error}`);
   if (!sources.ok) return sendErr(res, sources.status || 500, `Could not read the files: ${sources.error}`);
 
-  const [transcripts, cutMarks, pairs, costs] = await Promise.all([
+  const [transcripts, cutMarks, pairs, costs, scripts] = await Promise.all([
     readTranscriptStates(sources.data, scope),
     readCutMarkStates(sources.data, scope),
     // Same terms as the states: a failed read keeps the list up and says so.
     listAudioPairs(PAIR_READ_LIMIT, scope),
     // What each recording cost in AI (SC-969), on the same terms.
     readRecordingCosts(scope),
+    // The titles of the saved scripts, read NOW, so a rename shows everywhere (SC-985).
+    listScripts(READ_LIMIT, scope),
   ]);
   const view = buildFootage({
     sessions: sessions.data,
@@ -191,6 +219,7 @@ async function sendFootage(req, res, urlObj) {
     transcripts: transcripts.states,
     cutMarks: cutMarks.states,
     pairs: pairs.ok ? pairs.data : [],
+    scripts: scripts.ok ? scripts.data : null,
   });
   // At the ceiling there may be more rows than were read, so the counts are a
   // floor and the screen has to say so.
@@ -204,6 +233,7 @@ async function sendFootage(req, res, urlObj) {
     pairsError: pairs.ok ? '' : (pairs.error || `status ${pairs.status}`),
     aiCost: costs.ok ? costs.data : null,
     aiCostError: costs.ok ? '' : (costs.error || `status ${costs.status}`),
+    scriptLink: scriptLinkView(sessions.data, scripts),
   });
 }
 
@@ -409,6 +439,7 @@ async function handle(req, res, pathname, method) {
   if (await handleRoughCuts(req, res, pathname, method)) return true;
   if (await handleHandEdits(req, res, pathname, method)) return true;
   if (await handleTeleprompterScripts(req, res, pathname, method)) return true;
+  if (await handleSessionScript(req, res, pathname, method)) return true;
   if (method !== 'GET') return false;
 
   if (pathname === '/api/studio/footage') {
@@ -450,4 +481,4 @@ const manifest = {
   prefixes: ['/api/studio'],
 };
 
-module.exports = { handle, manifest, READ_LIMIT, SEARCH_LIMIT, MIN_QUERY_CHARS };
+module.exports = { scriptLinkView, handle, manifest, READ_LIMIT, SEARCH_LIMIT, MIN_QUERY_CHARS };
