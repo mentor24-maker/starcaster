@@ -1433,10 +1433,124 @@ button again. Only the database or Drive not answering is retried by itself
 after success and failure alike. Older previews stay in Drive until deleted by
 hand.
 
+## Teleprompter (Reel Spinner, the step before recording — SC-982)
+
+**Assets › Teleprompter** is where a script is read from. Load it, set how it
+looks and how fast it moves, press **Start Prompting**, and the script fills
+the window in large white type on black, scrolling up past a reading line.
+
+It is the one Reel Spinner screen that needs nothing else: no Mac Mini, no
+Google Drive, no database table, no AI. The script and the settings are kept
+**in the browser you used**, so it works on any project, and a reload brings
+them back — but a script loaded on the MacBook is not on the iPad until it is
+loaded there too.
+
+### Loading a script
+
+- **Paste** into the Script box, or
+- **Choose a File…** — a text file (`.txt`), Markdown (`.md`, its `#` and
+  `**` marks are taken off) or a Word document (`.docx`). The file is read on
+  the computer in front of you and is not uploaded anywhere.
+- **From Google Docs:** File › Download › Microsoft Word (.docx), then choose
+  that file — or select all, copy and paste.
+- A PDF, an old `.doc`, a Pages file or anything else is refused **by name**,
+  with the way round it. If a file replaces a script already in the box, it
+  asks first.
+
+Under the box it says how many words there are and about how long they take
+to read at the chosen speed.
+
+### What can be set
+
+| Setting | What it does | Range |
+|---|---|---|
+| Speed | Words a minute. The time-to-read comes from this, so it stays true whatever the text size | 60 to 300, default 140 |
+| Text Size | Height of the type, in pixels | 24 to 160, default 56 |
+| Line Spacing | Room between lines | 1.1 to 2.2, default 1.4 |
+| Text Width | How much of the screen's width the words take | 40% to 100%, default 80% |
+| Line Up | Left or centred | |
+| Countdown | Seconds counted before the text starts moving from the top | none, 3, 5 or 10 |
+| Mirror | Flips the words left to right, for a glass teleprompter in front of the lens | |
+| Upside down | Flips them top to bottom, for a rig whose screen lies flat | |
+| Reading line | The marker at each edge of the screen, one third of the way down, showing which line to read | on by default |
+
+Mirror and Upside down turn the words only. The controls stay readable.
+
+### While reading
+
+The prompter **opens stopped**, so there is time to get in place.
+
+| Key | Does |
+|---|---|
+| Space | Start or pause. A tap or a click on the words does the same |
+| ↑ ↓ | Faster or slower, 5 words a minute at a time |
+| ← → | Back or forward a few lines |
+| Page Up / Page Down | Back or forward most of a screen |
+| Home | Back to the top |
+| = and − | Bigger or smaller text; the line being read stays where it is |
+| M, V, G | Mirror, upside down, reading line |
+| F | Full screen |
+| Esc | Close |
+
+Dragging the words, or the mouse wheel, moves them by hand, moving or paused.
+The controls along the bottom fade out a couple of seconds after the text
+starts moving and come back when the mouse moves or a key is pressed. At the
+end it stops by itself and says so. The screen is asked to stay awake for as
+long as the prompter is open.
+
+**A Word file needs a current browser.** It is unzipped by the browser itself
+(Safari 16.4 or later, any current Chrome or Edge). An older one is told to
+paste the text instead.
+
+### How Reel Spinner is meant to come together
+
+Reel Spinner is one job done in order, and today its screens are filed in
+three places under two names (Assets › Teleprompter, Assets › Footage with its
+Rough Cuts and Editor views, and this guide still calling the whole thing
+Studio). The order is the product:
+
+1. **Script** — write or load what will be said. *Teleprompter, today.*
+2. **Record** — read it on camera. *Teleprompter, today.*
+3. **Footage** — the recording arrives and is transcribed. *Assets › Footage.*
+4. **Cut** — what to drop, the best moments, the rough cut, a hand-made edit.
+   *Footage: Moments, Rough Cuts, Editor.*
+5. **Finish** — music, cards, the finished video.
+6. **Publish** — titles and the upload to YouTube.
+
+The teleprompter was built as its own screen with its own files so that
+consolidating is a move, not a rewrite: when Reel Spinner gets one menu entry,
+its views become the steps above, in that order.
+
+**The slice that makes it one feature rather than two is not built:** saving
+scripts to the project and tying each to the recording made from it. A saved
+script is what lets step 4 compare what was *said* with what was *meant to be
+said* — a far better way to find a false start or a second take than guessing
+from pauses — and it gives step 6 the words to write a title and description
+from. It needs a new table, which means SQL Dane runs in production, so it was
+kept out of the first slice on purpose: the teleprompter had to work the
+minute it merged.
+
 ## Where the pieces live
 
 For an agent session working on this, not for day-to-day use.
 
+- Teleprompter (SC-982): four files in `components/studio/`, no server side at
+  all. `teleprompter-panel.tsx` is the setup screen (mounted into
+  `#studioTeleprompterReactRoot` by `react-entry.js`, page
+  `assetsTeleprompterPage` in `src/pages/assets.html`);
+  `teleprompter-stage.tsx` is the full-window view, a portal on `<body>`;
+  `teleprompter-doc.ts` turns a file into words (the `.docx` reader is a
+  hand-written zip directory reader over the browser's `DecompressionStream`,
+  no library); `teleprompter-settings.ts` holds the limits, the arithmetic
+  and what `localStorage` keeps (`starcaster.teleprompter.script.v1`,
+  `starcaster.teleprompter.settings.v1`). Styles: `src/css/_studio-teleprompter.css`.
+  Two things there are deliberate and easy to "fix" wrongly: the text moves by
+  a CSS **transform** written straight to the element each frame (a scrolled
+  box moves in whole pixels and shudders at slow speeds), and speed is **words
+  a minute** (`advance` moves the text its own full height in words ÷ wpm
+  minutes), so the time-to-read does not change with the text size. jsdom lays
+  nothing out, so the motion is tested as arithmetic and was measured in a
+  real browser: 23.97 px a second against 23.95 expected for 420 words at 140.
 - Catalog tables: `docs/SQL/video_studio_setup.sql` (`video_sessions`,
   `video_sources`); stores in `lib/videoSessionsStore.js` and
   `lib/videoSourcesStore.js`.
