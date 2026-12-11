@@ -24,6 +24,9 @@ import { useReloadOnShow } from './use-reload-on-show';
 
 export const HAND_EDITS_PATH = '/api/studio/hand-edits';
 const MUSIC_PATH = `${HAND_EDITS_PATH}/music`;
+const BACKDROPS_PATH = `${HAND_EDITS_PATH}/backdrops`;
+/** lib/handEditList.js DEFAULT_STRENGTH. */
+const DEFAULT_STRENGTH = 0.4;
 const FOOTAGE_PATH = '/api/studio/footage';
 /** The same event footage-panel.tsx listens for (PROJECT_SWITCH_EVENT there). */
 const PROJECT_SWITCH = 'projectContext:session-changed';
@@ -36,10 +39,14 @@ const POSITIONS = ['top', 'middle', 'bottom'];
 
 type Overlay = { text: string; start_s: number; end_s: number; position: string };
 
+type GreenScreen = { backdrop_id: string; strength?: number };
+
+export type Backdrop = { id: string; title: string; kind: string };
+
 type Broll = { source_id: string; in_s: number; start_s: number; end_s: number };
 
 export type EditItem =
-  | { type: 'clip'; source_id: string; in_s: number; out_s: number; overlays?: Overlay[]; broll?: Broll[] }
+  | { type: 'clip'; source_id: string; in_s: number; out_s: number; overlays?: Overlay[]; broll?: Broll[]; green_screen?: GreenScreen }
   | { type: 'title_card'; text: string; seconds: number }
   | { type: 'music'; track_id: string };
 
@@ -66,7 +73,7 @@ type DraftOverlay = { key: number; text: string; startText: string; endText: str
 type DraftBroll = { key: number; source_id: string; inText: string; startText: string; endText: string };
 
 type DraftItem =
-  | { key: number; type: 'clip'; source_id: string; inText: string; outText: string; overlays?: DraftOverlay[]; broll?: DraftBroll[] }
+  | { key: number; type: 'clip'; source_id: string; inText: string; outText: string; overlays?: DraftOverlay[]; broll?: DraftBroll[]; green?: GreenScreen }
   | { key: number; type: 'title_card'; text: string; secondsText: string };
 
 export type Draft = {
@@ -238,6 +245,7 @@ function toDraftItem(item: Exclude<EditItem, { type: 'music' }>): DraftItem {
         key: nextKey++, text: o.text, startText: formatTime(o.start_s), endText: formatTime(o.end_s), position: o.position,
       })),
     } : {}),
+    ...(item.green_screen ? { green: { ...item.green_screen } } : {}),
     ...(item.broll ? {
       broll: item.broll.map((b) => ({
         key: nextKey++, source_id: b.source_id, inText: formatTime(b.in_s), startText: formatTime(b.start_s), endText: formatTime(b.end_s),
@@ -259,6 +267,7 @@ function toEditItem(item: DraftItem): Exclude<EditItem, { type: 'music' }> {
         text: o.text, start_s: parseTime(o.startText) as number, end_s: parseTime(o.endText) as number, position: o.position,
       })),
     } : {}),
+    ...(item.green ? { green_screen: item.green } : {}),
     ...(item.broll?.length ? {
       broll: item.broll.map((b) => ({
         source_id: b.source_id, in_s: parseTime(b.inText) as number, start_s: parseTime(b.startText) as number, end_s: parseTime(b.endText) as number,
@@ -452,6 +461,8 @@ export default function HandEditView({ draftRef }: {
   const [pick, setPick] = useState('');
   const [tracks, setTracks] = useState<Track[] | null>(null);
   const [tracksError, setTracksError] = useState('');
+  const [backdrops, setBackdrops] = useState<Backdrop[] | null>(null);
+  const [backdropsError, setBackdropsError] = useState('');
   const [openTranscript, setOpenTranscript] = useState(0);
   const loadSeq = useRef(0);
   /** Moves on every change of draft, so a late reply never overwrites newer typing. */
@@ -502,6 +513,13 @@ export default function HandEditView({ draftRef }: {
     call<{ tracks: Track[] }>(MUSIC_PATH)
       .then((r) => { if (live) { setTracks(r.tracks); setTracksError(''); } })
       .catch((err) => { if (live) setTracksError(`The music shelf could not be read: ${messageOf(err)}`); });
+    return () => { live = false; };
+  }, []);
+  useEffect(() => {
+    let live = true;
+    call<{ backdrops: Backdrop[] }>(BACKDROPS_PATH)
+      .then((r) => { if (live) { setBackdrops(r.backdrops); setBackdropsError(''); } })
+      .catch((err) => { if (live) setBackdropsError(`The backdrop shelf could not be read: ${messageOf(err)}`); });
     return () => { live = false; };
   }, []);
   useReloadOnShow(hostRef, load);
@@ -555,7 +573,7 @@ export default function HandEditView({ draftRef }: {
   };
 
   const items = draft?.items || [];
-  const setItem = (key: number, patch: { inText?: string; outText?: string; overlays?: DraftOverlay[]; broll?: DraftBroll[] }) => change({
+  const setItem = (key: number, patch: { inText?: string; outText?: string; overlays?: DraftOverlay[]; broll?: DraftBroll[]; green?: GreenScreen | undefined }) => change({
     items: items.map((item) => (item.key === key && item.type === 'clip' ? { ...item, ...patch } : item)),
   });
   const setCard = (key: number, patch: { text?: string; secondsText?: string }) => change({
@@ -793,6 +811,48 @@ export default function HandEditView({ draftRef }: {
                           <button type="button" className="btn" data-testid="studio-handedit-add-text" onClick={() => addText(item)}>
                             Add text
                           </button>
+                          <label className="studio-footage-filter studio-handedit-green">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(item.green)}
+                              aria-label={`Green screen for item ${i + 1}`}
+                              data-testid="studio-handedit-green"
+                              disabled={!item.green && !(backdrops || []).length}
+                              onChange={(e) => setItem(item.key, { green: e.target.checked ? { backdrop_id: (backdrops || [])[0]?.id || '', strength: DEFAULT_STRENGTH } : undefined })}
+                            />
+                            <span>Green Screen</span>
+                          </label>
+                          {item.green ? (
+                            <>
+                              <label className="studio-footage-filter">
+                                <span>Backdrop</span>
+                                <select
+                                  value={item.green.backdrop_id}
+                                  aria-label={`Backdrop for item ${i + 1}`}
+                                  data-testid="studio-handedit-backdrop"
+                                  onChange={(e) => setItem(item.key, { green: { ...item.green!, backdrop_id: e.target.value } })}
+                                >
+                                  {(backdrops || []).some((b) => b.id === item.green!.backdrop_id) ? null : (
+                                    <option value={item.green.backdrop_id}>{`Unknown backdrop "${item.green.backdrop_id}" (not on the backdrop shelf)`}</option>
+                                  )}
+                                  {(backdrops || []).map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
+                                </select>
+                              </label>
+                              <label className="studio-footage-filter">
+                                <span>Strength</span>
+                                <input
+                                  type="range"
+                                  min={0}
+                                  max={1}
+                                  step={0.05}
+                                  value={item.green.strength ?? DEFAULT_STRENGTH}
+                                  aria-label={`Green screen strength for item ${i + 1}`}
+                                  data-testid="studio-handedit-strength"
+                                  onChange={(e) => setItem(item.key, { green: { ...item.green!, strength: Number(e.target.value) } })}
+                                />
+                              </label>
+                            </>
+                          ) : null}
                           <button type="button" className="btn" data-testid="studio-handedit-add-broll" disabled={!brollable.length} onClick={() => addBroll(item)}>
                             Add b-roll
                           </button>
@@ -969,6 +1029,12 @@ export default function HandEditView({ draftRef }: {
               {(tracks || []).map((t) => <option key={t.id} value={t.id}>{`${t.title}, ${t.artist} (${t.mood})`}</option>)}
             </select>
           </label>
+          {backdrops && !backdrops.length ? (
+            <p className="studio-footage-note" data-testid="studio-handedit-no-backdrops">
+              Green screen is off for now: the backdrop shelf is empty. Put a backdrop picture or video in Drive › Studio › Backdrops and add it to the shelf (docs/STUDIO.md).
+            </p>
+          ) : null}
+          {backdropsError ? <p className="studio-footage-error" role="alert">{backdropsError}</p> : null}
           {tracksError ? <p className="studio-footage-error" role="alert">{tracksError}</p> : null}
 
           <div className="studio-handedit-bar">
@@ -999,6 +1065,7 @@ export default function HandEditView({ draftRef }: {
                     {item.type === 'clip'
                       ? `${nameOf(item.source_id)}: ${formatTime(item.in_s)} to ${formatTime(item.out_s)}`
                         + (item.overlays || []).map((o) => `; "${o.text}" at the ${o.position}, ${formatTime(o.start_s)} to ${formatTime(o.end_s)}`).join('')
+                        + (item.green_screen ? `; green screen over ${(backdrops || []).find((b) => b.id === item.green_screen!.backdrop_id)?.title || item.green_screen.backdrop_id}` : '')
                         + (item.broll || []).map((b) => `; b-roll ${nameOf(b.source_id)} from ${formatTime(b.in_s)}, shown ${formatTime(b.start_s)} to ${formatTime(b.end_s)}`).join('')
                       : item.type === 'music'
                         ? `Music: ${(tracks || []).find((t) => t.id === item.track_id)?.title || item.track_id}`

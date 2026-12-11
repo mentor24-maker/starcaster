@@ -1,0 +1,5 @@
+{
+  "about": "Green-screen backdrops for the video editor (SC-978). Read by lib/handEditList.js and routes/studioHandEdits.js (the website) and workers/studio/handEditRenderPass.js (the Mini). Kept in lib/ because Vercel never uploads workers/. The files live on Drive in Studio > Backdrops, never in git. To add one: put the file in that folder, then add an entry below with its Drive file id. kind is 'image' or 'video'.",
+  "driveFolderId": "",
+  "backdrops": []
+}

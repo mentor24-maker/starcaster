@@ -34,7 +34,7 @@ const finished = require('./finalRender.js');
 const final = require('./finalRenderPass.js');
 const rough = require('./roughCutPass.js');
 const { runFfmpeg, encodeTimeoutMs, FAILURES } = require('./proxy.js');
-const { checkHandEdit, sourceIdsOf, musicTrackOf, listFingerprint } = require('../../lib/handEditList.js');
+const { checkHandEdit, sourceIdsOf, musicTrackOf, backdropIdsOf, listFingerprint } = require('../../lib/handEditList.js');
 const handEditsStore = require('../../lib/videoHandEditsStore.js');
 const videoSourcesStore = require('../../lib/videoSourcesStore.js');
 
@@ -78,6 +78,10 @@ function realCatalog() {
 
 function realShelf() {
   return require('../../lib/studioMusicShelf.js').loadShelf();
+}
+
+function realBackdrops() {
+  return require('../../lib/studioBackdropShelf.js').loadShelf();
 }
 
 function realDrive() {
@@ -203,6 +207,8 @@ async function handEditRenderJob({
   drawPictures = realDrawPictures,
   shelf = null,
   loadShelf = realShelf,
+  backdropShelf = null,
+  loadBackdrops = realBackdrops,
   io = fs,
   homedir = os.homedir(),
 }) {
@@ -270,9 +276,14 @@ async function handEditRenderJob({
   if (trackId && !musicShelf) {
     try { musicShelf = loadShelf(); } catch (err) { return failIt(`the music shelf could not be read (${err.message})`); }
   }
+  const backdropIds = backdropIdsOf(edit.items);
+  let backdrops = backdropShelf;
+  if (backdropIds.length && !backdrops) {
+    try { backdrops = loadBackdrops(); } catch (err) { return failIt(`the backdrop shelf could not be read (${err.message})`); }
+  }
   const sound = checkHandEdit(
     { name: edit.name, formatVersion: edit.formatVersion, items: edit.items },
-    { projectId: scope.projectId, recordings: sources, shelf: musicShelf || undefined },
+    { projectId: scope.projectId, recordings: sources, shelf: musicShelf || undefined, backdrops: backdrops || undefined },
   );
   if (!sound.ok) return failIt(sound.error);
   // The music: a track on the shelf with a Drive file, fetched once and kept (as the finished video's is).
@@ -284,6 +295,15 @@ async function handEditRenderJob({
       return failIt(`the edit's music "${trackId}" is not on the music shelf with a Drive file, so it cannot be mixed in`);
     }
     musicPath = path.join(final.resolveMusicDir(options, env, homedir), path.basename(text(track.fileName)));
+  }
+  // Each backdrop must name a Drive file; the check above has proved it is on the shelf.
+  const backdropFiles = new Map();
+  for (const id of backdropIds) {
+    const entry = (Array.isArray(backdrops.backdrops) ? backdrops.backdrops : []).find((b) => b && b.id === id);
+    if (!entry || !text(entry.driveFileId) || !text(entry.fileName)) {
+      return failIt(`the backdrop "${id}" is not on the backdrop shelf with a Drive file, so it cannot be used`);
+    }
+    backdropFiles.set(id, entry);
   }
   const wanted = plan.partsOf(edit.items);
   if (!wanted.ok) return failIt(wanted.why);
@@ -316,6 +336,15 @@ async function handEditRenderJob({
     }
     const ext = path.extname(cached).replace(/[^.A-Za-z0-9]/g, '') || '.mov';
     originals.set(id, { driveFileId, ext });
+    downloadBytes += Number(meta.data && meta.data.size) || 0;
+  }
+  const backdropName = (id) => text((backdropFiles.get(id) || {}).title) || id;
+  for (const [id, entry] of backdropFiles) {
+    const meta = await media().getMetadata(text(entry.driveFileId));
+    if (!meta.ok) {
+      if (meta.status === 404) return failIt(`the backdrop "${backdropName(id)}" is not on Drive any more`);
+      return releaseIt(`Drive could not describe the backdrop "${backdropName(id)}": ${meta.error}`);
+    }
     downloadBytes += Number(meta.data && meta.data.size) || 0;
   }
   const first = clips.length ? sources.get(clips[0].sourceId) : plan.CARD_PICTURE;
@@ -391,6 +420,22 @@ async function handEditRenderJob({
       }
     }
 
+    // Backdrops: fetched into the work folder, then opened, so one that is not a picture or video is refused by name.
+    const backdropPaths = new Map();
+    for (const [id, entry] of backdropFiles) {
+      const dest = path.join(work, `backdrop-${backdropPaths.size + 1}${path.extname(text(entry.fileName)).replace(/[^.A-Za-z0-9]/g, '')}`);
+      const got = await final.fetchFromDrive({ driveMedia: media(), driveFileId: text(entry.driveFileId), dest, io, onProgress: async () => beat(leaseMs) });
+      if (!got.ok) {
+        if (got.leaseLost) return lostIt(`the lease on job ${job.id} was lost during a download`);
+        if (got.machine) return await releaseIt(`the backdrop "${backdropName(id)}" could not be downloaded: ${got.why}`);
+        return await failIt(`the backdrop "${backdropName(id)}" could not be fetched: ${got.why}`);
+      }
+      const opened = probe(dest);
+      const hasPicture = opened.ok && ((opened.data && opened.data.streams) || []).some((st) => st && st.codec_type === 'video');
+      if (!hasPicture) return await failIt(`the backdrop "${backdropName(id)}" could not be read: ${opened.ok ? 'it has no picture in it' : opened.why}`);
+      backdropPaths.set(id, dest);
+    }
+
     const facts = new Map();
     for (const [id, original] of originals) {
       const probed = probe(original.path);
@@ -406,6 +451,9 @@ async function handEditRenderJob({
         ...p,
         path: originals.get(p.sourceId).path,
         hasAudio: facts.get(p.sourceId).hasAudio,
+        greenScreen: p.greenScreen
+          ? { ...p.greenScreen, path: backdropPaths.get(p.greenScreen.backdropId), kind: text(backdropFiles.get(p.greenScreen.backdropId).kind) }
+          : null,
         broll: p.broll.map((b) => ({ ...b, path: originals.get(b.sourceId).path })),
       }
       : p));

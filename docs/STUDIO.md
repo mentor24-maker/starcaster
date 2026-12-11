@@ -1368,6 +1368,17 @@ edit: a name, the project, a format version (now **1**) and the ordered list:
   the last 4 s, looped if shorter. The track is fetched from Drive once and kept
   in `~/Studio/music`. No YouTube description is written for a hand-made edit, so
   a track whose licence needs credit has to be credited by hand.
+- **Green screen** (SC-978) is an optional `"green_screen": { "backdrop_id", "strength" }`
+  on a clip. Present means on; leave it out and the clip renders exactly as
+  before. `backdrop_id` names an entry on the backdrop shelf
+  (`lib/studioBackdropShelf.json`); `strength` is 0 to 1 (default 0.4): how far
+  from pure green still counts as green, so raise it for uneven lighting and
+  lower it if the subject's own clothes start to go see-through. The renderer
+  takes the green out with ffmpeg's `chromakey` (colour 0x00ff00, soft edge
+  0.08), and lays what is left over the backdrop, cut to fill the picture. A
+  backdrop picture is held for the clip's length, a backdrop video is looped.
+  Only a pure green screen is keyed; nothing detects green-screen footage, and
+  nothing removes a background without one.
 - A later slice that adds a field raises the version; the new field is optional,
   so older edits stay valid. A field the current version does not know is refused.
 
@@ -1378,12 +1389,23 @@ into `video_hand_edit_versions`. That history is what AI would learn from in v2.
 too before rendering: at least one item; every recording belongs to this
 project and has a known length; in is before out; out is within the recording;
 overlays and b-roll fit inside their clip; a b-roll stretch does not run past
-the end of its own recording; the music track is on the shelf. A refusal names the item and the reason, and
+the end of its own recording; the music track is on the shelf; a green screen names a backdrop that is on the shelf. A refusal names the item and the reason, and
 nothing is written.
 
 **For the editor screen:** `GET` and `POST /api/studio/hand-edits`, and `GET`
 and `POST /api/studio/hand-edits/:id` (`routes/studioHandEdits.js`, store
 `lib/videoHandEditsStore.js`).
+
+**The backdrop shelf (SC-978).** `lib/studioBackdropShelf.json` lists the
+backdrops: `{ id, title, kind: "image" | "video", fileName, driveFileId }`. The
+files live in Drive in `Studio › Backdrops`, never in git, and **none exist yet**:
+Dane supplies them. To add one, put the file in that Drive folder and add an
+entry with its Drive file id. Until then the screen's Green screen box is off
+and says the shelf is empty. The picker reads it from
+`GET /api/studio/hand-edits/backdrops`. At render time the Mini checks the
+backdrop's Drive file before downloading anything, and a backdrop that is gone
+from Drive, will not download, or is not a picture or video fails the render
+naming the backdrop and the reason.
 
 ### Assets › Footage › Editor
 
@@ -1405,6 +1427,9 @@ timeline: its words and how many seconds it holds. **Add text** on a clip lays
 words over it: **From** and **To** (counted from the start of the clip) and
 **Position** (top, middle or bottom). There is no choice of font or colour and
 no animation.
+
+**Green screen (SC-978).** On a clip, tick **Green Screen**, choose the
+**Backdrop** and slide **Strength**.
 
 ### Preview and Export (SC-975)
 

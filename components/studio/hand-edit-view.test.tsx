@@ -32,6 +32,8 @@ const FOOTAGE = {
   })),
 };
 
+const BACKDROPS = [{ id: "studio", title: "Studio wall", kind: "image" }, { id: "loop", title: "City loop", kind: "video" }];
+
 type Stored = { id: string; name: string; formatVersion: number; items: any[]; updatedAt: string };
 
 let stored: Stored[] = [];
@@ -47,12 +49,13 @@ async function serve(path: string, options?: RequestInit): Promise<Record<string
   if (path === "/api/studio/hand-edits/music") {
     return { ok: true, data: { tracks: [{ id: "inspired", title: "Inspired", artist: "Kevin MacLeod", mood: "hopeful", lengthS: 286 }] } };
   }
+  if (path === "/api/studio/hand-edits/backdrops") return { ok: true, data: { backdrops: BACKDROPS } };
   const one = path.match(/^\/api\/studio\/hand-edits\/([^/]+)$/);
   if (options?.method === "POST") {
     const body = JSON.parse(String(options.body));
     writes.push({ path, body });
     const recordings = new Map(RECORDINGS.map((r) => [r.id, { projectId: "p1", durationS: r.durationS }]));
-    const checked = handEditList.checkHandEdit(body, { projectId: "p1", recordings });
+    const checked = handEditList.checkHandEdit(body, { projectId: "p1", recordings, backdrops: { backdrops: BACKDROPS } });
     if (!checked.ok) throw new Error(checked.error);
     const edit = { id: one ? one[1] : `edit-${stored.length + 1}`, ...checked.value, updatedAt: "2026-12-10T10:00:00Z" } as Stored;
     stored = [edit, ...stored.filter((e) => e.id !== edit.id)];
@@ -302,6 +305,27 @@ describe("Footage › Editor", () => {
     await type(one("studio-handedit-music"), "");
     await press(one("studio-handedit-save"));
     expect(writes[1].body.items.some((i: any) => i.type === "music")).toBe(false);
+  });
+
+  it("puts a clip on a green screen with a chosen backdrop and strength, and saves it as part of the list", async () => {
+    await mount();
+    await press(one("studio-handedit-new"));
+    await addClip("rec-a");
+    await press(one("studio-handedit-green"));
+    expect(one<HTMLSelectElement>("studio-handedit-backdrop").value).toBe("studio");
+    await type(one("studio-handedit-backdrop"), "loop");
+    await type(one("studio-handedit-strength"), "0.7");
+    await press(one("studio-handedit-save"));
+    expect(writes[0].body.items).toEqual([
+      { type: "clip", source_id: "rec-a", in_s: 0, out_s: 90, green_screen: { backdrop_id: "loop", strength: 0.7 } },
+    ]);
+    expect(one("studio-handedit-readback").textContent).toContain("green screen over City loop");
+    // what was saved comes back switched on
+    expect(one<HTMLInputElement>("studio-handedit-green").checked).toBe(true);
+    // switched off, it is not in the list at all
+    await press(one("studio-handedit-green"));
+    await press(one("studio-handedit-save"));
+    expect(writes[1].body.items[0]).not.toHaveProperty("green_screen");
   });
 
   it("keeps the b-roll picker on the recording it holds when the search box narrows the list", async () => {
