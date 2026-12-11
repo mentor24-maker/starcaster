@@ -141,6 +141,72 @@
   min-width: 0;
 }
 
+/* Saved scripts (SC-984): the project's list, below the box. Every cell may
+   shrink (min-width: 0) and the actions wrap under a long title, so a long
+   script name never pushes the row wider than the screen. */
+.studio-prompter-save,
+.studio-prompter-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  min-width: 0;
+}
+
+.studio-prompter-open {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink-secondary);
+  font-size: var(--text-sm);
+}
+
+.studio-prompter-unsaved {
+  color: var(--danger, #b42318);
+  font-weight: 600;
+}
+
+.studio-prompter-library {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.studio-prompter-library h3 {
+  margin: 0;
+}
+
+.studio-prompter-saved {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.studio-prompter-saved li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  min-width: 0;
+}
+
+.studio-prompter-saved-title {
+  flex: 1 1 14rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.studio-prompter-saved-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .studio-prompter-keys summary {
   cursor: pointer;
   font-weight: 600;

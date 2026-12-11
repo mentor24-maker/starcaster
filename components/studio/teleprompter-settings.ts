@@ -13,10 +13,15 @@
  * the type looks like: the whole script takes words ÷ wpm minutes, so the
  * text travels its own full height in exactly that long.
  *
- * NOTHING HERE REACHES THE SERVER. The script and the settings are kept in
- * this browser (localStorage). A saved library of scripts, tied to the
- * recording made from each, is the next slice — see docs/STUDIO.md,
- * "Teleprompter".
+ * WHAT THIS BROWSER REMEMBERS, AND WHAT THE PROJECT KEEPS (SC-984). The
+ * settings stay here: speed, size and mirror belong to the device and the rig
+ * in front of it. The script in the box is also kept here as a DRAFT, so a
+ * reload or a dead network never loses what he is reading from. The project's
+ * own library of saved scripts is teleprompter-library.ts; this file only
+ * remembers which saved script the box was last opened from (`loadOpenId`) and
+ * whether the one-time "save the script in this browser?" offer was answered
+ * (`loadOffered`). Tying a script to its recording is the next slice
+ * (docs/STUDIO.md, "Teleprompter").
  */
 
 export type TeleprompterSettings = {
@@ -69,6 +74,8 @@ export const DEFAULT_SETTINGS: TeleprompterSettings = {
 
 export const SETTINGS_KEY = 'starcaster.teleprompter.settings.v1';
 export const SCRIPT_KEY = 'starcaster.teleprompter.script.v1';
+export const OPEN_ID_KEY = 'starcaster.teleprompter.open.v1';
+export const OFFERED_KEY = 'starcaster.teleprompter.offered.v1';
 
 function tidyNumber(value: number): number {
   // 1.1 + 0.1 is 1.2000000000000002 in a computer; one decimal place is all any
@@ -226,4 +233,23 @@ export function loadScript(store: Store | null = browserStore()): TeleprompterSc
 /** False means this browser did NOT keep it — say so, never assume. */
 export function saveScript(script: TeleprompterScript, store: Store | null = browserStore()): boolean {
   return write(SCRIPT_KEY, { title: script.title, text: script.text }, store);
+}
+
+/** The saved script the box was last opened from or saved as, or '' for none. */
+export function loadOpenId(store: Store | null = browserStore()): string {
+  const raw = read(OPEN_ID_KEY, store);
+  return typeof raw === 'string' ? raw : '';
+}
+
+export function saveOpenId(id: string, store: Store | null = browserStore()): boolean {
+  return write(OPEN_ID_KEY, id, store);
+}
+
+/** Has the one-time offer to save this browser's old script to the project been answered? */
+export function loadOffered(store: Store | null = browserStore()): boolean {
+  return read(OFFERED_KEY, store) === true;
+}
+
+export function saveOffered(store: Store | null = browserStore()): boolean {
+  return write(OFFERED_KEY, true, store);
 }
