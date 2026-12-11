@@ -80,7 +80,13 @@ const BOXES = Object.freeze({
   name: { sizes: [140, 120, 104, 88, 72], lineHeight: 1.1, maxHeight: 180 },
   invitation: { sizes: [72, 64, 56, 48], lineHeight: 1.25, maxHeight: 280 },
   address: { sizes: [72, 64, 56, 48, 40], lineHeight: 1.2, maxHeight: 140 },
+  // Words laid over a clip in a hand-made edit (SC-976): a strip, not a screen.
+  words: { sizes: [72, 64, 56, 48], lineHeight: 1.25, maxHeight: 360 },
 });
+
+/** The see-through plate behind laid-over words (card-template.html `.words`). */
+const PLATE_PADDING = 40;
+const OVERLAY_POSITIONS = ['top', 'middle', 'bottom'];
 
 function text(value) {
   return typeof value === 'string' ? value.trim() : '';
@@ -353,12 +359,43 @@ function endCard(card) {
   return { ok: true, html, notes, layout };
 }
 
+// ── Words in a hand-made edit (SC-976) ─────────────────────────────────────
+//
+// Dane typed these, so unlike a title cut from a recording they are never
+// shortened with "…": text that cannot fit is refused and he edits it.
+
+function wholeText(value, box, maxWidth) {
+  if (!text(value)) return { ok: false, reason: 'there are no words to draw' };
+  const fitted = fitText(value, box, maxWidth);
+  if (fitted.truncated) {
+    return { ok: false, reason: `the words are too long to fit on screen (${text(value).length} characters), so shorten them` };
+  }
+  return { ok: true, fitted };
+}
+
+/** A full-screen title card in a hand-made edit. `{ ok, html }` or `{ ok: false, reason }`. */
+function handCard(words) {
+  const whole = wholeText(words, BOXES.title);
+  if (!whole.ok) return whole;
+  const html = fillTemplate('title-card', ['    <div class="rule"></div>', blockHtml('title', whole.fitted, BOXES.title)]);
+  return { ok: true, html };
+}
+
+/** Words to lay over a clip: a see-through picture, drawn with `renderCard({ seeThrough: true })`. */
+function overlayCard(words, position) {
+  if (!OVERLAY_POSITIONS.includes(position)) return { ok: false, reason: `text goes at ${OVERLAY_POSITIONS.join(', ')}` };
+  const whole = wholeText(words, BOXES.words, INNER_WIDTH - 2 * PLATE_PADDING);
+  if (!whole.ok) return whole;
+  const html = fillTemplate(`overlay overlay-${position}`, [blockHtml('words', whole.fitted, BOXES.words)]);
+  return { ok: true, html };
+}
+
 /**
  * Draw a laid-out card to a 1920 × 1080 PNG. `browser` is a playwright
  * Browser (`openBrowser`). Refuses, writing nothing, if any box spilled.
  * `{ ok: true, file }` or `{ ok: false, reason }`.
  */
-async function renderCard({ html, outFile, browser }) {
+async function renderCard({ html, outFile, browser, seeThrough = false }) {
   const page = await browser.newPage({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: 1 });
   try {
     await page.setContent(html, { waitUntil: 'load' });
@@ -385,7 +422,7 @@ async function renderCard({ html, outFile, browser }) {
     }, [WIDTH, HEIGHT]);
     if (spilled.length) return { ok: false, reason: `the ${spilled.join(', ')} ran off the card, so it was not saved` };
     fs.mkdirSync(path.dirname(outFile), { recursive: true });
-    await page.screenshot({ path: outFile, clip: { x: 0, y: 0, width: WIDTH, height: HEIGHT } });
+    await page.screenshot({ path: outFile, omitBackground: seeThrough, clip: { x: 0, y: 0, width: WIDTH, height: HEIGHT } });
     return { ok: true, file: outFile };
   } finally {
     await page.close();
@@ -412,6 +449,8 @@ module.exports = {
   readEndCards,
   titleCard,
   endCard,
+  handCard,
+  overlayCard,
   renderCard,
   openBrowser,
 };

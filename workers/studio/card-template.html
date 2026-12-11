@@ -34,6 +34,17 @@
   .invitation { font-weight: 400; line-height: 1.25; color: #e6e1d6; }
   .address { font-weight: 700; line-height: 1.2; color: #f2c14e; }
   .rule { width: 160px; height: 8px; background: #f2c14e; }
+  /* Words laid over a clip in a hand-made edit (SC-976): nothing but the words
+     and their plate; the rest of the picture is see-through. */
+  body:has(.overlay) { background: transparent; }
+  .overlay { padding-top: 80px; padding-bottom: 80px; align-items: center; }
+  .overlay-top { justify-content: flex-start; }
+  .overlay-bottom { justify-content: flex-end; }
+  .words {
+    padding: 20px 40px; text-align: center;
+    font-weight: 700; line-height: 1.25; color: #ffffff;
+    background: rgba(16, 21, 28, 0.78);
+  }
 </style>
 </head>
 <body>
