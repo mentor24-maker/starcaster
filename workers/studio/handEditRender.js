@@ -14,6 +14,9 @@
  * clip's picture between two times; the clip's sound plays on under it. Music
  * is the shelf track under all of it, mixed as finalRender.js mixes it.
  *
+ * A clip on a green screen (SC-978) has the green keyed out and is laid over
+ * its backdrop, a picture or a video from the backdrop shelf, cut to fill.
+ *
  * Each clip is its own ffmpeg input, sought to its in point (`-ss`/`-t` before
  * `-i`), because clips come in any order: splitting one input and trimming it,
  * as the rough cut does, would hold every frame between two out-of-order clips
@@ -27,6 +30,7 @@
  */
 
 const finished = require('./finalRender.js');
+const { DEFAULT_STRENGTH } = require('../../lib/handEditList.js');
 
 const SAMPLE_RATE = 48000;
 /** The longer side of a preview's picture. */
@@ -37,6 +41,32 @@ const PREVIEW_AUDIO_ARGS = ['-c:a', 'aac', '-b:a', '96k', '-ar', String(SAMPLE_R
 const CARD_PICTURE = { width: 1920, height: 1080, fps: 30, rate: '30' };
 /** The card's own background (card-template.html), for the bars round it in another shape. */
 const CARD_COLOR = '0x10151c';
+/**
+ * How green screen is taken out. Each pixel is scored by how much greener it is than its LARGER of red and
+ * blue (green minus max(red, blue), never below 0). Screen greens, light or in shadow, score 40 to 110; skin,
+ * hair, grey, white, black, denim, and yellow, gold, teal and olive clothing score 0, because yellow has
+ * as much red as green and teal as much blue. (Scoring against the AVERAGE of red and blue let yellow and teal
+ * through as "green"; `colorkey` took out dark hair; `chromakey`/`hsvkey` could not separate them: SC-978
+ * review, measured.) Strength 0 to 1 moves where the score becomes see-through: fully gone from a score of 75
+ * (strength 0) down to 30 (strength 1), fading in over the 20 points below that. At the default 0.7 the
+ * shadowed 0x205a30 and the pale 0x6fbf73 are both (almost) gone, and at 1 every subject colour stays.
+ * The despill only pulls green DOWN to the larger of red and blue, so it never touches a colour that has
+ * no green excess (a yellow shirt stays yellow) and only cleans the green fringe at an edge.
+ */
+const KEY_FADE = 20;
+const keyGone = (strength) => round(75 - 45 * Math.min(1, Math.max(0, strength)));
+/** The filters that turn a clip's green into see-through, as a chain from `[<i>:v]` to a picture with an alpha. */
+const keyFilter = (i, strength) => {
+  const gone = keyGone(strength);
+  const start = round(gone - KEY_FADE);
+  return `[${i}:v]format=gbrp,extractplanes=r+g+b[pr${i}][pg${i}][pb${i}];`
+    + `[pb${i}]split[pb${i}a][pb${i}b];[pr${i}]split[pr${i}a][pr${i}b];`
+    + `[pb${i}a][pr${i}a]blend=all_mode=lighten,split[mx${i}a][mx${i}b];[pg${i}]split[pg${i}a][pg${i}b];`
+    + `[pg${i}a][mx${i}a]blend=all_mode=subtract,`
+    + `lut=y='255-clip((val-${start})*${round(255 / KEY_FADE)},0,255)'[m${i}];`
+    + `[pg${i}b][mx${i}b]blend=all_mode=darken[ng${i}];`
+    + `[pr${i}b][pb${i}b][ng${i}]mergeplanes=0x201000:gbrp[d${i}];[d${i}][m${i}]alphamerge,`;
+};
 const OVERLAY_Y = { top: '0', middle: '(H-h)/2', bottom: 'H-h' };
 
 const round = (value) => Math.round(value * 1000) / 1000;
@@ -61,6 +91,9 @@ function partsOf(items) {
         overlays: (item.overlays || []).map((o) => ({
           text: o.text, startS: o.start_s, endS: o.end_s, position: o.position,
         })),
+        greenScreen: item.green_screen
+          ? { backdropId: item.green_screen.backdrop_id, strength: item.green_screen.strength === undefined ? DEFAULT_STRENGTH : item.green_screen.strength }
+          : null,
         broll: (item.broll || []).map((b) => ({
           sourceId: b.source_id, inS: b.in_s, startS: b.start_s, endS: b.end_s,
         })).sort((a, b) => a.startS - b.startS),
@@ -88,6 +121,9 @@ const overlaysOf = (parts) => parts.flatMap((p) => p.overlays || []);
 /** The b-roll of every part in order: their recordings are the inputs after the overlays'. */
 const brollOf = (parts) => parts.flatMap((p) => p.broll || []);
 
+/** The clips on a green screen, in order: their backdrops are the inputs after the music's. */
+const keyedOf = (parts) => parts.filter((p) => p.greenScreen);
+
 /**
  * `parts` carry the files they are made from: a clip `path` and `hasAudio`, a
  * card and each overlay `picture`. Input i is part i.
@@ -101,17 +137,30 @@ function filterScript({ parts, width, height, rate, hasMusic = false }) {
   const total = totalSeconds(parts);
   let brollInput = parts.length + overlaysOf(parts).length;
   const musicInput = brollInput + brollOf(parts).length;
+  let backdropInput = musicInput + (hasMusic ? 1 : 0);
   parts.forEach((part, i) => {
     const seconds = round(secondsOf(part));
     const overlays = part.overlays || [];
     const broll = part.broll || [];
     const stages = broll.length + overlays.length;
     const picture = stages ? `[b${i}]` : `[v${i}]`;
-    lines.push(`[${i}:v]${fit},`
-      + `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=${part.type === 'card' ? CARD_COLOR : 'black'},`
-      + `setsar=1,format=yuv420p,fps=${rate},`
-      // A recording whose picture stops a frame early holds its last frame.
-      + `tpad=stop_mode=clone:stop_duration=1,trim=duration=${seconds},setpts=PTS-STARTPTS${picture};`);
+    if (part.greenScreen) {
+      // The green is keyed out of the clip first (keeping what is left see-through),
+      // then the clip is laid over its backdrop, which is cut to fill the picture.
+      const g = backdropInput;
+      backdropInput += 1;
+      lines.push(`${keyFilter(i, part.greenScreen.strength)}${fit},setsar=1,format=yuva420p,fps=${rate},`
+        + `tpad=stop_mode=clone:stop_duration=1,trim=duration=${seconds},setpts=PTS-STARTPTS[k${i}];`);
+      lines.push(`[${g}:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},`
+        + `setsar=1,format=yuv420p,fps=${rate},tpad=stop_mode=clone:stop_duration=1,trim=duration=${seconds},setpts=PTS-STARTPTS[g${i}];`);
+      lines.push(`[g${i}][k${i}]overlay=x=(W-w)/2:y=(H-h)/2:format=auto,format=yuv420p${picture};`);
+    } else {
+      lines.push(`[${i}:v]${fit},`
+        + `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=${part.type === 'card' ? CARD_COLOR : 'black'},`
+        + `setsar=1,format=yuv420p,fps=${rate},`
+        // A recording whose picture stops a frame early holds its last frame.
+        + `tpad=stop_mode=clone:stop_duration=1,trim=duration=${seconds},setpts=PTS-STARTPTS${picture};`);
+    }
     let under = picture;
     let stage = 0;
     const next = () => { stage += 1; return stage === stages ? `[v${i}]` : `[b${i}_${stage}]`; };
@@ -165,6 +214,10 @@ function renderArgs({ kind, parts, scriptPath, outPath, fps, rate, musicPath = '
   const cutaways = brollOf(parts).flatMap((b) => ['-ss', String(round(b.inS)), '-t', String(round(b.endS - b.startS)), '-i', b.path]);
   // Looped for as long as the edit runs; the filter cuts it to length.
   const music = musicPath ? ['-stream_loop', '-1', '-i', musicPath] : [];
+  // A backdrop picture is held, a backdrop video looped, for as long as its clip runs.
+  const backdrops = keyedOf(parts).flatMap((p) => (p.greenScreen.kind === 'video'
+    ? ['-stream_loop', '-1', '-t', String(round(p.outS - p.inS)), '-i', p.greenScreen.path]
+    : ['-loop', '1', '-framerate', String(rate), '-t', String(round(p.outS - p.inS)), '-i', p.greenScreen.path]));
   const encode = kind === 'preview'
     ? [...PREVIEW_VIDEO_ARGS, ...PREVIEW_AUDIO_ARGS]
     : [...finished.videoArgs(fps), ...finished.AUDIO_ARGS];
@@ -174,6 +227,7 @@ function renderArgs({ kind, parts, scriptPath, outPath, fps, rate, musicPath = '
     ...words,
     ...cutaways,
     ...music,
+    ...backdrops,
     '-/filter_complex', scriptPath,
     '-map', '[outv]', '-map', '[outa]',
     ...encode,
@@ -189,5 +243,5 @@ function lengthCheck({ parts, fps, actualS }) {
 }
 
 module.exports = {
-  PREVIEW_LONG_SIDE, CARD_PICTURE, partsOf, overlaysOf, brollOf, totalSeconds, rangesOf, pictureSize, filterScript, renderArgs, lengthCheck,
+  PREVIEW_LONG_SIDE, CARD_PICTURE, partsOf, overlaysOf, brollOf, keyedOf, totalSeconds, rangesOf, pictureSize, filterScript, renderArgs, lengthCheck,
 };

@@ -461,3 +461,160 @@ test('the music is checked against the shelf the worker was given, not the commi
   assert.match(preview.message, /"inspired" is not on the music shelf$/);
   assert.equal(s.opened.length, 0);
 });
+
+// ── Green screen (SC-978) ───────────────────────────────────────────────────
+
+const BACKDROPS = { backdrops: [
+  { id: 'studio', title: 'Studio wall', kind: 'image', fileName: 'studio.png', driveFileId: 'drive-backdrop' },
+  { id: 'loop', title: 'City loop', kind: 'video', fileName: 'city.mp4', driveFileId: 'drive-loop' },
+] };
+
+function withBackdrops(t) {
+  const shelf = require('../../lib/studioBackdropShelf.js');
+  const real = shelf.loadShelf;
+  shelf.loadShelf = () => BACKDROPS;
+  t.after(() => { shelf.loadShelf = real; });
+}
+
+test('a green-screen clip has its green keyed out and is laid over its backdrop; one that is off is untouched', () => {
+  const keyed = [
+    { type: 'clip', sourceId: 'a', inS: 0, outS: 10, path: '/o/a.mov', hasAudio: true, greenScreen: { backdropId: 'studio', strength: 0.7, kind: 'image', path: '/w/studio.png' } },
+    { type: 'clip', sourceId: 'a', inS: 0, outS: 5, path: '/o/a.mov', hasAudio: true, greenScreen: null },
+  ];
+  const script = plan.filterScript({ parts: keyed, width: 1920, height: 1080, rate: '30', hasMusic: true });
+  // inputs: 0, 1 clips; 2 music; 3 backdrop
+  assert.match(script, /\[0:v\]format=gbrp,extractplanes=r\+g\+b[^\n]*lut=y='255-clip\(\(val-23.5\)\*12.75,0,255\)'\[m0\];[^\n]*alphamerge,scale=1920:1080[^\n]*format=yuva420p[^\n]*\[k0\];/);
+  assert.match(script, /\[3:v\]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080[^\n]*\[g0\];/);
+  assert.match(script, /\[g0\]\[k0\]overlay=[^\n]*format=yuv420p\[v0\];/);
+  assert.match(script, /\[music\]|\[4:a\]|\[2:a\]/);
+  assert.doesNotMatch(script, /alphamerge[^\n]*\[k1\]/);
+  const plain = { ...keyed[1], greenScreen: undefined };
+  const off = plan.filterScript({ parts: [plain], width: 1920, height: 1080, rate: '30' });
+  assert.doesNotMatch(off, /alphamerge|\[g0\]/);
+  const args = plan.renderArgs({ kind: 'export', parts: keyed, scriptPath: '/s', outPath: '/o', fps: 30, rate: '30', musicPath: '/m.mp3' }).join(' ');
+  assert.ok(args.includes('-stream_loop -1 -i /m.mp3 -loop 1 -framerate 30 -t 10 -i /w/studio.png'), args);
+  const video = plan.renderArgs({ kind: 'export', parts: [{ ...keyed[0], greenScreen: { ...keyed[0].greenScreen, kind: 'video' } }], scriptPath: '/s', outPath: '/o', fps: 30, rate: '30' }).join(' ');
+  assert.ok(video.includes('-stream_loop -1 -t 10 -i /w/studio.png'), video);
+});
+
+test('the list: a green screen must name a backdrop on the shelf, and strength is 0 to 1', () => {
+  const { checkShape, checkHandEdit, backdropIdsOf } = require('../../lib/handEditList.js');
+  const recordings = new Map([['a', { projectId: 'p', durationS: 100 }]]);
+  const make = (green) => ({ name: 'E', items: [{ ...clip('a', 0, 20), green_screen: green }] });
+  const check = (edit) => checkHandEdit(edit, { projectId: 'p', recordings, backdrops: BACKDROPS });
+  assert.equal(check(make({ backdrop_id: 'studio' })).ok, true);
+  assert.equal(check(make({ backdrop_id: 'studio', strength: 0.7 })).ok, true);
+  assert.match(check(make({ backdrop_id: 'gone' })).error, /green screen: the backdrop "gone" is not on the backdrop shelf/);
+  assert.match(checkShape(make({ backdrop_id: 'studio', strength: 2 })).error, /strength must be a number from 0 to 1/);
+  assert.match(checkShape(make({ strength: 0.5 })).error, /names no backdrop/);
+  assert.match(checkShape(make({ backdrop_id: 'studio', extra: 1 })).error, /does not know: extra/);
+  assert.deepEqual(backdropIdsOf(make({ backdrop_id: 'studio' }).items), ['studio']);
+});
+
+test('an edit with a green screen fetches its backdrop and hands it to ffmpeg', async (t) => {
+  withBackdrops(t);
+  const s = await setup(t);
+  s.options.backdropShelf = BACKDROPS;
+  const picture = Buffer.alloc(300, 5);
+  const { getMetadata, openStream } = s.options.driveMedia;
+  s.options.driveMedia.getMetadata = async (id) => (id === 'drive-backdrop'
+    ? { ok: true, data: { size: '300', md5Checksum: crypto.createHash('md5').update(picture).digest('hex') } }
+    : getMetadata(id));
+  s.options.driveMedia.openStream = async (id, ...rest) => (id === 'drive-backdrop'
+    ? (s.opened.push(id), { ok: true, status: 200, rangeHonoured: true, stream: Readable.from([picture]) })
+    : openStream(id, ...rest));
+  s.state.lengthS = 9;
+  await editWith(s, [{ ...clip(s.ids[0], 0, 9), green_screen: { backdrop_id: 'studio' } }]);
+  const report = await s.run();
+  assert.equal(report.ready.length, 1, JSON.stringify(report));
+  assert.match(s.scripts[0].join(' '), /-loop 1 -framerate 30\/1 -t 9 -i \S+backdrop-1\.png/);
+  assert.ok(s.opened.includes('drive-backdrop'));
+  assert.deepEqual(leftovers(s), []);
+});
+
+test('a backdrop that cannot be read is refused with its name and the reason, and the render fails', async (t) => {
+  withBackdrops(t);
+  const s = await setup(t);
+  s.options.backdropShelf = BACKDROPS;
+  const getMetadata = s.options.driveMedia.getMetadata;
+  s.options.driveMedia.getMetadata = async (id) => (id === 'drive-backdrop' ? { ok: false, status: 404, error: 'gone' } : getMetadata(id));
+  await editWith(s, [{ ...clip(s.ids[0], 0, 9), green_screen: { backdrop_id: 'studio' } }]);
+  await s.run();
+  const { preview } = await s.renders();
+  assert.equal(preview.status, 'failed');
+  assert.match(preview.message, /the backdrop "Studio wall" is not on Drive any more/);
+  assert.equal(s.opened.length, 0);
+});
+
+test('a backdrop file that is not a picture is refused by name after it is fetched', async (t) => {
+  withBackdrops(t);
+  const s = await setup(t);
+  s.options.backdropShelf = BACKDROPS;
+  const junk = Buffer.alloc(50, 1);
+  const { getMetadata, openStream } = s.options.driveMedia;
+  s.options.driveMedia.getMetadata = async (id) => (id === 'drive-backdrop'
+    ? { ok: true, data: { size: '50', md5Checksum: crypto.createHash('md5').update(junk).digest('hex') } }
+    : getMetadata(id));
+  s.options.driveMedia.openStream = async (id, ...rest) => (id === 'drive-backdrop'
+    ? { ok: true, status: 200, rangeHonoured: true, stream: Readable.from([junk]) }
+    : openStream(id, ...rest));
+  const probe = s.options.probe;
+  s.options.probe = (file) => (/backdrop-/.test(file) ? { ok: false, why: 'Invalid data found when processing input' } : probe(file));
+  await editWith(s, [{ ...clip(s.ids[0], 0, 9), green_screen: { backdrop_id: 'studio' } }]);
+  await s.run();
+  const { preview } = await s.renders();
+  assert.equal(preview.status, 'failed');
+  assert.match(preview.message, /the backdrop "Studio wall" could not be read: Invalid data found/);
+  assert.equal(s.scripts.length, 0);
+});
+
+// The one test that runs the real ffmpeg: a generated clip on a realistic screen green (0x47b05a, not pure 0x00ff00),
+// with a shadowed patch of green (0x205a30) and subjects that must NOT be keyed: pale/mid/dark skin, black, grey, denim.
+// Run at the DEFAULT strength (every green must go) and at the TOP of the slider (every subject must still stay: the
+// SC-978 review found dark skin and hair going see-through at 0.8 and up). Skipped where ffmpeg is not installed.
+test('real ffmpeg: the green is taken out at the default and the subject survives the whole slider; with it off the green stays', (t) => {
+  const { spawnSync } = require('node:child_process');
+  if (spawnSync('ffmpeg', ['-version']).status !== 0) { t.skip('ffmpeg is not installed'); return; }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'green-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const run = (args) => { const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); };
+  const clipFile = path.join(dir, 'clip.mp4');
+  const backFile = path.join(dir, 'back.png');
+  // Subjects along the bottom, 40 wide, centres 44 apart from x = 22 (y = 130); shadowed green top right. Yellow and
+  // teal are there because a key that scores green against the AVERAGE of red and blue takes them out (SC-978 round 4).
+  const subjects = [['pale skin', 0xf0c8a0, 22], ['mid skin', 0xd09070, 66], ['dark skin', 0x5c3a21, 110], ['black hair', 0x101010, 154], ['grey', 0x808080, 198], ['yellow shirt', 0xe8d040, 242], ['teal shirt', 0x308080, 286]];
+  const boxes = ['drawbox=x=250:y=10:w=60:h=40:color=0x205a30:t=fill']
+    .concat(subjects.map(([, c, x]) => `drawbox=x=${x - 20}:y=100:w=40:h=60:color=0x${c.toString(16).padStart(6, '0')}:t=fill`));
+  run(['-f', 'lavfi', '-i', 'color=c=0x47b05a:s=320x180:r=30:d=2', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-vf', boxes.join(','), '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '12', clipFile]);
+  run(['-f', 'lavfi', '-i', 'color=c=0x0000ff:s=640x360:d=1', '-frames:v', '1', backFile]);
+  const pixel = (file, x, y) => {
+    const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-i', file, '-vf', `format=rgb24,crop=1:1:${x}:${y}`, '-frames:v', '1', '-f', 'rawvideo', '-'], { encoding: 'buffer' });
+    assert.equal(r.status, 0, String(r.stderr));
+    return [...r.stdout.subarray(0, 3)];
+  };
+  const make = (greenScreen, name) => {
+    const parts = [{ type: 'clip', sourceId: 'a', inS: 0, outS: 1, path: clipFile, hasAudio: true, greenScreen }];
+    const script = path.join(dir, `${name}.txt`);
+    const out = path.join(dir, `${name}.mp4`);
+    fs.writeFileSync(script, plan.filterScript({ parts, width: 320, height: 180, rate: '30' }));
+    run(plan.renderArgs({ kind: 'preview', parts, scriptPath: script, outPath: out, fps: 30, rate: '30' }));
+    return out;
+  };
+  const isBackdrop = ([r, g, b]) => b > 200 && r < 60 && g < 60;
+  const close = (got, c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255].every((v, k) => Math.abs(v - got[k]) <= 40);
+  const back = { backdropId: 'studio', kind: 'image', path: backFile };
+  const keyed = make({ ...back, strength: 0.7 }, 'keyed');
+  assert.ok(isBackdrop(pixel(keyed, 10, 10)), `the screen green should show the blue backdrop, got ${pixel(keyed, 10, 10)}`);
+  assert.ok(isBackdrop(pixel(keyed, 280, 30)), `the shadowed green should go too, got ${pixel(keyed, 280, 30)}`);
+  const top = make({ ...back, strength: 1 }, 'top');
+  assert.ok(isBackdrop(pixel(top, 10, 10)), `the screen green should still go at 1, got ${pixel(top, 10, 10)}`);
+  for (const [name, c, x] of subjects) {
+    for (const [label, file] of [['default', keyed], ['top of the slider', top]]) {
+      const got = pixel(file, x, 130);
+      assert.ok(close(got, c), `${name} should stay at the ${label}, got ${got}`);
+    }
+  }
+  const plain = make(null, 'plain');
+  const [r3, g3, b3] = pixel(plain, 10, 10);
+  assert.ok(g3 > 140 && r3 < 120 && b3 < 120, `with it off the green stays, got ${[r3, g3, b3]}`);
+});
