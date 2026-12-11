@@ -1126,8 +1126,12 @@ test('after Disconnect and reconnect, a meeting\'s own Google event does not sto
   try {
     await connectGoogle(ctx);
     const cal = await openCalendar(ctx);
-    const free = await slots(ctx, cal.id);
-    const booking = await book(ctx, cal, free[0]);
+    // Not the first free time: late in the evening that is 11:30 PM, and a
+    // quarter hour later runs past midnight. Take noon on a later day.
+    const noon = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    const slot = (await slots(ctx, cal.id)).find((s) => Date.parse(s.startsAt) > Date.now() + 86400e3 && noon.format(new Date(s.startsAt)) === '12:00');
+    assert.ok(slot, 'a free noon time a day or more ahead');
+    const booking = await book(ctx, cal, slot);
     const eventId = rowOf(ctx, booking.id).google_event_id;
     const token = /[?&]token=([A-Za-z0-9_-]+)/.exec(ctx.sent[0].text)[1];
     await disconnectAndReconnect(ctx);
@@ -1136,8 +1140,8 @@ test('after Disconnect and reconnect, a meeting\'s own Google event does not sto
     // offer now overlap this meeting's own; only its own event is busy on Google.
     const calRow = ctx.db.data.get('booking_calendars').find((r) => r.id === cal.id);
     calRow.weekly_hours = Object.fromEntries(Object.keys(OPEN_ALL_DAY).map((d) => [d, [{ start: '00:15', end: '24:00' }]]));
-    ctx.google.busy = [{ startsAt: free[0].startsAt, endsAt: free[0].endsAt }];
-    const to = new Date(Date.parse(free[0].startsAt) + 15 * 60e3).toISOString();
+    ctx.google.busy = [{ startsAt: slot.startsAt, endsAt: slot.endsAt }];
+    const to = new Date(Date.parse(slot.startsAt) + 15 * 60e3).toISOString();
     const moved = await call(ctx.manageRoute, 'POST', '/api/public/booking/manage/reschedule', { token, startsAt: to });
     assert.equal(moved.status, 200, JSON.stringify(moved.payload));
     assert.equal(ctx.google.events.size, 1, 'the same event moved, not a second one');
