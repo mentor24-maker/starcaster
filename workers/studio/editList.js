@@ -433,6 +433,59 @@ function shortEdit(input, moment) {
   });
 }
 
+function clockText(seconds) {
+  const s = Math.round(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Restart an edit from a later time (SC-987): everything before `startS` is
+ * removed from the kept ranges, with no AI involved.
+ *
+ *  - A start inside a SOUNDING word moves back to that word's first moment, so
+ *    no word is cut in half (the same "where it sounds" rule as the rest of
+ *    this file).
+ *  - A start inside a stretch the edit already cuts moves forward to the next
+ *    kept moment.
+ *  - A kept stretch left under a quarter second is a sliver and goes, unless a
+ *    word sounds in it.
+ *  - It only moves the start LATER. A start at or before where the edit already
+ *    opens, or at or after where it ends, is refused with the reason.
+ *
+ * @param {{start_s:number,end_s:number}[]} ranges the edit's current kept ranges
+ * @param {number} startS seconds into the recording
+ * @param {{words:object[], marks:object[]}} input transcript words and cut marks
+ * @returns {{ ok:true, ranges, startS, movedFromS }|{ ok:false, why:string }}
+ */
+function trimStart(ranges, startS, input = {}) {
+  const kept = (Array.isArray(ranges) ? ranges : [])
+    .filter((r) => r && isSeconds(r.start_s) && isSeconds(r.end_s) && r.end_s > r.start_s)
+    .map((r) => ({ start: r.start_s, end: r.end_s }));
+  if (!kept.length) return { ok: false, why: 'the edit keeps nothing, so there is nothing to start from' };
+  if (!isSeconds(startS) || startS < 0) return { ok: false, why: 'the start time must be 0:00 or later' };
+  const opensAt = kept[0].start;
+  const endsAt = kept[kept.length - 1].end;
+  if (startS >= endsAt - EPS) return { ok: false, why: `${clockText(startS)} is past the end of the edit, which ends at ${clockText(endsAt)}` };
+  if (startS <= opensAt + EPS) return { ok: false, why: `the rough cut already starts at ${clockText(opensAt)}; a start time must be later than that` };
+
+  const sounding = soundingWords(input.words, input.marks);
+  let at = startS;
+  const inside = sounding.find((w) => w.start < at - EPS && w.end > at + EPS);
+  if (inside) at = inside.start;
+
+  let out = kept
+    .filter((r) => r.end > at + EPS)
+    .map((r) => ({ start: Math.max(r.start, at), end: r.end }));
+  out = out.filter((r) => r.end - r.start >= SLIVER_S - EPS || soundsIn(sounding, r.start, r.end));
+  if (!out.length) return { ok: false, why: `nothing is left to keep from ${clockText(startS)} on` };
+  return {
+    ok: true,
+    ranges: out.map((r) => ({ start_s: round(r.start), end_s: round(r.end) })),
+    startS: round(out[0].start),
+    movedFromS: round(startS),
+  };
+}
+
 function pickDefined(obj) {
   const out = {};
   for (const [k, v] of Object.entries(obj || {})) if (v !== undefined) out[k] = v;
@@ -499,4 +552,5 @@ module.exports = {
   fullEdit,
   shortEdit,
   planEdits,
+  trimStart,
 };

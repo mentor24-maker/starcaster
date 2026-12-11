@@ -18,7 +18,7 @@ const path = require('node:path');
 const { roughCutsView, savedSeconds } = require('../../lib/studioRoughCuts');
 
 const SQL_DIR = path.join(__dirname, '..', '..', 'docs', 'SQL');
-const SQL_TEXT = ['video_studio_setup.sql', 'video_transcripts_setup.sql', 'video_cut_marks_setup.sql', 'video_reel_spinner_setup.sql']
+const SQL_TEXT = ['video_studio_setup.sql', 'video_transcripts_setup.sql', 'video_cut_marks_setup.sql', 'video_reel_spinner_setup.sql', 'video_edits_start_at.sql']
   .map((file) => fs.readFileSync(path.join(SQL_DIR, file), 'utf8'))
   .join('\n');
 const { parseSchemaText, createFakeDb } = require('./sqlSchemaFake.js');
@@ -34,6 +34,7 @@ const MODULES = [
   '../../lib/videoMomentsStore.js',
   '../../lib/videoAudioPairsStore.js',
   '../../lib/videoEditsStore.js',
+  '../../lib/videoEditStartRequestsStore.js',
   '../../routes/studioMoments.js',
   '../../routes/studioPairs.js',
   '../../routes/studioRoughCuts.js',
@@ -119,6 +120,7 @@ function withRoute() {
       videoMoments: 'video_moments',
       videoAudioPairs: 'video_audio_pairs',
       videoEdits: 'video_edits',
+      videoEditStartRequests: 'video_edit_start_requests',
     }),
     sbQuery: (args) => (db.refuse && db.refuse(args)) || db.sbQuery(args),
   });
@@ -410,6 +412,91 @@ test('Reel Spinner 6a: the YouTube text saves on its own or with Approve, and th
     const after = await storedStatus(ctx, editId, SCOPE_A);
     assert.equal(after.status, 'approved');
     assert.equal(after.youtubeDescription, 'About WaveCenter.');
+  } finally {
+    ctx.restore();
+  }
+});
+
+// ── Start at (SC-987) ──────────────────────────────────────────────────────
+
+const START = (editId) => `/api/studio/rough-cuts/${editId}/start-at`;
+
+test('Start at: the time is saved as a pending request, read back from the stored row, and the card says it is waiting', async () => {
+  const ctx = withRoute();
+  try {
+    const { editId } = await waitingEdit(ctx, SCOPE_A);
+    const { res, json } = await call(ctx.route, START(editId), SCOPE_A, 'POST', { startS: 12 });
+    assert.equal(res.statusCode, 200, res.body);
+    assert.equal(json().data.startS, 12);
+    // the row is read through the store, never trusted from the answer
+    const stored = await require('../../lib/videoEditStartRequestsStore.js').listRequests(SCOPE_A);
+    assert.equal(stored.ok, true, stored.error);
+    assert.deepEqual(stored.data.map((r) => [r.editId, r.startS, r.appliedAt]), [[editId, 12, '']]);
+    // the edit itself is untouched: still waiting, no re-cut counted, no AI
+    const edit = await storedStatus(ctx, editId, SCOPE_A);
+    assert.equal(edit.status, 'review');
+    assert.equal(edit.recutCount, 0);
+    const list = (await call(ctx.route, '/api/studio/rough-cuts', SCOPE_A)).json().data;
+    assert.equal(list.startAtError, '');
+    assert.equal(list.edits[0].startAt.canSet, true);
+    assert.equal(list.edits[0].startAt.last.state, 'waiting');
+    // asking again is the same row, set pending again
+    await call(ctx.route, START(editId), SCOPE_A, 'POST', { startS: 20 });
+    const again = await require('../../lib/videoEditStartRequestsStore.js').listRequests(SCOPE_A);
+    assert.deepEqual(again.data.map((r) => r.startS), [20]);
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('Start at: a time before 0:00, past the end, not later than the opening, or on a non-review edit is refused and nothing is saved', async () => {
+  const ctx = withRoute();
+  try {
+    const { editId } = await waitingEdit(ctx, SCOPE_A); // keeps 0-123 s
+    for (const [startS, status, word] of [[-1, 400, '0:00'], [123, 400, 'past the end'], [500, 400, 'past the end'], [0, 400, 'already starts'], ['12', 400, 'number']]) {
+      const { res, json } = await call(ctx.route, START(editId), SCOPE_A, 'POST', { startS });
+      assert.equal(res.statusCode, status, `${startS}: ${res.body}`);
+      assert.ok(json().error.message.includes(word), json().error.message);
+    }
+    const other = await call(ctx.route, START(editId), SCOPE_B, 'POST', { startS: 12 });
+    assert.equal(other.res.statusCode, 404);
+    const extra = await call(ctx.route, START(editId), SCOPE_A, 'POST', { startS: 12, status: 'approved' });
+    assert.equal(extra.res.statusCode, 400);
+    await call(ctx.route, `/api/studio/rough-cuts/${editId}/review`, SCOPE_A, 'POST', { status: 'approved' });
+    const late = await call(ctx.route, START(editId), SCOPE_A, 'POST', { startS: 12 });
+    assert.equal(late.res.statusCode, 409);
+    const stored = await require('../../lib/videoEditStartRequestsStore.js').listRequests(SCOPE_A);
+    assert.deepEqual(stored.data, []);
+    const list = (await call(ctx.route, '/api/studio/rough-cuts', SCOPE_A)).json().data;
+    assert.equal(list.edits[0].startAt.canSet, false);
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('Start at: a short is refused, and a settled request shows where it really started or why it could not', async () => {
+  const ctx = withRoute();
+  try {
+    const { sourceId, editId } = await waitingEdit(ctx, SCOPE_A);
+    const short = await ctx.edits.createEdit(sourceId, { kind: 'short', momentIndex: 0, keepRanges: [{ start_s: 5, end_s: 20 }] }, SCOPE_A);
+    assert.equal(short.ok, true, short.error);
+    for (const to of ['rendering', 'review']) await ctx.edits.moveEdit(short.data.id, to, to === 'review' ? { roughCutDriveFileId: 'rc-s' } : {}, SCOPE_A);
+    const refused = await call(ctx.route, START(short.data.id), SCOPE_A, 'POST', { startS: 8 });
+    assert.equal(refused.res.statusCode, 409);
+
+    const store = require('../../lib/videoEditStartRequestsStore.js');
+    await call(ctx.route, START(editId), SCOPE_A, 'POST', { startS: 12 });
+    const pending = await store.listPending(SCOPE_A);
+    assert.equal(pending.data.length, 1);
+    const settled = await store.settleRequest(editId, { snappedStartS: 11.8, requestedAt: pending.data[0].requestedAt }, SCOPE_A);
+    assert.equal(settled.ok, true, settled.error);
+    assert.equal((await store.listPending(SCOPE_A)).data.length, 0);
+    const list = (await call(ctx.route, '/api/studio/rough-cuts', SCOPE_A)).json().data;
+    const done = list.edits.find((e) => e.id === editId).startAt.last;
+    assert.deepEqual([done.state, done.startS, done.snappedS], ['done', 12, 11.8]);
+    // settling twice, or settling a request that was replaced, writes nothing
+    const twice = await store.settleRequest(editId, { error: 'x' }, SCOPE_A);
+    assert.equal(twice.ok, false);
   } finally {
     ctx.restore();
   }

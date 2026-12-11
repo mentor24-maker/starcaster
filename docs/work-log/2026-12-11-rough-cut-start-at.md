@@ -1,0 +1,3 @@
+## 2026-12-11 — Let Dane set where a rough cut starts without paying for a re-cut (#PR)
+
+A rough cut waiting for review now has a **Start at** box and a **Re-cut from here** button. Type `0:12` and the Mac Mini renders the rough cut again starting there, free: no AI call, so it works even with Pause AI on. It never cuts a word in half, and a time that makes no sense (past the end, before the opening, not a time) is refused on the card with the reason. This fixes the "chunk left at the beginning" Dane saw on his first real rough cut. The database file `docs/SQL/video_edits_start_at.sql` has to be run once; until then the card says the box is off and why.

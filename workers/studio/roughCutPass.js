@@ -48,7 +48,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const { planEdits } = require('./editList.js');
+const { planEdits, trimStart } = require('./editList.js');
 const { runFfmpeg, encodeTimeoutMs, resolveDerivedDir, FAILURES } = require('./proxy.js');
 const videoSourcesStore = require('../../lib/videoSourcesStore.js');
 const videoTranscriptsStore = require('../../lib/videoTranscriptsStore.js');
@@ -56,6 +56,7 @@ const videoCutMarksStore = require('../../lib/videoCutMarksStore.js');
 const videoMomentsStore = require('../../lib/videoMomentsStore.js');
 const videoAudioPairsStore = require('../../lib/videoAudioPairsStore.js');
 const videoEditsStore = require('../../lib/videoEditsStore.js');
+const startRequestsStore = require('../../lib/videoEditStartRequestsStore.js');
 
 const STAGE_ROUGH_CUT = 'rough_cut';
 const SUBJECT_VIDEO_SOURCE = 'video_source';
@@ -117,6 +118,8 @@ function realCatalog() {
     createEdit: videoEditsStore.createEdit,
     moveEdit: videoEditsStore.moveEdit,
     getEditById: videoEditsStore.getEditById,
+    listStartRequests: startRequestsStore.listPending,
+    settleStartRequest: startRequestsStore.settleRequest,
   };
 }
 
@@ -455,6 +458,94 @@ function editsToRender(edits) {
   return waiting.sort((a, b) => (a.kind === b.kind ? (a.momentIndex ?? 0) - (b.momentIndex ?? 0) : (a.kind === 'full' ? -1 : 1)));
 }
 
+function mmss(seconds) {
+  const s = Math.round(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/**
+ * "Start at" requests (SC-987). For each full edit still waiting for review
+ * that Dane asked to restart from a later time: trim its kept ranges with
+ * editList.trimStart, move it review → rendering with the new ranges (no AI,
+ * no re-cut count), and settle the request. The edit is then rendered by the
+ * ordinary loop below, which also retries it if the render fails.
+ *
+ * A request that cannot be done is settled with its reason (the card shows
+ * it) and the edit is left in review untouched. A request list that cannot be
+ * read is reported and skipped, never allowed to stop the normal renders.
+ *
+ * @returns {{ edits: object[], report: object }} the edits with moved ones replaced
+ */
+async function applyStartRequests({ catalog, edits, words, marks, scope }) {
+  const report = { applied: [], refused: [], error: '' };
+  if (typeof catalog.listStartRequests !== 'function') return { edits, report };
+  const listed = await catalog.listStartRequests(scope);
+  if (!listed.ok) {
+    report.error = `start-at requests could not be read: ${listed.error}`;
+    return { edits, report };
+  }
+  const out = [...edits];
+  for (const request of listed.data) {
+    const at = out.findIndex((e) => text(e.id).toLowerCase() === text(request.editId).toLowerCase());
+    if (at < 0) continue; // another recording's edit: its own job settles it
+    const edit = out[at];
+    const settle = async (patch) => {
+      const done = await catalog.settleStartRequest(edit.id, { ...patch, requestedAt: request.requestedAt }, scope);
+      if (!done.ok && done.status !== 409) report.error = `start-at request for edit ${edit.id} could not be settled: ${done.error}`;
+    };
+    if (edit.kind !== 'full' || edit.status !== 'review') {
+      const why = `this rough cut is ${edit.status}${edit.kind === 'full' ? '' : ' (a short)'}, not a full edit waiting for review, so it was left alone`;
+      await settle({ error: why });
+      report.refused.push({ editId: edit.id, why });
+      continue;
+    }
+    const trimmed = trimStart(edit.keepRanges, request.startS, { words, marks });
+    if (!trimmed.ok) {
+      const why = `Could not restart from ${mmss(request.startS)}: ${trimmed.why}.`;
+      await settle({ error: why });
+      report.refused.push({ editId: edit.id, why });
+      continue;
+    }
+    const moving = await catalog.moveEdit(edit.id, 'rendering', { keepRanges: trimmed.ranges.map((r) => ({ start_s: r.start_s, end_s: r.end_s })) }, scope);
+    if (!moving.ok) {
+      // Moved underneath us (Dane answered it): leave the request for the next look, which will refuse it.
+      report.refused.push({ editId: edit.id, why: `could not be moved to rendering: ${moving.error}` });
+      continue;
+    }
+    out[at] = moving.data;
+    await settle({ snappedStartS: trimmed.startS });
+    report.applied.push({ editId: edit.id, startS: trimmed.startS, askedS: request.startS });
+  }
+  return { edits: out, report };
+}
+
+/**
+ * The watcher: queue a rough-cut job for the recording of every pending
+ * start-at request, so the job above picks it up. Clock-driven because the
+ * request is a row the website writes and the website cannot reach this queue.
+ */
+const STAGE_START_WATCH = 'rough_cut.start_watch';
+const START_WATCH_EVERY_MS = 60 * 1000;
+
+async function watchStartRequests({ queue, env = process.env, options = {}, catalog = realCatalog() } = {}) {
+  const scope = scopeFor(options, env);
+  if (!scope) return { ok: true, processed: [], skipped: [], failed: [], notConfigured: 'STUDIO_PROJECT_ID is not set' };
+  const listed = await catalog.listStartRequests(scope);
+  if (!listed.ok) return { ok: false, processed: [], skipped: [], failed: [], error: `start-at requests could not be read: ${listed.error}` };
+  const processed = [];
+  const skipped = [];
+  const failed = [];
+  for (const request of listed.data) {
+    const edit = await catalog.getEditById(request.editId, scope);
+    if (!edit.ok) { failed.push({ editId: request.editId, why: edit.error }); continue; }
+    if (!edit.data) { skipped.push({ editId: request.editId, why: 'the edit no longer exists' }); continue; }
+    const { job, created } = enqueueRoughCut(queue, { sourceId: edit.data.sourceId, why: `start-at request for edit ${edit.data.id}` });
+    if (created) processed.push({ editId: edit.data.id, jobId: job.id });
+    else skipped.push({ editId: edit.data.id, why: `job ${job.id} is already waiting` });
+  }
+  return { ok: !failed.length, processed, skipped, failed };
+}
+
 /**
  * Make one claimed job's rough cuts. The caller owns the claim; this never
  * claims. Every return says what happened (`outcome`) and what the queue was
@@ -575,8 +666,17 @@ async function roughCutJob({
       + 'and the edits were left as they were. Fix: brew install ffmpeg.');
   }
 
+  const started = await applyStartRequests({
+    catalog,
+    edits: ensured.edits,
+    words: Array.isArray(transcript.data.words) ? transcript.data.words : [],
+    marks: Array.isArray(cuts.data.marks) ? cuts.data.marks : [],
+    scope,
+  });
+  base.startRequests = started.report;
+
   const failures = [];
-  for (const edit of editsToRender(ensured.edits)) {
+  for (const edit of editsToRender(started.edits)) {
     const ranges = Array.isArray(edit.keepRanges) ? edit.keepRanges : [];
     const keptS = keptSeconds(ranges);
     const entry = { editId: edit.id, kind: edit.kind, momentIndex: edit.momentIndex, keptS: round(keptS) };
@@ -723,6 +823,10 @@ module.exports = {
   runRoughCut,
   roughCutJob,
   enqueueRoughCut,
+  applyStartRequests,
+  watchStartRequests,
+  STAGE_START_WATCH,
+  START_WATCH_EVERY_MS,
   // Reused by the re-cut pass (workers/studio/recutPass.js, Reel Spinner 4d),
   // so a re-cut renders and uploads exactly the way a first cut does.
   realCatalog,

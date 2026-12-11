@@ -112,11 +112,23 @@ function setup(t, { pair = null, momentsStatus = 'done' } = {}) {
       if (refused) return refused;
       if (to === 'failed' && !patch.error) return { ok: false, status: 400, error: 'error is required' };
       edit.status = to;
+      if (patch.keepRanges) edit.keepRanges = patch.keepRanges;
       edit.error = to === 'failed' ? patch.error : '';
       if (patch.roughCutDriveFileId) edit.roughCutDriveFileId = patch.roughCutDriveFileId;
       return { ok: true, status: 200, data: { ...edit } };
     },
     getEditById: async (id) => ({ ok: true, status: 200, data: { ...(edits.find((e) => e.id === id) || null) } }),
+    // "Start at" requests (SC-987): the same shape lib/videoEditStartRequestsStore.js hands back.
+    startRequests: [],
+    listStartRequests: async () => ({ ok: true, status: 200, data: catalog.startRequests.filter((r) => !r.appliedAt).map((r) => ({ ...r })) }),
+    settleStartRequest: async (editId, patch) => {
+      const r = catalog.startRequests.find((x) => x.editId === editId && !x.appliedAt);
+      if (!r) return { ok: false, status: 409, error: 'already settled' };
+      r.appliedAt = 'now';
+      r.snappedStartS = patch.error ? null : patch.snappedStartS;
+      r.error = patch.error || '';
+      return { ok: true, status: 200, data: { ...r } };
+    },
   };
 
   const drive = {
@@ -156,7 +168,8 @@ function setup(t, { pair = null, momentsStatus = 'done' } = {}) {
     const out = args[args.length - 1];
     const script = args[args.indexOf('-/filter_complex') + 1];
     ffmpeg.scripts.push(fs.readFileSync(script, 'utf8'));
-    fs.writeFileSync(out, Buffer.alloc(1234, 1));
+    // Sized by what it was told to keep, as a real render's is, so a re-render is not mistaken for the file already on Drive.
+    fs.writeFileSync(out, Buffer.alloc(1234 + ffmpeg.scripts[ffmpeg.scripts.length - 1].length, 1));
     return { ok: true, ms: 4200 };
   };
   ffmpeg.scripts = [];
@@ -592,4 +605,78 @@ test('uploadFileResumable reports a refusal rather than retrying it', async (t) 
     : { ok: false, status: 403, headers: { get: () => null }, json: async () => ({ error: { message: 'storageQuotaExceeded' } }) });
   const up = await uploadFileResumable({ token: 't', folderId: 'f', fileName: 'c', mimeType: 'video/mp4', filePath: file, fetchImpl });
   assert.deepEqual([up.ok, up.status, up.error], [false, 403, 'storageQuotaExceeded']);
+});
+
+// ── Start at (SC-987) ───────────────────────────────────────────────────────
+
+const ask = (catalog, editId, startS) => catalog.startRequests.push({ editId, startS, requestedAt: `t${catalog.startRequests.length}`, appliedAt: '', snappedStartS: null, error: '' });
+const fullOf = (s) => s.catalog.edits.find((e) => e.kind === 'full');
+
+test('a start-at request re-renders the full edit from that time at a word edge, with no re-cut counted, and settles the request', async (t) => {
+  const s = setup(t);
+  enqueueRoughCut(s.queue, { sourceId: SRC });
+  await s.run();
+  const full = fullOf(s);
+  assert.equal(full.keepRanges[0].start_s, 0);
+  const uploadsBefore = s.drive.uploads;
+
+  ask(s.catalog, full.id, 20.2); // inside the word said 20.1-20.45
+  enqueueRoughCut(s.queue, { sourceId: SRC, why: 'start-at' });
+  const run = await s.run();
+
+  assert.equal(run.done.length, 1, JSON.stringify(run));
+  assert.equal(fullOf(s).keepRanges[0].start_s, 20.1, 'moved back to the start of the word it fell inside');
+  assert.equal(fullOf(s).keepRanges[fullOf(s).keepRanges.length - 1].end_s, 60);
+  assert.equal(fullOf(s).status, 'review');
+  assert.equal(s.drive.uploads, uploadsBefore + 1, 'one new rough cut uploaded (the short was left alone)');
+  assert.deepEqual([s.catalog.startRequests[0].appliedAt !== '', s.catalog.startRequests[0].snappedStartS, s.catalog.startRequests[0].error], [true, 20.1, '']);
+});
+
+test('a start inside a stretch the edit already cuts begins at the next kept moment', async (t) => {
+  const s = setup(t);
+  enqueueRoughCut(s.queue, { sourceId: SRC });
+  await s.run();
+  ask(s.catalog, fullOf(s).id, 12); // 10.25-13.75 is cut
+  enqueueRoughCut(s.queue, { sourceId: SRC });
+  await s.run();
+  assert.equal(fullOf(s).keepRanges[0].start_s, 13.75);
+  assert.equal(s.catalog.startRequests[0].snappedStartS, 13.75);
+});
+
+test('a start past the end is refused with its reason: the edit is left as it was, nothing is rendered', async (t) => {
+  const s = setup(t);
+  enqueueRoughCut(s.queue, { sourceId: SRC });
+  await s.run();
+  const before = JSON.stringify(fullOf(s).keepRanges);
+  const rendersBefore = renders(s.ffmpegCalls).length;
+  ask(s.catalog, fullOf(s).id, 75);
+  enqueueRoughCut(s.queue, { sourceId: SRC });
+  await s.run();
+  assert.equal(JSON.stringify(fullOf(s).keepRanges), before);
+  assert.equal(fullOf(s).status, 'review');
+  assert.equal(renders(s.ffmpegCalls).length, rendersBefore);
+  assert.match(s.catalog.startRequests[0].error, /past the end/);
+});
+
+test('a start-at request that cannot be read does not stop the ordinary renders', async (t) => {
+  const s = setup(t);
+  s.catalog.listStartRequests = async () => ({ ok: false, status: 500, error: 'table missing' });
+  enqueueRoughCut(s.queue, { sourceId: SRC });
+  const run = await s.run();
+  assert.equal(run.done.length, 1, JSON.stringify(run));
+  assert.equal(fullOf(s).status, 'review');
+});
+
+test('the start-at watch queues one rough-cut job for the recording of each pending request, and a second look queues nothing new', async (t) => {
+  const s = setup(t);
+  enqueueRoughCut(s.queue, { sourceId: SRC });
+  await s.run();
+  ask(s.catalog, fullOf(s).id, 20);
+  const { watchStartRequests } = require('../../workers/studio/roughCutPass.js');
+  const first = await watchStartRequests({ queue: s.queue, env: s.options.env, catalog: s.catalog });
+  assert.equal(first.ok, true);
+  assert.equal(first.processed.length, 1);
+  const second = await watchStartRequests({ queue: s.queue, env: s.options.env, catalog: s.catalog });
+  assert.equal(second.processed.length, 0);
+  assert.equal(second.skipped.length, 1);
 });
