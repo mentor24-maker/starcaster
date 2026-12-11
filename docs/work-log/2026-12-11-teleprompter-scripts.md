@@ -1,4 +1,4 @@
-## 2026-12-11 — Teleprompter scripts are only kept in one browser: save them to the project and tie each to its recording (slice 1: saved scripts) (#PR)
+## 2026-12-11 — Teleprompter scripts are only kept in one browser: save them to the project and tie each to its recording (slice 1: saved scripts) (#1167)
 
 Until now the teleprompter kept one script, in the browser you happened to use. A script loaded on the MacBook was not on the iPad, and loading a new one threw the old one away.
 
