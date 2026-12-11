@@ -4,6 +4,7 @@ import RoughCutsView from './rough-cuts-view';
 import HandEditView, { type Draft } from './hand-edit-view';
 import AiControls from './ai-controls';
 import PairLines, { type PairView } from './pair-lines';
+import SessionScript, { type ScriptLink } from './session-script';
 import { AiCostCell, AiCostList, type AiCosts } from './ai-cost';
 
 /**
@@ -101,6 +102,9 @@ type SessionGroup = {
   title: string;
   recordedAt: string;
   state: string;
+  /** The saved teleprompter script it was read from (SC-985); '' = none. */
+  scriptId?: string;
+  scriptTitle?: string;
   sources: SourceRow[];
 };
 
@@ -123,6 +127,8 @@ type Footage = {
   /** lib/studioRecordingCost.js; null when it could not be read. */
   aiCost?: AiCosts | null;
   aiCostError?: string;
+  /** Whether recordings can be tied to scripts, and which to pick from (SC-985). */
+  scriptLink?: ScriptLink;
 };
 
 type AppShape = {
@@ -1128,6 +1134,15 @@ export default function FootagePanel(): React.ReactElement {
               {session.state ? ` · ${session.state}` : ''}
             </span>
           </div>
+          {session.state ? (
+            <SessionScript
+              sessionId={session.id}
+              scriptId={session.scriptId || ''}
+              scriptTitle={session.scriptTitle || ''}
+              link={data?.scriptLink}
+              onChanged={() => void load()}
+            />
+          ) : null}
           <div className="table-wrap studio-footage-table-wrap">
             <table className="studio-footage-table">
               <thead>

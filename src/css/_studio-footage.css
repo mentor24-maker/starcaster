@@ -88,6 +88,30 @@
   margin-top: 0.5rem;
 }
 
+/* A session's "Script:" line (SC-985). Wraps, never clips (T-1). */
+.studio-footage-script {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  min-width: 0;
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.studio-footage-script-pick {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.studio-footage-script-none {
+  color: var(--muted, #6b7280);
+}
+
+.studio-footage-script-error {
+  color: var(--danger, #c0392b);
+}
+
 .studio-footage-table td {
   white-space: nowrap;
 }

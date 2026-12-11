@@ -1589,13 +1589,26 @@ The teleprompter was built as its own screen with its own files so that
 consolidating is a move, not a rewrite: when Reel Spinner gets one menu entry,
 its views become the steps above, in that order.
 
-**Half of the slice that makes it one feature rather than two is built:** saved
-scripts (SC-984). **Tying each to the recording made from it is not** (SC-985,
-which links by the saved script's id). A saved script is what lets step 4 compare what was *said* with what was *meant to be
+**The slice that makes it one feature rather than two is built:** saved
+scripts (SC-984) and the link from each recording to the script it was read
+from (SC-985). On Assets › Footage every recording session shows
+"Script: <title>" with a picker of the project's saved scripts and a Clear
+button. The session stores the script's **id** (`video_sessions.script_id`),
+never a copy of its title, so renaming a script on the Teleprompter screen
+shows everywhere with no further step, and deleting one leaves the recording
+and its files alone (the column goes back to empty). Every file in a session
+shares the one script, because one session is one read of it. Until Dane runs
+`docs/SQL/video_session_script_link.sql` the picker is not shown and the line
+says the database update is needed; the rest of Footage works as before. Setting
+it is `POST /api/studio/sessions/:id/script` with `{ "scriptId": "<id>" }` or
+`{ "scriptId": null }` (routes/studioSessionScript.js).
+
+Only the link is stored. **Not built yet, each its own piece of work:** using
+the script at step 4 to compare what was *said* with what was *meant to be
 said* — a far better way to find a false start or a second take than guessing
-from pauses — and it gives step 6 the words to write a title and description
-from. The table is SQL Dane runs in production, which is why it was kept out of
-the first slice on purpose: the teleprompter had to work the minute it merged.
+from pauses — and giving step 6 the words to write a title and description
+from. The tables are SQL Dane runs in production, which is why the teleprompter
+itself was kept free of them: it had to work the minute it merged.
 
 ## Where the pieces live
 
