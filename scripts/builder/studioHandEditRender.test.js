@@ -89,6 +89,64 @@ test('a title card is its own stretch, and text is laid over its own clip for it
   assert.equal(plan.totalSeconds(parts), 10);
 });
 
+const SHELF = { tracks: [{ id: 'inspired', title: 'Calm One', artist: 'A', mood: 'calm', lengthS: 100, driveFileId: 'drive-music', fileName: 'inspired.mp3' }] };
+
+test('music is mixed under the speech at the finished video\'s levels, looped and faded', () => {
+  const parts = [
+    { type: 'clip', sourceId: 'a', inS: 0, outS: 30, path: '/o/a.mov', hasAudio: true, overlays: [], broll: [] },
+  ];
+  const script = plan.filterScript({ parts, width: 1920, height: 1080, rate: '30', hasMusic: true });
+  const finished = require('../../workers/studio/finalRender.js');
+  assert.match(script, /\[joined\][^\n]*atrim=duration=30\[voice\];/);
+  // music: brought to the voice's loudness, then 20 dB down, faded in over 2 s and out over the last 4 s
+  assert.ok(script.includes(`[1:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,atrim=duration=30,asetpts=PTS-STARTPTS,${finished.LOUDNESS}`), script);
+  assert.match(script, /volume=0\.1,afade=t=in:st=0:d=2,afade=t=out:st=26:d=4\[music\];/);
+  assert.match(script, /\[voice\]\[music\]amix=inputs=2:duration=first:dropout_transition=0:normalize=0\[outa\]/);
+  const args = plan.renderArgs({ kind: 'export', parts, scriptPath: '/s', outPath: '/o', fps: 30, musicPath: '/m/inspired.mp3' });
+  assert.ok(args.join(' ').includes('-ss 0 -t 30 -i /o/a.mov -stream_loop -1 -i /m/inspired.mp3 -/filter_complex'), args.join(' '));
+  assert.doesNotMatch(plan.filterScript({ parts, width: 1920, height: 1080, rate: '30' }), /amix|music/, 'no music, no mix');
+});
+
+test('b-roll replaces the picture for exactly its stretch; the clip\'s sound is not touched; text stays on top', () => {
+  const parts = [
+    {
+      type: 'clip', sourceId: 'a', inS: 10, outS: 30, path: '/o/a.mov', hasAudio: true,
+      overlays: [{ text: 'Hi', startS: 1, endS: 2, position: 'top', picture: '/w/hi.png' }],
+      broll: [{ sourceId: 'p', inS: 40, startS: 4, endS: 9, path: '/o/p.mov' }],
+    },
+  ];
+  const script = plan.filterScript({ parts, width: 1920, height: 1080, rate: '30', hasMusic: true });
+  // inputs: 0 clip, 1 text picture, 2 b-roll, 3 music
+  assert.match(script, /\[2:v\]scale=1920:1080[^\n]*trim=duration=5,setpts=PTS-STARTPTS\+4\/TB\[r2\];/);
+  assert.match(script, /\[b0\]\[r2\]overlay=x=0:y=0:enable='gte\(t,4\)\*lt\(t,9\)',format=yuv420p\[b0_1\];/);
+  assert.match(script, /\[b0_1\]\[o1\]overlay=[^\n]*\[v0\];/, 'the words go over the b-roll');
+  assert.match(script, /\[0:a\]aresample=48000[^\n]*atrim=duration=20,asetpts=PTS-STARTPTS\[a0\];/, 'the clip\'s own sound carries on');
+  assert.match(script, /\[3:a\]/, 'the music is the input after the b-roll');
+  const args = plan.renderArgs({ kind: 'preview', parts, scriptPath: '/s', outPath: '/o', fps: 30, rate: '30', musicPath: '/m.mp3' }).join(' ');
+  assert.ok(args.includes('-ss 10 -t 20 -i /o/a.mov -i /w/hi.png -ss 40 -t 5 -i /o/p.mov -stream_loop -1 -i /m.mp3'), args);
+});
+
+test('the list: music and b-roll are checked, and a stretch past its end is refused with a sentence saying which', () => {
+  const { checkShape, checkHandEdit, sourceIdsOf, musicTrackOf } = require('../../lib/handEditList.js');
+  const recordings = new Map([['a', { projectId: 'p', durationS: 100 }], ['b', { projectId: 'p', durationS: 50 }]]);
+  const make = (broll, extra = []) => ({ name: 'E', items: [{ ...clip('a', 0, 20), broll }, ...extra] });
+  const check = (edit) => checkHandEdit(edit, { projectId: 'p', recordings, shelf: SHELF });
+  assert.equal(check(make([{ source_id: 'b', in_s: 10, start_s: 2, end_s: 6 }], [{ type: 'music', track_id: 'inspired' }])).ok, true);
+  assert.deepEqual(sourceIdsOf(make([{ source_id: 'b', in_s: 0, start_s: 0, end_s: 1 }]).items), ['a', 'b']);
+  assert.equal(musicTrackOf([{ type: 'music', track_id: 'inspired' }]), 'inspired');
+  const past = check(make([{ source_id: 'b', in_s: 10, start_s: 15, end_s: 21 }]));
+  assert.match(past.error, /b-roll 1: ends at 21 s, after the clip does \(it plays for 20 s\)/);
+  const long = check(make([{ source_id: 'b', in_s: 48, start_s: 0, end_s: 5 }]));
+  assert.match(long.error, /b-roll 1: it would play to 53 s of its recording, which is only 50 s long/);
+  assert.match(check(make([{ source_id: 'nope', in_s: 0, start_s: 0, end_s: 1 }])).error, /b-roll 1: its recording does not exist/);
+  assert.match(check(make([
+    { source_id: 'b', in_s: 0, start_s: 0, end_s: 5 }, { source_id: 'b', in_s: 0, start_s: 4, end_s: 8 },
+  ])).error, /b-roll 2: overlaps b-roll 1/);
+  assert.match(check(make([], [{ type: 'music', track_id: 'gone' }])).error, /"gone" is not on the music shelf/);
+  assert.match(checkShape(make([], [{ type: 'music', track_id: 'x' }, { type: 'music', track_id: 'y' }])).error, /second/);
+  assert.match(checkShape({ name: 'E', items: [{ type: 'music', track_id: 'x' }] }).error, /at least one clip or title card/);
+});
+
 test('out of date: the list changed since the render read it; key order does not count', () => {
   const items = [clip('a', 0, 5), clip('b', 1, 2)];
   const hash = listFingerprint(items);
@@ -341,4 +399,42 @@ test('words too long to fit fail the render with a sentence, before anything is 
   assert.match(preview.message, /item 1 \(clip\), text 1: the words are too long to fit on screen \(449 characters\)/);
   assert.deepEqual(s.opened, []);
   assert.equal(s.uploads.length, 0);
+});
+
+test('an edit with music and b-roll fetches the track and the b-roll recording once, and mixes them', async (t) => {
+  const s = await setup(t);
+  s.options.shelf = SHELF;
+  s.state.lengthS = 9;
+  s.options.env.STUDIO_MUSIC_DIR = path.join(s.dir, 'music');
+  const music = Buffer.alloc(500, 9);
+  const getMetadata = s.options.driveMedia.getMetadata;
+  const openStream = s.options.driveMedia.openStream;
+  s.options.driveMedia.getMetadata = async (id) => (id === 'drive-music'
+    ? { ok: true, data: { size: '500', md5Checksum: crypto.createHash('md5').update(music).digest('hex') } }
+    : getMetadata(id));
+  s.options.driveMedia.openStream = async (id, ...rest) => (id === 'drive-music'
+    ? (s.opened.push(id), { ok: true, status: 200, rangeHonoured: true, stream: Readable.from([music]) })
+    : openStream(id, ...rest));
+  await editWith(s, [
+    { ...clip(s.ids[0], 0, 9), broll: [{ source_id: s.ids[1], in_s: 5, start_s: 2, end_s: 6 }] },
+    { type: 'music', track_id: 'inspired' },
+  ]);
+  const report = await s.run();
+  assert.equal(report.ready.length, 1, JSON.stringify(report));
+  const args = s.scripts[0].join(' ');
+  assert.match(args, /-ss 5 -t 4 -i \S+original-\d\.mov -stream_loop -1 -i \S+inspired\.mp3/);
+  assert.ok(s.opened.includes('drive-music') && s.opened.includes('drive-2'));
+  assert.deepEqual(leftovers(s), []);
+  assert.ok(fs.existsSync(path.join(s.dir, 'music', 'inspired.mp3')), 'the track is kept for the next edit');
+});
+
+test('music the shelf does not have fails the render with a sentence, before anything is downloaded', async (t) => {
+  const s = await setup(t);
+  s.options.shelf = { tracks: [{ ...SHELF.tracks[0], driveFileId: '' }] };
+  await editWith(s, [clip(s.ids[0], 0, 9), { type: 'music', track_id: 'inspired' }]);
+  await s.run();
+  const { preview } = await s.renders();
+  assert.equal(preview.status, 'failed');
+  assert.match(preview.message, /music "inspired" is not on the music shelf with a Drive file/);
+  assert.equal(s.opened.length, 0);
 });

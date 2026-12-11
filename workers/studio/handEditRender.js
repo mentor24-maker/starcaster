@@ -10,6 +10,10 @@
  * ffmpeg cannot draw text). A card is its own stretch of silent video; an
  * overlay is laid over its clip between its start and end (SC-976).
  *
+ * B-roll (SC-977) is a stretch of another recording shown in place of the
+ * clip's picture between two times; the clip's sound plays on under it. Music
+ * is the shelf track under all of it, mixed as finalRender.js mixes it.
+ *
  * Each clip is its own ffmpeg input, sought to its in point (`-ss`/`-t` before
  * `-i`), because clips come in any order: splitting one input and trimming it,
  * as the rough cut does, would hold every frame between two out-of-order clips
@@ -43,7 +47,7 @@ const even = (value) => Math.max(2, Math.floor(value / 2) * 2);
  * `{ ok: false, why }`.
  */
 function partsOf(items) {
-  const list = Array.isArray(items) ? items : [];
+  const list = (Array.isArray(items) ? items : []).filter((item) => item.type !== 'music');
   if (!list.length) return { ok: false, why: 'the edit has no clips or title cards' };
   return {
     ok: true,
@@ -57,6 +61,9 @@ function partsOf(items) {
         overlays: (item.overlays || []).map((o) => ({
           text: o.text, startS: o.start_s, endS: o.end_s, position: o.position,
         })),
+        broll: (item.broll || []).map((b) => ({
+          sourceId: b.source_id, inS: b.in_s, startS: b.start_s, endS: b.end_s,
+        })).sort((a, b) => a.startS - b.startS),
       })),
   };
 }
@@ -78,28 +85,51 @@ function pictureSize({ width, height }, kind) {
 /** The overlays of every part in order: their pictures are the inputs after the parts'. */
 const overlaysOf = (parts) => parts.flatMap((p) => p.overlays || []);
 
+/** The b-roll of every part in order: their recordings are the inputs after the overlays'. */
+const brollOf = (parts) => parts.flatMap((p) => p.broll || []);
+
 /**
  * `parts` carry the files they are made from: a clip `path` and `hasAudio`, a
  * card and each overlay `picture`. Input i is part i.
  */
-function filterScript({ parts, width, height, rate }) {
+function filterScript({ parts, width, height, rate, hasMusic = false }) {
   const sound = `aresample=${SAMPLE_RATE},aformat=sample_fmts=fltp:channel_layouts=stereo`;
   const silence = (seconds, i) => `aevalsrc=0:c=stereo:s=${SAMPLE_RATE}:d=${seconds},aformat=sample_fmts=fltp[a${i}];`;
   const fit = `scale=${width}:${height}:force_original_aspect_ratio=decrease`;
   const lines = [];
   let input = parts.length;
+  const total = totalSeconds(parts);
+  let brollInput = parts.length + overlaysOf(parts).length;
+  const musicInput = brollInput + brollOf(parts).length;
   parts.forEach((part, i) => {
     const seconds = round(secondsOf(part));
     const overlays = part.overlays || [];
-    const picture = overlays.length ? `[b${i}]` : `[v${i}]`;
+    const broll = part.broll || [];
+    const stages = broll.length + overlays.length;
+    const picture = stages ? `[b${i}]` : `[v${i}]`;
     lines.push(`[${i}:v]${fit},`
       + `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=${part.type === 'card' ? CARD_COLOR : 'black'},`
       + `setsar=1,format=yuv420p,fps=${rate},`
       // A recording whose picture stops a frame early holds its last frame.
       + `tpad=stop_mode=clone:stop_duration=1,trim=duration=${seconds},setpts=PTS-STARTPTS${picture};`);
     let under = picture;
-    overlays.forEach((overlay, j) => {
-      const out = j === overlays.length - 1 ? `[v${i}]` : `[b${i}_${j}]`;
+    let stage = 0;
+    const next = () => { stage += 1; return stage === stages ? `[v${i}]` : `[b${i}_${stage}]`; };
+    // B-roll first, so a text overlay sits on top of it. Its clock is put on
+    // the clip's own (`setpts` + the start), and `enable` shows it only inside its stretch.
+    broll.forEach((piece) => {
+      const out = next();
+      const seconds = round(piece.endS - piece.startS);
+      lines.push(`[${brollInput}:v]${fit},pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black,`
+        + `setsar=1,format=yuv420p,fps=${rate},tpad=stop_mode=clone:stop_duration=1,trim=duration=${seconds},`
+        + `setpts=PTS-STARTPTS+${round(piece.startS)}/TB[r${brollInput}];`);
+      lines.push(`${under}[r${brollInput}]overlay=x=0:y=0`
+        + `:enable='gte(t,${round(piece.startS)})*lt(t,${round(piece.endS)})',format=yuv420p${out};`);
+      under = out;
+      brollInput += 1;
+    });
+    overlays.forEach((overlay) => {
+      const out = next();
       lines.push(`[${input}:v]${fit},format=rgba[o${input}];`);
       // t is seconds into the clip, because the clip's clock was just reset.
       lines.push(`${under}[o${input}]overlay=x=(W-w)/2:y=${OVERLAY_Y[overlay.position]}`
@@ -112,15 +142,29 @@ function filterScript({ parts, width, height, rate }) {
   });
   lines.push(`${parts.map((_, i) => `[v${i}][a${i}]`).join('')}concat=n=${parts.length}:v=1:a=1[outv][joined];`);
   // loudnorm works at 192 kHz inside and hands back a few extra samples.
-  lines.push(`[joined]${finished.LOUDNESS},${sound},apad,atrim=duration=${totalSeconds(parts)}[outa]`);
+  if (!hasMusic) {
+    lines.push(`[joined]${finished.LOUDNESS},${sound},apad,atrim=duration=${total}[outa]`);
+    return lines.join('\n');
+  }
+  // Voice and music are each brought to one loudness, the music turned down,
+  // faded in and out, and mixed: the finished video's own rule (finalRender.js).
+  const fadeOutAt = round(Math.max(0, total - finished.MUSIC_FADE_OUT_S));
+  lines.push(`[joined]${finished.LOUDNESS},${sound},apad,atrim=duration=${total}[voice];`);
+  lines.push(`[${musicInput}:a]${sound},atrim=duration=${total},asetpts=PTS-STARTPTS,${finished.LOUDNESS},${sound},`
+    + `volume=${finished.MUSIC_VOLUME},afade=t=in:st=0:d=${finished.MUSIC_FADE_IN_S},`
+    + `afade=t=out:st=${fadeOutAt}:d=${finished.MUSIC_FADE_OUT_S}[music];`);
+  lines.push('[voice][music]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[outa]');
   return lines.join('\n');
 }
 
-function renderArgs({ kind, parts, scriptPath, outPath, fps, rate }) {
+function renderArgs({ kind, parts, scriptPath, outPath, fps, rate, musicPath = '' }) {
   const inputs = parts.flatMap((p) => (p.type === 'card'
     ? ['-loop', '1', '-framerate', String(rate), '-t', String(round(p.seconds)), '-i', p.picture]
     : ['-ss', String(round(p.inS)), '-t', String(round(p.outS - p.inS)), '-i', p.path]));
   const words = overlaysOf(parts).flatMap((o) => ['-i', o.picture]);
+  const cutaways = brollOf(parts).flatMap((b) => ['-ss', String(round(b.inS)), '-t', String(round(b.endS - b.startS)), '-i', b.path]);
+  // Looped for as long as the edit runs; the filter cuts it to length.
+  const music = musicPath ? ['-stream_loop', '-1', '-i', musicPath] : [];
   const encode = kind === 'preview'
     ? [...PREVIEW_VIDEO_ARGS, ...PREVIEW_AUDIO_ARGS]
     : [...finished.videoArgs(fps), ...finished.AUDIO_ARGS];
@@ -128,6 +172,8 @@ function renderArgs({ kind, parts, scriptPath, outPath, fps, rate }) {
     '-hide_banner', '-nostdin', '-loglevel', 'error', '-y',
     ...inputs,
     ...words,
+    ...cutaways,
+    ...music,
     '-/filter_complex', scriptPath,
     '-map', '[outv]', '-map', '[outa]',
     ...encode,
@@ -143,5 +189,5 @@ function lengthCheck({ parts, fps, actualS }) {
 }
 
 module.exports = {
-  PREVIEW_LONG_SIDE, CARD_PICTURE, partsOf, overlaysOf, totalSeconds, rangesOf, pictureSize, filterScript, renderArgs, lengthCheck,
+  PREVIEW_LONG_SIDE, CARD_PICTURE, partsOf, overlaysOf, brollOf, totalSeconds, rangesOf, pictureSize, filterScript, renderArgs, lengthCheck,
 };

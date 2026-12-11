@@ -23,6 +23,7 @@ import { useReloadOnShow } from './use-reload-on-show';
  */
 
 export const HAND_EDITS_PATH = '/api/studio/hand-edits';
+const MUSIC_PATH = `${HAND_EDITS_PATH}/music`;
 const FOOTAGE_PATH = '/api/studio/footage';
 /** The same event footage-panel.tsx listens for (PROJECT_SWITCH_EVENT there). */
 const PROJECT_SWITCH = 'projectContext:session-changed';
@@ -35,9 +36,14 @@ const POSITIONS = ['top', 'middle', 'bottom'];
 
 type Overlay = { text: string; start_s: number; end_s: number; position: string };
 
+type Broll = { source_id: string; in_s: number; start_s: number; end_s: number };
+
 export type EditItem =
-  | { type: 'clip'; source_id: string; in_s: number; out_s: number; overlays?: Overlay[] }
-  | { type: 'title_card'; text: string; seconds: number };
+  | { type: 'clip'; source_id: string; in_s: number; out_s: number; overlays?: Overlay[]; broll?: Broll[] }
+  | { type: 'title_card'; text: string; seconds: number }
+  | { type: 'music'; track_id: string };
+
+export type Track = { id: string; title: string; artist: string; mood: string; lengthS: number };
 
 export type HandEdit = {
   id: string;
@@ -57,8 +63,10 @@ export type Recording = {
 
 type DraftOverlay = { key: number; text: string; startText: string; endText: string; position: string };
 
+type DraftBroll = { key: number; source_id: string; inText: string; startText: string; endText: string };
+
 type DraftItem =
-  | { key: number; type: 'clip'; source_id: string; inText: string; outText: string; overlays?: DraftOverlay[] }
+  | { key: number; type: 'clip'; source_id: string; inText: string; outText: string; overlays?: DraftOverlay[]; broll?: DraftBroll[] }
   | { key: number; type: 'title_card'; text: string; secondsText: string };
 
 export type Draft = {
@@ -69,6 +77,8 @@ export type Draft = {
   id: string;
   name: string;
   items: DraftItem[];
+  /** The shelf track under the whole edit, or '' for none. Saved as a `music` entry in the list. */
+  music: string;
   dirty: boolean;
 };
 
@@ -171,19 +181,50 @@ export function overlayProblem(
 }
 
 /** The first thing wrong with an item, as a sentence naming it; '' when nothing is. */
-function itemProblem(item: DraftItem, label: string, durationS: number | null): string {
+function itemProblem(item: DraftItem, label: string, durationS: number | null, durationOf: (id: string) => number | null = () => null): string {
   if (item.type === 'title_card') return cardProblem(item, label);
   const clip = clipProblem(item, label, durationS);
   if (clip) return clip;
   const seconds = (parseTime(item.outText) as number) - (parseTime(item.inText) as number);
   return (item.overlays || [])
     .map((overlay, i) => overlayProblem(overlay, `${label}, text ${i + 1}`, seconds))
+    .concat((item.broll || []).map((piece, i) => {
+      const own = brollProblem(piece, `${label}, b-roll ${i + 1}`, seconds, durationOf(piece.source_id));
+      if (own) return own;
+      const [from, to] = [parseTime(piece.startText) as number, parseTime(piece.endText) as number];
+      const clash = (item.broll || []).findIndex((o, k) => k < i && from < (parseTime(o.endText) as number) && (parseTime(o.startText) as number) < to);
+      return clash >= 0 ? `${label}, b-roll ${i + 1}: it overlaps b-roll ${clash + 1}.` : '';
+    }))
     .find(Boolean) || '';
+}
+
+/**
+ * Why this b-roll cannot be saved; '' when it can. `clipSeconds` is how long
+ * its clip plays, `brollDurationS` how long the b-roll's own recording is.
+ */
+export function brollProblem(
+  piece: { inText: string; startText: string; endText: string },
+  label: string,
+  clipSeconds: number,
+  brollDurationS: number | null,
+): string {
+  const inAt = parseTime(piece.inText);
+  const from = parseTime(piece.startText);
+  const to = parseTime(piece.endText);
+  if (inAt === null || from === null || to === null) return `${label}: its in point, start and end must be times, like 0:02.`;
+  if (from >= to) return `${label}: it must start before it ends.`;
+  if (to > clipSeconds + SLACK) {
+    return `${label}: it ends at ${formatTime(to)}, after the clip does (it plays for ${formatTime(clipSeconds)}).`;
+  }
+  if (brollDurationS !== null && inAt + (to - from) > brollDurationS + SLACK) {
+    return `${label}: it would play to ${formatTime(inAt + (to - from))} of its recording, which is only ${formatTime(brollDurationS)} long.`;
+  }
+  return '';
 }
 
 let nextKey = 1;
 
-function toDraftItem(item: EditItem): DraftItem {
+function toDraftItem(item: Exclude<EditItem, { type: 'music' }>): DraftItem {
   const key = nextKey++;
   if (item.type === 'title_card') return { key, type: 'title_card', text: item.text, secondsText: String(item.seconds) };
   return {
@@ -197,11 +238,16 @@ function toDraftItem(item: EditItem): DraftItem {
         key: nextKey++, text: o.text, startText: formatTime(o.start_s), endText: formatTime(o.end_s), position: o.position,
       })),
     } : {}),
+    ...(item.broll ? {
+      broll: item.broll.map((b) => ({
+        key: nextKey++, source_id: b.source_id, inText: formatTime(b.in_s), startText: formatTime(b.start_s), endText: formatTime(b.end_s),
+      })),
+    } : {}),
   };
 }
 
 /** What is sent. Call only when every item is free of problems. */
-function toEditItem(item: DraftItem): EditItem {
+function toEditItem(item: DraftItem): Exclude<EditItem, { type: 'music' }> {
   if (item.type === 'title_card') return { type: 'title_card', text: item.text, seconds: parseTime(item.secondsText) as number };
   return {
     type: 'clip',
@@ -213,10 +259,21 @@ function toEditItem(item: DraftItem): EditItem {
         text: o.text, start_s: parseTime(o.startText) as number, end_s: parseTime(o.endText) as number, position: o.position,
       })),
     } : {}),
+    ...(item.broll?.length ? {
+      broll: item.broll.map((b) => ({
+        source_id: b.source_id, in_s: parseTime(b.inText) as number, start_s: parseTime(b.startText) as number, end_s: parseTime(b.endText) as number,
+      })),
+    } : {}),
   };
 }
 
-const lengthOf = (item: EditItem) => (item.type === 'clip' ? item.out_s - item.in_s : item.seconds);
+/** What is sent: the timeline, then the music entry when a track is picked. */
+const listOf = (items: DraftItem[], music: string): EditItem[] => [
+  ...items.map(toEditItem),
+  ...(music ? [{ type: 'music' as const, track_id: music }] : []),
+];
+
+const lengthOf = (item: EditItem) => (item.type === 'clip' ? item.out_s - item.in_s : item.type === 'title_card' ? item.seconds : 0);
 const totalOf = (items: EditItem[]) => items.reduce((sum, item) => sum + lengthOf(item), 0);
 const countOf = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
@@ -390,6 +447,8 @@ export default function HandEditView({ draftRef }: {
   const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState('');
   const [pick, setPick] = useState('');
+  const [tracks, setTracks] = useState<Track[] | null>(null);
+  const [tracksError, setTracksError] = useState('');
   const [openTranscript, setOpenTranscript] = useState(0);
   const loadSeq = useRef(0);
   /** Moves on every change of draft, so a late reply never overwrites newer typing. */
@@ -435,6 +494,13 @@ export default function HandEditView({ draftRef }: {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    let live = true;
+    call<{ tracks: Track[] }>(MUSIC_PATH)
+      .then((r) => { if (live) { setTracks(r.tracks); setTracksError(''); } })
+      .catch((err) => { if (live) setTracksError(`The music shelf could not be read: ${messageOf(err)}`); });
+    return () => { live = false; };
+  }, []);
   useReloadOnShow(hostRef, load);
 
   useEffect(() => {
@@ -472,7 +538,10 @@ export default function HandEditView({ draftRef }: {
   };
 
   const draftFrom = (edit: HandEdit): Draft => ({
-    serial: nextKey++, projectId: currentProject(), id: edit.id, name: edit.name, items: edit.items.map(toDraftItem), dirty: false,
+    serial: nextKey++, projectId: currentProject(), id: edit.id, name: edit.name,
+    items: edit.items.filter((x): x is Exclude<EditItem, { type: 'music' }> => x.type !== 'music').map(toDraftItem),
+    music: (edit.items.find((x) => x.type === 'music') as { track_id: string } | undefined)?.track_id || '',
+    dirty: false,
   });
 
   const change = (patch: Partial<Draft>) => {
@@ -483,7 +552,7 @@ export default function HandEditView({ draftRef }: {
   };
 
   const items = draft?.items || [];
-  const setItem = (key: number, patch: { inText?: string; outText?: string; overlays?: DraftOverlay[] }) => change({
+  const setItem = (key: number, patch: { inText?: string; outText?: string; overlays?: DraftOverlay[]; broll?: DraftBroll[] }) => change({
     items: items.map((item) => (item.key === key && item.type === 'clip' ? { ...item, ...patch } : item)),
   });
   const setCard = (key: number, patch: { text?: string; secondsText?: string }) => change({
@@ -500,6 +569,7 @@ export default function HandEditView({ draftRef }: {
     : `Title card ${index + 1}`);
   const problems = items.map((item, i) => itemProblem(
     item, labelOf(item, i), item.type === 'clip' ? byId.get(item.source_id)?.durationS ?? null : null,
+    (id) => byId.get(id)?.durationS ?? null,
   ));
   const sound = items.filter((_, i) => !problems[i]).map(toEditItem);
   const unsound = problems.filter(Boolean).length;
@@ -541,6 +611,21 @@ export default function HandEditView({ draftRef }: {
     });
   };
 
+  const addBroll = (item: DraftItem & { type: 'clip' }) => {
+    const seconds = (parseTime(item.outText) ?? 0) - (parseTime(item.inText) ?? 0);
+    const other = addable.find((r) => r.id !== item.source_id) || addable[0];
+    if (!other) return;
+    setItem(item.key, {
+      broll: [...(item.broll || []), {
+        key: nextKey++,
+        source_id: other.id,
+        inText: formatTime(0),
+        startText: formatTime(0),
+        endText: formatTime(seconds > 0 ? Math.min(5, Math.floor(seconds * 1000) / 1000) : 5),
+      }],
+    });
+  };
+
   const save = async () => {
     if (!draft) return;
     setReadBack(null);
@@ -559,7 +644,7 @@ export default function HandEditView({ draftRef }: {
     try {
       const written = await call<HandEdit>(id ? `${HAND_EDITS_PATH}/${id}` : HAND_EDITS_PATH, {
         method: 'POST',
-        body: JSON.stringify({ name: draft.name.trim(), items: items.map(toEditItem) }),
+        body: JSON.stringify({ name: draft.name.trim(), items: listOf(items, draft.music) }),
       });
       id = written.id;
       if (currentProject() !== projectId) return;
@@ -597,7 +682,7 @@ export default function HandEditView({ draftRef }: {
           onClick={() => {
             if (!mayLeave()) return;
             const today = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-            show({ serial: nextKey++, projectId: currentProject(), id: '', name: `Edit ${today}`, items: [], dirty: false });
+            show({ serial: nextKey++, projectId: currentProject(), id: '', name: `Edit ${today}`, items: [], music: '', dirty: false });
           }}
         >
           New edit
@@ -702,6 +787,9 @@ export default function HandEditView({ draftRef }: {
                           <button type="button" className="btn" data-testid="studio-handedit-add-text" onClick={() => addText(item)}>
                             Add text
                           </button>
+                          <button type="button" className="btn" data-testid="studio-handedit-add-broll" disabled={!addable.length} onClick={() => addBroll(item)}>
+                            Add b-roll
+                          </button>
                         </>
                       ) : (
                         <>
@@ -773,6 +861,41 @@ export default function HandEditView({ draftRef }: {
                         })}
                       </ul>
                     ) : null}
+                    {item.type === 'clip' && item.broll?.length ? (
+                      <ul className="studio-handedit-overlays">
+                        {item.broll.map((piece, j) => {
+                          const of = `b-roll ${j + 1} of clip ${i + 1}`;
+                          const setPiece = (patch: Partial<DraftBroll>) => setItem(item.key, {
+                            broll: item.broll!.map((b) => (b.key === piece.key ? { ...b, ...patch } : b)),
+                          });
+                          return (
+                            <li key={piece.key} className="studio-handedit-controls" data-testid="studio-handedit-broll">
+                              <label className="studio-footage-filter">
+                                <span>B-Roll Recording</span>
+                                <select value={piece.source_id} aria-label={`Recording of ${of}`} data-testid="studio-handedit-broll-source" onChange={(e) => setPiece({ source_id: e.target.value })}>
+                                  {addable.map((r) => <option key={r.id} value={r.id}>{`${r.name} (${formatTime(r.durationS as number)})`}</option>)}
+                                </select>
+                              </label>
+                              <label className="studio-footage-filter studio-handedit-time">
+                                <span>Starts At</span>
+                                <input value={piece.inText} aria-label={`In point of ${of}`} data-testid="studio-handedit-broll-in" onChange={(e) => setPiece({ inText: e.target.value })} />
+                              </label>
+                              <label className="studio-footage-filter studio-handedit-time">
+                                <span>Shown From</span>
+                                <input value={piece.startText} aria-label={`Start time of ${of}`} data-testid="studio-handedit-broll-start" onChange={(e) => setPiece({ startText: e.target.value })} />
+                              </label>
+                              <label className="studio-footage-filter studio-handedit-time">
+                                <span>To</span>
+                                <input value={piece.endText} aria-label={`End time of ${of}`} data-testid="studio-handedit-broll-end" onChange={(e) => setPiece({ endText: e.target.value })} />
+                              </label>
+                              <button type="button" className="btn" aria-label={`Remove ${of}`} onClick={() => setItem(item.key, { broll: item.broll!.filter((b) => b.key !== piece.key) })}>
+                                Remove b-roll
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : null}
                     {problems[i] ? <p className="studio-footage-error" role="alert">{problems[i]}</p> : null}
                     {item.type === 'clip' && openTranscript === item.key ? <ClipTranscript sourceId={item.source_id} /> : null}
                   </li>
@@ -827,6 +950,18 @@ export default function HandEditView({ draftRef }: {
           ) : null}
           {recordingsNote ? <p className="studio-handedit-note">{recordingsNote}</p> : null}
 
+          <label className="studio-footage-filter studio-handedit-music">
+            <span>Music</span>
+            <select value={draft.music} aria-label="Music under the whole edit" data-testid="studio-handedit-music" onChange={(e) => change({ music: e.target.value })}>
+              <option value="">No music</option>
+              {draft.music && !(tracks || []).some((t) => t.id === draft.music) ? (
+                <option value={draft.music}>{`Unknown track "${draft.music}" (not on the music shelf)`}</option>
+              ) : null}
+              {(tracks || []).map((t) => <option key={t.id} value={t.id}>{`${t.title}, ${t.artist} (${t.mood})`}</option>)}
+            </select>
+          </label>
+          {tracksError ? <p className="studio-footage-error" role="alert">{tracksError}</p> : null}
+
           <div className="studio-handedit-bar">
             <button type="button" className="btn btn-save" data-testid="studio-handedit-save" disabled={saving} onClick={() => void save()}>
               {saving ? 'Saving…' : 'Save'}
@@ -855,7 +990,10 @@ export default function HandEditView({ draftRef }: {
                     {item.type === 'clip'
                       ? `${nameOf(item.source_id)}: ${formatTime(item.in_s)} to ${formatTime(item.out_s)}`
                         + (item.overlays || []).map((o) => `; "${o.text}" at the ${o.position}, ${formatTime(o.start_s)} to ${formatTime(o.end_s)}`).join('')
-                      : `Title card: ${item.text} (${item.seconds} s)`}
+                        + (item.broll || []).map((b) => `; b-roll ${nameOf(b.source_id)} from ${formatTime(b.in_s)}, shown ${formatTime(b.start_s)} to ${formatTime(b.end_s)}`).join('')
+                      : item.type === 'music'
+                        ? `Music: ${(tracks || []).find((t) => t.id === item.track_id)?.title || item.track_id}`
+                        : `Title card: ${item.text} (${item.seconds} s)`}
                   </li>
                 ))}
               </ol>
