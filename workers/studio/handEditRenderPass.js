@@ -34,7 +34,7 @@ const finished = require('./finalRender.js');
 const final = require('./finalRenderPass.js');
 const rough = require('./roughCutPass.js');
 const { runFfmpeg, encodeTimeoutMs, FAILURES } = require('./proxy.js');
-const { checkHandEdit, sourceIdsOf, listFingerprint } = require('../../lib/handEditList.js');
+const { checkHandEdit, sourceIdsOf, musicTrackOf, listFingerprint } = require('../../lib/handEditList.js');
 const handEditsStore = require('../../lib/videoHandEditsStore.js');
 const videoSourcesStore = require('../../lib/videoSourcesStore.js');
 
@@ -54,6 +54,8 @@ const LEASE_MARGIN_MS = 10 * 60 * 1000;
 const DOWNLOAD_FLOOR_MS = 30 * 60 * 1000;
 const SLOWEST_BYTES_PER_MS = 256;
 const EXPORT_TIMEOUT_FACTOR = 3;
+/** A music track is a few megabytes; room for the longest on the shelf (finalRenderPass.js). */
+const MUSIC_ESTIMATE_BYTES = 30 * 1024 * 1024;
 const REPO_ROOT = path.join(__dirname, '..', '..');
 const ALARM_JOB = 'hand-edit-render';
 
@@ -72,6 +74,10 @@ function realCatalog() {
     updateRender: handEditsStore.updateRender,
     getSourceById: videoSourcesStore.getSourceById,
   };
+}
+
+function realShelf() {
+  return require('../../lib/studioMusicShelf.js').loadShelf();
 }
 
 function realDrive() {
@@ -195,6 +201,8 @@ async function handEditRenderJob({
   freeBytes = (dir) => require('./ingest.js').freeBytesFor(dir),
   alarm = realAlarm,
   drawPictures = realDrawPictures,
+  shelf = null,
+  loadShelf = realShelf,
   io = fs,
   homedir = os.homedir(),
 }) {
@@ -255,11 +263,28 @@ async function handEditRenderJob({
     if (!found.ok && found.status !== 404) return releaseIt(`recording ${id} could not be read: ${found.error}`);
     if (found.ok) sources.set(id, found.data);
   }
+  // The shelf is resolved ONCE, before the check, so the check and the mix read the same one,
+  // and an unreadable shelf is a sentence rather than a throw.
+  const trackId = musicTrackOf(edit.items);
+  let musicShelf = shelf;
+  if (trackId && !musicShelf) {
+    try { musicShelf = loadShelf(); } catch (err) { return failIt(`the music shelf could not be read (${err.message})`); }
+  }
   const sound = checkHandEdit(
     { name: edit.name, formatVersion: edit.formatVersion, items: edit.items },
-    { projectId: scope.projectId, recordings: sources },
+    { projectId: scope.projectId, recordings: sources, shelf: musicShelf || undefined },
   );
   if (!sound.ok) return failIt(sound.error);
+  // The music: a track on the shelf with a Drive file, fetched once and kept (as the finished video's is).
+  let track = null;
+  let musicPath = '';
+  if (trackId) {
+    track = (Array.isArray(musicShelf.tracks) ? musicShelf.tracks : []).find((t) => t && t.id === trackId);
+    if (!track || !text(track.driveFileId) || !text(track.fileName)) {
+      return failIt(`the edit's music "${trackId}" is not on the music shelf with a Drive file, so it cannot be mixed in`);
+    }
+    musicPath = path.join(final.resolveMusicDir(options, env, homedir), path.basename(text(track.fileName)));
+  }
   const wanted = plan.partsOf(edit.items);
   if (!wanted.ok) return failIt(wanted.why);
   const parts = wanted.parts;
@@ -301,9 +326,10 @@ async function handEditRenderJob({
   io.mkdirSync(finishedDir, { recursive: true });
   const free = freeBytes(finishedDir);
   if (!free || !free.ok) return failIt(`the free space on the Mac Mini could not be read: ${free && free.error}`);
-  const need = downloadBytes + outputBytes + rough.DISK_MARGIN_BYTES;
+  const musicBytes = !musicPath || exists(musicPath) ? 0 : MUSIC_ESTIMATE_BYTES;
+  const need = downloadBytes + musicBytes + outputBytes + rough.DISK_MARGIN_BYTES;
   if (free.value < need) {
-    return failIt(`not enough room on the Mac Mini: ${gb(free.value)} free, ${gb(need)} needed (originals ${gb(downloadBytes)}, `
+    return failIt(`not enough room on the Mac Mini: ${gb(free.value)} free, ${gb(need)} needed (originals ${gb(downloadBytes)}, music ${gb(musicBytes)}, `
       + `the video about ${gb(outputBytes)}, ${gb(rough.DISK_MARGIN_BYTES)} always left free). Nothing was downloaded`);
   }
   const token = await drive.getAccessToken();
@@ -355,6 +381,16 @@ async function handEditRenderJob({
       original.path = dest;
     }
 
+    if (musicPath && !exists(musicPath)) {
+      io.mkdirSync(path.dirname(musicPath), { recursive: true });
+      const got = await final.fetchFromDrive({ driveMedia: media(), driveFileId: text(track.driveFileId), dest: musicPath, io, onProgress: async () => beat(leaseMs) });
+      if (!got.ok) {
+        if (got.leaseLost) return lostIt(`the lease on job ${job.id} was lost during a download`);
+        if (got.machine) return await releaseIt(`the music track "${trackId}" could not be downloaded: ${got.why}`);
+        return await failIt(`the music track "${trackId}" could not be fetched: ${got.why}`);
+      }
+    }
+
     const facts = new Map();
     for (const [id, original] of originals) {
       const probed = probe(original.path);
@@ -366,13 +402,18 @@ async function handEditRenderJob({
     if (!picture.ok) return await failIt(`the first clip's recording: ${picture.why}`);
 
     const ready = parts.map((p) => (p.type === 'clip'
-      ? { ...p, path: originals.get(p.sourceId).path, hasAudio: facts.get(p.sourceId).hasAudio }
+      ? {
+        ...p,
+        path: originals.get(p.sourceId).path,
+        hasAudio: facts.get(p.sourceId).hasAudio,
+        broll: p.broll.map((b) => ({ ...b, path: originals.get(b.sourceId).path })),
+      }
       : p));
     const script = path.join(work, 'filter.txt');
     const out = path.join(work, 'render.mp4');
-    io.writeFileSync(script, plan.filterScript({ parts: ready, ...plan.pictureSize(picture, kind), rate: picture.rate }));
+    io.writeFileSync(script, plan.filterScript({ parts: ready, ...plan.pictureSize(picture, kind), rate: picture.rate, hasMusic: Boolean(musicPath) }));
     if (!beat(renderLeaseMs)) return lostIt(`the lease on job ${job.id} was lost before the render started`);
-    const ran = ffmpeg(plan.renderArgs({ kind, parts: ready, scriptPath: script, outPath: out, fps: picture.fps, rate: picture.rate }), { timeoutMs: renderTimeoutMs });
+    const ran = ffmpeg(plan.renderArgs({ kind, parts: ready, scriptPath: script, outPath: out, fps: picture.fps, rate: picture.rate, musicPath }), { timeoutMs: renderTimeoutMs });
     if (!ran.ok) {
       const detail = text(ran.detail);
       return await failIt(`ffmpeg could not render it: ${detail.length > 600 ? `…${detail.slice(-600)}` : detail}`);

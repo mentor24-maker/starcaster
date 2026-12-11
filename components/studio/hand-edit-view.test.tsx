@@ -44,6 +44,9 @@ async function serve(path: string, options?: RequestInit): Promise<Record<string
   if (path.endsWith("/transcript")) {
     return { ok: true, data: { state: "done", reason: "", segments: [{ start: 12.9, end: 18, text: "Today we talk about serving." }] } };
   }
+  if (path === "/api/studio/hand-edits/music") {
+    return { ok: true, data: { tracks: [{ id: "inspired", title: "Inspired", artist: "Kevin MacLeod", mood: "hopeful", lengthS: 286 }] } };
+  }
   const one = path.match(/^\/api\/studio\/hand-edits\/([^/]+)$/);
   if (options?.method === "POST") {
     const body = JSON.parse(String(options.body));
@@ -264,6 +267,60 @@ describe("Footage › Editor", () => {
     await press(button("Remove text 1 of clip 2"));
     await press(one("studio-handedit-save"));
     expect(writes[1].body.items[1]).not.toHaveProperty("overlays");
+  });
+
+  it("picks a music track and lays b-roll over a clip, refuses b-roll past its clip or its recording, and saves both", async () => {
+    await mount();
+    await press(one("studio-handedit-new"));
+    await addClip("rec-a");
+    await press(one("studio-handedit-add-broll"));
+    // the b-roll picker starts on another recording than the clip's own
+    expect(one<HTMLSelectElement>("studio-handedit-broll-source").value).toBe("rec-b");
+    await type(one("studio-handedit-broll-in"), "0:44");
+    await type(one("studio-handedit-broll-end"), "0:05");
+    await press(one("studio-handedit-save"));
+    expect(one("studio-handedit-refusal").textContent).toContain("b-roll 1: it would play to 0:49 of its recording, which is only 0:45.9 long");
+    await type(one("studio-handedit-broll-in"), "0:10");
+    await type(one("studio-handedit-broll-end"), "3:00");
+    await press(one("studio-handedit-save"));
+    expect(one("studio-handedit-refusal").textContent).toContain("b-roll 1: it ends at 3:00, after the clip does");
+    expect(writes).toHaveLength(0);
+
+    await type(one("studio-handedit-broll-end"), "0:05");
+    await type(one("studio-handedit-music"), "inspired");
+    await press(one("studio-handedit-save"));
+    expect(writes[0].body.items).toEqual([
+      { type: "clip", source_id: "rec-a", in_s: 0, out_s: 90, broll: [{ source_id: "rec-b", in_s: 10, start_s: 0, end_s: 5 }] },
+      { type: "music", track_id: "inspired" },
+    ]);
+    expect(one("studio-handedit-readback").textContent).toContain("Music: Inspired");
+    // what was saved comes back as the same screen: the track is picked, the timeline holds only the clip
+    expect(one<HTMLSelectElement>("studio-handedit-music").value).toBe("inspired");
+    expect(all("studio-handedit-clip")).toHaveLength(1);
+    expect(all("studio-handedit-broll")).toHaveLength(1);
+
+    await type(one("studio-handedit-music"), "");
+    await press(one("studio-handedit-save"));
+    expect(writes[1].body.items.some((i: any) => i.type === "music")).toBe(false);
+  });
+
+  it("keeps the b-roll picker on the recording it holds when the search box narrows the list", async () => {
+    await mount();
+    await press(one("studio-handedit-new"));
+    await addClip("rec-a");
+    await press(one("studio-handedit-add-broll"));
+    expect(one<HTMLSelectElement>("studio-handedit-broll-source").value).toBe("rec-b");
+    // a search that leaves out the chosen recording must not change what the picker shows
+    await type(one("studio-handedit-filter"), "Match day");
+    expect(one<HTMLSelectElement>("studio-handedit-broll-source").value).toBe("rec-b");
+    expect(one<HTMLButtonElement>("studio-handedit-add-broll").disabled).toBe(false);
+    await type(one("studio-handedit-filter"), "nothing matches this");
+    expect(one<HTMLSelectElement>("studio-handedit-broll-source").value).toBe("rec-b");
+    expect(one<HTMLButtonElement>("studio-handedit-add-broll").disabled).toBe(false);
+    // one clip plus music reads as one item
+    await type(one("studio-handedit-music"), "inspired");
+    await press(one("studio-handedit-save"));
+    expect(one("studio-handedit-readback").textContent).toContain("1 item with music");
   });
 
   it("shows a clip's transcript and a Drive link", async () => {

@@ -1345,13 +1345,29 @@ edit: a name, the project, a format version (now **1**) and the ordered list:
 [
   { "type": "title_card", "text": "Delray Beach", "seconds": 3 },
   { "type": "clip", "source_id": "<recording id>", "in_s": 12.5, "out_s": 40,
-    "overlays": [ { "text": "Court one", "start_s": 1, "end_s": 5.5, "position": "bottom" } ] }
+    "overlays": [ { "text": "Court one", "start_s": 1, "end_s": 5.5, "position": "bottom" } ],
+    "broll": [ { "source_id": "<another recording id>", "in_s": 30, "start_s": 2, "end_s": 6 } ] },
+  { "type": "music", "track_id": "inspired" }
 ]
 ```
 
 - `in_s` and `out_s` are seconds into the recording.
 - An overlay's `start_s` and `end_s` are seconds from the start of the clip as
   it plays. `position` is `top`, `middle` or `bottom`.
+- **B-roll** (SC-977) is a stretch of another recording shown in place of the
+  clip's picture while the clip's own sound plays on. `start_s` and `end_s` are
+  seconds on the clip's clock, like an overlay's; `in_s` is the second of the
+  b-roll's recording it begins at, and it plays for `end_s - start_s`. Two
+  stretches on one clip may not overlap. Text overlays sit on top of it.
+- **Music** (SC-977) is at most one `{ "type": "music", "track_id" }` entry, anywhere
+  in the list, naming a track on the music shelf (`lib/studioMusicShelf.json`) by
+  id. It is an entry in the list, not a column, so it needed no database change.
+  The screen's picker reads the shelf from `GET /api/studio/hand-edits/music`.
+  It is mixed as the finished video mixes it (`finalRender.js`): voice and music
+  each brought to -16 LUFS, the music 20 dB down, faded in over 2 s and out over
+  the last 4 s, looped if shorter. The track is fetched from Drive once and kept
+  in `~/Studio/music`. No YouTube description is written for a hand-made edit, so
+  a track whose licence needs credit has to be credited by hand.
 - A later slice that adds a field raises the version; the new field is optional,
   so older edits stay valid. A field the current version does not know is refused.
 
@@ -1361,7 +1377,8 @@ into `video_hand_edit_versions`. That history is what AI would learn from in v2.
 **Checked on every save** by `lib/handEditList.js`, which the Mac Mini will call
 too before rendering: at least one item; every recording belongs to this
 project and has a known length; in is before out; out is within the recording;
-overlays fit inside their clip. A refusal names the item and the reason, and
+overlays and b-roll fit inside their clip; a b-roll stretch does not run past
+the end of its own recording; the music track is on the shelf. A refusal names the item and the reason, and
 nothing is written.
 
 **For the editor screen:** `GET` and `POST /api/studio/hand-edits`, and `GET`

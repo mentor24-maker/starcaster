@@ -6,6 +6,7 @@
  *
  *   GET  /api/studio/hand-edits        this project's edits, newest save first
  *   POST /api/studio/hand-edits        create   { name, items, formatVersion? }
+ *   GET  /api/studio/hand-edits/music  the music shelf, for the editor's track picker
  *   GET  /api/studio/hand-edits/:id    read one
  *   POST /api/studio/hand-edits/:id    save     { name, items, formatVersion? }
  *   GET  /api/studio/hand-edits/:id/renders  where its preview and export have got to
@@ -18,6 +19,7 @@ const { sendOk, sendErr, parseJsonBody } = require('./http');
 const store = require('../lib/videoHandEditsStore');
 
 const LIST_PATH = '/api/studio/hand-edits';
+const MUSIC_PATH = '/api/studio/hand-edits/music';
 const ONE_PATH = /^\/api\/studio\/hand-edits\/([^/]+)$/;
 const RENDERS_PATH = /^\/api\/studio\/hand-edits\/([^/]+)\/renders$/;
 const LIST_LIMIT = 500;
@@ -39,9 +41,9 @@ function sendResult(res, result, what, status = 200) {
 /** true when this module answered the request. */
 async function handleHandEdits(req, res, pathname, method) {
   const path = String(pathname || '');
-  const match = path.match(ONE_PATH);
+  const match = path === MUSIC_PATH ? null : path.match(ONE_PATH);
   const renders = path.match(RENDERS_PATH);
-  if (path !== LIST_PATH && !match && !renders) return false;
+  if (path !== LIST_PATH && path !== MUSIC_PATH && !match && !renders) return false;
   if (method !== 'GET' && method !== 'POST') {
     sendErr(res, 405, 'Read an edit with GET, save it with POST', { code: 'METHOD_NOT_ALLOWED' });
     return true;
@@ -52,6 +54,18 @@ async function handleHandEdits(req, res, pathname, method) {
     return true;
   }
   const id = match ? match[1] : '';
+
+  if (path === MUSIC_PATH) {
+    if (method !== 'GET') {
+      sendErr(res, 405, 'The music shelf is read with GET', { code: 'METHOD_NOT_ALLOWED' });
+      return true;
+    }
+    const shelf = require('../lib/studioMusicShelf.js').loadShelf();
+    sendOk(res, 200, {
+      tracks: (shelf.tracks || []).map((t) => ({ id: t.id, title: t.title, artist: t.artist, mood: t.mood, lengthS: t.lengthS })),
+    });
+    return true;
+  }
 
   if (method === 'GET') {
     if (renders) {
