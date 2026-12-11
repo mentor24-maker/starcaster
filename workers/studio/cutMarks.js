@@ -45,6 +45,34 @@ const PAUSE_MIN_S = 1.0;
 const PAUSE_KEEP_S = 0.5;
 
 /**
+ * How hard to trim (SC-986): Dane's per-project Gentle / Normal / Tight choice,
+ * on Assets › Footage. `normal` is the numbers above, exactly: its marks must
+ * not move. `roomS` is how much quiet to leave beside a removed "um" or
+ * repeat — taken only from silence already there, never from the word's sound.
+ */
+const TRIM_STRENGTHS = {
+  gentle: { pauseMinS: 1.5, pauseKeepS: 0.8, roomS: 0.15 },
+  normal: { pauseMinS: PAUSE_MIN_S, pauseKeepS: PAUSE_KEEP_S, roomS: 0 },
+  tight: { pauseMinS: 0.7, pauseKeepS: 0.35, roomS: 0 },
+};
+const DEFAULT_TRIM = 'normal';
+
+/** The shortest silence silencedetect must report to find room beside a removed word. */
+const ROOM_SILENCE_MIN_S = 0.1;
+
+/** Anything not one of the three is Normal. */
+function trimSettings(strength) {
+  const key = String(strength == null ? '' : strength).trim().toLowerCase();
+  return { strength: TRIM_STRENGTHS[key] ? key : DEFAULT_TRIM, ...TRIM_STRENGTHS[TRIM_STRENGTHS[key] ? key : DEFAULT_TRIM] };
+}
+
+/** What the cut-marks row stores to say which choice made it. Normal stays '1'. */
+function rulesVersionFor(strength) {
+  const { strength: key } = trimSettings(strength);
+  return key === DEFAULT_TRIM ? RULES_VERSION : `${RULES_VERSION}+${key}`;
+}
+
+/**
  * The level ffmpeg's silencedetect calls silence. Measured on the Mini,
  * 2026-11-01, over the first 600 s of each analysis WAV, as the loudness of
  * every 0.1 s window (RMS dB; p10 ≈ the room when nobody speaks, p50/p90 ≈
@@ -100,6 +128,15 @@ function verbatimWhisperArgs(settings) {
 /** The silencedetect filter for SILENCE_NOISE_DB and PAUSE_MIN_S. */
 function silencedetectFilter(noiseDb = SILENCE_NOISE_DB, minS = PAUSE_MIN_S) {
   return `silencedetect=noise=${noiseDb}dB:d=${minS}`;
+}
+
+/**
+ * The shortest silence to ask ffmpeg for under a choice: the pause length, or
+ * the short one that finds room beside a removed word when the choice keeps any.
+ */
+function silenceMinFor(strength) {
+  const t = trimSettings(strength);
+  return t.roomS > 0 ? Math.min(t.pauseMinS, ROOM_SILENCE_MIN_S) : t.pauseMinS;
 }
 
 /**
@@ -267,8 +304,12 @@ const WHY = {
   filler: 'A filler word ("um", "uh") that the clean transcript left out.',
   repeat: 'A word said twice in a row; the clean transcript has it once, so the first copy goes.',
   false_start: 'A start that was abandoned and begun again with the same word. Weaker evidence than a filler or a repeat.',
-  pause: `A silence longer than ${PAUSE_MIN_S} s, shortened so ${PAUSE_KEEP_S} s stays — a quarter second each side.`,
 };
+
+function pauseWhy(t) {
+  const side = t.strength === DEFAULT_TRIM ? 'a quarter second each side' : `${Math.round(t.pauseKeepS * 500) / 1000} s each side`;
+  return `A silence longer than ${t.pauseMinS} s, shortened so ${t.pauseKeepS} s stays — ${side}.`;
+}
 
 /**
  * The pause marks: each silence longer than PAUSE_MIN_S, stored whole with
@@ -277,7 +318,9 @@ const WHY = {
  * what would be cut is not silence — the room is loud or the speaker is
  * quiet — so it is left alone.
  */
-function pauseMarks(silences, keptStarts, durationS) {
+function pauseMarks(silences, keptStarts, durationS, t = trimSettings()) {
+  const PAUSE_MIN_S = t.pauseMinS;
+  const PAUSE_KEEP_S = t.pauseKeepS;
   const marks = [];
   for (const s of silences) {
     const end = Math.min(s.end == null ? durationS : s.end, durationS);
@@ -286,7 +329,7 @@ function pauseMarks(silences, keptStarts, durationS) {
     const from = s.start + PAUSE_KEEP_S / 2;
     const to = end - PAUSE_KEEP_S / 2;
     if (keptStarts.some((t) => t > from + EPS && t < to - EPS)) continue;
-    marks.push({ start: s.start, end, kind: 'pause', keep_s: PAUSE_KEEP_S, words: '', why: WHY.pause });
+    marks.push({ start: s.start, end, kind: 'pause', keep_s: PAUSE_KEEP_S, words: '', why: pauseWhy(t) });
   }
   return marks;
 }
@@ -308,6 +351,32 @@ function trimToSound(mark, silences, durationS) {
   return { ...mark, start, end };
 }
 
+/**
+ * Leave up to `roomS` of quiet at each edge of a removed word, where silence
+ * is already there: the part of the mark inside a silence is silent, so
+ * cutting less of it costs none of the word. A mark the room would use up
+ * entirely is left as it was.
+ */
+function giveRoom(mark, silences, roomS, durationS) {
+  if (!(roomS > 0)) return mark;
+  let { start, end } = mark;
+  for (const s of silences) {
+    const sEnd = s.end == null ? durationS : s.end;
+    if (s.start <= start + EPS && sEnd > start + EPS) {
+      start = Math.min(end, start + Math.min(roomS, Math.min(sEnd, end) - start));
+      break;
+    }
+  }
+  for (const s of silences) {
+    const sEnd = s.end == null ? durationS : s.end;
+    if (s.start < end - EPS && sEnd >= end - EPS) {
+      end = Math.max(start, end - Math.min(roomS, end - Math.max(s.start, start)));
+      break;
+    }
+  }
+  return end - start > EPS ? { ...mark, start, end } : mark;
+}
+
 function round3(value) {
   return Math.round(value * 1000) / 1000;
 }
@@ -325,9 +394,15 @@ function round3(value) {
  *   overlapping (overlaps merge); `cutS` the seconds they remove, computed
  *   the way the store computes it.
  */
-function findCutMarks({ cleanWords = [], verbatimWords = [], silences = [], durationS = null } = {}) {
+function findCutMarks({ cleanWords = [], verbatimWords = [], silences = [], durationS = null, strength = DEFAULT_TRIM } = {}) {
+  const t = trimSettings(strength);
   const duration = Number.isFinite(Number(durationS)) && Number(durationS) > 0 ? Number(durationS) : Infinity;
-  const quiet = (Array.isArray(silences) ? silences : []).filter((s) => s && Number.isFinite(s.start));
+  const every = (Array.isArray(silences) ? silences : []).filter((s) => s && Number.isFinite(s.start));
+  // Pauses, and where a word mark stops at sound, only ever see silences as
+  // long as the choice's pause; the short ones are for room beside a removed word.
+  const quiet = t.roomS > 0
+    ? every.filter((s) => (s.end == null ? Infinity : s.end - s.start) >= t.pauseMinS - EPS)
+    : every;
   const { b, vIdx, inClean, hunks } = align(cleanWords, verbatimWords);
 
   // Starts of every word the cut must keep. A verbatim word's start is its
@@ -347,10 +422,13 @@ function findCutMarks({ cleanWords = [], verbatimWords = [], silences = [], dura
       // Never cut into a word both passes heard.
       if (keptVerbatimStarts.some((t) => t > start + EPS && t < end - EPS)) continue;
       const words = verbatimWords.slice(vIdx[f.from], vIdx[f.to - 1] + 1).map((w) => w.word).join(' ');
-      raw.push(trimToSound({ start, end, kind: f.kind, keep_s: 0, words, why: WHY[f.kind] }, quiet, duration));
+      raw.push(giveRoom(
+        trimToSound({ start, end, kind: f.kind, keep_s: 0, words, why: WHY[f.kind] }, quiet, duration),
+        every, t.roomS, duration,
+      ));
     }
   }
-  raw.push(...pauseMarks(quiet, keptStarts, duration));
+  raw.push(...pauseMarks(quiet, keptStarts, duration, t));
 
   const sorted = raw
     .map((m) => ({ ...m, start: round3(Math.max(0, m.start)), end: round3(Math.min(duration, m.end)) }))
@@ -376,7 +454,7 @@ function findCutMarks({ cleanWords = [], verbatimWords = [], silences = [], dura
     marks.push({ ...m });
   }
   const cutS = round3(marks.reduce((sum, m) => sum + (m.end - m.start - m.keep_s), 0));
-  return { marks, cutS, rulesVersion: RULES_VERSION };
+  return { marks, cutS, rulesVersion: rulesVersionFor(t.strength), strength: t.strength };
 }
 
 module.exports = {
@@ -385,6 +463,11 @@ module.exports = {
   PAUSE_MIN_S,
   PAUSE_KEEP_S,
   SILENCE_NOISE_DB,
+  TRIM_STRENGTHS,
+  DEFAULT_TRIM,
+  trimSettings,
+  rulesVersionFor,
+  silenceMinFor,
   findCutMarks,
   parseSilencedetect,
   verbatimWhisperArgs,

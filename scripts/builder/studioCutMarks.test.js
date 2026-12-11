@@ -258,3 +258,93 @@ test('diffWords lines up insertions and deletions', () => {
   assert.deepEqual(ops.filter((o) => o === 'del').length, 1);
   assert.deepEqual(diffWords([], []), []);
 });
+
+// ── SC-986: how hard to trim ─────────────────────────────────────────────────
+
+const {
+  trimSettings, rulesVersionFor, silenceMinFor, TRIM_STRENGTHS,
+} = require('../../workers/studio/cutMarks.js');
+
+const run = (strength) => findCutMarks({ cleanWords: clean, verbatimWords: verbatim, silences, durationS: 300, strength });
+const pausesOf = (r) => r.marks.filter((m) => m.kind === 'pause');
+
+test('Normal is today: no strength, "normal" and nonsense all give the same marks and version "1"', () => {
+  const same = JSON.stringify(result.marks);
+  for (const s of ['normal', 'NORMAL', 'nonsense', null, undefined]) {
+    const r = run(s);
+    assert.equal(JSON.stringify(r.marks), same, String(s));
+    assert.equal(r.rulesVersion, RULES_VERSION);
+    assert.equal(r.cutS, result.cutS);
+  }
+  assert.equal(RULES_VERSION, '1');
+});
+
+test('Gentle: fewer pauses, each leaving 0.8 s; the version says gentle', () => {
+  const g = run('gentle');
+  assert.ok(pausesOf(g).length < pausesOf(result).length, `${pausesOf(g).length} vs ${pausesOf(result).length}`);
+  for (const m of pausesOf(g)) {
+    assert.equal(m.keep_s, 0.8);
+    assert.ok(m.end - m.start > 1.5);
+  }
+  assert.equal(g.rulesVersion, '1+gentle');
+});
+
+test('Tight: more pauses, each leaving 0.35 s; the version says tight', () => {
+  const t = run('tight');
+  // The fixture's silences were measured at 1 s, so it holds none of 0.7-1 s;
+  // the synthetic one below is what Tight adds.
+  assert.ok(pausesOf(t).length >= pausesOf(result).length);
+  for (const m of pausesOf(t)) assert.equal(m.keep_s, 0.35);
+  const one = findCutMarks({ silences: [{ start: 1, end: 1.8 }], durationS: 5, strength: 'tight' });
+  assert.deepEqual(one.marks.map((m) => [m.kind, m.start, m.end, m.keep_s]), [['pause', 1, 1.8, 0.35]]);
+  assert.deepEqual(findCutMarks({ silences: [{ start: 1, end: 1.8 }], durationS: 5 }).marks, []);
+  assert.equal(t.rulesVersion, '1+tight');
+});
+
+test('on the fixture, Gentle and Tight leave the filler / repeat marks as they were (no short silence beside them)', () => {
+  const words = (r) => r.marks.filter((m) => m.kind !== 'pause').map((m) => m.words);
+  assert.deepEqual(words(run('gentle')), words(result));
+  assert.deepEqual(words(run('tight')), words(result));
+});
+
+test('silencedetect asks for 0.1 s on Gentle (to find room), the pause length otherwise', () => {
+  assert.equal(silenceMinFor('gentle'), 0.1);
+  assert.equal(silenceMinFor('normal'), 1);
+  assert.equal(silenceMinFor('tight'), 0.7);
+  assert.equal(silencedetectFilter(undefined, silenceMinFor('tight')), 'silencedetect=noise=-35dB:d=0.7');
+  assert.equal(trimSettings('x').strength, 'normal');
+  assert.equal(rulesVersionFor('tight'), '1+tight');
+  assert.deepEqual(Object.keys(TRIM_STRENGTHS), ['gentle', 'normal', 'tight']);
+});
+
+function umCase(silences2) {
+  const cleanWords = [...words('so then', 0), ...words('we left', 3)];
+  const verbatimWords = [...words('so then uh', 0), ...words('we left', 3)];
+  return { cleanWords, verbatimWords, silences: silences2, durationS: 5 };
+}
+
+test('Gentle keeps up to 0.15 s of the quiet beside a removed "um"; Normal keeps none', () => {
+  // "uh" spans 2-3 s on the clock; the sound is only 2.4-2.7 (silence either side).
+  const base = umCase([{ start: 2.0, end: 2.4 }, { start: 2.7, end: 3.0 }]);
+  base.verbatimWords[2] = { start: 2.0, end: 3.0, word: 'uh' };
+  const g = findCutMarks({ ...base, strength: 'gentle' }).marks.find((m) => m.kind === 'filler');
+  assert.deepEqual([g.start, g.end], [2.15, 2.85]);
+  // Normal never asks for silences this short, so it has none beside the word.
+  const n = findCutMarks({ ...umCase([]), verbatimWords: base.verbatimWords, strength: 'normal' }).marks.find((m) => m.kind === 'filler');
+  assert.deepEqual([n.start, n.end], [2, 3]);
+});
+
+test('Gentle never keeps the removed word\'s own sound: the room is only ever silence', () => {
+  const base = umCase([{ start: 2.0, end: 2.1 }, { start: 2.95, end: 3.0 }]);
+  base.verbatimWords[2] = { start: 2.0, end: 3.0, word: 'uh' };
+  const g = findCutMarks({ ...base, strength: 'gentle' }).marks.find((m) => m.kind === 'filler');
+  // Only 0.1 s of silence in front and 0.05 s behind: that is all that can be kept.
+  assert.deepEqual([g.start, g.end], [2.1, 2.95]);
+});
+
+test('Gentle with no silence beside the word adds nothing', () => {
+  const base = umCase([]);
+  const g = findCutMarks({ ...base, strength: 'gentle' }).marks.find((m) => m.kind === 'filler');
+  const n = findCutMarks({ ...base, strength: 'normal' }).marks.find((m) => m.kind === 'filler');
+  assert.deepEqual([g.start, g.end], [n.start, n.end]);
+});

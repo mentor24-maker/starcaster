@@ -546,7 +546,26 @@ Nothing touches a video file until the last step of the Reel Spinner.
 - **false start** — a short phrase abandoned and restarted.
 - **pause** — any silence **over 1 second** is shortened so **0.5 seconds**
   stays (a quarter second each side), so the speech keeps a beat rather than
-  being jammed together.
+  being jammed together. That is the **Normal** setting; see below.
+
+**How hard it trims (SC-986).** Assets › Footage has a **Trimming** line,
+one choice per project, stored on the `video_studio_ai_pause` row
+(`docs/SQL/video_studio_trim_strength.sql`):
+
+| | Shorten silences longer than | Silence left | Quiet kept beside a removed "um" / repeat |
+|---|---|---|---|
+| Gentle | 1.5 s | 0.8 s | up to 0.15 s each side |
+| Normal (today's numbers) | 1.0 s | 0.5 s | none |
+| Tight | 0.7 s | 0.35 s | none |
+
+The quiet beside a removed word comes only from silence already in the
+recording there; the word's own sound is never kept to make room. The Mini
+reads the choice when it makes a recording's cut marks, and the row's
+`rules_version` says which made it (`1` is Normal, `1+gentle`, `1+tight`).
+It applies to recordings cut **after** the change: nothing already cut is
+re-cut, and an approved or published video is never touched. If the choice
+cannot be read (SQL not run, database unreachable) the worker uses Normal and
+the job's note says so; the screen says it too.
 
 **How it decides.** The Mini runs whisper a second time on the same audio, told
 to write what was said word for word, and ffmpeg listens for the silences. A

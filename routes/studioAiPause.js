@@ -11,7 +11,7 @@
  */
 
 const { sendOk, sendErr, parseJsonBody } = require('./http');
-const { getAiPause, setAiPause } = require('../lib/videoStudioAiPauseStore');
+const { getAiPause, setAiPause, getTrimStrength, setTrimStrength, TRIM_STRENGTHS } = require('../lib/videoStudioAiPauseStore');
 const modesStore = require('../lib/videoStudioStepModesStore');
 const limitStore = require('../lib/videoStudioDailyLimitStore');
 const { reached } = require('../lib/studioDailyLimit');
@@ -155,7 +155,49 @@ async function handleDailyLimit(req, res, pathname, method) {
   return true;
 }
 
+/**
+ * How hard Reel Spinner trims (SC-986).
+ *
+ *   GET /api/studio/trim-strength   { strength: 'gentle'|'normal'|'tight' }
+ *   PUT /api/studio/trim-strength   body { strength }
+ *
+ * The Mac Mini's worker reads the same column when it makes a recording's cut
+ * marks. Recordings already cut are not touched.
+ */
+async function handleTrimStrength(req, res, pathname, method) {
+  if (pathname !== '/api/studio/trim-strength') return false;
+  const scope = requestScope(req);
+  if (method === 'GET') {
+    const read = await getTrimStrength(scope);
+    if (!read.ok) sendErr(res, read.status || 500, `Could not read the Trimming choice: ${read.error}`);
+    else sendOk(res, 200, read.data);
+    return true;
+  }
+  if (method === 'PUT') {
+    const body = await parseJsonBody(req).catch(() => null);
+    if (!body || !TRIM_STRENGTHS.includes(body.strength)) {
+      sendErr(res, 400, `Send { "strength": ${TRIM_STRENGTHS.map((s) => `"${s}"`).join(' | ')} }`);
+      return true;
+    }
+    const saved = await setTrimStrength({ strength: body.strength }, scope);
+    if (!saved.ok) {
+      sendErr(res, saved.status || 500, `The Trimming choice was not saved: ${saved.error}`);
+      return true;
+    }
+    const back = await getTrimStrength(scope);
+    if (!back.ok || back.data.strength !== body.strength) {
+      sendErr(res, 502, 'The database answered, but the Trimming choice did not read back as set');
+      return true;
+    }
+    sendOk(res, 200, back.data);
+    return true;
+  }
+  sendErr(res, 405, 'Use GET to read the choice or PUT to set it', { code: 'METHOD_NOT_ALLOWED' });
+  return true;
+}
+
 async function handleAiPause(req, res, pathname, method) {
+  if (await handleTrimStrength(req, res, pathname, method)) return true;
   if (await handleStepModes(req, res, pathname, method)) return true;
   if (await handleDailyLimit(req, res, pathname, method)) return true;
   if (pathname !== '/api/studio/ai-pause') return false;
@@ -189,4 +231,4 @@ async function handleAiPause(req, res, pathname, method) {
   return true;
 }
 
-module.exports = { handleAiPause, handleStepModes, handleDailyLimit };
+module.exports = { handleAiPause, handleStepModes, handleDailyLimit, handleTrimStrength };

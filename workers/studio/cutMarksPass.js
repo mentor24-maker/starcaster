@@ -66,6 +66,8 @@ const {
   parseSilencedetect,
   verbatimWhisperArgs,
   silencedetectFilter,
+  silenceMinFor,
+  trimSettings,
   RULES_VERSION,
 } = require('./cutMarks.js');
 const videoSourcesStore = require('../../lib/videoSourcesStore.js');
@@ -103,6 +105,8 @@ function realCatalog() {
     getTranscriptBySource: videoTranscriptsStore.getTranscriptBySource,
     upsertCutMarks: videoCutMarksStore.upsertCutMarks,
     getCutMarksBySource: videoCutMarksStore.getCutMarksBySource,
+    // SC-986: Gentle / Normal / Tight, read when the cut is made.
+    getTrimStrength: require('../../lib/videoStudioAiPauseStore.js').getTrimStrength,
     // Reel Spinner 2d: is this recording already scored? (see settle below)
     getMomentsBySource: require('../../lib/videoMomentsStore.js').getMomentsBySource,
     ...require('./stepModes.js').realStepCatalog(),
@@ -125,8 +129,25 @@ function leaseForCutMarks(durationS) {
  * ffmpeg's silencedetect on the WAV. Its findings are on stderr at the default
  * log level, so this must NOT pass `-loglevel error` the way the encodes do.
  */
-function silencedetectArgs(wav) {
-  return ['-hide_banner', '-nostdin', '-nostats', '-i', wav, '-af', silencedetectFilter(), '-f', 'null', '-'];
+function silencedetectArgs(wav, strength) {
+  const filter = strength === undefined ? silencedetectFilter() : silencedetectFilter(undefined, silenceMinFor(strength));
+  return ['-hide_banner', '-nostdin', '-nostats', '-i', wav, '-af', filter, '-f', 'null', '-'];
+}
+
+/**
+ * Which trim choice to cut with (SC-986). Anything that cannot be read is
+ * Normal, today's numbers: a wrong choice only changes how much silence is
+ * left, so it is never a reason to hold the cut. The reason says why.
+ */
+async function readTrim(catalog, scope) {
+  if (typeof catalog.getTrimStrength !== 'function') return { strength: 'normal', unreadable: '' };
+  try {
+    const res = await catalog.getTrimStrength(scope);
+    if (res && res.ok && res.data) return { strength: trimSettings(res.data.strength).strength, unreadable: '' };
+    return { strength: 'normal', unreadable: `the Trimming choice could not be read (${text(res && res.error) || 'no answer'}), so Normal was used` };
+  } catch (err) {
+    return { strength: 'normal', unreadable: `the Trimming choice could not be read (${err.message}), so Normal was used` };
+  }
 }
 
 /**
@@ -381,8 +402,9 @@ async function cutMarksJob({
     return failIt(`the word-for-word whisper pass could not run on source ${sourceId} (${audio.wav}): ${verbatim.detail}`, { model }, true);
   }
 
+  const trim = await readTrim(catalog, scope);
   const ffmpegBin = text(options.ffmpegBin || env.STUDIO_FFMPEG) || 'ffmpeg';
-  const silence = runFfmpeg(silencedetectArgs(audio.wav), { run, bin: ffmpegBin, timeoutMs: silenceTimeoutMs(durationS) });
+  const silence = runFfmpeg(silencedetectArgs(audio.wav, trim.strength), { run, bin: ffmpegBin, timeoutMs: silenceTimeoutMs(durationS) });
   if (!silence.ok && silence.reason === FAILURES.FFMPEG_MISSING) {
     return releaseIt(`ffmpeg is not installed or not on PATH on this machine (${silence.detail}) — no cuts were `
       + `looked for and source ${sourceId} was left as it was. Fix: npm run provision:node:apply.`);
@@ -398,6 +420,7 @@ async function cutMarksJob({
     verbatimWords: v.words,
     silences: parseSilencedetect(silence.stderr),
     durationS,
+    strength: trim.strength,
   });
   const counts = {};
   for (const m of found.marks) counts[m.kind] = (counts[m.kind] || 0) + 1;
@@ -412,7 +435,9 @@ async function cutMarksJob({
     verbatimText: v.text,
     verbatimWords: v.words,
     marks: found.marks,
-  }, 'done', `${found.marks.length} mark(s) (${summary}), ${found.cutS} s to cut`, { keep: true });
+  }, 'done',
+    `${found.marks.length} mark(s) (${summary}), ${found.cutS} s to cut, trimming ${trim.strength}${trim.unreadable ? ` (${trim.unreadable})` : ''}`,
+    { keep: true });
 }
 
 /**

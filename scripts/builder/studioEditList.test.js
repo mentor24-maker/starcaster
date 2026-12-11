@@ -22,6 +22,7 @@ const {
   editListConfig,
   soundingWords,
   keepRanges,
+  removals,
   soundSource,
   DEFAULT_SHORT_MIN_SCORE,
   DEFAULT_SHORTS_PER_RECORDING,
@@ -334,4 +335,14 @@ test('a config naming one setting keeps the other from the settings', () => {
   assert.deepEqual(plan.shorts.map((s) => s.moment.score), [88, 84, 80], 'the cap of 3 must still hold');
   const capOnly = planEdits(input(), { config: { shortsPerRecording: 1 } });
   assert.deepEqual(capOnly.config, { minShortScore: DEFAULT_SHORT_MIN_SCORE, shortsPerRecording: 1 });
+});
+
+test('SC-986: a pause keeps what its own mark says (0.8 s on Gentle), not a fixed 0.5 s', () => {
+  const cut = (keep_s) => removals([{ start: 1, end: 4, kind: 'pause', keep_s }])[0];
+  const g = cut(0.8);
+  assert.ok(Math.abs((g.end - g.start) - 2.2) < EPS, 'Gentle removes 2.2 of the 3 s, leaving 0.8');
+  const n = cut(0.5);
+  assert.ok(Math.abs((n.end - n.start) - 2.5) < EPS, 'Normal removes 2.5 s');
+  const t = cut(0.35);
+  assert.ok(Math.abs((t.end - t.start) - 2.65) < EPS, 'Tight removes 2.65 s');
 });

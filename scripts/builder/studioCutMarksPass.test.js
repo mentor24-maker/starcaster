@@ -546,3 +546,46 @@ test('the cut_marks stage is registered, and AFTER transcribe so a backlog never
   const order = Object.keys(STAGE_RUNNERS);
   assert.ok(order.indexOf(STAGE_CUT_MARKS) > order.indexOf(STAGE_TRANSCRIBE));
 });
+
+// ── SC-986: the Trimming choice ─────────────────────────────────────────────
+
+async function cutWith(t, getTrimStrength) {
+  const { env, tmpRoot } = machine(t);
+  const queue = tmpQueue(t);
+  const catalog = fakeCatalog();
+  if (getTrimStrength) catalog.getTrimStrength = getTrimStrength;
+  enqueueCutMarks(queue, { sourceId: 'src_1' });
+  const tools = fakeTools();
+  const report = await runCutMarks({ queue, owner: OWNER, catalog, env, run: tools.run, stat: STAT_300S, options: { tmpRoot } });
+  assert.equal(report.done.length, 1, JSON.stringify(report, null, 2));
+  return { report, row: catalog.cuts.get('src_1'), tools };
+}
+
+test('Gentle: silencedetect is asked for short silences, the row says gentle, pauses keep 0.8 s', async (t) => {
+  const { row, tools } = await cutWith(t, async () => ({ ok: true, status: 200, data: { strength: 'gentle' } }));
+  assert.ok(tools.calls.find((c) => c.bin === 'ffmpeg').args.some((a) => /^silencedetect=noise=-35dB:d=0\.1$/.test(a)));
+  assert.equal(row.rulesVersion, '1+gentle');
+  for (const m of row.marks.filter((x) => x.kind === 'pause')) assert.equal(m.keep_s, 0.8);
+});
+
+test('Tight: silencedetect at 0.7 s and the row says tight', async (t) => {
+  const { row, tools } = await cutWith(t, async () => ({ ok: true, status: 200, data: { strength: 'tight' } }));
+  assert.ok(tools.calls.find((c) => c.bin === 'ffmpeg').args.some((a) => /^silencedetect=noise=-35dB:d=0\.7$/.test(a)));
+  assert.equal(row.rulesVersion, '1+tight');
+});
+
+test('an unreadable choice cuts on Normal (today\'s version "1") and the reason says why', async (t) => {
+  for (const read of [
+    async () => ({ ok: false, status: 500, error: 'column trim_strength does not exist' }),
+    async () => { throw new Error('socket hang up'); },
+  ]) {
+    const { row, report } = await cutWith(t, read);
+    assert.equal(row.rulesVersion, RULES_VERSION);
+    assert.match(report.done[0].reason, /Trimming choice could not be read.*Normal was used/);
+  }
+});
+
+test('a recording cut with no choice reader at all is Normal', async (t) => {
+  const { row } = await cutWith(t, null);
+  assert.equal(row.rulesVersion, RULES_VERSION);
+});

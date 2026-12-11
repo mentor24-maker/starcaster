@@ -174,3 +174,33 @@ test('the switch is never read without a project, and unpausing clears the count
   assert.equal(r.ok, false);
   assert.match(r.error, /project is needed/);
 });
+
+// ── SC-986: the Trimming choice ─────────────────────────────────────────────
+
+test('SC-986: trim strength rows read as gentle / normal / tight, anything else (or nothing) as normal', () => {
+  const { toTrim, TRIM_STRENGTHS } = require('../../lib/videoStudioAiPauseStore.js');
+  assert.deepEqual(TRIM_STRENGTHS, ['gentle', 'normal', 'tight']);
+  assert.equal(toTrim({ trim_strength: 'gentle' }).strength, 'gentle');
+  assert.equal(toTrim({ trim_strength: ' TIGHT ' }).strength, 'tight');
+  assert.equal(toTrim({ trim_strength: 'savage' }).strength, 'normal');
+  assert.equal(toTrim(null).strength, 'normal');
+});
+
+test('SC-986: the Pause AI read does not name the new column, so it works before the SQL is run', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../../lib/videoStudioAiPauseStore.js'), 'utf8');
+  const columns = /const COLUMNS = '([^']*)'/.exec(src)[1];
+  assert.ok(!columns.includes('trim_strength'));
+});
+
+test('SC-986: PUT refuses a strength that is not one of the three, writing nothing', async () => {
+  const { handleTrimStrength } = require('../../routes/studioAiPause.js');
+  const { Readable } = require('node:stream');
+  for (const body of [{ strength: 'savage' }, {}, { strength: 5 }]) {
+    const req = Object.assign(Readable.from([JSON.stringify(body)]), { headers: { 'content-type': 'application/json' }, method: 'PUT', projectContext: { project: { id: PROJECT } } });
+    let status = 0;
+    const res = { statusCode: 0, setHeader() {}, writeHead(s) { status = s; }, end() {} };
+    assert.equal(await handleTrimStrength(req, res, '/api/studio/trim-strength', 'PUT'), true);
+    assert.equal(status || res.statusCode, 400, JSON.stringify(body));
+  }
+  assert.equal(await handleTrimStrength({}, {}, '/api/studio/other', 'GET'), false);
+});
