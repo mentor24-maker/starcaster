@@ -483,14 +483,14 @@ test('a green-screen clip has its green keyed out and is laid over its backdrop;
   ];
   const script = plan.filterScript({ parts: keyed, width: 1920, height: 1080, rate: '30', hasMusic: true });
   // inputs: 0, 1 clips; 2 music; 3 backdrop
-  assert.match(script, /\[0:v\]colorkey=0x00ff00:0.395:0.1,scale=1920:1080[^\n]*format=yuva420p[^\n]*\[k0\];/);
+  assert.match(script, /\[0:v\]format=gbrp,split\[s0\]\[w0\];[^\n]*lut=y='255-clip\(\(val-28\)\*12.75,0,255\)'\[m0\];[^\n]*alphamerge,scale=1920:1080[^\n]*format=yuva420p[^\n]*\[k0\];/);
   assert.match(script, /\[3:v\]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080[^\n]*\[g0\];/);
   assert.match(script, /\[g0\]\[k0\]overlay=[^\n]*format=yuv420p\[v0\];/);
   assert.match(script, /\[music\]|\[4:a\]|\[2:a\]/);
-  assert.doesNotMatch(script, /colorkey[^\n]*\[k1\]/);
+  assert.doesNotMatch(script, /alphamerge[^\n]*\[k1\]/);
   const plain = { ...keyed[1], greenScreen: undefined };
   const off = plan.filterScript({ parts: [plain], width: 1920, height: 1080, rate: '30' });
-  assert.doesNotMatch(off, /colorkey|\[g0\]/);
+  assert.doesNotMatch(off, /alphamerge|\[g0\]/);
   const args = plan.renderArgs({ kind: 'export', parts: keyed, scriptPath: '/s', outPath: '/o', fps: 30, rate: '30', musicPath: '/m.mp3' }).join(' ');
   assert.ok(args.includes('-stream_loop -1 -i /m.mp3 -loop 1 -framerate 30 -t 10 -i /w/studio.png'), args);
   const video = plan.renderArgs({ kind: 'export', parts: [{ ...keyed[0], greenScreen: { ...keyed[0].greenScreen, kind: 'video' } }], scriptPath: '/s', outPath: '/o', fps: 30, rate: '30' }).join(' ');
@@ -568,9 +568,11 @@ test('a backdrop file that is not a picture is refused by name after it is fetch
   assert.equal(s.scripts.length, 0);
 });
 
-// The one test that runs the real ffmpeg: a generated clip on a realistic screen green (0x47b05a, not pure 0x00ff00)
-// with a skin-coloured square in it, at the DEFAULT strength, over a blue backdrop (SC-978 review). Skipped where ffmpeg is not installed.
-test('real ffmpeg: the green is taken out and the backdrop shows; with it off the green stays', (t) => {
+// The one test that runs the real ffmpeg: a generated clip on a realistic screen green (0x47b05a, not pure 0x00ff00),
+// with a shadowed patch of green (0x205a30) and subjects that must NOT be keyed: pale/mid/dark skin, black, grey, denim.
+// Run at the DEFAULT strength (every green must go) and at the TOP of the slider (every subject must still stay: the
+// SC-978 review found dark skin and hair going see-through at 0.8 and up). Skipped where ffmpeg is not installed.
+test('real ffmpeg: the green is taken out at the default and the subject survives the whole slider; with it off the green stays', (t) => {
   const { spawnSync } = require('node:child_process');
   if (spawnSync('ffmpeg', ['-version']).status !== 0) { t.skip('ffmpeg is not installed'); return; }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'green-'));
@@ -578,7 +580,11 @@ test('real ffmpeg: the green is taken out and the backdrop shows; with it off th
   const run = (args) => { const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); };
   const clipFile = path.join(dir, 'clip.mp4');
   const backFile = path.join(dir, 'back.png');
-  run(['-f', 'lavfi', '-i', 'color=c=0x47b05a:s=320x180:r=30:d=2', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-vf', 'drawbox=x=120:y=60:w=80:h=60:color=0xd09070:t=fill', '-pix_fmt', 'yuv420p', clipFile]);
+  // Subjects along the bottom, 40 wide, centres at x = 30, 90, 150, 210, 270 (y = 130); shadowed green top right.
+  const subjects = [['pale skin', 0xf0c8a0, 30], ['mid skin', 0xd09070, 90], ['dark skin', 0x5c3a21, 150], ['black hair', 0x101010, 210], ['grey and denim', 0x808080, 270]];
+  const boxes = ['drawbox=x=250:y=10:w=60:h=40:color=0x205a30:t=fill']
+    .concat(subjects.map(([, c, x]) => `drawbox=x=${x - 20}:y=100:w=40:h=60:color=0x${c.toString(16).padStart(6, '0')}:t=fill`));
+  run(['-f', 'lavfi', '-i', 'color=c=0x47b05a:s=320x180:r=30:d=2', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-vf', boxes.join(','), '-pix_fmt', 'yuv444p', '-c:v', 'libx264', '-qp', '0', clipFile]);
   run(['-f', 'lavfi', '-i', 'color=c=0x0000ff:s=640x360:d=1', '-frames:v', '1', backFile]);
   const pixel = (file, x, y) => {
     const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-i', file, '-vf', `format=rgb24,crop=1:1:${x}:${y}`, '-frames:v', '1', '-f', 'rawvideo', '-'], { encoding: 'buffer' });
@@ -593,11 +599,20 @@ test('real ffmpeg: the green is taken out and the backdrop shows; with it off th
     run(plan.renderArgs({ kind: 'preview', parts, scriptPath: script, outPath: out, fps: 30, rate: '30' }));
     return out;
   };
-  const keyed = make({ backdropId: 'studio', strength: 0.7, kind: 'image', path: backFile }, 'keyed');
-  const [r1, g1, b1] = pixel(keyed, 10, 10);
-  assert.ok(b1 > 200 && r1 < 60 && g1 < 60, `the corner should show the blue backdrop, got ${[r1, g1, b1]}`);
-  const [r2, g2, b2] = pixel(keyed, 160, 90);
-  assert.ok(r2 > 180 && g2 > 110 && g2 < 175 && b2 < 140, `the skin-coloured square should stay, got ${[r2, g2, b2]}`);
+  const isBackdrop = ([r, g, b]) => b > 200 && r < 60 && g < 60;
+  const close = (got, c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255].every((v, k) => Math.abs(v - got[k]) <= 40);
+  const back = { backdropId: 'studio', kind: 'image', path: backFile };
+  const keyed = make({ ...back, strength: 0.7 }, 'keyed');
+  assert.ok(isBackdrop(pixel(keyed, 10, 10)), `the screen green should show the blue backdrop, got ${pixel(keyed, 10, 10)}`);
+  assert.ok(isBackdrop(pixel(keyed, 280, 30)), `the shadowed green should go too, got ${pixel(keyed, 280, 30)}`);
+  const top = make({ ...back, strength: 1 }, 'top');
+  assert.ok(isBackdrop(pixel(top, 10, 10)), `the screen green should still go at 1, got ${pixel(top, 10, 10)}`);
+  for (const [name, c, x] of subjects) {
+    for (const [label, file] of [['default', keyed], ['top of the slider', top]]) {
+      const got = pixel(file, x, 130);
+      assert.ok(close(got, c), `${name} should stay at the ${label}, got ${got}`);
+    }
+  }
   const plain = make(null, 'plain');
   const [r3, g3, b3] = pixel(plain, 10, 10);
   assert.ok(g3 > 140 && r3 < 120 && b3 < 120, `with it off the green stays, got ${[r3, g3, b3]}`);

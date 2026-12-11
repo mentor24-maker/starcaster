@@ -20,3 +20,12 @@ the default strength on a normal screen green and could take skin tones out at
 higher settings. It now keys on colour distance, with the default raised to 0.7.
 The test uses a realistic green (not pure green) and a skin-coloured subject at
 the default strength.
+
+**Second review fix:** the colour-distance key still took out black hair, grey
+and dark clothes and dark skin when the Strength slider was turned past about
+0.8, because dark colours are as far from pure green as pale greens are. The
+key now scores each pixel by how much greener it is than its red and blue.
+Screen greens (light or in shadow) score high; skin, hair, grey and denim score
+zero or below, so they stay solid even at full strength. Green spill on the
+edges is also removed. The test now checks eight kinds of subject at the default
+and at full strength, and fails if the old key is put back.

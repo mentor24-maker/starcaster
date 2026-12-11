@@ -42,14 +42,27 @@ const CARD_PICTURE = { width: 1920, height: 1080, fps: 30, rate: '30' };
 /** The card's own background (card-template.html), for the bars round it in another shape. */
 const CARD_COLOR = '0x10151c';
 /**
- * The key colour, and how soft its edge is. Strength 0 to 1 becomes how far from pure green still counts as green.
- * `colorkey` measures distance in RGB, so skin stays and real screen greens go; `chromakey` measures hue
- * only and took skin tones out at its default (SC-978 review). Measured: 0.4 clears greens from 0x00ff00 to
- * 0x6fbf73 and leaves skin alone; above 0.5 skin starts to go.
+ * How green screen is taken out. Each pixel is scored by how much greener it is than its red and blue
+ * (green minus the average of the other two). Screen greens, light or in shadow, score 50 to 110; skin,
+ * hair, grey, white, black and denim score 0 or below, so the setting can be turned right up without
+ * making Dane see-through. (`colorkey` measured RGB distance from pure green, and every dark colour is
+ * about as far from that as a pale green is, so it took out hair and dark skin at the top of the slider;
+ * `chromakey` and `hsvkey` could not separate the two either: SC-978 review, measured.)
+ * Strength 0 to 1 moves where the score becomes see-through: fully gone from a score of 90 (strength 0)
+ * down to 30 (strength 1), fading in over the 20 points below that. At the default 0.7 the shadowed
+ * 0x205a30 and the pale 0x6fbf73 are both gone, and at 1 black, dark skin, grey and denim are still untouched.
  */
-const KEY_COLOR = '0x00ff00';
-const KEY_BLEND = 0.1;
-const keySimilarity = (strength) => round(0.15 + 0.35 * Math.min(1, Math.max(0, strength)));
+const KEY_FADE = 20;
+const keyGone = (strength) => round(90 - 60 * Math.min(1, Math.max(0, strength)));
+/** The filters that turn a clip's green into see-through, as a chain from `[<i>:v]` to a picture with an alpha. */
+const keyFilter = (i, strength) => {
+  const gone = keyGone(strength);
+  const start = round(gone - KEY_FADE);
+  return `[${i}:v]format=gbrp,split[s${i}][w${i}];`
+    + `[w${i}]colorchannelmixer=rr=-0.5:rg=1:rb=-0.5:gr=-0.5:gg=1:gb=-0.5:br=-0.5:bg=1:bb=-0.5,format=gray,`
+    + `lut=y='255-clip((val-${start})*${round(255 / KEY_FADE)},0,255)'[m${i}];`
+    + `[s${i}]despill=type=green[d${i}];[d${i}][m${i}]alphamerge,`;
+};
 const OVERLAY_Y = { top: '0', middle: '(H-h)/2', bottom: 'H-h' };
 
 const round = (value) => Math.round(value * 1000) / 1000;
@@ -132,7 +145,7 @@ function filterScript({ parts, width, height, rate, hasMusic = false }) {
       // then the clip is laid over its backdrop, which is cut to fill the picture.
       const g = backdropInput;
       backdropInput += 1;
-      lines.push(`[${i}:v]colorkey=${KEY_COLOR}:${keySimilarity(part.greenScreen.strength)}:${KEY_BLEND},`
+      lines.push(`${keyFilter(i, part.greenScreen.strength)}${fit},setsar=1,format=yuva420p,fps=${rate},`
         + `${fit},setsar=1,format=yuva420p,fps=${rate},`
         + `tpad=stop_mode=clone:stop_duration=1,trim=duration=${seconds},setpts=PTS-STARTPTS[k${i}];`);
       lines.push(`[${g}:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},`
