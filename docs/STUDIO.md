@@ -743,7 +743,12 @@ card says the box is off and why), a once-a-minute **start-at watch** on the
 Mini queues a rough-cut job for that recording, and the job trims the edit's
 kept ranges with `trimStart` (`workers/studio/editList.js`), moves it
 review → rendering and renders it through the ordinary path. A time the Mini
-cannot act on is answered on the card with its reason.
+cannot act on is answered on the card with its reason, including when the
+recording's rough-cut job is **blocked** (no working copy on the Mini, moments
+being rescored): the watch does not queue a new job behind a blocked one, it
+answers the request with the job's reason so the box comes back. The box takes
+the time in the **original recording**, not in the shorter video he watches
+(pauses are cut out of it); the card says so and says where this cut opens now.
 
 **Where to watch them.** Drive, `Studio › Rough cuts`
 (https://drive.google.com/drive/folders/17HZZDNlGAcxWUxbMBdlywnn-Tjf4pfD7, then

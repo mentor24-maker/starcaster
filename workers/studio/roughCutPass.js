@@ -535,10 +535,27 @@ async function watchStartRequests({ queue, env = process.env, options = {}, cata
   const processed = [];
   const skipped = [];
   const failed = [];
+  // A blocked job is not "waiting": the queue only dedupes pending/running ones,
+  // so without this a blocked job is replaced by a new one every minute, for ever,
+  // and the card says "sent to the Mac Mini" without end.
+  const blockedJobs = typeof queue.listJobs === 'function'
+    ? queue.listJobs({ stage: STAGE_ROUGH_CUT, state: 'blocked' })
+    : [];
   for (const request of listed.data) {
     const edit = await catalog.getEditById(request.editId, scope);
     if (!edit.ok) { failed.push({ editId: request.editId, why: edit.error }); continue; }
     if (!edit.data) { skipped.push({ editId: request.editId, why: 'the edit no longer exists' }); continue; }
+    // A request made after a block is a fresh ask: queue it again.
+    const askedAt = Date.parse(request.requestedAt) || 0;
+    const blocked = blockedJobs.find((j) => text(j.subjectId).toLowerCase() === text(edit.data.sourceId).toLowerCase()
+      && Number(j.updatedAt) >= askedAt);
+    if (blocked) {
+      const why = `Could not restart from ${mmss(request.startS)}: ${text(blocked.lastError) || 'the rough-cut job for this recording is blocked'}`;
+      const done = await catalog.settleStartRequest(edit.data.id, { error: why, requestedAt: request.requestedAt }, scope);
+      if (!done.ok && done.status !== 409) failed.push({ editId: edit.data.id, why: `could not be settled: ${done.error}` });
+      else skipped.push({ editId: edit.data.id, why: `job ${blocked.id} is blocked: ${text(blocked.lastError)}` });
+      continue;
+    }
     const { job, created } = enqueueRoughCut(queue, { sourceId: edit.data.sourceId, why: `start-at request for edit ${edit.data.id}` });
     if (created) processed.push({ editId: edit.data.id, jobId: job.id });
     else skipped.push({ editId: edit.data.id, why: `job ${job.id} is already waiting` });

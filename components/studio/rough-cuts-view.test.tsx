@@ -375,6 +375,14 @@ describe("rough cuts: Start at (SC-987)", () => {
     expect(button(cards()[0], "Re-cut from here").disabled).toBe(true);
   });
 
+  it("says which clock the box means and where this cut opens now", async () => {
+    rows = [edit("full-1", { startAt: { canSet: true, opensAtS: 3, endsAtS: 123, last: null } })];
+    await mount();
+    const note = q('[data-testid="studio-roughcut-start-clock"]')!.textContent!;
+    expect(note).toContain("original recording");
+    expect(note).toContain("this cut now opens at 0:03");
+  });
+
   it("refuses a time that is not one, or not inside the edit, on screen and sends nothing", async () => {
     rows = [edit("full-1", { startAt: { canSet: true, opensAtS: 5, endsAtS: 123, last: null } })];
     await mount();

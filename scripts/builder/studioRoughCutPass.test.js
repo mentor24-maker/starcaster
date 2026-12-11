@@ -680,3 +680,28 @@ test('the start-at watch queues one rough-cut job for the recording of each pend
   assert.equal(second.processed.length, 0);
   assert.equal(second.skipped.length, 1);
 });
+
+test('the start-at watch does not re-queue behind a blocked job: it settles the request with the reason, and a later request is queued again', async (t) => {
+  const s = setup(t);
+  enqueueRoughCut(s.queue, { sourceId: SRC });
+  await s.run();
+  const { watchStartRequests } = require('../../workers/studio/roughCutPass.js');
+  const base = Date.parse('2026-11-18T20:00:00Z'); // the queue's own clock in setup()
+  const askedAt = (ms) => new Date(ms).toISOString();
+  s.catalog.startRequests.push({ editId: fullOf(s).id, startS: 12, requestedAt: askedAt(base - 60000), appliedAt: '', snappedStartS: null, error: '' });
+  const first = await watchStartRequests({ queue: s.queue, env: s.options.env, catalog: s.catalog });
+  assert.equal(first.processed.length, 1);
+  const job = s.queue.listJobs({ stage: 'rough_cut', state: 'pending' })[0];
+  assert.ok(job, 'a job was queued');
+  const claimed = s.queue.claim ? s.queue.claim({ stage: job.stage, owner: 'test' }) : null;
+  s.queue.block({ stage: job.stage, subjectKind: job.subjectKind, subjectId: job.subjectId, reason: 'no working copy on this disk', payload: job.payload, jobId: job.id });
+  void claimed;
+  const second = await watchStartRequests({ queue: s.queue, env: s.options.env, catalog: s.catalog });
+  assert.equal(second.processed.length, 0, 'nothing new queued behind a blocked job');
+  assert.match(s.catalog.startRequests[0].error, /Could not restart from 0:12: .*no working copy/);
+
+  // A request made after the block is a fresh ask.
+  s.catalog.startRequests.push({ editId: fullOf(s).id, startS: 15, requestedAt: askedAt(base + 5000), appliedAt: '', snappedStartS: null, error: '' });
+  const third = await watchStartRequests({ queue: s.queue, env: s.options.env, catalog: s.catalog });
+  assert.equal(third.processed.length, 1);
+});

@@ -423,6 +423,9 @@ function RoughCutItem({ edit, momentsError, onVerdict, manual, onAsk, onStart, s
             value={startText}
             onChange={(e) => setStartText(e.target.value)}
           />
+          <p className="studio-moments-note" data-testid="studio-roughcut-start-clock">
+            {`Time in the original recording, not in this video (the pauses cut out make this video shorter)${edit.startAt?.opensAtS != null ? `; this cut now opens at ${clock(edit.startAt.opensAtS)}` : ''}.`}
+          </p>
           <div className="studio-roughcut-actions">
             <button type="submit" className="btn" disabled={busy || startWaiting} data-testid="studio-roughcut-start-button">
               Re-cut from here
