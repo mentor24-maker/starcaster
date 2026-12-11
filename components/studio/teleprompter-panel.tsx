@@ -267,7 +267,7 @@ export default function TeleprompterPanel() {
             data-testid="studio-prompter-set-mirror"
             onChange={(event) => updateSettings({ ...settings, mirror: event.target.checked })}
           />
-          <span>Mirror the text (for a glass teleprompter in front of the lens)</span>
+          <span>Mirror Text</span>
         </label>
         <label className="studio-prompter-check">
           <input
@@ -277,7 +277,7 @@ export default function TeleprompterPanel() {
             data-testid="studio-prompter-set-flip"
             onChange={(event) => updateSettings({ ...settings, flip: event.target.checked })}
           />
-          <span>Turn it upside down</span>
+          <span>Upside Down</span>
         </label>
         <label className="studio-prompter-check">
           <input
@@ -287,8 +287,12 @@ export default function TeleprompterPanel() {
             data-testid="studio-prompter-set-guide"
             onChange={(event) => updateSettings({ ...settings, guide: event.target.checked })}
           />
-          <span>Show the reading line</span>
+          <span>Reading Line</span>
         </label>
+        <p className="studio-prompter-note">
+          Mirror Text is for a glass teleprompter in front of the lens, where the words are read off a reflection.
+          Upside Down is for a rig whose screen lies flat. Neither turns the controls.
+        </p>
       </div>
 
       <div className="studio-prompter-actions">
