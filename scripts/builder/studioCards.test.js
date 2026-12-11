@@ -224,3 +224,15 @@ test('the end card\'s three boxes together fit inside the card', () => {
   const total = BOXES.name.maxHeight + BOXES.invitation.maxHeight + BOXES.address.maxHeight + 8 + 3 * 48;
   assert.ok(total <= 1080 - 2 * 140, `${total}px of boxes on an 800px card`);
 });
+
+test('words in a hand-made edit are never cut: they fit whole or are refused (SC-976)', () => {
+  const { handCard, overlayCard } = require('../../workers/studio/cards.js');
+  assert.match(handCard('Test intro').html, /<div class="card title-card">[\s\S]*Test intro/);
+  assert.match(overlayCard('Hello', 'top').html, /<div class="card overlay overlay-top">[\s\S]*Hello/);
+  const long = 'Wonderful '.repeat(80);
+  for (const refused of [handCard(long), overlayCard(long, 'bottom')]) {
+    assert.equal(refused.ok, false);
+    assert.match(refused.reason, /too long to fit on screen/);
+  }
+  assert.equal(overlayCard('Hello', 'left').ok, false);
+});

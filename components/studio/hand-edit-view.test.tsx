@@ -238,6 +238,34 @@ describe("Footage › Editor", () => {
     expect(times().map((c) => c[0])).toEqual(["1. court.MOV"]);
   });
 
+  it("adds a title card and text over a clip, saves them, and refuses text that outlasts its clip", async () => {
+    await mount();
+    await press(one("studio-handedit-new"));
+    await press(one("studio-handedit-add-card"));
+    await type(one("studio-handedit-card-text"), "Test intro");
+    await addClip("rec-a");
+    await press(one("studio-handedit-add-text"));
+    await type(one("studio-handedit-overlay-text"), "Hello");
+    await type(one("studio-handedit-overlay-end"), "2:00");
+    await press(one("studio-handedit-save"));
+    expect(one("studio-handedit-refusal").textContent).toContain("text 1: it ends at 2:00, after the clip does");
+    expect(writes).toHaveLength(0);
+
+    await type(one("studio-handedit-overlay-end"), "0:04");
+    await type(one("studio-handedit-overlay-position"), "top");
+    await press(one("studio-handedit-save"));
+    expect(writes[0].body.items).toEqual([
+      { type: "title_card", text: "Test intro", seconds: 3 },
+      { type: "clip", source_id: "rec-a", in_s: 0, out_s: 90, overlays: [{ text: "Hello", start_s: 0, end_s: 4, position: "top" }] },
+    ]);
+    expect(one("studio-handedit-readback").textContent).toContain('"Hello" at the top, 0:00 to 0:04');
+    expect(total()).toContain("1:33");
+
+    await press(button("Remove text 1 of clip 2"));
+    await press(one("studio-handedit-save"));
+    expect(writes[1].body.items[1]).not.toHaveProperty("overlays");
+  });
+
   it("shows a clip's transcript and a Drive link", async () => {
     await mount();
     await press(one("studio-handedit-new"));

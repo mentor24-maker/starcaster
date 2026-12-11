@@ -14,8 +14,9 @@ import { useReloadOnShow } from './use-reload-on-show';
  * time are the transcript and Drive's player.
  *
  * The format is docs/STUDIO.md's, checked by lib/handEditList.js on the
- * server. Title cards and text overlays (a later slice) are not edited here
- * but are carried through a save untouched.
+ * server. A title card is its own item on the timeline; text laid over a clip
+ * belongs to that clip, timed from the clip's start (SC-976). Whether words fit
+ * on screen is judged by the Mini when it draws them.
  *
  * An unsaved edit survives a look at the Recordings list: the panel holds the
  * draft in `draftRef`, tagged with its project.
@@ -27,6 +28,10 @@ const FOOTAGE_PATH = '/api/studio/footage';
 const PROJECT_SWITCH = 'projectContext:session-changed';
 /** lib/handEditList.js SLACK: rounding allowed past a recording's length. */
 const SLACK = 0.001;
+/** lib/handEditList.js MAX_TEXT and MAX_CARD_SECONDS. */
+const MAX_TEXT = 500;
+const MAX_CARD_SECONDS = 600;
+const POSITIONS = ['top', 'middle', 'bottom'];
 
 type Overlay = { text: string; start_s: number; end_s: number; position: string };
 
@@ -50,9 +55,11 @@ export type Recording = {
   driveUrl: string | null;
 };
 
+type DraftOverlay = { key: number; text: string; startText: string; endText: string; position: string };
+
 type DraftItem =
-  | { key: number; type: 'clip'; source_id: string; inText: string; outText: string; overlays?: Overlay[] }
-  | { key: number; type: 'title_card'; text: string; seconds: number };
+  | { key: number; type: 'clip'; source_id: string; inText: string; outText: string; overlays?: DraftOverlay[] }
+  | { key: number; type: 'title_card'; text: string; secondsText: string };
 
 export type Draft = {
   /** Which edit on screen this is; a save's reply only touches the one that sent it. */
@@ -136,30 +143,76 @@ export function clipProblem(
   return '';
 }
 
+/** Why this title card cannot be saved; '' when it can. */
+export function cardProblem(item: { text: string; secondsText: string }, label: string): string {
+  if (!item.text.trim()) return `${label}: type the words for the card.`;
+  const seconds = parseTime(item.secondsText);
+  if (seconds === null || seconds <= 0 || seconds > MAX_CARD_SECONDS) {
+    return `${label}: its length "${item.secondsText}" must be seconds, more than 0 and at most ${MAX_CARD_SECONDS}.`;
+  }
+  return '';
+}
+
+/** Why this text over a clip cannot be saved; '' when it can. `clipSeconds` is how long the clip plays. */
+export function overlayProblem(
+  overlay: { text: string; startText: string; endText: string },
+  label: string,
+  clipSeconds: number,
+): string {
+  if (!overlay.text.trim()) return `${label}: type the words, or remove it.`;
+  const from = parseTime(overlay.startText);
+  const to = parseTime(overlay.endText);
+  if (from === null || to === null) return `${label}: its start and end must be times, like 0:02.`;
+  if (from >= to) return `${label}: it must start before it ends.`;
+  if (to > clipSeconds + SLACK) {
+    return `${label}: it ends at ${formatTime(to)}, after the clip does (it plays for ${formatTime(clipSeconds)}).`;
+  }
+  return '';
+}
+
+/** The first thing wrong with an item, as a sentence naming it; '' when nothing is. */
+function itemProblem(item: DraftItem, label: string, durationS: number | null): string {
+  if (item.type === 'title_card') return cardProblem(item, label);
+  const clip = clipProblem(item, label, durationS);
+  if (clip) return clip;
+  const seconds = (parseTime(item.outText) as number) - (parseTime(item.inText) as number);
+  return (item.overlays || [])
+    .map((overlay, i) => overlayProblem(overlay, `${label}, text ${i + 1}`, seconds))
+    .find(Boolean) || '';
+}
+
 let nextKey = 1;
 
 function toDraftItem(item: EditItem): DraftItem {
   const key = nextKey++;
-  if (item.type === 'title_card') return { ...item, key };
+  if (item.type === 'title_card') return { key, type: 'title_card', text: item.text, secondsText: String(item.seconds) };
   return {
     key,
     type: 'clip',
     source_id: item.source_id,
     inText: formatTime(item.in_s),
     outText: formatTime(item.out_s),
-    ...(item.overlays ? { overlays: item.overlays } : {}),
+    ...(item.overlays ? {
+      overlays: item.overlays.map((o) => ({
+        key: nextKey++, text: o.text, startText: formatTime(o.start_s), endText: formatTime(o.end_s), position: o.position,
+      })),
+    } : {}),
   };
 }
 
-/** What is sent. Call only when every clip is free of problems. */
+/** What is sent. Call only when every item is free of problems. */
 function toEditItem(item: DraftItem): EditItem {
-  if (item.type === 'title_card') return { type: 'title_card', text: item.text, seconds: item.seconds };
+  if (item.type === 'title_card') return { type: 'title_card', text: item.text, seconds: parseTime(item.secondsText) as number };
   return {
     type: 'clip',
     source_id: item.source_id,
     in_s: parseTime(item.inText) as number,
     out_s: parseTime(item.outText) as number,
-    ...(item.overlays ? { overlays: item.overlays } : {}),
+    ...(item.overlays?.length ? {
+      overlays: item.overlays.map((o) => ({
+        text: o.text, start_s: parseTime(o.startText) as number, end_s: parseTime(o.endText) as number, position: o.position,
+      })),
+    } : {}),
   };
 }
 
@@ -430,8 +483,11 @@ export default function HandEditView({ draftRef }: {
   };
 
   const items = draft?.items || [];
-  const setItem = (key: number, patch: { inText?: string; outText?: string }) => change({
+  const setItem = (key: number, patch: { inText?: string; outText?: string; overlays?: DraftOverlay[] }) => change({
     items: items.map((item) => (item.key === key && item.type === 'clip' ? { ...item, ...patch } : item)),
+  });
+  const setCard = (key: number, patch: { text?: string; secondsText?: string }) => change({
+    items: items.map((item) => (item.key === key && item.type === 'title_card' ? { ...item, ...patch } : item)),
   });
   const move = (index: number, by: number) => {
     const next = [...items];
@@ -442,9 +498,9 @@ export default function HandEditView({ draftRef }: {
   const labelOf = (item: DraftItem, index: number) => (item.type === 'clip'
     ? `Clip ${index + 1} (${nameOf(item.source_id)})`
     : `Title card ${index + 1}`);
-  const problems = items.map((item, i) => (item.type === 'clip'
-    ? clipProblem(item, labelOf(item, i), byId.get(item.source_id)?.durationS ?? null)
-    : ''));
+  const problems = items.map((item, i) => itemProblem(
+    item, labelOf(item, i), item.type === 'clip' ? byId.get(item.source_id)?.durationS ?? null : null,
+  ));
   const sound = items.filter((_, i) => !problems[i]).map(toEditItem);
   const unsound = problems.filter(Boolean).length;
 
@@ -468,11 +524,28 @@ export default function HandEditView({ draftRef }: {
     });
   };
 
+  const addCard = () => change({
+    items: [...items, { key: nextKey++, type: 'title_card', text: '', secondsText: '3' }],
+  });
+
+  const addText = (item: DraftItem & { type: 'clip' }) => {
+    const seconds = (parseTime(item.outText) ?? 0) - (parseTime(item.inText) ?? 0);
+    setItem(item.key, {
+      overlays: [...(item.overlays || []), {
+        key: nextKey++,
+        text: '',
+        startText: formatTime(0),
+        endText: formatTime(seconds > 0 ? Math.min(3, Math.floor(seconds * 1000) / 1000) : 3),
+        position: 'bottom',
+      }],
+    });
+  };
+
   const save = async () => {
     if (!draft) return;
     setReadBack(null);
     const problem = !draft.name.trim() ? 'Give the edit a name.'
-      : !items.length ? 'Add at least one clip.'
+      : !items.length ? 'Add at least one clip or title card.'
         : problems.find(Boolean) || '';
     if (problem) {
       setRefusal(`Not saved. ${problem}`);
@@ -572,7 +645,7 @@ export default function HandEditView({ draftRef }: {
           </label>
 
           {!items.length ? (
-            <p className="studio-footage-empty">No clips yet. Pick a recording below and press Add clip.</p>
+            <p className="studio-footage-empty">Nothing on the timeline yet. Pick a recording below and press Add clip, or press Add title card.</p>
           ) : (
             <ol className="studio-handedit-timeline">
               {items.map((item, i) => {
@@ -584,12 +657,10 @@ export default function HandEditView({ draftRef }: {
                   <li key={item.key} className="studio-handedit-clip" data-testid="studio-handedit-clip">
                     <div className="studio-handedit-clip-head">
                       <span className="studio-handedit-title">
-                        {item.type === 'clip' ? `${i + 1}. ${nameOf(item.source_id)}` : `${i + 1}. Title card: ${item.text}`}
+                        {item.type === 'clip' ? `${i + 1}. ${nameOf(item.source_id)}` : `${i + 1}. Title card`}
                       </span>
                       <span className="studio-footage-session-meta">
-                        {item.type === 'title_card' ? `${item.seconds} s` : null}
                         {recording ? `${recording.session} · recording ${recording.durationS === null ? 'length not known' : formatTime(recording.durationS)}` : null}
-                        {item.type === 'clip' && item.overlays?.length ? ` · ${countOf(item.overlays.length, 'text overlay')}` : ''}
                       </span>
                     </div>
                     <div className="studio-handedit-controls">
@@ -628,8 +699,33 @@ export default function HandEditView({ draftRef }: {
                           {recording?.driveUrl ? (
                             <a href={recording.driveUrl} target="_blank" rel="noopener">Watch in Drive</a>
                           ) : null}
+                          <button type="button" className="btn" data-testid="studio-handedit-add-text" onClick={() => addText(item)}>
+                            Add text
+                          </button>
                         </>
-                      ) : null}
+                      ) : (
+                        <>
+                          <label className="studio-footage-filter studio-handedit-words">
+                            <span>Words</span>
+                            <input
+                              value={item.text}
+                              maxLength={MAX_TEXT}
+                              aria-label={`Words of title card ${i + 1}`}
+                              data-testid="studio-handedit-card-text"
+                              onChange={(e) => setCard(item.key, { text: e.target.value })}
+                            />
+                          </label>
+                          <label className="studio-footage-filter studio-handedit-time">
+                            <span>Seconds</span>
+                            <input
+                              value={item.secondsText}
+                              aria-label={`Seconds of title card ${i + 1}`}
+                              data-testid="studio-handedit-card-seconds"
+                              onChange={(e) => setCard(item.key, { secondsText: e.target.value })}
+                            />
+                          </label>
+                        </>
+                      )}
                       <div className="studio-handedit-order">
                         <button type="button" className="btn" aria-label={`Move ${label} up`} disabled={i === 0} onClick={() => move(i, -1)}>
                           Up
@@ -642,6 +738,41 @@ export default function HandEditView({ draftRef }: {
                         </button>
                       </div>
                     </div>
+                    {item.type === 'clip' && item.overlays?.length ? (
+                      <ul className="studio-handedit-overlays">
+                        {item.overlays.map((overlay, j) => {
+                          const of = `text ${j + 1} of clip ${i + 1}`;
+                          const setOverlay = (patch: Partial<DraftOverlay>) => setItem(item.key, {
+                            overlays: item.overlays!.map((o) => (o.key === overlay.key ? { ...o, ...patch } : o)),
+                          });
+                          return (
+                            <li key={overlay.key} className="studio-handedit-controls" data-testid="studio-handedit-overlay">
+                              <label className="studio-footage-filter studio-handedit-words">
+                                <span>Text</span>
+                                <input value={overlay.text} maxLength={MAX_TEXT} aria-label={`Words of ${of}`} data-testid="studio-handedit-overlay-text" onChange={(e) => setOverlay({ text: e.target.value })} />
+                              </label>
+                              <label className="studio-footage-filter studio-handedit-time">
+                                <span>From</span>
+                                <input value={overlay.startText} aria-label={`Start time of ${of}`} data-testid="studio-handedit-overlay-start" onChange={(e) => setOverlay({ startText: e.target.value })} />
+                              </label>
+                              <label className="studio-footage-filter studio-handedit-time">
+                                <span>To</span>
+                                <input value={overlay.endText} aria-label={`End time of ${of}`} data-testid="studio-handedit-overlay-end" onChange={(e) => setOverlay({ endText: e.target.value })} />
+                              </label>
+                              <label className="studio-footage-filter studio-handedit-time">
+                                <span>Position</span>
+                                <select value={overlay.position} aria-label={`Position of ${of}`} data-testid="studio-handedit-overlay-position" onChange={(e) => setOverlay({ position: e.target.value })}>
+                                  {POSITIONS.map((position) => <option key={position} value={position}>{position}</option>)}
+                                </select>
+                              </label>
+                              <button type="button" className="btn" aria-label={`Remove ${of}`} onClick={() => setItem(item.key, { overlays: item.overlays!.filter((o) => o.key !== overlay.key) })}>
+                                Remove text
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : null}
                     {problems[i] ? <p className="studio-footage-error" role="alert">{problems[i]}</p> : null}
                     {item.type === 'clip' && openTranscript === item.key ? <ClipTranscript sourceId={item.source_id} /> : null}
                   </li>
@@ -652,7 +783,7 @@ export default function HandEditView({ draftRef }: {
 
           <p className="studio-handedit-total" data-testid="studio-handedit-total">
             {`Total length ${formatTime(totalOf(sound))}`}
-            {unsound ? ` — not counting ${countOf(unsound, 'clip')} with a problem` : ''}
+            {unsound ? ` — not counting ${countOf(unsound, 'item')} with a problem` : ''}
           </p>
 
           <div className="studio-handedit-add" role="group" aria-label="Add a clip">
@@ -679,6 +810,9 @@ export default function HandEditView({ draftRef }: {
             </label>
             <button type="button" className="btn" data-testid="studio-handedit-add" disabled={!chosen} onClick={addClip}>
               Add clip
+            </button>
+            <button type="button" className="btn" data-testid="studio-handedit-add-card" onClick={addCard}>
+              Add title card
             </button>
           </div>
           {recordingsError ? <p className="studio-footage-error" role="alert">{recordingsError}</p> : null}
@@ -720,6 +854,7 @@ export default function HandEditView({ draftRef }: {
                   <li key={i}>
                     {item.type === 'clip'
                       ? `${nameOf(item.source_id)}: ${formatTime(item.in_s)} to ${formatTime(item.out_s)}`
+                        + (item.overlays || []).map((o) => `; "${o.text}" at the ${o.position}, ${formatTime(o.start_s)} to ${formatTime(o.end_s)}`).join('')
                       : `Title card: ${item.text} (${item.seconds} s)`}
                   </li>
                 ))}

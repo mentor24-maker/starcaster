@@ -1381,8 +1381,13 @@ above and then shows the edit as read back from the database.
 To find a time, each clip shows the recording's transcript where there is one
 and a link to Drive's player. There is no playback on the screen: the Mini's
 editing copies are out of the browser's reach, so a preview is a video in
-Drive. Title cards and text overlays are not edited here yet; a saved edit
-that has them keeps them.
+Drive.
+
+**Words on screen (SC-976).** **Add title card** puts a full-screen card on the
+timeline: its words and how many seconds it holds. **Add text** on a clip lays
+words over it: **From** and **To** (counted from the start of the clip) and
+**Position** (top, middle or bottom). There is no choice of font or colour and
+no animation.
 
 ### Preview and Export (SC-975)
 
@@ -1405,8 +1410,15 @@ restarted once this ships:
 **What the video is.** The first clip's recording sets the picture size and
 frame rate; another shape is scaled to fit with black around it. Each clip
 plays its own sound (silence if it has none), at the finished video's loudness.
-A rough cut's lined-up partner sound is not used. An edit with a title card or
-a text overlay is refused until those are drawn.
+A rough cut's lined-up partner sound is not used.
+
+**How words are drawn.** The Mini's ffmpeg cannot draw text, so each card and
+overlay is a 1920 × 1080 picture drawn by `cards.js` with `card-template.html`
+(`handCard`, `overlayCard`), see-through for an overlay, and placed by ffmpeg.
+A card is silent. In an edit with no clips the video is 1920 × 1080 at 30
+frames a second. Words too long to fit are never cut off: the render fails
+naming the item, before anything is downloaded. Two texts at the same position
+and time are drawn on top of each other.
 
 **Out of date** shows beside a render when the edit's list changed after the
 render read it. Renaming an edit does not count.
