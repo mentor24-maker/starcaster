@@ -12,6 +12,7 @@ import AiKeysPanel from './components/settings/ai-keys-panel';
 import AiProviderPanel from './components/settings/ai-provider-panel';
 import NoWorkspacePanel from './components/invitations/no-workspace-panel';
 import FootagePanel from './components/studio/footage-panel';
+import TeleprompterPanel from './components/studio/teleprompter-panel';
 import FontsManager from './components/fonts/fonts-manager';
 import WordPressExportPanel from './components/settings/wordpress-export-panel';
 import ProjectSharePanel from './components/settings/project-share-panel';
@@ -109,6 +110,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (footageHost) {
     createRoot(footageHost).render(<FootagePanel />);
+  }
+
+  const teleprompterHost = document.getElementById('studioTeleprompterReactRoot');
+
+  if (teleprompterHost) {
+    createRoot(teleprompterHost).render(<TeleprompterPanel />);
   }
 
   const fontsHost = document.getElementById('assetsFontsReactRoot');

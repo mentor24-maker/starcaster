@@ -1,0 +1,380 @@
+/* Assets › Teleprompter — the React island at #studioTeleprompterReactRoot
+   (components/studio/teleprompter-panel.tsx) and the full-window view it
+   opens (teleprompter-stage.tsx). SC-982.
+
+   Two surfaces live here, and they follow different rules on purpose:
+
+   1. THE SETUP SCREEN is an ordinary admin screen. It borrows the Footage
+      screen's wrapping field row (.studio-footage-filters) and its empty and
+      error lines, so the two Reel Spinner screens look like one tool. Width:
+      every flex box sets min-width: 0 and nothing carries a pixel min-width,
+      so the page body never scrolls sideways (UI_RULES T0, T8, T9).
+
+   2. THE STAGE is not an admin screen. It is white type on black, read from
+      two metres away through a camera rig, so it has its own button family
+      (.studio-prompter-btn) rather than .btn — an admin button is drawn for a
+      white page and a reader sitting at it. */
+
+/* ------------------------------------------------------------------ setup */
+
+.studio-prompter-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  max-width: 60rem;
+}
+
+.studio-prompter-load {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  min-width: 0;
+}
+
+/* The browser's own file control cannot be styled or reworded, so the button
+   beside it opens it. It stays in the page (not display: none) so a keyboard
+   and a screen reader can still reach it. */
+.studio-prompter-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.studio-prompter-load-note,
+.studio-prompter-note {
+  min-width: 0;
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: var(--text-sm);
+}
+
+/* Beside a button, the note takes the rest of the row and wraps under it when
+   the row is narrow. Only for a note IN a row: the panel itself is a column,
+   where the same flex-basis would be read as a HEIGHT and leave a 20rem hole
+   under a one-line note (seen in the browser, 2026-12-11). */
+.studio-prompter-load-note,
+.studio-prompter-actions .studio-prompter-note {
+  flex: 1 1 20rem;
+}
+
+.studio-prompter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  margin: 0;
+  font-weight: 600;
+}
+
+.studio-prompter-field input[type='text'] {
+  width: 32rem;
+  max-width: 100%;
+}
+
+.studio-prompter-field textarea {
+  width: 100%;
+  max-width: 100%;
+  min-height: 12rem;
+  resize: vertical;
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+/* The settings row is the Footage screen's wrapping field row. Here its
+   controls are two heights (a number box with its unit, a dropdown), so the
+   fields line up by their LABELS, not by the bottoms of their controls. */
+.studio-prompter-panel .studio-footage-filters {
+  align-items: flex-start;
+}
+
+.studio-prompter-number {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.studio-prompter-number input {
+  width: 5.5rem;
+}
+
+.studio-prompter-unit {
+  color: var(--ink-secondary);
+  font-size: var(--text-sm);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.studio-prompter-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.studio-prompter-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  font-weight: 400;
+}
+
+.studio-prompter-check input {
+  flex: 0 0 auto;
+  width: auto;
+  margin-top: 0.2rem;
+}
+
+.studio-prompter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  min-width: 0;
+}
+
+.studio-prompter-keys summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.studio-prompter-keys dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.3rem 1.25rem;
+  margin: 0.75rem 0 0;
+}
+
+.studio-prompter-keys dl > div {
+  display: contents;
+}
+
+.studio-prompter-keys dt {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.studio-prompter-keys dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--ink-secondary);
+}
+
+/* ------------------------------------------------------------------ stage */
+
+.studio-prompter-stage {
+  /* Black, white and the marker colour are tokens in _variables.css
+     (--prompter-bg, --prompter-guide, --on-media-ink). */
+  --prompter-ink: var(--on-media-ink);
+  --prompter-guide-rule: rgba(255, 77, 77, 0.3);
+  --prompter-bar-bg: rgba(20, 20, 20, 0.92);
+  --prompter-bar-line: rgba(255, 255, 255, 0.28);
+
+  position: fixed;
+  inset: 0;
+  /* Above the admin app's menus, modals and toasts: while this is open it is
+     the only thing on the screen. One step under the local-database strip
+     (lib/environmentBanner.js), which is meant to outrank everything and
+     does not exist on the live site. */
+  z-index: 2147483000;
+  overflow: hidden;
+  background: var(--prompter-bg);
+  color: var(--prompter-ink);
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.studio-prompter-stage.is-idle {
+  cursor: none;
+}
+
+.studio-prompter-view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  /* Drags move the text; the browser must not also scroll or zoom the page. */
+  touch-action: none;
+  cursor: grab;
+}
+
+.studio-prompter-stage.is-idle .studio-prompter-view {
+  cursor: none;
+}
+
+.studio-prompter-text {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  margin: 0 auto;
+  max-width: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  will-change: transform;
+}
+
+.studio-prompter-guide {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 0;
+  /* Faint on purpose: it passes through the line being read. The markers at
+     each edge are what the eye finds. */
+  border-top: 1px solid var(--prompter-guide-rule);
+  pointer-events: none;
+}
+
+.studio-prompter-guide::before,
+.studio-prompter-guide::after {
+  content: '';
+  position: absolute;
+  top: -14px;
+  border: 14px solid transparent;
+}
+
+.studio-prompter-guide::before {
+  left: 0;
+  border-left-color: var(--prompter-guide);
+}
+
+.studio-prompter-guide::after {
+  right: 0;
+  border-right-color: var(--prompter-guide);
+}
+
+.studio-prompter-count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.7);
+  font-size: 30vh;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+/* Near the top, in the empty stretch above the reading line: the controls at
+   the bottom wrap to several rows on a narrow screen and would cover it. The
+   colour is set here because an admin page gives every paragraph its own. */
+.studio-prompter-hint {
+  position: absolute;
+  top: 10%;
+  right: 0;
+  left: 0;
+  margin: 0 auto;
+  padding: 0.6rem 1.25rem;
+  width: fit-content;
+  max-width: 90%;
+  border-radius: 999px;
+  background: var(--prompter-bar-bg);
+  border: 1px solid var(--prompter-bar-line);
+  color: var(--prompter-ink);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+}
+
+.studio-prompter-bar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  padding: 0.75rem 1rem;
+  background: var(--prompter-bar-bg);
+  border-top: 1px solid var(--prompter-bar-line);
+  font-size: var(--text-md);
+  transition: opacity 0.25s ease;
+}
+
+.studio-prompter-stage.is-idle .studio-prompter-bar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.studio-prompter-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.studio-prompter-group--end {
+  margin-left: auto;
+}
+
+.studio-prompter-label {
+  opacity: 0.7;
+}
+
+.studio-prompter-value,
+.studio-prompter-clock {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.studio-prompter-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.25rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--prompter-bar-line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--prompter-ink);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.studio-prompter-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.studio-prompter-btn:focus-visible {
+  outline: 2px solid var(--prompter-ink);
+  outline-offset: 2px;
+}
+
+.studio-prompter-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* On: the button is filled, so "Mirror is on" reads from across the room. */
+.studio-prompter-btn[aria-pressed='true'] {
+  background: var(--prompter-ink);
+  border-color: var(--prompter-ink);
+  color: var(--prompter-bg);
+}
+
+.studio-prompter-btn--main {
+  min-width: 6.5rem;
+  font-weight: 700;
+}
+
+.studio-prompter-btn--step {
+  min-width: 2.25rem;
+  padding: 0;
+  font-size: var(--text-xl);
+  line-height: 1;
+}

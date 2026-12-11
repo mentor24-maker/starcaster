@@ -97,6 +97,7 @@ const SCREENS = [
     inReachFrom: 1440,
   },
   { id: 'assetsFootagePage', label: 'Assets: Footage' },
+  { id: 'assetsTeleprompterPage', label: 'Assets: Teleprompter' },
   { id: 'assetsFontsPage', label: 'Assets: Fonts' },
   { id: 'assetsContextPage', label: 'Assets: Context' },
   { id: 'assetsFootagePage', label: 'Assets: Footage, transcript open', open: '[data-testid="studio-transcript-open"]' },

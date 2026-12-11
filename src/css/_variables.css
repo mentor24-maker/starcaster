@@ -111,6 +111,17 @@
   --on-media-scrim: rgba(17, 24, 39, 0.62);
 
   /*
+   * The teleprompter's full-window view (Assets › Teleprompter, SC-982). It
+   * is read from across a room, often through the glass of a camera rig, so
+   * it is pure black behind --on-media-ink white whatever the screen around
+   * it looks like: fixed for the same reason the two above are. The marker
+   * is the one colour on it, so the eye finds the reading line at the edge of
+   * the glass.
+   */
+  --prompter-bg: #000000;
+  --prompter-guide: #ff4d4d;
+
+  /*
    * The run of text a search matched, marked inside a result snippet. A
    * highlight has to stay legible against --ink-primary on --bg-surface AND
    * survive a tenant theme repainting the page around it, so it is a warm
