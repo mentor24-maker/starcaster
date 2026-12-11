@@ -1374,10 +1374,11 @@ edit: a name, the project, a format version (now **1**) and the ordered list:
   (`lib/studioBackdropShelf.json`); `strength` is 0 to 1 (default 0.7): how
   green a pixel has to be before it goes see-through, so raise it for uneven
   lighting or a shadowed screen. The renderer scores each pixel by how much
-  greener it is than its red and blue, takes out the ones that score high,
-  fades the edge and removes green spill from what is left. Skin, black hair, grey and denim score
+  greener it is than the larger of its red and blue, takes out the ones that score high,
+  fades the edge and trims green spill from what is left (only ever lowering green to the larger of red
+  and blue, so a yellow shirt stays yellow). Skin, black hair, grey, denim, yellow and teal score
   zero or below, so they stay untouched even at 1 (ffmpeg's `colorkey`, `chromakey` and `hsvkey` all took
-  out dark skin and hair at the top of the slider, measured in the SC-978 review). Green or olive clothing
+  out dark skin and hair at the top of the slider, measured in the SC-978 review). Green clothing
   will go see-through. What is left is laid
   over the backdrop, cut to fill the picture. A
   backdrop picture is held for the clip's length, a backdrop video is looped.

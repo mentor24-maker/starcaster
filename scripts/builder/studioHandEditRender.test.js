@@ -483,7 +483,7 @@ test('a green-screen clip has its green keyed out and is laid over its backdrop;
   ];
   const script = plan.filterScript({ parts: keyed, width: 1920, height: 1080, rate: '30', hasMusic: true });
   // inputs: 0, 1 clips; 2 music; 3 backdrop
-  assert.match(script, /\[0:v\]format=gbrp,split\[s0\]\[w0\];[^\n]*lut=y='255-clip\(\(val-28\)\*12.75,0,255\)'\[m0\];[^\n]*alphamerge,scale=1920:1080[^\n]*format=yuva420p[^\n]*\[k0\];/);
+  assert.match(script, /\[0:v\]format=gbrp,extractplanes=r\+g\+b[^\n]*lut=y='255-clip\(\(val-23.5\)\*12.75,0,255\)'\[m0\];[^\n]*alphamerge,scale=1920:1080[^\n]*format=yuva420p[^\n]*\[k0\];/);
   assert.match(script, /\[3:v\]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080[^\n]*\[g0\];/);
   assert.match(script, /\[g0\]\[k0\]overlay=[^\n]*format=yuv420p\[v0\];/);
   assert.match(script, /\[music\]|\[4:a\]|\[2:a\]/);
@@ -580,11 +580,12 @@ test('real ffmpeg: the green is taken out at the default and the subject survive
   const run = (args) => { const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); };
   const clipFile = path.join(dir, 'clip.mp4');
   const backFile = path.join(dir, 'back.png');
-  // Subjects along the bottom, 40 wide, centres at x = 30, 90, 150, 210, 270 (y = 130); shadowed green top right.
-  const subjects = [['pale skin', 0xf0c8a0, 30], ['mid skin', 0xd09070, 90], ['dark skin', 0x5c3a21, 150], ['black hair', 0x101010, 210], ['grey and denim', 0x808080, 270]];
+  // Subjects along the bottom, 40 wide, centres 44 apart from x = 22 (y = 130); shadowed green top right. Yellow and
+  // teal are there because a key that scores green against the AVERAGE of red and blue takes them out (SC-978 round 4).
+  const subjects = [['pale skin', 0xf0c8a0, 22], ['mid skin', 0xd09070, 66], ['dark skin', 0x5c3a21, 110], ['black hair', 0x101010, 154], ['grey', 0x808080, 198], ['yellow shirt', 0xe8d040, 242], ['teal shirt', 0x308080, 286]];
   const boxes = ['drawbox=x=250:y=10:w=60:h=40:color=0x205a30:t=fill']
     .concat(subjects.map(([, c, x]) => `drawbox=x=${x - 20}:y=100:w=40:h=60:color=0x${c.toString(16).padStart(6, '0')}:t=fill`));
-  run(['-f', 'lavfi', '-i', 'color=c=0x47b05a:s=320x180:r=30:d=2', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-vf', boxes.join(','), '-pix_fmt', 'yuv444p', '-c:v', 'libx264', '-qp', '0', clipFile]);
+  run(['-f', 'lavfi', '-i', 'color=c=0x47b05a:s=320x180:r=30:d=2', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-vf', boxes.join(','), '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-crf', '12', clipFile]);
   run(['-f', 'lavfi', '-i', 'color=c=0x0000ff:s=640x360:d=1', '-frames:v', '1', backFile]);
   const pixel = (file, x, y) => {
     const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-i', file, '-vf', `format=rgb24,crop=1:1:${x}:${y}`, '-frames:v', '1', '-f', 'rawvideo', '-'], { encoding: 'buffer' });
