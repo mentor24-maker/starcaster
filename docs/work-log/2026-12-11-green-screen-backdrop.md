@@ -14,3 +14,9 @@ is not a picture or video stops the render and names it.
 A test builds a small green clip with a red square in it and runs the real
 ffmpeg: the green becomes the blue backdrop, the red stays, and with the switch
 off the green stays.
+
+**Review fix:** the first version keyed on hue only, which left a green tint at
+the default strength on a normal screen green and could take skin tones out at
+higher settings. It now keys on colour distance, with the default raised to 0.7.
+The test uses a realistic green (not pure green) and a skin-coloured subject at
+the default strength.

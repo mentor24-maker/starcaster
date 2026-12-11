@@ -1371,13 +1371,13 @@ edit: a name, the project, a format version (now **1**) and the ordered list:
 - **Green screen** (SC-978) is an optional `"green_screen": { "backdrop_id", "strength" }`
   on a clip. Present means on; leave it out and the clip renders exactly as
   before. `backdrop_id` names an entry on the backdrop shelf
-  (`lib/studioBackdropShelf.json`); `strength` is 0 to 1 (default 0.4): how far
+  (`lib/studioBackdropShelf.json`); `strength` is 0 to 1 (default 0.7): how far
   from pure green still counts as green, so raise it for uneven lighting and
   lower it if the subject's own clothes start to go see-through. The renderer
-  takes the green out with ffmpeg's `chromakey` (colour 0x00ff00, soft edge
-  0.08), and lays what is left over the backdrop, cut to fill the picture. A
+  takes the green out with ffmpeg's `colorkey` (colour 0x00ff00, soft edge
+  0.1; it measures RGB distance, so skin tones stay), and lays what is left over the backdrop, cut to fill the picture. A
   backdrop picture is held for the clip's length, a backdrop video is looped.
-  Only a pure green screen is keyed; nothing detects green-screen footage, and
+  A typical screen green is keyed at the default; nothing detects green-screen footage, and
   nothing removes a background without one.
 - A later slice that adds a field raises the version; the new field is optional,
   so older edits stay valid. A field the current version does not know is refused.

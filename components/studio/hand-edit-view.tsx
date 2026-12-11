@@ -26,7 +26,7 @@ export const HAND_EDITS_PATH = '/api/studio/hand-edits';
 const MUSIC_PATH = `${HAND_EDITS_PATH}/music`;
 const BACKDROPS_PATH = `${HAND_EDITS_PATH}/backdrops`;
 /** lib/handEditList.js DEFAULT_STRENGTH. */
-const DEFAULT_STRENGTH = 0.4;
+const DEFAULT_STRENGTH = 0.7;
 const FOOTAGE_PATH = '/api/studio/footage';
 /** The same event footage-panel.tsx listens for (PROJECT_SWITCH_EVENT there). */
 const PROJECT_SWITCH = 'projectContext:session-changed';
@@ -1031,7 +1031,7 @@ export default function HandEditView({ draftRef }: {
           </label>
           {backdrops && !backdrops.length ? (
             <p className="studio-footage-note" data-testid="studio-handedit-no-backdrops">
-              Green screen is off for now: the backdrop shelf is empty. Put a backdrop picture or video in Drive › Studio › Backdrops and add it to the shelf (docs/STUDIO.md).
+              Green screen is off for now: the backdrop shelf is empty. Put a backdrop picture or video in Drive › Studio › Backdrops, then ask an agent session to add it to the shelf.
             </p>
           ) : null}
           {backdropsError ? <p className="studio-footage-error" role="alert">{backdropsError}</p> : null}

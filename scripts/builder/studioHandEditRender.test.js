@@ -478,19 +478,19 @@ function withBackdrops(t) {
 
 test('a green-screen clip has its green keyed out and is laid over its backdrop; one that is off is untouched', () => {
   const keyed = [
-    { type: 'clip', sourceId: 'a', inS: 0, outS: 10, path: '/o/a.mov', hasAudio: true, greenScreen: { backdropId: 'studio', strength: 0.4, kind: 'image', path: '/w/studio.png' } },
+    { type: 'clip', sourceId: 'a', inS: 0, outS: 10, path: '/o/a.mov', hasAudio: true, greenScreen: { backdropId: 'studio', strength: 0.7, kind: 'image', path: '/w/studio.png' } },
     { type: 'clip', sourceId: 'a', inS: 0, outS: 5, path: '/o/a.mov', hasAudio: true, greenScreen: null },
   ];
   const script = plan.filterScript({ parts: keyed, width: 1920, height: 1080, rate: '30', hasMusic: true });
   // inputs: 0, 1 clips; 2 music; 3 backdrop
-  assert.match(script, /\[0:v\]chromakey=0x00ff00:0\.19:0\.08,scale=1920:1080[^\n]*format=yuva420p[^\n]*\[k0\];/);
+  assert.match(script, /\[0:v\]colorkey=0x00ff00:0.395:0.1,scale=1920:1080[^\n]*format=yuva420p[^\n]*\[k0\];/);
   assert.match(script, /\[3:v\]scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080[^\n]*\[g0\];/);
   assert.match(script, /\[g0\]\[k0\]overlay=[^\n]*format=yuv420p\[v0\];/);
   assert.match(script, /\[music\]|\[4:a\]|\[2:a\]/);
-  assert.doesNotMatch(script, /chromakey[^\n]*\[k1\]/);
+  assert.doesNotMatch(script, /colorkey[^\n]*\[k1\]/);
   const plain = { ...keyed[1], greenScreen: undefined };
   const off = plan.filterScript({ parts: [plain], width: 1920, height: 1080, rate: '30' });
-  assert.doesNotMatch(off, /chromakey|\[g0\]/);
+  assert.doesNotMatch(off, /colorkey|\[g0\]/);
   const args = plan.renderArgs({ kind: 'export', parts: keyed, scriptPath: '/s', outPath: '/o', fps: 30, rate: '30', musicPath: '/m.mp3' }).join(' ');
   assert.ok(args.includes('-stream_loop -1 -i /m.mp3 -loop 1 -framerate 30 -t 10 -i /w/studio.png'), args);
   const video = plan.renderArgs({ kind: 'export', parts: [{ ...keyed[0], greenScreen: { ...keyed[0].greenScreen, kind: 'video' } }], scriptPath: '/s', outPath: '/o', fps: 30, rate: '30' }).join(' ');
@@ -568,8 +568,8 @@ test('a backdrop file that is not a picture is refused by name after it is fetch
   assert.equal(s.scripts.length, 0);
 });
 
-// The one test that runs the real ffmpeg: a generated green-screen clip with a red square in it,
-// over a blue backdrop. Skipped where ffmpeg is not installed.
+// The one test that runs the real ffmpeg: a generated clip on a realistic screen green (0x47b05a, not pure 0x00ff00)
+// with a skin-coloured square in it, at the DEFAULT strength, over a blue backdrop (SC-978 review). Skipped where ffmpeg is not installed.
 test('real ffmpeg: the green is taken out and the backdrop shows; with it off the green stays', (t) => {
   const { spawnSync } = require('node:child_process');
   if (spawnSync('ffmpeg', ['-version']).status !== 0) { t.skip('ffmpeg is not installed'); return; }
@@ -578,7 +578,7 @@ test('real ffmpeg: the green is taken out and the backdrop shows; with it off th
   const run = (args) => { const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); };
   const clipFile = path.join(dir, 'clip.mp4');
   const backFile = path.join(dir, 'back.png');
-  run(['-f', 'lavfi', '-i', 'color=c=0x00ff00:s=320x180:r=30:d=2', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-vf', 'drawbox=x=120:y=60:w=80:h=60:color=0xff0000:t=fill', '-pix_fmt', 'yuv420p', clipFile]);
+  run(['-f', 'lavfi', '-i', 'color=c=0x47b05a:s=320x180:r=30:d=2', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-vf', 'drawbox=x=120:y=60:w=80:h=60:color=0xd09070:t=fill', '-pix_fmt', 'yuv420p', clipFile]);
   run(['-f', 'lavfi', '-i', 'color=c=0x0000ff:s=640x360:d=1', '-frames:v', '1', backFile]);
   const pixel = (file, x, y) => {
     const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-i', file, '-vf', `format=rgb24,crop=1:1:${x}:${y}`, '-frames:v', '1', '-f', 'rawvideo', '-'], { encoding: 'buffer' });
@@ -593,12 +593,12 @@ test('real ffmpeg: the green is taken out and the backdrop shows; with it off th
     run(plan.renderArgs({ kind: 'preview', parts, scriptPath: script, outPath: out, fps: 30, rate: '30' }));
     return out;
   };
-  const keyed = make({ backdropId: 'studio', strength: 0.4, kind: 'image', path: backFile }, 'keyed');
+  const keyed = make({ backdropId: 'studio', strength: 0.7, kind: 'image', path: backFile }, 'keyed');
   const [r1, g1, b1] = pixel(keyed, 10, 10);
   assert.ok(b1 > 200 && r1 < 60 && g1 < 60, `the corner should show the blue backdrop, got ${[r1, g1, b1]}`);
-  const [r2, g2] = pixel(keyed, 160, 90);
-  assert.ok(r2 > 150 && g2 < 80, `the red square should stay, got ${[r2, g2]}`);
+  const [r2, g2, b2] = pixel(keyed, 160, 90);
+  assert.ok(r2 > 180 && g2 > 110 && g2 < 175 && b2 < 140, `the skin-coloured square should stay, got ${[r2, g2, b2]}`);
   const plain = make(null, 'plain');
   const [r3, g3, b3] = pixel(plain, 10, 10);
-  assert.ok(g3 > 150 && r3 < 80 && b3 < 80, `with it off the green stays, got ${[r3, g3, b3]}`);
+  assert.ok(g3 > 140 && r3 < 120 && b3 < 120, `with it off the green stays, got ${[r3, g3, b3]}`);
 });
