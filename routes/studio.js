@@ -481,4 +481,4 @@ const manifest = {
   prefixes: ['/api/studio'],
 };
 
-module.exports = { handle, manifest, READ_LIMIT, SEARCH_LIMIT, MIN_QUERY_CHARS };
+module.exports = { scriptLinkView, handle, manifest, READ_LIMIT, SEARCH_LIMIT, MIN_QUERY_CHARS };

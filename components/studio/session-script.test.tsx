@@ -2,7 +2,7 @@
 import { act } from "react-dom/test-utils";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import SessionScript, { scriptLineSentence, type ScriptLink } from "./session-script";
+import SessionScript, { SessionScriptNotice, scriptLineSentence, type ScriptLink } from "./session-script";
 
 /**
  * SC-985: a recording session's "Script:" line. Three states must read
@@ -89,11 +89,33 @@ describe("SessionScript", () => {
     expect(changed).not.toHaveBeenCalled();
   });
 
-  it("before the database update there is no picker, and the words name the file", () => {
-    render({ link: { state: "not-set-up", scripts: [], error: "x" } });
-    expect(host.querySelector("select")).toBeNull();
+  it("column missing: no picker per session, and the notice names video_session_script_link.sql", () => {
+    const link: ScriptLink = { state: "not-set-up", scripts: [], error: "Tying a recording to a script needs a database update that has not been run yet — docs/SQL/video_session_script_link.sql." };
+    render({ link });
+    expect(host.textContent).toBe("");
+    act(() => { root.render(<SessionScriptNotice link={link} />); });
     expect(host.textContent).toContain("video_session_script_link.sql");
+    expect(host.textContent).not.toContain("teleprompter_scripts_setup.sql");
     expect(host.textContent).toContain("Everything else here works as usual");
+  });
+
+  it("scripts table missing: the notice names teleprompter_scripts_setup.sql, not the column file", () => {
+    const link: ScriptLink = { state: "not-set-up", scripts: [], error: "Saved scripts are not set up on this database yet — docs/SQL/teleprompter_scripts_setup.sql has not been run." };
+    act(() => { root.render(<SessionScriptNotice link={link} />); });
+    expect(host.textContent).toContain("teleprompter_scripts_setup.sql");
+    expect(host.textContent).not.toContain("video_session_script_link.sql");
+  });
+
+  it("the Clear button uses the app's real button classes", () => {
+    render({ scriptId: "s1", scriptTitle: "Test take" });
+    const clear = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "Clear") as HTMLButtonElement;
+    expect(clear.className).toBe("btn btn-sm");
+  });
+
+  it("when the only saved script is the linked one there is no empty picker", () => {
+    render({ scriptId: "s1", scriptTitle: "Test take", link: { state: "ready", scripts: [{ id: "s1", title: "Test take" }], error: "" } });
+    expect(host.querySelector("select")).toBeNull();
+    expect(host.textContent).not.toContain("No saved scripts yet");
   });
 
   it("unreadable scripts are not reported as 'not set up'", () => {

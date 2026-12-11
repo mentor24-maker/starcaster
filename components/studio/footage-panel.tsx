@@ -4,7 +4,7 @@ import RoughCutsView from './rough-cuts-view';
 import HandEditView, { type Draft } from './hand-edit-view';
 import AiControls from './ai-controls';
 import PairLines, { type PairView } from './pair-lines';
-import SessionScript, { type ScriptLink } from './session-script';
+import SessionScript, { SessionScriptNotice, type ScriptLink } from './session-script';
 import { AiCostCell, AiCostList, type AiCosts } from './ai-cost';
 
 /**
@@ -1121,6 +1121,8 @@ export default function FootagePanel(): React.ReactElement {
       ) : null}
 
       {empty ? <p className="studio-footage-empty">{empty}</p> : null}
+
+      <SessionScriptNotice link={data?.scriptLink} />
 
       {sessions.map((session) => (
         <section key={session.id || 'no-session'} className="studio-footage-session">

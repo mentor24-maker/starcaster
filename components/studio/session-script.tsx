@@ -30,16 +30,33 @@ function getApi(): Api | null {
   return typeof app?.api === 'function' ? app.api : null;
 }
 
-/** The words for a session's script line when there is no picker to show. */
+/**
+ * The words for Footage when there is no picker to show. The server names which
+ * file is actually missing in `link.error` — the scripts table
+ * (teleprompter_scripts_setup.sql, which must run FIRST) or the session column
+ * (video_session_script_link.sql) — so this repeats the server, never guesses.
+ */
 export function scriptLineSentence(link: ScriptLink | undefined): string {
   if (!link) return '';
   if (link.state === 'not-set-up') {
-    return 'Tying this recording to a script needs a database update that has not been run yet (docs/SQL/video_session_script_link.sql). Everything else here works as usual.';
+    const why = link.error || 'Tying a recording to a script needs a database update that has not been run yet — docs/SQL/video_session_script_link.sql.';
+    return `${why} Everything else here works as usual.`;
   }
   if (link.state === 'unreadable') {
     return `The saved scripts could not be read${link.error ? `: ${link.error}` : '.'}`;
   }
   return '';
+}
+
+/** Said ONCE at the top of Footage when tying scripts is unavailable. */
+export function SessionScriptNotice({ link }: { link: ScriptLink | undefined }): React.ReactElement | null {
+  const sentence = scriptLineSentence(link);
+  if (!sentence) return null;
+  return (
+    <p className="studio-footage-script" data-script-state={link?.state}>
+      <strong>Recording scripts:</strong> {sentence}
+    </p>
+  );
 }
 
 export default function SessionScript({ sessionId, scriptId, scriptTitle, link, onChanged }: {
@@ -53,14 +70,8 @@ export default function SessionScript({ sessionId, scriptId, scriptTitle, link, 
   const [error, setError] = useState('');
   if (!link) return null;
 
-  const blocked = scriptLineSentence(link);
-  if (blocked) {
-    return (
-      <p className="studio-footage-script" data-script-state={link.state}>
-        <strong>Script:</strong> {blocked}
-      </p>
-    );
-  }
+  // Not ready: the sentence is shown once by SessionScriptNotice, not per session.
+  if (link.state !== 'ready') return null;
 
   async function choose(next: string | null) {
     const api = getApi();
@@ -87,12 +98,14 @@ export default function SessionScript({ sessionId, scriptId, scriptTitle, link, 
     }
   }
 
+  const pickable = link.scripts.filter((s) => s.id !== scriptId);
+
   return (
     <div className="studio-footage-script" data-script-state="ready">
       <span>
         <strong>Script:</strong> {scriptId ? scriptTitle || 'a saved script' : 'none'}
       </span>
-      {link.scripts.length ? (
+      {pickable.length ? (
         <select
           className="studio-footage-script-pick"
           aria-label="Script this recording was read from"
@@ -101,17 +114,19 @@ export default function SessionScript({ sessionId, scriptId, scriptTitle, link, 
           onChange={(e) => { if (e.target.value) void choose(e.target.value); }}
         >
           <option value="">{scriptId ? 'Change script…' : 'Choose a script…'}</option>
-          {link.scripts.filter((s) => s.id !== scriptId).map((s) => (
+          {pickable.map((s) => (
             <option key={s.id} value={s.id}>{s.title}</option>
           ))}
         </select>
       ) : (
-        <span className="studio-footage-script-none">
-          No saved scripts yet — save one on the Teleprompter screen.
-        </span>
+        scriptId ? null : (
+          <span className="studio-footage-script-none">
+            No saved scripts yet — save one on the Teleprompter screen.
+          </span>
+        )
       )}
       {scriptId ? (
-        <button type="button" className="btn-secondary" disabled={busy} onClick={() => void choose(null)}>Clear</button>
+        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void choose(null)}>Clear</button>
       ) : null}
       {error ? <span role="alert" className="studio-footage-script-error">{error}</span> : null}
     </div>

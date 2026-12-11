@@ -48,7 +48,14 @@ async function handleSessionScript(req, res, pathname, method) {
     sendErr(res, 400, 'Send { "scriptId": "<id>" } to tie a script, or { "scriptId": null } to clear it', { code: 'VALIDATION_ERROR' });
     return true;
   }
-  const result = await updateSession(decodeURIComponent(match[1]), { scriptId: body.scriptId }, scope);
+  let sessionId;
+  try {
+    sessionId = decodeURIComponent(match[1]);
+  } catch {
+    sendErr(res, 400, 'That recording id is not valid', { code: 'VALIDATION_ERROR' });
+    return true;
+  }
+  const result = await updateSession(sessionId, { scriptId: body.scriptId }, scope);
   if (result.ok) {
     sendOk(res, 200, { id: result.data.id, scriptId: result.data.scriptId || '' });
     return true;

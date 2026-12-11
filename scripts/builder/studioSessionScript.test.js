@@ -231,8 +231,24 @@ test('the route ties, clears and refuses, and answers in the usual envelope', as
     assert.equal(r.out.status, 400);
     r = await call('GET');
     assert.equal(r.out.status, 405);
+    r = await call('POST', { scriptId: script.id }, SCOPE_A, '%E0%A4%A');
+    assert.equal(r.out.status, 400, 'a malformed id is a 400, not a thrown 500');
     r = await call('POST', { scriptId: script.id }, SCOPE_B);
     assert.equal(r.out.status, 404, 'another project cannot reach this session');
     assert.equal(storedSession(ctx, session.id).script_id, null);
   } finally { ctx.restore(); }
+});
+
+test('Footage names the file that is actually missing: the scripts table first, then the column', () => {
+  const { scriptLinkView } = require('../../routes/studio.js');
+  const tableMissing = scriptLinkView([{ scriptId: null }], {
+    ok: false, notSetUp: true, error: 'Saved scripts are not set up on this database yet — docs/SQL/teleprompter_scripts_setup.sql has not been run.',
+  });
+  assert.equal(tableMissing.state, 'not-set-up');
+  assert.match(tableMissing.error, /teleprompter_scripts_setup\.sql/);
+  assert.doesNotMatch(tableMissing.error, /video_session_script_link/);
+
+  const columnMissing = scriptLinkView([{ scriptId: null }], { ok: true, data: [] });
+  assert.equal(columnMissing.state, 'not-set-up');
+  assert.match(columnMissing.error, /video_session_script_link\.sql/);
 });
