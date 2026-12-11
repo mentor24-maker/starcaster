@@ -2,14 +2,27 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import TeleprompterStage from './teleprompter-stage';
 import { ACCEPTED_FILES, readScriptFile } from './teleprompter-doc';
 import {
+  createSavedScript,
+  deleteSavedScript,
+  listSavedScripts,
+  updateSavedScript,
+  type LibraryFailureKind,
+  type SavedScript,
+} from './teleprompter-library';
+import { useReloadOnShow } from './use-reload-on-show';
+import {
   COUNTDOWNS,
   LIMITS,
   cleanSettings,
   countWords,
+  loadOffered,
+  loadOpenId,
   loadScript,
   loadSettings,
   readSeconds,
   readTimeText,
+  saveOffered,
+  saveOpenId,
   saveScript,
   saveSettings,
   type TeleprompterScript,
@@ -22,14 +35,19 @@ import {
  * write it, READ IT, record it, cut it, publish it.
  *
  * A React island in the frozen vanilla app, mounted into
- * #studioTeleprompterReactRoot by react-entry.js. It talks to no server: the
- * script and the settings live in this browser, so it works the moment it is
- * merged and on any project. Saving scripts to the project, and tying each to
- * the recording made from it, is the next slice (docs/STUDIO.md,
- * "Teleprompter") — the pieces here are split so that slice only replaces
- * where the script is kept:
+ * #studioTeleprompterReactRoot by react-entry.js.
+ *
+ * TWO PLACES A SCRIPT LIVES (SC-984). The BOX is this browser's draft: it is
+ * kept on every keystroke, so reading never waits on a network and a reload
+ * brings it back. SAVED SCRIPTS are the project's, in a list that follows him
+ * to any device: Save, Save as new, Open, Rename, Delete. The box works with no
+ * table and no network. What it must never do is pretend: a save the server
+ * refused says it failed and leaves the text in the box (landmine 15), and a
+ * table that has not been created says that, in words. Tying a script to the
+ * recording made from it is the next slice (docs/STUDIO.md, "Teleprompter").
  *
  *   teleprompter-doc.ts        a file → the words
+ *   teleprompter-library.ts    the project's saved scripts (the server calls)
  *   teleprompter-settings.ts   the numbers, the arithmetic, what is remembered
  *   teleprompter-stage.tsx     the full-screen view
  *
@@ -62,8 +80,27 @@ const SHORTCUTS: [string, string][] = [
   ['Esc', 'Close'],
 ];
 
+/** What the project's list of saved scripts is doing right now. */
+type Library =
+  | { state: 'loading' }
+  | { state: 'ready'; scripts: SavedScript[] }
+  | { state: 'unavailable'; kind: LibraryFailureKind; message: string };
+
+function when(iso: string): string {
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? new Date(t).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+}
+
 export default function TeleprompterPanel() {
   const [script, setScript] = useState<TeleprompterScript>(() => loadScript());
+  const [library, setLibrary] = useState<Library>({ state: 'loading' });
+  // The saved script the box came from, and what the project holds for it.
+  const [openId, setOpenId] = useState<string>(() => loadOpenId());
+  const [saveNote, setSaveNote] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [offer, setOffer] = useState(false);
+  const hostRef = useRef<HTMLDivElement>(null);
   const [settings, setSettings] = useState<TeleprompterSettings>(() => loadSettings());
   // What is typed in a number box, before it is a valid number: clamping on
   // every keystroke would turn "1" into "60" while he is still typing "140".
@@ -79,7 +116,125 @@ export default function TeleprompterPanel() {
   const updateScript = useCallback((next: TeleprompterScript) => {
     setScript(next);
     setKept(saveScript(next));
+    setSaveNote('');
+    setSaveError('');
   }, []);
+
+  const rememberOpen = useCallback((id: string) => {
+    setOpenId(id);
+    saveOpenId(id);
+  }, []);
+
+  const loadLibrary = useCallback(async () => {
+    const res = await listSavedScripts();
+    if (!res.ok) {
+      setLibrary({ state: 'unavailable', kind: res.kind, message: res.message });
+      return;
+    }
+    setLibrary({ state: 'ready', scripts: res.data });
+    // A saved script that is gone (deleted on another device, or another
+    // project) is no longer the one the box is open on.
+    setOpenId((current) => {
+      if (current && !res.data.some((s) => s.id === current)) {
+        saveOpenId('');
+        return '';
+      }
+      return current;
+    });
+    // The old, browser-only script is offered to the project ONCE.
+    if (!loadOffered()) {
+      saveOffered();
+      const draft = loadScript();
+      const already = res.data.some((s) => s.body === draft.text);
+      if (!loadOpenId() && countWords(draft.text) > 0 && !already) setOffer(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadLibrary();
+  }, [loadLibrary]);
+  useReloadOnShow(hostRef, loadLibrary);
+
+  const saved = library.state === 'ready' ? library.scripts.find((s) => s.id === openId) || null : null;
+  const savedAs = (res: SavedScript) => {
+    rememberOpen(res.id);
+    setSaveNote(`Saved "${res.title}" to the project.`);
+    setSaveError('');
+  };
+  const failed = (what: string, message: string) => {
+    setSaveNote('');
+    setSaveError(`${what} ${message} The text is still in the box.`);
+  };
+
+  /** Save to the open script, or as a new one when none is open. */
+  const save = async (asNew: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    setSaveNote('');
+    setSaveError('');
+    try {
+      const res = !asNew && saved
+        ? await updateSavedScript(saved.id, { title: script.title, body: script.text })
+        : await createSavedScript(script.title, script.text);
+      if (!res.ok) {
+        failed('The script was NOT saved to the project.', res.message);
+        return;
+      }
+      savedAs(res.data);
+      // The project may have named an untitled script; show what it holds.
+      setScript((cur) => ({ ...cur, title: res.data.title }));
+      saveScript({ title: res.data.title, text: script.text });
+      await loadLibrary();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const dirty = saved ? saved.title !== (script.title.trim() || 'Untitled script') || saved.body !== script.text : false;
+
+  const openSaved = (target: SavedScript) => {
+    const unsaved = script.text.trim() !== '' && (saved ? dirty : script.text !== target.body);
+    if (unsaved && !window.confirm(`Replace the script in the box with "${target.title}"? Changes not saved to the project will be lost.`)) {
+      return;
+    }
+    updateScript({ title: target.title, text: target.body });
+    rememberOpen(target.id);
+    setSaveNote(`Opened "${target.title}".`);
+  };
+
+  const renameSaved = async (target: SavedScript) => {
+    const next = window.prompt('Rename the script to:', target.title);
+    if (next === null) return;
+    const title = next.trim();
+    if (!title || title === target.title) return;
+    const res = await updateSavedScript(target.id, { title });
+    if (!res.ok) {
+      failed('The script was NOT renamed.', res.message);
+      return;
+    }
+    if (target.id === openId) updateScript({ ...script, title: res.data.title });
+    setSaveNote(`Renamed to "${res.data.title}".`);
+    await loadLibrary();
+  };
+
+  const deleteSaved = async (target: SavedScript) => {
+    if (!window.confirm(`Delete "${target.title}" from the project? This cannot be undone. The text now in the box is not touched.`)) {
+      return;
+    }
+    const res = await deleteSavedScript(target.id);
+    if (!res.ok) {
+      failed('The script was NOT deleted.', res.message);
+      return;
+    }
+    if (target.id === openId) rememberOpen('');
+    setSaveNote(`Deleted "${target.title}".`);
+    await loadLibrary();
+  };
+
+  const answerOffer = async (yes: boolean) => {
+    setOffer(false);
+    if (yes) await save(true);
+  };
 
   const updateSettings = useCallback((next: TeleprompterSettings) => {
     const clean = cleanSettings(next);
@@ -134,7 +289,18 @@ export default function TeleprompterPanel() {
   const hasScript = words > 0;
 
   return (
-    <div className="studio-prompter-panel" data-testid="studio-prompter-panel">
+    <div className="studio-prompter-panel" data-testid="studio-prompter-panel" ref={hostRef}>
+      {offer ? (
+        <div className="studio-prompter-offer" role="status" data-testid="studio-prompter-offer">
+          <span>Save the script in this browser to the project?</span>
+          <button type="button" className="btn btn-save" data-testid="studio-prompter-offer-yes" onClick={() => answerOffer(true)}>
+            Save to Project
+          </button>
+          <button type="button" className="btn" data-testid="studio-prompter-offer-no" onClick={() => answerOffer(false)}>
+            No Thanks
+          </button>
+        </div>
+      ) : null}
       <div className="studio-prompter-load">
         <input
           ref={fileInput}
@@ -169,6 +335,27 @@ export default function TeleprompterPanel() {
           {loadError}
         </p>
       ) : null}
+
+      <p className="studio-prompter-open" data-testid="studio-prompter-open">
+        {saved ? (
+          <>
+            <strong>{saved.title}</strong>
+            {dirty ? (
+              <span className="studio-prompter-unsaved" data-testid="studio-prompter-unsaved">
+                {' '}— changed since it was saved to the project
+              </span>
+            ) : (
+              <span> — saved to the project{saved.updatedAt ? `, ${when(saved.updatedAt)}` : ''}</span>
+            )}
+          </>
+        ) : (
+          <span>
+            {hasScript
+              ? 'Not saved to the project yet — it is only in this browser.'
+              : 'No script open.'}
+          </span>
+        )}
+      </p>
 
       <label className="studio-prompter-field" htmlFor="studioPrompterTitle">
         <span>Title</span>
@@ -208,6 +395,96 @@ export default function TeleprompterPanel() {
           after a reload. Keep the original file.
         </p>
       ) : null}
+
+      <div className="studio-prompter-save" data-testid="studio-prompter-save">
+        <button
+          type="button"
+          className="btn btn-save"
+          data-testid="studio-prompter-save-btn"
+          disabled={busy || !hasScript || (library.state === 'unavailable' && library.kind === 'not-set-up')}
+          onClick={() => save(false)}
+        >
+          {saved ? 'Save' : 'Save to Project'}
+        </button>
+        {saved ? (
+          <button
+            type="button"
+            className="btn btn-save"
+            data-testid="studio-prompter-save-new"
+            disabled={busy || !hasScript}
+            onClick={() => save(true)}
+          >
+            Save as New
+          </button>
+        ) : null}
+      </div>
+      {saveNote ? (
+        <p className="studio-prompter-note" role="status" data-testid="studio-prompter-save-note">
+          {saveNote}
+        </p>
+      ) : null}
+      {saveError ? (
+        <p className="studio-footage-error" role="alert" data-testid="studio-prompter-save-error">
+          {saveError}
+        </p>
+      ) : null}
+
+      <section className="studio-prompter-library" data-testid="studio-prompter-library" aria-label="Saved scripts">
+        <h3>Saved Scripts</h3>
+        {library.state === 'loading' ? (
+          <p className="studio-prompter-note" data-testid="studio-prompter-library-loading">Loading the saved scripts…</p>
+        ) : null}
+        {library.state === 'unavailable' ? (
+          <p className="studio-footage-error" role="alert" data-testid="studio-prompter-library-unavailable">
+            {library.kind === 'not-set-up'
+              ? 'Saving scripts to the project needs a one-time database update that has not been run yet (docs/SQL/teleprompter_scripts_setup.sql). Until it is, the script in the box still works and is kept in this browser only.'
+              : `The saved scripts could not be read: ${library.message} The script in the box still works.`}
+            {library.kind !== 'not-set-up' ? (
+              <>
+                {' '}
+                <button type="button" className="btn" data-testid="studio-prompter-library-retry" onClick={() => loadLibrary()}>
+                  Try Again
+                </button>
+              </>
+            ) : null}
+          </p>
+        ) : null}
+        {library.state === 'ready' && library.scripts.length === 0 ? (
+          <p className="studio-footage-empty" data-testid="studio-prompter-library-empty">
+            No scripts saved to this project yet. Write or load one above and press Save to Project; it will be here on
+            any device you sign in on.
+          </p>
+        ) : null}
+        {library.state === 'ready' && library.scripts.length > 0 ? (
+          <ul className="studio-prompter-saved" data-testid="studio-prompter-saved">
+            {library.scripts.map((item) => {
+              const n = countWords(item.body);
+              return (
+                <li key={item.id} data-testid="studio-prompter-saved-row" data-script-id={item.id}>
+                  <span className="studio-prompter-saved-title">
+                    {item.title}
+                    {item.id === openId ? ' (open)' : ''}
+                  </span>
+                  <span className="studio-prompter-note">
+                    {`${n.toLocaleString('en-US')} word${n === 1 ? '' : 's'}${item.updatedAt ? `, changed ${when(item.updatedAt)}` : ''}`}
+                  </span>
+                  <span className="studio-prompter-saved-actions">
+                    <button type="button" className="btn" data-testid="studio-prompter-saved-open" onClick={() => openSaved(item)}>
+                      Open
+                    </button>
+                    <button type="button" className="btn" data-testid="studio-prompter-saved-rename" onClick={() => renameSaved(item)}>
+                      Rename
+                    </button>
+                    <button type="button" className="btn" data-testid="studio-prompter-saved-delete" onClick={() => deleteSaved(item)}>
+                      Delete
+                    </button>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+      </section>
 
       <div className="studio-footage-filters" data-testid="studio-prompter-settings">
         {NUMBER_FIELDS.map(({ key, label, unit }) => (

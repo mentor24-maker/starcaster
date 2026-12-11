@@ -1486,11 +1486,32 @@ hand.
 looks and how fast it moves, press **Start Prompting**, and the script fills
 the window in large white type on black, scrolling up past a reading line.
 
-It is the one Reel Spinner screen that needs nothing else: no Mac Mini, no
-Google Drive, no database table, no AI. The script and the settings are kept
-**in the browser you used**, so it works on any project, and a reload brings
-them back — but a script loaded on the MacBook is not on the iPad until it is
-loaded there too.
+It needs no Mac Mini, no Google Drive and no AI. What is kept where (SC-984):
+
+| What | Kept | Why |
+|---|---|---|
+| The script **in the box** | in this browser, on every keystroke (a draft) | reading never waits on a network, and a reload brings it back |
+| **Saved Scripts** | in the project (table `teleprompter_scripts`) | they appear on the MacBook, the iPad or any browser signed in to the project, and in no other project |
+| Speed, text size, mirror and the other **settings** | in this browser only | they belong to the device and the rig in front of it |
+
+Under the box, **Save to Project** keeps what is in the box; once a script is
+saved, the box says which one is open and whether it has **changed since it was
+saved**, and the button becomes **Save** (with **Save as New** beside it).
+**Saved Scripts** lists each with its word count and when it last changed, and
+each row has **Open**, **Rename** and **Delete**. Open asks first if the box has
+changes not yet saved; Delete always asks. Saving a new script never replaces
+the last one — both are in the list.
+
+The first time the screen opens in a browser that still holds a script from
+before, it asks once: *"Save the script in this browser to the project?"*
+
+**It needs one database file run in production**,
+`docs/SQL/teleprompter_scripts_setup.sql`. Until it is, the screen says so in
+words ("a one-time database update that has not been run yet"), Save is off,
+and the teleprompter still reads whatever is in the box. If the database
+**refuses** a save, the screen says *"The script was NOT saved to the project"*
+and the text stays in the box; it never falls back to the browser and reports
+success.
 
 ### Loading a script
 
@@ -1568,29 +1589,34 @@ The teleprompter was built as its own screen with its own files so that
 consolidating is a move, not a rewrite: when Reel Spinner gets one menu entry,
 its views become the steps above, in that order.
 
-**The slice that makes it one feature rather than two is not built:** saving
-scripts to the project and tying each to the recording made from it. A saved
-script is what lets step 4 compare what was *said* with what was *meant to be
+**Half of the slice that makes it one feature rather than two is built:** saved
+scripts (SC-984). **Tying each to the recording made from it is not** (SC-985,
+which links by the saved script's id). A saved script is what lets step 4 compare what was *said* with what was *meant to be
 said* — a far better way to find a false start or a second take than guessing
 from pauses — and it gives step 6 the words to write a title and description
-from. It needs a new table, which means SQL Dane runs in production, so it was
-kept out of the first slice on purpose: the teleprompter had to work the
-minute it merged.
+from. The table is SQL Dane runs in production, which is why it was kept out of
+the first slice on purpose: the teleprompter had to work the minute it merged.
 
 ## Where the pieces live
 
 For an agent session working on this, not for day-to-day use.
 
-- Teleprompter (SC-982): four files in `components/studio/`, no server side at
-  all. `teleprompter-panel.tsx` is the setup screen (mounted into
+- Teleprompter (SC-982, saved scripts SC-984): the screen is in
+  `components/studio/`; the server side is only the saved scripts —
+  `routes/studioTeleprompterScripts.js` (`/api/studio/teleprompter-scripts`,
+  GET/POST/DELETE, answers code `NOT_SET_UP` when the table is absent),
+  `lib/teleprompterScriptsStore.js` and `teleprompter-library.ts` (the browser's
+  calls; it sorts a failure into not-set-up / offline / refused, and only
+  not-set-up is answered by carrying on from the box). `teleprompter-panel.tsx` is the setup screen (mounted into
   `#studioTeleprompterReactRoot` by `react-entry.js`, page
   `assetsTeleprompterPage` in `src/pages/assets.html`);
   `teleprompter-stage.tsx` is the full-window view, a portal on `<body>`;
   `teleprompter-doc.ts` turns a file into words (the `.docx` reader is a
   hand-written zip directory reader over the browser's `DecompressionStream`,
   no library); `teleprompter-settings.ts` holds the limits, the arithmetic
-  and what `localStorage` keeps (`starcaster.teleprompter.script.v1`,
-  `starcaster.teleprompter.settings.v1`). Styles: `src/css/_studio-teleprompter.css`.
+  and what `localStorage` keeps (`starcaster.teleprompter.script.v1` the box's
+  draft, `…settings.v1`, `…open.v1` the saved script the box came from,
+  `…offered.v1` the one-time offer answered). Styles: `src/css/_studio-teleprompter.css`.
   Two things there are deliberate and easy to "fix" wrongly: the text moves by
   a CSS **transform** written straight to the element each frame (a scrolled
   box moves in whole pixels and shudders at slow speeds), and speed is **words

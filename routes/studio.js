@@ -28,6 +28,10 @@
  *   GET/POST /api/studio/hand-edits[/:id]      edits made by hand in the video
  *                                              editor (routes/studioHandEdits.js)
  *
+ *   GET/POST/DELETE /api/studio/teleprompter-scripts[/:id]
+ *                                              scripts saved from the Teleprompter
+ *                                              (routes/studioTeleprompterScripts.js)
+ *
  * Read-only but for the rescore flag, the choice of sound, the verdict on a rough cut
  * and hand-made edits. The pipeline writes the catalog from
  * the Mac Mini (workers/studio/).
@@ -60,6 +64,7 @@ const { handleAiPause } = require('./studioAiPause');
 const { handlePairs } = require('./studioPairs');
 const { handleRoughCuts } = require('./studioRoughCuts');
 const { handleHandEdits } = require('./studioHandEdits');
+const { handleTeleprompterScripts } = require('./studioTeleprompterScripts');
 const { listAudioPairs } = require('../lib/videoAudioPairsStore');
 const { readRecordingCosts } = require('../lib/studioRecordingCostStore');
 
@@ -403,6 +408,7 @@ async function handle(req, res, pathname, method) {
   if (await handlePairs(req, res, pathname, method)) return true;
   if (await handleRoughCuts(req, res, pathname, method)) return true;
   if (await handleHandEdits(req, res, pathname, method)) return true;
+  if (await handleTeleprompterScripts(req, res, pathname, method)) return true;
   if (method !== 'GET') return false;
 
   if (pathname === '/api/studio/footage') {
