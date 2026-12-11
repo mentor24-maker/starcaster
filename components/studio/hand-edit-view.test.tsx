@@ -304,6 +304,25 @@ describe("Footage › Editor", () => {
     expect(writes[1].body.items.some((i: any) => i.type === "music")).toBe(false);
   });
 
+  it("keeps the b-roll picker on the recording it holds when the search box narrows the list", async () => {
+    await mount();
+    await press(one("studio-handedit-new"));
+    await addClip("rec-a");
+    await press(one("studio-handedit-add-broll"));
+    expect(one<HTMLSelectElement>("studio-handedit-broll-source").value).toBe("rec-b");
+    // a search that leaves out the chosen recording must not change what the picker shows
+    await type(one("studio-handedit-filter"), "Match day");
+    expect(one<HTMLSelectElement>("studio-handedit-broll-source").value).toBe("rec-b");
+    expect(one<HTMLButtonElement>("studio-handedit-add-broll").disabled).toBe(false);
+    await type(one("studio-handedit-filter"), "nothing matches this");
+    expect(one<HTMLSelectElement>("studio-handedit-broll-source").value).toBe("rec-b");
+    expect(one<HTMLButtonElement>("studio-handedit-add-broll").disabled).toBe(false);
+    // one clip plus music reads as one item
+    await type(one("studio-handedit-music"), "inspired");
+    await press(one("studio-handedit-save"));
+    expect(one("studio-handedit-readback").textContent).toContain("1 item with music");
+  });
+
   it("shows a clip's transcript and a Drive link", async () => {
     await mount();
     await press(one("studio-handedit-new"));

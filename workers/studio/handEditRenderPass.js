@@ -202,6 +202,7 @@ async function handEditRenderJob({
   alarm = realAlarm,
   drawPictures = realDrawPictures,
   shelf = null,
+  loadShelf = realShelf,
   io = fs,
   homedir = os.homedir(),
 }) {
@@ -262,20 +263,22 @@ async function handEditRenderJob({
     if (!found.ok && found.status !== 404) return releaseIt(`recording ${id} could not be read: ${found.error}`);
     if (found.ok) sources.set(id, found.data);
   }
+  // The shelf is resolved ONCE, before the check, so the check and the mix read the same one,
+  // and an unreadable shelf is a sentence rather than a throw.
+  const trackId = musicTrackOf(edit.items);
+  let musicShelf = shelf;
+  if (trackId && !musicShelf) {
+    try { musicShelf = loadShelf(); } catch (err) { return failIt(`the music shelf could not be read (${err.message})`); }
+  }
   const sound = checkHandEdit(
     { name: edit.name, formatVersion: edit.formatVersion, items: edit.items },
-    { projectId: scope.projectId, recordings: sources },
+    { projectId: scope.projectId, recordings: sources, shelf: musicShelf || undefined },
   );
   if (!sound.ok) return failIt(sound.error);
   // The music: a track on the shelf with a Drive file, fetched once and kept (as the finished video's is).
-  const trackId = musicTrackOf(edit.items);
   let track = null;
   let musicPath = '';
   if (trackId) {
-    let musicShelf = shelf;
-    if (!musicShelf) {
-      try { musicShelf = realShelf(); } catch (err) { return failIt(`the music shelf could not be read (${err.message})`); }
-    }
     track = (Array.isArray(musicShelf.tracks) ? musicShelf.tracks : []).find((t) => t && t.id === trackId);
     if (!track || !text(track.driveFileId) || !text(track.fileName)) {
       return failIt(`the edit's music "${trackId}" is not on the music shelf with a Drive file, so it cannot be mixed in`);
@@ -326,7 +329,7 @@ async function handEditRenderJob({
   const musicBytes = !musicPath || exists(musicPath) ? 0 : MUSIC_ESTIMATE_BYTES;
   const need = downloadBytes + musicBytes + outputBytes + rough.DISK_MARGIN_BYTES;
   if (free.value < need) {
-    return failIt(`not enough room on the Mac Mini: ${gb(free.value)} free, ${gb(need)} needed (originals ${gb(downloadBytes)}, `
+    return failIt(`not enough room on the Mac Mini: ${gb(free.value)} free, ${gb(need)} needed (originals ${gb(downloadBytes)}, music ${gb(musicBytes)}, `
       + `the video about ${gb(outputBytes)}, ${gb(rough.DISK_MARGIN_BYTES)} always left free). Nothing was downloaded`);
   }
   const token = await drive.getAccessToken();
@@ -380,7 +383,7 @@ async function handEditRenderJob({
 
     if (musicPath && !exists(musicPath)) {
       io.mkdirSync(path.dirname(musicPath), { recursive: true });
-      const got = await final.fetchFromDrive({ driveMedia: media(), driveFileId: text(track.driveFileId), dest: musicPath, io });
+      const got = await final.fetchFromDrive({ driveMedia: media(), driveFileId: text(track.driveFileId), dest: musicPath, io, onProgress: async () => beat(leaseMs) });
       if (!got.ok) {
         if (got.leaseLost) return lostIt(`the lease on job ${job.id} was lost during a download`);
         if (got.machine) return await releaseIt(`the music track "${trackId}" could not be downloaded: ${got.why}`);

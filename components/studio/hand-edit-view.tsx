@@ -275,6 +275,9 @@ const listOf = (items: DraftItem[], music: string): EditItem[] => [
 
 const lengthOf = (item: EditItem) => (item.type === 'clip' ? item.out_s - item.in_s : item.type === 'title_card' ? item.seconds : 0);
 const totalOf = (items: EditItem[]) => items.reduce((sum, item) => sum + lengthOf(item), 0);
+/** Clips and title cards only: the music entry is not a place on the timeline. */
+const timelineCount = (list: EditItem[]) => list.filter((x) => x.type !== 'music').length;
+const musicNote = (list: EditItem[]) => (list.some((x) => x.type === 'music') ? ' with music' : '');
 const countOf = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 function savedWhen(iso: string): string {
@@ -578,6 +581,9 @@ export default function HandEditView({ draftRef }: {
   const matching = (recordings || []).filter((r) => !needle || r.session.toLowerCase().includes(needle));
   const addable = matching.filter((r) => r.durationS !== null && r.durationS > 0);
   const chosen = addable.find((r) => r.id === pick) || addable[0];
+  // B-roll is picked from EVERY recording with a known length, never the search-narrowed list:
+  // a dropdown built from the search would show a different recording than the draft holds.
+  const brollable = (recordings || []).filter((r) => r.durationS !== null && r.durationS > 0);
   const sessionNames = [...new Set(matching.map((r) => r.session))];
 
   const addClip = () => {
@@ -613,7 +619,7 @@ export default function HandEditView({ draftRef }: {
 
   const addBroll = (item: DraftItem & { type: 'clip' }) => {
     const seconds = (parseTime(item.outText) ?? 0) - (parseTime(item.inText) ?? 0);
-    const other = addable.find((r) => r.id !== item.source_id) || addable[0];
+    const other = brollable.find((r) => r.id !== item.source_id) || brollable[0];
     if (!other) return;
     setItem(item.key, {
       broll: [...(item.broll || []), {
@@ -703,7 +709,7 @@ export default function HandEditView({ draftRef }: {
               <li key={edit.id}>
                 <span className="studio-handedit-title">{edit.name}</span>
                 <span className="studio-footage-session-meta">
-                  {`${countOf(edit.items.length, 'item')} · ${formatTime(totalOf(edit.items))}`}
+                  {`${countOf(timelineCount(edit.items), 'item')}${musicNote(edit.items)} · ${formatTime(totalOf(edit.items))}`}
                   {savedWhen(edit.updatedAt) ? ` · saved ${savedWhen(edit.updatedAt)}` : ''}
                 </span>
                 <button
@@ -787,7 +793,7 @@ export default function HandEditView({ draftRef }: {
                           <button type="button" className="btn" data-testid="studio-handedit-add-text" onClick={() => addText(item)}>
                             Add text
                           </button>
-                          <button type="button" className="btn" data-testid="studio-handedit-add-broll" disabled={!addable.length} onClick={() => addBroll(item)}>
+                          <button type="button" className="btn" data-testid="studio-handedit-add-broll" disabled={!brollable.length} onClick={() => addBroll(item)}>
                             Add b-roll
                           </button>
                         </>
@@ -873,7 +879,10 @@ export default function HandEditView({ draftRef }: {
                               <label className="studio-footage-filter">
                                 <span>B-Roll Recording</span>
                                 <select value={piece.source_id} aria-label={`Recording of ${of}`} data-testid="studio-handedit-broll-source" onChange={(e) => setPiece({ source_id: e.target.value })}>
-                                  {addable.map((r) => <option key={r.id} value={r.id}>{`${r.name} (${formatTime(r.durationS as number)})`}</option>)}
+                                  {brollable.some((r) => r.id === piece.source_id) ? null : (
+                                    <option value={piece.source_id}>{`Unknown recording "${piece.source_id}" (not in the catalog, or its length is not known)`}</option>
+                                  )}
+                                  {brollable.map((r) => <option key={r.id} value={r.id}>{`${r.name} (${formatTime(r.durationS as number)})`}</option>)}
                                 </select>
                               </label>
                               <label className="studio-footage-filter studio-handedit-time">
@@ -982,7 +991,7 @@ export default function HandEditView({ draftRef }: {
           {readBack ? (
             <div className="studio-handedit-saved" data-testid="studio-handedit-readback">
               <p>
-                {`Saved. Read back from the database: "${readBack.name}", ${countOf(readBack.items.length, 'item')}, ${formatTime(totalOf(readBack.items))}.`}
+                {`Saved. Read back from the database: "${readBack.name}", ${countOf(timelineCount(readBack.items), 'item')}${musicNote(readBack.items)}, ${formatTime(totalOf(readBack.items))}.`}
               </p>
               <ol>
                 {readBack.items.map((item, i) => (

@@ -438,3 +438,26 @@ test('music the shelf does not have fails the render with a sentence, before any
   assert.match(preview.message, /music "inspired" is not on the music shelf with a Drive file/);
   assert.equal(s.opened.length, 0);
 });
+
+test('a music shelf that cannot be read fails the render with a sentence, not a throw', async (t) => {
+  const s = await setup(t);
+  s.options.shelf = null;
+  s.options.loadShelf = () => { throw new Error('shelf file is unreadable'); };
+  await editWith(s, [clip(s.ids[0], 0, 9), { type: 'music', track_id: 'inspired' }]);
+  await s.run();
+  const { preview } = await s.renders();
+  assert.equal(preview.status, 'failed');
+  assert.match(preview.message, /the music shelf could not be read \(shelf file is unreadable\)/);
+  assert.equal(s.opened.length, 0);
+});
+
+test('the music is checked against the shelf the worker was given, not the committed one', async (t) => {
+  const s = await setup(t);
+  s.options.shelf = { tracks: [] };
+  await editWith(s, [clip(s.ids[0], 0, 9), { type: 'music', track_id: 'inspired' }]);
+  await s.run();
+  const { preview } = await s.renders();
+  assert.equal(preview.status, 'failed');
+  assert.match(preview.message, /"inspired" is not on the music shelf$/);
+  assert.equal(s.opened.length, 0);
+});
