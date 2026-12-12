@@ -1,0 +1,3 @@
+## 2026-12-11 — The Mac Mini keeps its own disk space free (SC-988)
+
+The Mini kept dropping under Reel Spinner's 50 GB minimum, and an agent session had to clear it by hand three times in one day. The cause is macOS's hourly local backup snapshots, which hold on to deleted data. A small job now runs on the Mini every 15 minutes and deletes old snapshots whenever free space gets within 20 GB of the minimum. It prints one line each time (free before, what it did, free after) and records a heartbeat only when the disk ends up above the minimum, so a job that cannot free enough shows up as quiet on the roll call. Telling Dane when it cannot free enough is the next ticket (SC-989).
