@@ -20,7 +20,7 @@ const rules = require('../../lib/studioDailyLimit.js');
 const LIMIT_HOLD_MS = 30 * 1000;
 /** The daemon's once-per-tick question is answered from memory this long. */
 const TICK_CACHE_MS = 60 * 1000;
-const STAGES = ['moments', 'recut', 'youtube_copy'];
+const STAGES = ['moments', 'recut', 'youtube_copy', 'broll_label'];
 
 /** The catalog functions a real pass wires in. */
 function realLimitCatalog() {

@@ -1,0 +1,150 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+/**
+ * SC-996: a proposed name for each cutaway, read off the picture. The door,
+ * ffmpeg and the catalog are faked; what is checked is the rule: one read per
+ * stretch, Dane's own label never read for, "nothing readable" kept, and the
+ * Pause AI switch honoured with no AI call.
+ */
+
+const { openQueue } = require('../../workers/studio/queue.js');
+const pass = require('../../workers/studio/brollLabelPass.js');
+const rules = require('../../lib/brollLabels.js');
+const { resetSeen } = require('../../workers/studio/aiPause.js');
+
+const PROJECT = 'proj_studio';
+const ENV = { STUDIO_PROJECT_ID: PROJECT };
+const SRC = '11111111-1111-4111-8111-111111111111';
+const T0 = Date.parse('2026-12-12T20:00:00Z');
+
+function tmpQueue(t) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'broll-label-'));
+  const queue = openQueue(path.join(dir, 'queue.sqlite'), { clock: () => T0 });
+  t.after(() => { queue.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+  return queue;
+}
+
+const clip = (broll) => ({ type: 'clip', source_id: SRC, in_s: 0, out_s: 60, broll });
+const piece = (inS, extra = {}) => ({ source_id: SRC, in_s: inS, start_s: 0, end_s: 4, ...extra });
+
+/** A catalog that keeps proposals in memory. */
+function fakeCatalog({ edits = [], kept = [] } = {}) {
+  const rows = [...kept];
+  return {
+    rows,
+    listHandEdits: async () => ({ ok: true, data: edits }),
+    listLabels: async () => ({ ok: true, data: rows }),
+    saveLabel: async (l) => { const row = { sourceId: l.sourceId, atS: l.atS, state: l.state, label: l.label }; rows.push(row); return { ok: true, data: row }; },
+    getSourceById: async () => ({ ok: true, data: { proxyPath: '/proxy.mp4', localPath: '' } }),
+  };
+}
+
+function runWith(queue, catalog, { generate, pause } = {}) {
+  return pass.runBrollLabel({
+    queue, owner: 't', env: ENV, catalog, generate, log: () => {},
+    readAiPause: pause || (async () => ({ ok: true, data: { paused: false } })),
+    exists: () => true,
+    ffmpeg: (args) => { fs.writeFileSync(args[args.length - 1], Buffer.from([0xff, 0xd8, 0xff, 0xd9])); return { ok: true }; },
+  });
+}
+
+test('the stretch is the middle of what plays, in whole seconds, and a label of his own is left out', () => {
+  assert.equal(rules.stretchSecond(piece(10)), 12);
+  const found = rules.unlabelledStretches([clip([piece(10), piece(10), piece(38, { label: 'Mine' }), piece(20)])]);
+  assert.deepEqual(found.map((s) => s.key), [`${SRC}@12`, `${SRC}@22`]);
+});
+
+test('the same stretch used in two rows is queued once and read once', async (t) => {
+  resetSeen();
+  const queue = tmpQueue(t);
+  const edits = [{ id: 'a', items: [clip([piece(10), piece(10)])] }, { id: 'b', items: [clip([piece(10)])] }];
+  const catalog = fakeCatalog({ edits });
+  const watched = await pass.watchBrollLabels({ queue, env: ENV, catalog });
+  assert.equal(watched.processed.length, 1);
+  let calls = 0;
+  const generate = async () => { calls += 1; return { ok: true, json: { words: 'Strands' }, model: 'm' }; };
+  const report = await runWith(queue, catalog, { generate });
+  assert.equal(calls, 1);
+  assert.equal(report.written.length, 1);
+  assert.deepEqual(catalog.rows.map((r) => [r.atS, r.state, r.label]), [[12, 'read', 'Strands']]);
+  // saved again: nothing more to queue
+  assert.equal((await pass.watchBrollLabels({ queue, env: ENV, catalog })).processed.length, 0);
+});
+
+test('a cutaway Dane labelled is never read for', async (t) => {
+  const queue = tmpQueue(t);
+  const catalog = fakeCatalog({ edits: [{ id: 'a', items: [clip([piece(10, { label: 'Mine' })])] }] });
+  assert.equal((await pass.watchBrollLabels({ queue, env: ENV, catalog })).processed.length, 0);
+});
+
+test('nothing readable is stored, so the stretch is not read again', async (t) => {
+  const queue = tmpQueue(t);
+  const catalog = fakeCatalog({ edits: [{ id: 'a', items: [clip([piece(10)])] }] });
+  await pass.watchBrollLabels({ queue, env: ENV, catalog });
+  const report = await runWith(queue, catalog, { generate: async () => ({ ok: true, json: { words: '' } }) });
+  assert.equal(report.written[0].state, 'nothing');
+  assert.deepEqual(catalog.rows.map((r) => [r.state, r.label]), [['nothing', '']]);
+  assert.equal((await pass.watchBrollLabels({ queue, env: ENV, catalog })).processed.length, 0);
+});
+
+test('Pause AI on: the job is put back and the door is never called', async (t) => {
+  resetSeen();
+  const queue = tmpQueue(t);
+  const catalog = fakeCatalog({ edits: [{ id: 'a', items: [clip([piece(10)])] }] });
+  await pass.watchBrollLabels({ queue, env: ENV, catalog });
+  let calls = 0;
+  const report = await runWith(queue, catalog, {
+    generate: async () => { calls += 1; return { ok: true, json: { words: 'x' } }; },
+    pause: async () => ({ ok: true, data: { paused: true } }),
+  });
+  assert.equal(calls, 0);
+  assert.equal(report.paused.length, 1);
+  const job = queue.listJobs({ stage: pass.STAGE_BROLL_LABEL })[0];
+  assert.equal(job.state, 'pending');
+  assert.equal(job.attempts, 0);
+  assert.equal(catalog.rows.length, 0);
+});
+
+test('a stretch that already has a proposal is completed without a read', async (t) => {
+  const queue = tmpQueue(t);
+  const catalog = fakeCatalog({ edits: [{ id: 'a', items: [clip([piece(10)])] }] });
+  pass.enqueueBrollLabel(queue, { sourceId: SRC, atS: 12 });
+  catalog.rows.push({ sourceId: SRC, atS: 12, state: 'read', label: 'Strands' });
+  let calls = 0;
+  const report = await runWith(queue, catalog, { generate: async () => { calls += 1; return { ok: true, json: { words: 'x' } }; } });
+  assert.equal(calls, 0);
+  assert.equal(report.kept.length, 1);
+});
+
+test('the words are cut to five and cleaned', () => {
+  assert.equal(rules.readAnswer({ json: { words: '"One two three four five six seven"' } }).label, 'One two three four five');
+  assert.equal(rules.readAnswer({ text: 'None' }).state, 'nothing');
+  assert.equal(rules.stretchKey(SRC, 12), `${SRC}@12`);
+});
+
+test('the stage is registered as paid and watched', () => {
+  const daemon = require('../../workers/studio/daemon.js');
+  assert.ok(daemon.STAGE_RUNNERS[pass.STAGE_BROLL_LABEL]);
+  assert.ok(daemon.WATCHERS[pass.STAGE_BROLL_LABEL_WATCH]);
+  assert.ok(require('../../workers/studio/aiPause.js').PAID_STAGES.includes(pass.STAGE_BROLL_LABEL));
+});
+
+test('the catch-up command lists what it would do without --apply and writes nothing', async (t) => {
+  const { runBackfill, report } = require('../studio_backfill_broll_labels.cjs');
+  const queue = tmpQueue(t);
+  const catalog = fakeCatalog({ edits: [{ id: 'a', items: [clip([piece(10), piece(20)])] }] });
+  const dry = await runBackfill({ queue, catalog, scope: { projectId: PROJECT } });
+  assert.equal(dry.enqueue.length, 2);
+  assert.equal(queue.listJobs({ stage: pass.STAGE_BROLL_LABEL }).length, 0);
+  assert.match(report(dry), /Would queue 2.*Dry run — nothing was written/s);
+  const applied = await runBackfill({ queue, catalog, scope: { projectId: PROJECT }, apply: true });
+  assert.equal(applied.enqueued.length, 2);
+  const again = await runBackfill({ queue, catalog, scope: { projectId: PROJECT }, apply: true });
+  assert.equal(again.enqueue.length, 0, 'the second run queues nothing');
+});

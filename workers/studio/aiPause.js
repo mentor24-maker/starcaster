@@ -72,7 +72,7 @@ async function holdIfPaused({ queue, job, owner, scope, options = {} }) {
 }
 
 /** The three stages that make an AI call. Everything else is free. */
-const PAID_STAGES = ['moments', 'recut', 'youtube_copy'];
+const PAID_STAGES = ['moments', 'recut', 'youtube_copy', 'broll_label'];
 
 const WAITING_EVERY_MS = 60 * 1000;
 let lastReported = { at: 0, count: null };

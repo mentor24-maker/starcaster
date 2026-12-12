@@ -18,6 +18,8 @@
 
 const { sendOk, sendErr, parseJsonBody } = require('./http');
 const store = require('../lib/videoHandEditsStore');
+const labelsStore = require('../lib/videoBrollLabelsStore');
+const { stretchKey } = require('../lib/brollLabels');
 
 const LIST_PATH = '/api/studio/hand-edits';
 const MUSIC_PATH = '/api/studio/hand-edits/music';
@@ -25,6 +27,28 @@ const BACKDROPS_PATH = '/api/studio/hand-edits/backdrops';
 const ONE_PATH = /^\/api\/studio\/hand-edits\/([^/]+)$/;
 const RENDERS_PATH = /^\/api\/studio\/hand-edits\/([^/]+)\/renders$/;
 const LIST_LIMIT = 500;
+
+/**
+ * The proposed cutaway names for these edits, `{ "<recording>@<second>": "words" }`
+ * (SC-996). Only names that were read are sent: "nothing readable", a table
+ * not yet created or a database that did not answer all mean the Editor shows
+ * "Cutaway N", which is the designed fallback, never an error on the list.
+ */
+async function labelSuggestionsFor(edits, scope) {
+  const ids = new Set();
+  for (const edit of edits) {
+    for (const item of edit.items || []) {
+      for (const piece of (item && item.broll) || []) if (piece && piece.source_id) ids.add(piece.source_id);
+    }
+  }
+  if (!ids.size) return {};
+  let found;
+  try { found = await labelsStore.listLabels([...ids], scope); } catch { return {}; }
+  if (!found.ok) return {};
+  const out = {};
+  for (const l of found.data) if (l.state === 'read' && l.label) out[stretchKey(l.sourceId, l.atS)] = l.label;
+  return out;
+}
 
 function requestScope(req) {
   return {
@@ -90,7 +114,14 @@ async function handleHandEdits(req, res, pathname, method) {
     }
     const listed = await store.listHandEdits(LIST_LIMIT, scope);
     sendResult(res, listed.ok
-      ? { ok: true, data: { edits: listed.data, truncated: listed.data.length >= LIST_LIMIT } }
+      ? {
+        ok: true,
+        data: {
+          edits: listed.data,
+          truncated: listed.data.length >= LIST_LIMIT,
+          labelSuggestions: await labelSuggestionsFor(listed.data, scope),
+        },
+      }
       : listed, 'Could not read the edits');
     return true;
   }

@@ -70,6 +70,9 @@ const {
   runRecut, watchSentBack, STAGE_RECUT, STAGE_RECUT_WATCH, RECUT_WATCH_EVERY_MS,
 } = require('./recutPass.js');
 const {
+  runBrollLabel, watchBrollLabels, STAGE_BROLL_LABEL, STAGE_BROLL_LABEL_WATCH, BROLL_LABEL_WATCH_EVERY_MS,
+} = require('./brollLabelPass.js');
+const {
   runYoutubeCopy, watchYoutubeCopy, STAGE_YOUTUBE_COPY, STAGE_YOUTUBE_COPY_WATCH, YOUTUBE_COPY_WATCH_EVERY_MS,
 } = require('./youtubeCopyPass.js');
 const {
@@ -213,6 +216,12 @@ const STAGE_RUNNERS = {
     label: 'hand-edit render',
     run: ({ queue, owner, env }) => runHandEditRender({ queue, owner, env, max: 1 }),
   },
+  // A small picture read per cutaway Dane is looking at in the Editor, so it
+  // goes ahead of the backlogs (workers/studio/brollLabelPass.js, SC-996).
+  [STAGE_BROLL_LABEL]: {
+    label: 'cutaway names',
+    run: ({ queue, owner, env }) => runBrollLabel({ queue, owner, env, max: 1 }),
+  },
   // Right behind the finished video: the last step, and each finished file
   // takes disk until it is up. One at a time; a long upload beats its lease
   // after every 8 MB piece (workers/studio/uploadPass.js, Reel Spinner 6c).
@@ -322,6 +331,13 @@ const WATCHERS = {
     label: 'hand-edit render watch',
     everyMs: HAND_EDIT_RENDER_WATCH_EVERY_MS,
     run: ({ queue, env }) => watchHandEditRenders({ queue, env }),
+  },
+  // Clock-driven because a saved edit is a row the website writes, and the
+  // website cannot reach this queue (SC-996).
+  [STAGE_BROLL_LABEL_WATCH]: {
+    label: 'cutaway name watch',
+    everyMs: BROLL_LABEL_WATCH_EVERY_MS,
+    run: ({ queue, env }) => watchBrollLabels({ queue, env }),
   },
   // Clock-driven for the same reason: `finished` is a status on the edit's
   // row, and the upload is the step after it.
@@ -692,6 +708,7 @@ function formatWatch(w) {
   if (w.stage === STAGE_RECUT_WATCH) return formatRecutWatch(w.label, r);
   if (w.stage === STAGE_START_WATCH) return formatStartWatch(w.label, r);
   if (w.stage === STAGE_YOUTUBE_COPY_WATCH) return formatYoutubeCopyWatch(w.label, r);
+  if (w.stage === STAGE_BROLL_LABEL_WATCH) return formatBrollLabelWatch(w.label, r);
   if (w.stage === STAGE_FINAL_RENDER_WATCH) return formatFinalRenderWatch(w.label, r);
   if (w.stage === STAGE_HAND_EDIT_RENDER_WATCH) return formatHandEditRenderWatch(w.label, r);
   if (w.stage === STAGE_UPLOAD_WATCH) return formatUploadWatch(w.label, r);
@@ -740,6 +757,15 @@ function formatYoutubeCopyWatch(label, r) {
   if (!r.ok) return `${label} COULD NOT TELL: ${r.error || 'no reason given'}`;
   const bits = [`${label} OK: ${(r.processed || []).length} edit(s) queued for YouTube text, ${(r.skipped || []).length} already waiting or blocked`];
   if (r.truncated) bits.push(`CANNOT TELL about edits past the first ${500} of a status`);
+  return bits.join(', ');
+}
+
+/** The cutaway-name watch's outcome, in the tick line. Same three words again. */
+function formatBrollLabelWatch(label, r) {
+  if (r.notConfigured) return `${label} OFF: ${r.notConfigured}`;
+  if (!r.ok) return `${label} COULD NOT TELL: ${r.error || 'no reason given'}`;
+  const bits = [`${label} OK: ${(r.processed || []).length} stretch(es) queued to be named, ${(r.skipped || []).length} already waiting`];
+  if (r.truncated) bits.push(`CANNOT TELL about edits past the newest ${500}`);
   return bits.join(', ');
 }
 
