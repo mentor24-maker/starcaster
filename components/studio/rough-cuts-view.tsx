@@ -52,12 +52,48 @@ export type RoughCut = {
   recutProblem?: string;
   /** The YouTube text (6a). `missing` says why a box is empty, '' when all three are written. */
   youtube?: YoutubeText;
+  /** The Start at box (SC-987): shown only when `canSet`; `last` is what the Mac Mini did with his last ask. */
+  startAt?: StartAt;
   /** On YouTube (6c): its page in YouTube Studio, where he makes it public. '' otherwise. */
   youtubeUrl?: string;
   /** Not uploaded (6c): the reason, starting "Not uploaded to YouTube: ". '' otherwise. */
   uploadProblem?: string;
   updatedAt: string;
 };
+
+export type StartAt = {
+  canSet: boolean;
+  opensAtS: number | null;
+  endsAtS: number | null;
+  last: { state: 'waiting' | 'done' | 'refused'; startS: number | null; snappedS: number | null; reason: string } | null;
+};
+
+/**
+ * "0:12", "1:05", "1:02:03", "12" or "12.5" → seconds, or an error sentence.
+ * Minutes and seconds are each under 60 once there is a bigger unit in front.
+ */
+export function parseStartTime(input: string): { ok: true; seconds: number } | { ok: false; why: string } {
+  const raw = input.trim();
+  if (!raw) return { ok: false, why: 'Type the time the rough cut should start at, like 0:12.' };
+  const parts = raw.split(':');
+  if (parts.length > 3 || parts.some((p) => !/^\d+(\.\d+)?$/.test(p.trim()))) {
+    return { ok: false, why: `"${raw}" is not a time. Type it like 0:12 or 1:05.` };
+  }
+  const nums = parts.map((p) => Number(p.trim()));
+  if (nums.slice(1).some((n) => n >= 60)) return { ok: false, why: `"${raw}" is not a time: seconds and minutes after the first part must be under 60.` };
+  return { ok: true, seconds: nums.reduce((total, n) => total * 60 + n, 0) };
+}
+
+/** What the card says about its last "Start at" ask, or '' when there was none. */
+export function startAtLine(startAt: StartAt | undefined): string {
+  const last = startAt?.last;
+  if (!last) return '';
+  const asked = last.startS === null ? '' : clock(last.startS);
+  if (last.state === 'waiting') return `Re-cut from ${asked} sent to the Mac Mini — the new rough cut should be here within a few minutes. Press Refresh to look.`;
+  if (last.state === 'refused') return last.reason || `The re-cut from ${asked} could not be made.`;
+  const at = last.snappedS === null ? asked : clock(last.snappedS);
+  return `Cut from ${at}${asked && asked !== at ? ` (you asked for ${asked}; moved to the start of the word)` : ''}.`;
+}
 
 /** routes/studioRoughCuts.js manualSteps (SC-967): Auto/Manual for re-cuts and YouTube text. */
 export type ManualSteps = {
@@ -157,6 +193,8 @@ export type RoughCuts = {
   readLimit: number;
   momentsError: string;
   manual?: ManualSteps;
+  /** Why the Start at box is off ('' when it works). */
+  startAtError?: string;
 };
 
 type Api = (path: string, options?: RequestInit) => Promise<Record<string, any>>;
@@ -245,13 +283,16 @@ function shortDate(iso: string): string {
 
 type Verdict = ({ status: 'approved' | 'skipped' | 'sent_back' } | { status?: undefined }) & { daneNote?: string } & TextChange;
 
-function RoughCutItem({ edit, momentsError, onVerdict, manual, onAsk }: {
+function RoughCutItem({ edit, momentsError, onVerdict, manual, onAsk, onStart, startAtError }: {
   edit: RoughCut;
   momentsError: string;
   onVerdict: (edit: RoughCut, verdict: Verdict) => Promise<string>;
   manual?: ManualSteps;
   onAsk?: (edit: RoughCut, step: StepName) => Promise<string>;
+  onStart?: (edit: RoughCut, startS: number) => Promise<string>;
+  startAtError?: string;
 }): React.ReactElement {
+  const [startText, setStartText] = useState('');
   const [sendingBack, setSendingBack] = useState(false);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -292,6 +333,21 @@ function RoughCutItem({ edit, momentsError, onVerdict, manual, onAsk }: {
     void give({ status: 'sent_back', daneNote: note.trim() });
   };
 
+  const startLine = startAtLine(edit.startAt);
+  const startWaiting = edit.startAt?.last?.state === 'waiting';
+  const recut = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const parsed = parseStartTime(startText);
+    if (!parsed.ok) { setProblem(parsed.why); return; }
+    const { opensAtS, endsAtS } = edit.startAt || { opensAtS: null, endsAtS: null };
+    if (endsAtS !== null && parsed.seconds >= endsAtS) { setProblem(`${clock(parsed.seconds)} is past the end of this edit, which ends at ${clock(endsAtS)}.`); return; }
+    if (opensAtS !== null && parsed.seconds <= opensAtS) { setProblem(`This rough cut already starts at ${clock(opensAtS)}; type a later time.`); return; }
+    setBusy(true);
+    setProblem('');
+    const failed = await onStart?.(edit, parsed.seconds);
+    setBusy(false);
+    if (failed) setProblem(failed); else setStartText('');
+  };
   const date = shortDate(edit.recordedAt);
   const verdict = verdictLine(edit);
   return (
@@ -348,6 +404,35 @@ function RoughCutItem({ edit, momentsError, onVerdict, manual, onAsk }: {
           </p>
         );
       })}
+      {startLine ? <p className="studio-moments-note" data-testid="studio-roughcut-start-line">{startLine}</p> : null}
+      {edit.startAt?.canSet && startAtError ? (
+        <p className="studio-moments-note" data-testid="studio-roughcut-start-off">{startAtError}</p>
+      ) : null}
+      {edit.startAt?.canSet && !startAtError ? (
+        <form className="studio-roughcut-startat" onSubmit={recut} aria-label="Re-cut from a later start" data-testid="studio-roughcut-startat">
+          <label className="studio-footage-filter" htmlFor={`roughcut-start-${edit.id}`}>
+            <span>Start At</span>
+            <span className="studio-roughcut-count">Free — No AI</span>
+          </label>
+          <input
+            id={`roughcut-start-${edit.id}`}
+            data-testid="studio-roughcut-start-input"
+            type="text"
+            inputMode="decimal"
+            placeholder="0:12"
+            value={startText}
+            onChange={(e) => setStartText(e.target.value)}
+          />
+          <p className="studio-moments-note" data-testid="studio-roughcut-start-clock">
+            {`Time in the original recording, not in this video (the pauses cut out make this video shorter)${edit.startAt?.opensAtS != null ? `; this cut now opens at ${clock(edit.startAt.opensAtS)}` : ''}.`}
+          </p>
+          <div className="studio-roughcut-actions">
+            <button type="submit" className="btn" disabled={busy || startWaiting} data-testid="studio-roughcut-start-button">
+              Re-cut from here
+            </button>
+          </div>
+        </form>
+      ) : null}
       {edit.youtubeUrl ? (
         <p className="studio-roughcut-line" data-testid="studio-roughcut-on-youtube">
           <a href={edit.youtubeUrl} target="_blank" rel="noopener" title="Opens the video in YouTube Studio (new tab), where you can make it public">
@@ -509,6 +594,29 @@ export default function RoughCutsView(): React.ReactElement {
     return '';
   }, [load]);
 
+  /** '' when the new start was saved; otherwise what went wrong. */
+  const onStart = useCallback(async (edit: RoughCut, startS: number): Promise<string> => {
+    const api = getApp()?.api;
+    if (typeof api !== 'function') return 'The admin app is still loading — try again in a moment.';
+    try {
+      const body = await api(`${ROUGH_CUTS_PATH}/${encodeURIComponent(edit.id)}/start-at`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ startS }),
+      });
+      if (!body?.ok || body?.data?.startS !== startS) {
+        void load();
+        return `Not saved: ${body?.error?.message || 'the server did not confirm it'}`;
+      }
+    } catch (err) {
+      void load();
+      return `Not saved: ${err instanceof Error ? err.message : 'the request failed'}`;
+    }
+    setDone(`Sent to the Mac Mini: re-cut ${editTitle(edit)} of ${edit.recordingName} from ${clock(startS)}.`);
+    if (!(await load())) setDone((d) => `${d} The list could not be read again — Refresh to see it.`);
+    return '';
+  }, [load]);
+
   const onVerdict = useCallback(async (edit: RoughCut, verdict: Verdict): Promise<string> => {
     const api = getApp()?.api;
     if (typeof api !== 'function') return 'The admin app is still loading — try again in a moment.';
@@ -575,7 +683,7 @@ export default function RoughCutsView(): React.ReactElement {
       ) : (
         <ol className="studio-moments-list" data-ui-no-sideways="rough cuts">
           {shown.map((edit) => (
-            <RoughCutItem key={edit.id} edit={edit} momentsError={view.momentsError} onVerdict={onVerdict} manual={view.manual} onAsk={onAsk} />
+            <RoughCutItem key={edit.id} edit={edit} momentsError={view.momentsError} onVerdict={onVerdict} manual={view.manual} onAsk={onAsk} onStart={onStart} startAtError={view.startAtError} />
           ))}
         </ol>
       )}

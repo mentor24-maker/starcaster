@@ -63,7 +63,9 @@ const { runAlign, STAGE_ALIGN } = require('./alignPass.js');
 const {
   runMoments, watchRescores, STAGE_MOMENTS, STAGE_RESCORE_WATCH, RESCORE_WATCH_EVERY_MS,
 } = require('./momentsPass.js');
-const { runRoughCut, STAGE_ROUGH_CUT } = require('./roughCutPass.js');
+const {
+  runRoughCut, watchStartRequests, STAGE_ROUGH_CUT, STAGE_START_WATCH, START_WATCH_EVERY_MS,
+} = require('./roughCutPass.js');
 const {
   runRecut, watchSentBack, STAGE_RECUT, STAGE_RECUT_WATCH, RECUT_WATCH_EVERY_MS,
 } = require('./recutPass.js');
@@ -292,6 +294,13 @@ const WATCHERS = {
     label: 're-cut watch',
     everyMs: RECUT_WATCH_EVERY_MS,
     run: ({ queue, env }) => watchSentBack({ queue, env }),
+  },
+  // Clock-driven because a "Start at" request is a row the website writes
+  // (SC-987), and the website cannot reach this queue. No AI is involved.
+  [STAGE_START_WATCH]: {
+    label: 'start-at watch',
+    everyMs: START_WATCH_EVERY_MS,
+    run: ({ queue, env }) => watchStartRequests({ queue, env }),
   },
   // Clock-driven because an empty title box is a fact on the edit's row, and
   // the website (where Dane clears one) cannot reach this queue.
@@ -681,6 +690,7 @@ function formatWatch(w) {
   if (w.stage === STAGE_CACHE_SWEEP) return formatSweep(w.label, r);
   if (w.stage === STAGE_RESCORE_WATCH) return formatRescoreWatch(w.label, r);
   if (w.stage === STAGE_RECUT_WATCH) return formatRecutWatch(w.label, r);
+  if (w.stage === STAGE_START_WATCH) return formatStartWatch(w.label, r);
   if (w.stage === STAGE_YOUTUBE_COPY_WATCH) return formatYoutubeCopyWatch(w.label, r);
   if (w.stage === STAGE_FINAL_RENDER_WATCH) return formatFinalRenderWatch(w.label, r);
   if (w.stage === STAGE_HAND_EDIT_RENDER_WATCH) return formatHandEditRenderWatch(w.label, r);
@@ -715,6 +725,13 @@ function formatRecutWatch(label, r) {
   const bits = [`${label} OK: ${(r.processed || []).length} re-cut(s) queued, ${(r.skipped || []).length} already waiting or blocked`];
   if (r.truncated) bits.push('more send-backs than one read takes; the rest are read next minute');
   return bits.join(', ');
+}
+
+/** The start-at watch's outcome, in the tick line. Same three words again. */
+function formatStartWatch(label, r) {
+  if (r.notConfigured) return `${label} OFF: ${r.notConfigured}`;
+  if (!r.ok) return `${label} COULD NOT TELL: ${r.error || (r.failed || []).map((f) => f.why).join('; ') || 'no reason given'}`;
+  return `${label} OK: ${(r.processed || []).length} start-at request(s) queued, ${(r.skipped || []).length} already waiting`;
 }
 
 /** The YouTube-text watch's outcome, in the tick line. Same three words again. */

@@ -18,6 +18,7 @@ const path = require('node:path');
 const {
   planEdits,
   fullEdit,
+  trimStart,
   shortEdit,
   editListConfig,
   soundingWords,
@@ -345,4 +346,44 @@ test('SC-986: a pause keeps what its own mark says (0.8 s on Gentle), not a fixe
   assert.ok(Math.abs((n.end - n.start) - 2.5) < EPS, 'Normal removes 2.5 s');
   const t = cut(0.35);
   assert.ok(Math.abs((t.end - t.start) - 2.65) < EPS, 'Tight removes 2.65 s');
+});
+
+// ── trimStart (SC-987) ──────────────────────────────────────────────────────
+
+test('trimStart: a start inside a sounding word moves back to the start of that word, so no word is cut in half', () => {
+  const words = [
+    { start: 1, end: 1.4, word: 'one' }, { start: 2, end: 2.6, word: 'two' }, { start: 3, end: 3.4, word: 'three' },
+  ];
+  const got = require('../../workers/studio/editList.js').trimStart([{ start_s: 0, end_s: 10 }], 2.3, { words, marks: [] });
+  assert.equal(got.ok, true, got.why);
+  assert.deepEqual(got.ranges, [{ start_s: 2, end_s: 10 }]);
+  assert.equal(got.startS, 2);
+});
+
+test('trimStart: a start inside a stretch the edit cuts begins at the next kept stretch, and what is before it is gone', () => {
+  const { trimStart: trim } = require('../../workers/studio/editList.js');
+  const got = trim([{ start_s: 0, end_s: 5 }, { start_s: 8, end_s: 20 }], 6, { words: [], marks: [] });
+  assert.equal(got.ok, true, got.why);
+  assert.deepEqual(got.ranges, [{ start_s: 8, end_s: 20 }]);
+  const mid = trim([{ start_s: 0, end_s: 5 }, { start_s: 8, end_s: 20 }], 3, { words: [], marks: [] });
+  assert.deepEqual(mid.ranges, [{ start_s: 3, end_s: 5 }, { start_s: 8, end_s: 20 }]);
+});
+
+test('trimStart: a start past the last kept stretch, at or before the opening, or before 0 is refused with the reason', () => {
+  const { trimStart: trim } = require('../../workers/studio/editList.js');
+  const ranges = [{ start_s: 2, end_s: 10 }];
+  assert.match(trim(ranges, 10, {}).why, /past the end/);
+  assert.match(trim(ranges, 99, {}).why, /past the end/);
+  assert.match(trim(ranges, 2, {}).why, /already starts at 0:02/);
+  assert.match(trim(ranges, 1, {}).why, /already starts/);
+  assert.match(trim(ranges, -1, {}).why, /0:00 or later/);
+  assert.match(trim([], 5, {}).why, /keeps nothing/);
+});
+
+test('trimStart: a leftover under a quarter second goes, unless a word sounds in it', () => {
+  const { trimStart: trim } = require('../../workers/studio/editList.js');
+  const dropped = trim([{ start_s: 0, end_s: 5 }, { start_s: 8, end_s: 20 }], 4.9, { words: [], marks: [] });
+  assert.deepEqual(dropped.ranges, [{ start_s: 8, end_s: 20 }]);
+  const kept = trim([{ start_s: 0, end_s: 5 }, { start_s: 8, end_s: 20 }], 4.9, { words: [{ start: 4.92, end: 5, word: 'hi' }], marks: [] });
+  assert.equal(kept.ranges.length, 2);
 });

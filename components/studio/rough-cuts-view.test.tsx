@@ -3,7 +3,7 @@ import { act } from "react-dom/test-utils";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import RoughCutsView, {
-  emptySentence, editTitle, lengthLine, verdictLine, type Group, type RoughCut, type RoughCuts,
+  emptySentence, editTitle, lengthLine, verdictLine, parseStartTime, startAtLine, type Group, type RoughCut, type RoughCuts,
 } from "./rough-cuts-view";
 
 /**
@@ -76,6 +76,10 @@ beforeEach(() => {
       const id = decodeURIComponent(path.split("/")[4]);
       const row = rows.find((r) => r.id === id);
       if (!row) return { ok: false, error: { message: "That edit does not exist in this project" } };
+      if (path.endsWith("/start-at")) {
+        row.startAt = { canSet: true, opensAtS: 0, endsAtS: 123, last: { state: "waiting", startS: body.startS, snappedS: null, reason: "" } };
+        return { ok: true, data: { editId: id, startS: body.startS } };
+      }
       if (body.status) row.status = body.status;
       if (body.daneNote !== undefined) row.daneNote = body.daneNote;
       const yt = row.youtube || { title: "", description: "", tags: [], missing: "" };
@@ -333,5 +337,73 @@ describe("rough cuts screen", () => {
   it("with nothing made, says the Mac Mini has not made any", async () => {
     await mount();
     expect(q('[data-testid="studio-roughcuts-empty"]')!.textContent).toContain("the Mac Mini has not made any");
+  });
+});
+
+describe("rough cuts: Start at (SC-987)", () => {
+  it("reads a time the way a person types it, and refuses what is not one", () => {
+    expect(parseStartTime("0:12")).toEqual({ ok: true, seconds: 12 });
+    expect(parseStartTime(" 1:05 ")).toEqual({ ok: true, seconds: 65 });
+    expect(parseStartTime("1:02:03")).toEqual({ ok: true, seconds: 3723 });
+    expect(parseStartTime("12.5")).toEqual({ ok: true, seconds: 12.5 });
+    for (const bad of ["", "abc", "1:75", "-3", "1:2:3:4", "0:1x"]) expect(parseStartTime(bad).ok).toBe(false);
+  });
+
+  it("says what the Mac Mini did with the last ask", () => {
+    const at = (last: NonNullable<RoughCut["startAt"]>["last"]) => startAtLine({ canSet: true, opensAtS: 0, endsAtS: 100, last });
+    expect(at(null)).toBe("");
+    expect(at({ state: "waiting", startS: 12, snappedS: null, reason: "" })).toContain("sent to the Mac Mini");
+    expect(at({ state: "done", startS: 12, snappedS: 12, reason: "" })).toBe("Cut from 0:12.");
+    expect(at({ state: "done", startS: 12, snappedS: 11, reason: "" })).toContain("you asked for 0:12");
+    expect(at({ state: "refused", startS: 99, snappedS: null, reason: "Could not restart from 1:39: past the end." })).toContain("past the end");
+  });
+
+  it("shows the box on a full edit waiting for review only, and sends the typed time in seconds", async () => {
+    rows = [
+      edit("full-1", { startAt: { canSet: true, opensAtS: 0, endsAtS: 123, last: null } }),
+      edit("short-1", { kind: "short", momentIndex: 0, startAt: { canSet: false, opensAtS: 5, endsAtS: 20, last: null } }),
+    ];
+    await mount();
+    expect(container!.querySelectorAll('[data-testid="studio-roughcut-startat"]')).toHaveLength(1);
+    const card = cards()[0];
+    typeInto(card.querySelector<HTMLInputElement>('[data-testid="studio-roughcut-start-input"]')!, "0:12");
+    await click(button(card, "Re-cut from here"));
+    const post = calls.find((c) => c.method === "POST");
+    expect(post?.path).toBe("/api/studio/rough-cuts/full-1/start-at");
+    expect(post?.body).toEqual({ startS: 12 });
+    expect(q('[data-testid="studio-roughcut-start-line"]')!.textContent).toContain("sent to the Mac Mini");
+    expect(button(cards()[0], "Re-cut from here").disabled).toBe(true);
+  });
+
+  it("says which clock the box means and where this cut opens now", async () => {
+    rows = [edit("full-1", { startAt: { canSet: true, opensAtS: 3, endsAtS: 123, last: null } })];
+    await mount();
+    const note = q('[data-testid="studio-roughcut-start-clock"]')!.textContent!;
+    expect(note).toContain("original recording");
+    expect(note).toContain("this cut now opens at 0:03");
+  });
+
+  it("refuses a time that is not one, or not inside the edit, on screen and sends nothing", async () => {
+    rows = [edit("full-1", { startAt: { canSet: true, opensAtS: 5, endsAtS: 123, last: null } })];
+    await mount();
+    const card = cards()[0];
+    const input = () => card.querySelector<HTMLInputElement>('[data-testid="studio-roughcut-start-input"]')!;
+    for (const [typed, reason] of [["soon", "is not a time"], ["3:00", "past the end"], ["0:03", "already starts at 0:05"], ["", "Type the time"]]) {
+      typeInto(input(), typed);
+      // eslint-disable-next-line no-await-in-loop
+      await click(button(card, "Re-cut from here"));
+      expect(card.querySelector('[role="alert"]')!.textContent).toContain(reason);
+    }
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("says why the box is off when the database file has not been run", async () => {
+    rows = [edit("full-1", { startAt: { canSet: true, opensAtS: 0, endsAtS: 123, last: null } })];
+    (window as unknown as { App: { api: (p: string) => Promise<unknown> } }).App.api = async () => ({
+      ok: true, data: { ...answer(), startAtError: "The Start at box is off: the database file docs/SQL/video_edits_start_at.sql has not been run" },
+    });
+    await mount();
+    expect(container!.querySelectorAll('[data-testid="studio-roughcut-startat"]')).toHaveLength(0);
+    expect(q('[data-testid="studio-roughcut-start-off"]')!.textContent).toContain("has not been run");
   });
 });

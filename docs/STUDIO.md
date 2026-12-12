@@ -726,6 +726,30 @@ what to change). The count line at the top ("2 waiting for you · 1 approved ·
 a step out of order); the Mini acts on them. Nothing is finished without his
 Approve.
 
+**Start at: when a rough cut opens too early (SC-987).** A full edit waiting
+for him has a **Start at** box and a **Re-cut from here** button. Type a time
+(`0:12`, `1:05`) and press it: the Mac Mini renders the rough cut again from
+that time, with everything before it removed, and the card says "Cut from 0:12".
+It is **free** (no AI call) and works with Pause AI on or the daily limit
+reached. It never cuts a word in half: a time inside a word moves back to where
+the word begins, and a time inside a stretch already cut moves forward to the
+next kept moment (the card says when it moved). It only moves the start
+*later*; a time at or before where the cut already opens, past its end, or
+before 0:00 is refused on the card with the reason. To bring earlier speech
+back, send it back with a note. Shorts, approved and skipped edits do not show
+the box. How it works: the website saves the time in `video_edit_start_requests`
+(`docs/SQL/video_edits_start_at.sql`, which must be run once — until then the
+card says the box is off and why), a once-a-minute **start-at watch** on the
+Mini queues a rough-cut job for that recording, and the job trims the edit's
+kept ranges with `trimStart` (`workers/studio/editList.js`), moves it
+review → rendering and renders it through the ordinary path. A time the Mini
+cannot act on is answered on the card with its reason, including when the
+recording's rough-cut job is **blocked** (no working copy on the Mini, moments
+being rescored): the watch does not queue a new job behind a blocked one, it
+answers the request with the job's reason so the box comes back. The box takes
+the time in the **original recording**, not in the shorter video he watches
+(pauses are cut out of it); the card says so and says where this cut opens now.
+
 **Where to watch them.** Drive, `Studio › Rough cuts`
 (https://drive.google.com/drive/folders/17HZZDNlGAcxWUxbMBdlywnn-Tjf4pfD7, then
 **Rough cuts**). Each file is named after its recording, then *full edit* or

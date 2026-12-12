@@ -12,6 +12,11 @@
  *                                              youtubeDescription?, youtubeTags? }
  *                                            — approved, skipped or sent_back,
  *                                            and/or the YouTube text (6a)
+ *   POST /api/studio/rough-cuts/:id/start-at { startS }
+ *                                            — restart a full edit waiting for
+ *                                            review from a later time (SC-987).
+ *                                            Free: the Mac Mini re-renders it,
+ *                                            no AI call, whatever Pause AI says.
  *
  * THE WEBSITE WRITES ONLY THE REVIEW HALF: `status`, `dane_note` and the
  * YouTube text Dane edited on the card (Reel Spinner 6a, SC-839). It goes
@@ -34,9 +39,11 @@ const { getMomentsBySource } = require('../lib/videoMomentsStore');
 const { roughCutsView, MAKING } = require('../lib/studioRoughCuts');
 const { loadShelf } = require('../lib/studioMusicShelf');
 const modesStore = require('../lib/videoStudioStepModesStore');
+const startStore = require('../lib/videoEditStartRequestsStore');
 
 const LIST_PATH = '/api/studio/rough-cuts';
 const REVIEW_PATH = /^\/api\/studio\/rough-cuts\/([^/]+)\/review$/;
+const START_PATH = /^\/api\/studio\/rough-cuts\/([^/]+)\/start-at$/;
 
 /** The most edits one read takes. Past it the counts are a minimum, said so. */
 const EDIT_READ_LIMIT = 500; // listEditsByStatus's own ceiling
@@ -116,11 +123,12 @@ async function manualSteps(scope) {
 async function sendList(req, res) {
   const scope = requestScope(req);
   if (!scope.projectId) return sendErr(res, 400, 'No active project', { code: 'PROJECT_REQUIRED' });
-  const [waiting, others, notUploaded, sources] = await Promise.all([
+  const [waiting, others, notUploaded, sources, startRequests] = await Promise.all([
     listEditsByStatus(EDIT_READ_LIMIT, WAITING_STATUSES, scope),
     listEditsByStatus(EDIT_READ_LIMIT, OTHER_STATUSES, scope),
     listUploadProblemEdits(EDIT_READ_LIMIT, scope),
     listSources(SOURCE_READ_LIMIT, scope),
+    startStore.listRequests(scope),
   ]);
   // A failed read is an error, never "no rough cuts yet".
   for (const edits of [waiting, others, notUploaded]) {
@@ -131,7 +139,7 @@ async function sendList(req, res) {
   const moments = await readMoments(edits, scope);
   let shelf = null;
   try { shelf = loadShelf(); } catch { shelf = null; }
-  const view = roughCutsView({ edits, sources: sources.data, momentsBySource: moments.bySource, shelf });
+  const view = roughCutsView({ edits, sources: sources.data, momentsBySource: moments.bySource, shelf, startRequests: startRequests.ok ? startRequests.data : [] });
   return sendOk(res, 200, {
     ...view,
     manual: await manualSteps(scope),
@@ -139,6 +147,8 @@ async function sendList(req, res) {
     waitingTruncated: waiting.data.length >= EDIT_READ_LIMIT,
     readLimit: EDIT_READ_LIMIT,
     momentsError: moments.error,
+    // A failed read hides the Start at box and says why, never "no requests".
+    startAtError: startRequests.ok ? '' : `The Start at box is off: ${startRequests.error}`,
   });
 }
 
@@ -194,6 +204,31 @@ async function sendVerdict(req, res, editId) {
   });
 }
 
+/** POST …/start-at { startS } — saved, and read back, before it answers. */
+async function sendStartAt(req, res, editId) {
+  const scope = requestScope(req);
+  if (!scope.projectId) return sendErr(res, 400, 'No active project', { code: 'PROJECT_REQUIRED' });
+  let body;
+  try {
+    body = (await parseJsonBody(req)) || {};
+  } catch (err) {
+    return sendErr(res, 400, err.message || 'Invalid JSON body', { code: 'VALIDATION_ERROR' });
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some((k) => k !== 'startS')) {
+    return sendErr(res, 400, 'Send { startS } — seconds into the recording', { code: 'VALIDATION_ERROR' });
+  }
+  const saved = await startStore.requestStart(editId, body.startS, scope);
+  if (!saved.ok) {
+    return sendErr(res, saved.status || 500, saved.error || 'The start time was not saved', {
+      code: saved.status === 404 ? 'NOT_FOUND' : saved.status === 409 ? 'CONFLICT' : saved.status === 400 ? 'VALIDATION_ERROR' : undefined,
+    });
+  }
+  if (saved.data.startS !== body.startS || saved.data.appliedAt) {
+    return sendErr(res, 502, 'The database answered, but the row it returned does not carry the start time that was saved');
+  }
+  return sendOk(res, 200, { editId: saved.data.editId, startS: saved.data.startS, requestedAt: saved.data.requestedAt });
+}
+
 /** true when this module answered the request. */
 async function handleRoughCuts(req, res, pathname, method) {
   const path = String(pathname || '');
@@ -203,6 +238,22 @@ async function handleRoughCuts(req, res, pathname, method) {
       return true;
     }
     await sendList(req, res);
+    return true;
+  }
+  const startMatch = path.match(START_PATH);
+  if (startMatch) {
+    if (method !== 'POST') {
+      sendErr(res, 405, 'Ask for a new start with POST', { code: 'METHOD_NOT_ALLOWED' });
+      return true;
+    }
+    let startEditId;
+    try {
+      startEditId = decodeURIComponent(startMatch[1]);
+    } catch {
+      sendErr(res, 400, 'That rough cut id is not a valid address', { code: 'VALIDATION_ERROR' });
+      return true;
+    }
+    await sendStartAt(req, res, startEditId);
     return true;
   }
   const match = path.match(REVIEW_PATH);
