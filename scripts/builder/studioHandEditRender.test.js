@@ -140,6 +140,13 @@ test('a cutaway label is kept, refused past 80 characters, and changes nothing t
   assert.equal(check({ ...make(), formatVersion: 1 }).ok, true);
   const parts = (e) => plan.partsOf(e.items).parts;
   assert.deepEqual(parts(make('Strands')), parts(make()), 'a label never reaches the render');
+  assert.equal(listFingerprint(make('Strands').items), listFingerprint(make().items), 'naming a cutaway does not make a rendered video out of date');
+  const moved = make('Strands');
+  moved.items[0].broll[0].start_s = 3;
+  assert.notEqual(listFingerprint(moved.items), listFingerprint(make('Strands').items), 'a time change still does');
+  assert.equal(check(make('   ')).value.items[0].broll[0].label, undefined, 'an all-spaces label is no label');
+  assert.equal(check(make('  Strands  ')).value.items[0].broll[0].label, 'Strands', 'the label is stored trimmed');
+  assert.equal(check(make(' ' + 'x'.repeat(80) + ' ')).ok, true, 'the length is counted trimmed, as the browser does');
 });
 
 test('the list: music and b-roll are checked, and a stretch past its end is refused with a sentence saying which', () => {

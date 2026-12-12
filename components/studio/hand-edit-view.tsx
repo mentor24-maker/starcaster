@@ -877,6 +877,7 @@ export default function HandEditView({ draftRef }: {
 
   const show = (next: Draft | null) => {
     setDraft(next);
+    setHighlightKey(0);
     setReadBack(null);
     setRefusal('');
     setOpenTranscript(0);
@@ -1450,7 +1451,7 @@ export default function HandEditView({ draftRef }: {
                       ? `${nameOf(item.source_id)}: ${formatTime(item.in_s)} to ${formatTime(item.out_s)}`
                         + (item.overlays || []).map((o) => `; "${o.text}" at the ${o.position}, ${formatTime(o.start_s)} to ${formatTime(o.end_s)}`).join('')
                         + (item.green_screen ? `; green screen over ${(backdrops || []).find((b) => b.id === item.green_screen!.backdrop_id)?.title || item.green_screen.backdrop_id}` : '')
-                        + (item.broll || []).map((b) => `; b-roll ${nameOf(b.source_id)} from ${formatTime(b.in_s)}, shown ${formatTime(b.start_s)} to ${formatTime(b.end_s)}`).join('')
+                        + (item.broll || []).map((b) => `; b-roll ${nameOf(b.source_id)}${b.label ? ` ("${b.label}")` : ''} from ${formatTime(b.in_s)}, shown ${formatTime(b.start_s)} to ${formatTime(b.end_s)}`).join('')
                       : item.type === 'music'
                         ? `Music: ${(tracks || []).find((t) => t.id === item.track_id)?.title || item.track_id}`
                         : `Title card: ${item.text} (${item.seconds} s)`}
