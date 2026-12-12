@@ -1,0 +1,5 @@
+## 2026-12-12 — Cutaways in Reel Spinner's Editor have no names, so Dane cannot tell which row is which: label each one from what is on screen (SC-995)
+
+Every cutaway row in the Editor now has a Label box. Left empty it reads "Cutaway 1", "Cutaway 2" and so on, counted through the whole edit, so Dane can always say which row he means. Each row also says when it appears in the finished video (the same clock as the preview), and a Cutaways list at the top jumps to any row. A cutaway row now has its own "Watch in Drive" link, so he can open the recording it comes from and find the moment he wants. The label is saved with the edit (80 characters at most) and never reaches the rendered video.
+
+Review follow-up: naming a cutaway no longer marks an already-rendered video "Out of date" (names are left out of the edit's fingerprint, time changes still count). The server now trims labels like the browser does and drops an all-spaces one, the "Saved" read-back line shows each cutaway's name, and the blue highlight from the Cutaways list clears when another edit opens.
