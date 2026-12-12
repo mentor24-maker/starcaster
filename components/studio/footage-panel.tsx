@@ -149,7 +149,7 @@ function getApp(): AppShape | null {
  * nor the project, and would answer for whichever project the server
  * remembered instead of the one on screen.
  */
-function requestHeaders(): Record<string, string> {
+export function requestHeaders(): Record<string, string> {
   const app = getApp();
   const headers: Record<string, string> = {};
   const projectId = typeof app?.projectContext?.getSessionProjectId === 'function'

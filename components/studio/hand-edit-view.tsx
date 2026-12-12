@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useReloadOnShow } from './use-reload-on-show';
+import { requestHeaders } from './footage-panel';
 
 /**
  * Assets › Footage › Editor (video editor 2 of 6, SC-974).
@@ -42,8 +43,10 @@ type Overlay = { text: string; start_s: number; end_s: number; position: string 
 type GreenScreen = { backdrop_id: string; strength?: number };
 
 /** The crop choice for one clip or b-roll stretch. A saved crop no preset matches stays selectable as "Custom crop". */
-function CropSelect({ crop, subject, onPick, onApplyAll }: { crop: Crop | undefined; subject: string; onPick: (crop: Crop | undefined) => void; onApplyAll?: () => void }) {
+function CropSelect({ crop, subject, source, onPick, onApplyAll }: { crop: Crop | undefined; subject: string; source?: Recording; onPick: (crop: Crop | undefined) => void; onApplyAll?: () => void }) {
   const choice = cropChoice(crop);
+  const [adjusting, setAdjusting] = useState(false);
+  const note = enlargementNote(crop, source?.width ?? null, source?.height ?? null);
   return (
     <>
     <label className="studio-footage-filter">
@@ -63,7 +66,201 @@ function CropSelect({ crop, subject, onPick, onApplyAll }: { crop: Crop | undefi
         Use this crop on every piece from this recording
       </button>
     ) : null}
+    <button type="button" className="btn" aria-label={`Adjust the crop of ${subject}`} data-testid="studio-handedit-crop-adjust" disabled={!source} onClick={() => setAdjusting(!adjusting)}>
+      Adjust crop
+    </button>
+    {note ? <span className="studio-footage-note" role="note" data-testid="studio-handedit-crop-note">{note}</span> : null}
+    {adjusting && source ? (
+      <CropEditor
+        source={source}
+        crop={crop}
+        onSave={(next) => { onPick(next); setAdjusting(false); }}
+        onClose={() => setAdjusting(false)}
+      />
+    ) : null}
     </>
+  );
+}
+
+/** The finished video's picture (workers/studio/handEditRender.js CARD_PICTURE). */
+const OUT_W = 1920;
+const OUT_H = 1080;
+const MIN_SIDE = 0.05;
+const round4 = (n: number) => Math.round(n * 10000) / 10000;
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+
+/**
+ * How many times a crop is blown up when fitted into the finished video:
+ * 1 = every shown pixel was recorded, above 1 = softer. null when the
+ * recording's size is not known (never a guess).
+ */
+export function enlargementFactor(crop: Crop | undefined, width: number | null, height: number | null): number | null {
+  if (!(Number(width) > 0) || !(Number(height) > 0)) return null;
+  const w = (crop ? crop.w : 1) * Number(width);
+  const h = (crop ? crop.h : 1) * Number(height);
+  return Math.min(OUT_W / w, OUT_H / h);
+}
+
+/** The plain sentence under a crop, or '' when there is nothing to say. */
+export function enlargementNote(crop: Crop | undefined, width: number | null, height: number | null): string {
+  const factor = enlargementFactor(crop, width, height);
+  if (factor === null) return crop ? 'The size of this recording is not known, so whether this crop looks softer cannot be checked.' : '';
+  if (factor < 1.05) return '';
+  return `Enlarged ${factor.toFixed(1)}x past what was recorded: this will look softer.`;
+}
+
+/** A box drawn in pixels over a picture of the given pixel size, as a saved crop. */
+export function boxToCrop(box: { left: number; top: number; width: number; height: number }, view: { width: number; height: number }): Crop {
+  const x = clamp(box.left / view.width, 0, 1 - MIN_SIDE);
+  const y = clamp(box.top / view.height, 0, 1 - MIN_SIDE);
+  const w = clamp(box.width / view.width, MIN_SIDE, 1 - x);
+  const h = clamp(box.height / view.height, MIN_SIDE, 1 - y);
+  return { x: round4(x), y: round4(y), w: round4(w), h: round4(h) };
+}
+
+/** Slides the box by fractions of the picture, keeping it inside. */
+export function moveCrop(crop: Crop, dx: number, dy: number): Crop {
+  return { ...crop, x: round4(clamp(crop.x + dx, 0, 1 - crop.w)), y: round4(clamp(crop.y + dy, 0, 1 - crop.h)) };
+}
+
+/**
+ * Drags the bottom-right corner by fractions of the picture. `aspect` is the
+ * picture's width over height; with `lock` the box keeps the finished video's
+ * 16:9 shape in pixels.
+ */
+export function resizeCrop(crop: Crop, dx: number, dy: number, aspect: number, lock: boolean): Crop {
+  let w = clamp(crop.w + dx, MIN_SIDE, 1 - crop.x);
+  let h = clamp(crop.h + dy, MIN_SIDE, 1 - crop.y);
+  if (lock) {
+    h = (w * aspect * 9) / 16;
+    if (h > 1 - crop.y) { h = 1 - crop.y; w = (h * 16) / (9 * aspect); }
+    if (h < MIN_SIDE) { h = MIN_SIDE; w = (h * 16) / (9 * aspect); }
+  }
+  return { ...crop, w: round4(Math.min(w, 1 - crop.x)), h: round4(Math.min(h, 1 - crop.y)) };
+}
+
+/** A still of the recording with the kept area as a box to move and resize. */
+function CropEditor({ source, crop, onSave, onClose }: { source: Recording; crop: Crop | undefined; onSave: (crop: Crop | undefined) => void; onClose: () => void }) {
+  const [box, setBox] = useState<Crop>(crop || { x: 0, y: 0, w: 1, h: 1 });
+  const [lock, setLock] = useState(true);
+  const [still, setStill] = useState<'loading' | 'ok' | 'none' | 'failed'>(source.hasDriveFile === false ? 'none' : 'loading');
+  const [stillUrl, setStillUrl] = useState('');
+  const [failure, setFailure] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
+  const stage = useRef<HTMLDivElement | null>(null);
+  const drag = useRef<{ mode: 'move' | 'size'; x: number; y: number; start: Crop } | null>(null);
+  const aspect = source.width && source.height ? source.width / source.height : natural ? natural.w / natural.h : 16 / 9;
+
+  // The still is fetched with the session and project headers (a bare <img src>
+  // sends neither, so the server answers for whichever project it remembered).
+  useEffect(() => {
+    if (source.hasDriveFile === false) return undefined;
+    let cancelled = false;
+    let made = '';
+    setStill('loading');
+    setFailure('');
+    setStillUrl('');
+    setNatural(null);
+    (async () => {
+      try {
+        const res = await fetch(`/api/studio/sources/${encodeURIComponent(source.id)}/thumbnail`, { headers: requestHeaders() });
+        const type = res.headers.get('content-type') || '';
+        if (!res.ok || !type.startsWith('image/')) {
+          let why = `the server answered ${res.status}`;
+          try {
+            const body = await res.json();
+            const msg = body?.error?.message;
+            if (msg) why = `${msg} (${res.status})`;
+          } catch { /* not JSON: keep the status */ }
+          throw new Error(why);
+        }
+        const blob = await res.blob();
+        if (cancelled) return;
+        made = URL.createObjectURL(blob);
+        setStillUrl(made);
+      } catch (err) {
+        if (cancelled) return;
+        setFailure(err instanceof Error ? err.message : 'the request did not go through');
+        setStill('failed');
+      }
+    })();
+    return () => { cancelled = true; if (made) URL.revokeObjectURL(made); };
+  }, [source.id, source.hasDriveFile, attempt]);
+
+  const begin = (mode: 'move' | 'size') => (e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    drag.current = { mode, x: e.clientX, y: e.clientY, start: box };
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  };
+  const dragTo = (e: React.PointerEvent) => {
+    const d = drag.current;
+    const rect = stage.current?.getBoundingClientRect();
+    if (!d || !rect || !rect.width || !rect.height) return;
+    const dx = (e.clientX - d.x) / rect.width;
+    const dy = (e.clientY - d.y) / rect.height;
+    setBox(d.mode === 'move' ? moveCrop(d.start, dx, dy) : resizeCrop(d.start, dx, dy, aspect, lock));
+  };
+  const note = enlargementNote(box, source.width ?? null, source.height ?? null);
+
+  return (
+    <div className="studio-handedit-crop-editor" data-testid="studio-handedit-crop-editor">
+      {still === 'none' ? (
+        <p data-testid="studio-handedit-crop-nostill">This recording has no picture to draw on (it is not from Drive). Pick one of the crops in the list instead.</p>
+      ) : still === 'failed' ? (
+        <div data-testid="studio-handedit-crop-failed">
+          <p>The still of this recording could not be loaded: {failure}. Pick one of the crops in the list instead, or try again.</p>
+          <button type="button" className="btn" data-testid="studio-handedit-crop-retry" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+        </div>
+      ) : (
+        <div
+          ref={stage}
+          style={{ position: 'relative', maxWidth: 480, overflow: 'hidden', touchAction: 'none', userSelect: 'none' }}
+          onPointerMove={dragTo}
+          onPointerUp={() => { drag.current = null; }}
+          onPointerCancel={() => { drag.current = null; }}
+          onLostPointerCapture={() => { drag.current = null; }}
+        >
+          {stillUrl ? <img
+            src={stillUrl}
+            alt={`A still of ${source.name}`}
+            style={{ display: 'block', width: '100%' }}
+            draggable={false}
+            onLoad={(e) => { setStill('ok'); setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight }); }}
+            onError={() => { setFailure('the picture came back unreadable'); setStill('failed'); }}
+          /> : null}
+          {still === 'ok' ? (
+            <div
+              data-testid="studio-handedit-crop-box"
+              onPointerDown={begin('move')}
+              style={{
+                position: 'absolute', left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.w * 100}%`, height: `${box.h * 100}%`,
+                outline: '2px solid #fff', boxShadow: '0 0 0 9999px rgba(0,0,0,0.55)', cursor: 'move', boxSizing: 'border-box',
+              }}
+            >
+              <div
+                data-testid="studio-handedit-crop-handle"
+                onPointerDown={begin('size')}
+                style={{ position: 'absolute', right: 0, bottom: 0, width: 14, height: 14, background: '#fff', border: '1px solid #000', cursor: 'nwse-resize' }}
+              />
+            </div>
+          ) : null}
+        </div>
+      )}
+      {still === 'ok' ? (
+        <label className="studio-footage-filter">
+          <input type="checkbox" checked={lock} data-testid="studio-handedit-crop-lock" onChange={(e) => setLock(e.target.checked)} />
+          <span>Keep the Finished Video's 16:9 Shape</span>
+        </label>
+      ) : null}
+      {still === 'ok' && note ? <span className="studio-footage-note" role="note" data-testid="studio-handedit-crop-editor-note">{note}</span> : null}
+      {still === 'loading' ? <span className="studio-footage-note">Loading the still…</span> : null}
+      {still === 'ok' ? (
+        <button type="button" className="btn" data-testid="studio-handedit-crop-save" onClick={() => onSave(box.w >= 1 && box.h >= 1 ? undefined : box)}>Use this crop</button>
+      ) : null}
+      <button type="button" className="btn" data-testid="studio-handedit-crop-close" onClick={onClose}>Close</button>
+    </div>
   );
 }
 
@@ -139,6 +336,11 @@ export type Recording = {
   session: string;
   durationS: number | null;
   driveUrl: string | null;
+  /** The recording's pixel size, null when the catalog does not know it. */
+  width?: number | null;
+  height?: number | null;
+  /** False when there is no Drive file, so no still to draw on. */
+  hasDriveFile?: boolean;
 };
 
 type DraftOverlay = { key: number; text: string; startText: string; endText: string; position: string };
@@ -374,7 +576,7 @@ function savedWhen(iso: string): string {
 type FootageData = {
   sessions: {
     title: string;
-    sources: { id: string; fileName: string; durationS: number | null; driveUrl: string | null }[];
+    sources: { id: string; fileName: string; durationS: number | null; driveUrl: string | null; width?: number | null; height?: number | null; hasDriveFile?: boolean }[];
   }[];
   truncated: boolean;
   readLimit: number;
@@ -574,6 +776,9 @@ export default function HandEditView({ draftRef }: {
         session: session.title,
         durationS: source.durationS,
         driveUrl: source.driveUrl,
+        width: source.width ?? null,
+        height: source.height ?? null,
+        hasDriveFile: source.hasDriveFile,
       }))));
       setRecordingsNote(footage.value.truncated
         ? `Only the newest ${footage.value.readLimit} rows of the catalog were read, so an older recording may be missing here.`
@@ -940,7 +1145,7 @@ export default function HandEditView({ draftRef }: {
                               </label>
                             </>
                           ) : null}
-                          <CropSelect crop={item.crop} subject={`clip ${i + 1}`} onPick={(crop) => setItem(item.key, { crop })} onApplyAll={() => applyCropToAll(item.source_id, item.crop)} />
+                          <CropSelect crop={item.crop} subject={`clip ${i + 1}`} source={recordings?.find((r) => r.id === item.source_id)} onPick={(crop) => setItem(item.key, { crop })} onApplyAll={() => applyCropToAll(item.source_id, item.crop)} />
                           <button type="button" className="btn" data-testid="studio-handedit-add-broll" disabled={!brollable.length} onClick={() => addBroll(item)}>
                             Add b-roll
                           </button>
@@ -1045,7 +1250,7 @@ export default function HandEditView({ draftRef }: {
                                 <span>To</span>
                                 <input value={piece.endText} aria-label={`End time of ${of}`} data-testid="studio-handedit-broll-end" onChange={(e) => setPiece({ endText: e.target.value })} />
                               </label>
-                              <CropSelect crop={piece.crop} subject={of} onPick={(crop) => setPiece({ crop })} onApplyAll={() => applyCropToAll(piece.source_id, piece.crop)} />
+                              <CropSelect crop={piece.crop} subject={of} source={recordings?.find((r) => r.id === piece.source_id)} onPick={(crop) => setPiece({ crop })} onApplyAll={() => applyCropToAll(piece.source_id, piece.crop)} />
                               <button type="button" className="btn" aria-label={`Remove ${of}`} onClick={() => setItem(item.key, { broll: item.broll!.filter((b) => b.key !== piece.key) })}>
                                 Remove b-roll
                               </button>

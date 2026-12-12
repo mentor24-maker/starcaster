@@ -3,14 +3,15 @@ import { act, Simulate } from "react-dom/test-utils";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import FootagePanel from "./footage-panel";
+import { boxToCrop, enlargementFactor, enlargementNote, moveCrop, resizeCrop } from "./hand-edit-view";
 // The server's own rules, so the stand-in refuses exactly what the real one does.
 import handEditList from "../../lib/handEditList.js";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const RECORDINGS = [
-  { id: "rec-a", fileName: "court.MOV", durationS: 90, driveUrl: "https://drive.google.com/file/d/a/view" },
-  { id: "rec-b", fileName: "coach.MOV", durationS: 45.9, driveUrl: null },
+  { id: "rec-a", fileName: "court.MOV", durationS: 90, driveUrl: "https://drive.google.com/file/d/a/view", width: 1920, height: 1080, hasDriveFile: true },
+  { id: "rec-b", fileName: "coach.MOV", durationS: 45.9, driveUrl: null, width: null, height: null, hasDriveFile: false },
 ];
 const FOOTAGE = {
   totalSources: 2,
@@ -26,8 +27,9 @@ const FOOTAGE = {
   ].map((s) => ({
     ...s,
     sources: s.sources.map((r) => ({
-      ...r, lane: "iphone", layerRole: "subject", width: 1, height: 1, state: "probed", date: "",
-      dateSource: "none", hasDriveFile: false, transcript: { state: "not_yet", reason: "" },
+      lane: "iphone", layerRole: "subject", state: "probed", date: "",
+      dateSource: "none", transcript: { state: "not_yet", reason: "" },
+      ...r,
     })),
   })),
 };
@@ -436,5 +438,113 @@ describe("Footage › Editor", () => {
     await trim(0, "0:01", "0:10");
     expect(one<HTMLButtonElement>("studio-handedit-preview").disabled).toBe(true);
     api.mockImplementation(serve);
+  });
+});
+
+describe("Crop by eye: the arithmetic", () => {
+  it("says how many times a crop enlarges the picture, and nothing for an uncropped 1080p recording", () => {
+    const speaker = { x: 0.257, y: 0.25, w: 0.583, h: 0.583 };
+    expect(enlargementFactor(speaker, 1920, 1080)!).toBeCloseTo(1.716, 2);
+    expect(enlargementNote(speaker, 1920, 1080)).toBe("Enlarged 1.7x past what was recorded: this will look softer.");
+    expect(enlargementNote(undefined, 1920, 1080)).toBe("");
+    // a screen recording shown whole shrinks to fit, so no note
+    expect(enlargementNote(undefined, 1728, 1118)).toBe("");
+  });
+
+  it("says the size is unknown rather than staying quiet when a crop is set", () => {
+    const crop = { x: 0, y: 0, w: 0.5, h: 0.5 };
+    expect(enlargementFactor(crop, null, null)).toBeNull();
+    expect(enlargementNote(crop, null, null)).toContain("not known");
+    expect(enlargementNote(undefined, null, null)).toBe("");
+  });
+
+  it("turns a box drawn in pixels into fractions kept inside the picture", () => {
+    expect(boxToCrop({ left: 100, top: 50, width: 200, height: 100 }, { width: 400, height: 200 })).toEqual({ x: 0.25, y: 0.25, w: 0.5, h: 0.5 });
+    const out = boxToCrop({ left: 300, top: 150, width: 400, height: 200 }, { width: 400, height: 200 });
+    expect(out.x + out.w).toBeLessThanOrEqual(1);
+    expect(out.y + out.h).toBeLessThanOrEqual(1);
+  });
+
+  it("moves a box without letting it leave the picture, and resizes keeping 16:9 when asked", () => {
+    const box = { x: 0.5, y: 0.5, w: 0.4, h: 0.4 };
+    expect(moveCrop(box, 0.5, 0.5)).toEqual({ x: 0.6, y: 0.6, w: 0.4, h: 0.4 });
+    expect(moveCrop(box, -2, -2)).toMatchObject({ x: 0, y: 0 });
+    const locked = resizeCrop({ x: 0, y: 0, w: 0.4, h: 0.4 }, 0.2, 0, 16 / 9, true);
+    expect(locked.w).toBe(0.6);
+    expect(locked.h).toBeCloseTo(0.6, 4); // 16:9 box in a 16:9 picture: equal fractions
+    // in a square picture the same box is 9/16 as tall as wide
+    expect(resizeCrop({ x: 0, y: 0, w: 0.4, h: 0.4 }, 0.2, 0, 1, true).h).toBeCloseTo(0.3375, 4);
+    const free = resizeCrop({ x: 0, y: 0, w: 0.4, h: 0.4 }, 0.2, 0.1, 16 / 9, false);
+    expect(free).toEqual({ x: 0, y: 0, w: 0.6, h: 0.5 });
+  });
+});
+
+let thumbStatus = 200;
+beforeEach(() => {
+  thumbStatus = 200;
+  (URL as any).createObjectURL = vi.fn(() => "blob:still");
+  (URL as any).revokeObjectURL = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async () => {
+    if (thumbStatus === 200) return { ok: true, status: 200, headers: { get: (): string => "image/jpeg" }, blob: async () => new Blob(["x"]) };
+    return { ok: false, status: thumbStatus, headers: { get: (): string => "application/json" }, json: async () => ({ ok: false, error: { message: "Drive is not reachable" } }) };
+  }));
+});
+afterEach(() => { vi.unstubAllGlobals(); });
+
+describe("Crop by eye: the screen", () => {
+  it("shows the enlargement note for the speaker preset on a 1080p recording, and the unknown-size note otherwise", async () => {
+    await mount();
+    await press(one("studio-handedit-new"));
+    await addClip("rec-a");
+    expect(all("studio-handedit-crop-note")).toHaveLength(0);
+    await type(one("studio-handedit-crop"), "speaker");
+    expect(one("studio-handedit-crop-note").textContent).toBe("Enlarged 1.7x past what was recorded: this will look softer.");
+    await addClip("rec-b");
+    await type(all("studio-handedit-crop")[1], "speaker");
+    expect(all("studio-handedit-crop-note")[1].textContent).toContain("not known");
+  });
+
+  it("says there is no still when the recording has none, and the presets still work", async () => {
+    await mount();
+    await press(one("studio-handedit-new"));
+    await addClip("rec-b");
+    await press(one("studio-handedit-crop-adjust"));
+    expect(one("studio-handedit-crop-nostill").textContent).toContain("no picture to draw on");
+    expect(all("studio-handedit-crop-box")).toHaveLength(0);
+    await type(one("studio-handedit-crop"), "page");
+    expect(one<HTMLSelectElement>("studio-handedit-crop").value).toBe("page");
+  });
+
+  it("saves the box as the clip's crop when the still loads", async () => {
+    await mount();
+    await press(one("studio-handedit-new"));
+    await addClip("rec-a");
+    await press(one("studio-handedit-crop-adjust"));
+    await act(async () => { await Promise.resolve(); });
+    await act(async () => { Simulate.load(container.querySelector("img")!, { currentTarget: { naturalWidth: 480, naturalHeight: 270 } } as never); });
+    expect(one("studio-handedit-crop-box")).toBeTruthy();
+    // drawn as the whole picture, saving means no crop at all
+    await press(one("studio-handedit-crop-save"));
+    await press(one("studio-handedit-save"));
+    expect(writes[0].body.items[0]).not.toHaveProperty("crop");
+  });
+
+  it("says the still could not be loaded, and why, when the request fails (not 'not from Drive'), and retries", async () => {
+    thumbStatus = 503;
+    await mount();
+    await press(one("studio-handedit-new"));
+    await addClip("rec-a");
+    await press(one("studio-handedit-crop-adjust"));
+    await act(async () => { await Promise.resolve(); });
+    const msg = one("studio-handedit-crop-failed").textContent || "";
+    expect(msg).toContain("could not be loaded");
+    expect(msg).toContain("Drive is not reachable");
+    expect(msg).not.toContain("not from Drive");
+    expect(all("studio-handedit-crop-nostill")).toHaveLength(0);
+    thumbStatus = 200;
+    await press(one("studio-handedit-crop-retry"));
+    await act(async () => { await Promise.resolve(); });
+    expect(all("studio-handedit-crop-failed")).toHaveLength(0);
+    expect(container.querySelector("img")).toBeTruthy();
   });
 });
