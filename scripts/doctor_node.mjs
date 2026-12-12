@@ -52,6 +52,8 @@ const nodeBackup = require('../lib/nodeBackup.js');
 const heartbeat = require('../lib/nodeHeartbeat.js');
 const rebootTest = require('../lib/nodeRebootTest.js');
 const timeMachine = require('../lib/nodeTimeMachine.js');
+const diskTicket = require('../lib/diskSpaceTicket.js');
+const { resolveDiskFloorBytes, freeBytesFor } = require('../workers/studio/ingest.js');
 const remoteProbe = require('./builder/remoteProbe.js');
 const { sshRoutedMachines } = require('./builder/strandedLocalWork.js');
 const { mainCheckoutDir } = await import('./lib/main_checkout.mjs');
@@ -669,6 +671,28 @@ heading('REBOOT TEST — have this machine\'s roles been confirmed since it rest
 }
 
 // --- 7. is there a copy of this machine anywhere else? -----------------------
+
+heading('DISK — is there room above Reel Spinner\'s floor?');
+
+// SC-989. The Mini lost 2 to 3 GB an hour on 2026-12-11 and Dane found out only
+// when a recording was refused. This is the same floor and the same reading the
+// studio worker and `npm run disk-keeper` use (workers/studio/ingest.js).
+{
+  const floor = resolveDiskFloorBytes();
+  const free = floor.ok ? freeBytesFor(process.env.STUDIO_CACHE_DIR || path.join(os.homedir(), 'Studio', 'cache')) : null;
+  if (!floor.ok) {
+    unknown('Free disk space against the floor.', floor.error);
+  } else if (!free.ok) {
+    unknown('Free disk space against the floor.', String(free.error?.message || free.error));
+  } else {
+    const gbText = (n) => (n / diskTicket.GIB).toFixed(1);
+    const line = `${gbText(free.value)} GB free, floor ${gbText(floor.value)} GB`;
+    const state = diskTicket.diskState({ freeBytes: free.value, floorBytes: floor.value });
+    if (state === 'PASS') pass(line);
+    else if (state === 'WARN') waiting(`${line} — close to the floor`, 'Above the floor, but inside the margin where `npm run disk-keeper` starts thinning snapshots.');
+    else fail(line, 'Run `npm run disk-keeper`; the "Mac Mini disk space" ticket names what is taking the space.');
+  }
+}
 
 heading('BACKUP — would anything survive this machine dying?');
 

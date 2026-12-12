@@ -50,7 +50,7 @@ test('all seven standing tickets are registered', () => {
   // would make throughput count saving a message as a ticket that shipped.
   assert.deepEqual(
     [...noticeboards.NOTICEBOARD_NAMES].sort(),
-    ['Broken links on client sites', 'Google Drive sign-in needed on the MacBook', 'Node roll call', 'Pipeline pause switch', 'Pipeline pulse', 'SQL waiting for you', 'Team chat', 'Undelivered alarms'],
+    ['Broken links on client sites', 'Google Drive sign-in needed on the MacBook', 'Mac Mini disk space', 'Node roll call', 'Pipeline pause switch', 'Pipeline pulse', 'SQL waiting for you', 'Team chat', 'Undelivered alarms'],
   );
 });
 
