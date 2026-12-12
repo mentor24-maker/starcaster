@@ -83,6 +83,7 @@ const youtubeOutreach = require('./youtubeOutreach');
 const substackNotes = require('./substackNotes');
 const redditComments = require('./redditComments');
 const substackMiner = require('./substackMiner');
+const socialContacts = require('./socialContacts');
 const outreach    = require('./outreach');
 const browserView = require('./browserView');
 const eventCategories = require('./eventCategories');
@@ -144,6 +145,8 @@ const ROUTE_MODULES = [
   substackNotes,
   // Ahead of `engage` for the same reason: '/api/engage/reddit-comments'.
   redditComments,
+  // Ahead of `engage` for the same reason: '/api/engage/social-contacts'.
+  socialContacts,
   engage,
   // Ahead of `builder` on purpose. Both claim '/api/builder/*'; builder
   // currently falls through with `false` on paths it doesn't recognise, so

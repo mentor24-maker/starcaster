@@ -687,7 +687,7 @@ function parseQuery(query) {
     const index = pair.indexOf('=');
     const key = index === -1 ? pair : pair.slice(0, index);
     const value = index === -1 ? '' : pair.slice(index + 1);
-    if (key === 'select' || key === 'order' || key === 'limit' || key === 'on_conflict') {
+    if (key === 'select' || key === 'order' || key === 'limit' || key === 'offset' || key === 'on_conflict') {
       params.set(key, decodeURIComponent(value));
     }
     else if (key === 'or') params.set('or', value);
@@ -1253,6 +1253,8 @@ function createFakeDb(schema, { idPrefix = 'row' } = {}) {
       rows = orderRows(rows, parsed.keys);
     }
 
+    const offset = Number(params.get('offset'));
+    if (Number.isFinite(offset) && offset > 0) rows = rows.slice(offset);
     const limit = Number(params.get('limit'));
     if (Number.isFinite(limit) && limit > 0) rows = rows.slice(0, limit);
     return rows;
@@ -1283,7 +1285,7 @@ function createFakeDb(schema, { idPrefix = 'row' } = {}) {
       );
     }
     const prefer = names.length ? String(headers[names[0]] || '') : '';
-    const result = { representation: false, mergeDuplicates: false, countExact: false };
+    const result = { representation: false, mergeDuplicates: false, ignoreDuplicates: false, countExact: false };
     if (!prefer.trim()) return result;
 
     for (const token of prefer.split(',').map((part) => part.trim().toLowerCase())) {
@@ -1292,6 +1294,8 @@ function createFakeDb(schema, { idPrefix = 'row' } = {}) {
       else if (token === 'return=minimal') result.representation = false;
       // The other half of an upsert (CLAUDE.md landmine 15) — see the POST path.
       else if (token === 'resolution=merge-duplicates') result.mergeDuplicates = true;
+      // The other upsert: a row that conflicts is left alone and not returned.
+      else if (token === 'resolution=ignore-duplicates') result.ignoreDuplicates = true;
       // A GET's matching total, before `limit` — lib/supabase.js reads it off
       // Content-Range and returns it as `count`.
       else if (token === 'count=exact') result.countExact = true;
@@ -1319,7 +1323,7 @@ function createFakeDb(schema, { idPrefix = 'row' } = {}) {
     method = 'GET', table: tableName = '', query = '', body = undefined, headers = {},
   } = {}) {
     calls.push({ method, table: tableName, query, body, headers });
-    const { representation, mergeDuplicates, countExact } = preferences(headers);
+    const { representation, mergeDuplicates, ignoreDuplicates, countExact } = preferences(headers);
     const table = schema.tables.get(tableName);
     if (!table) {
       return { ok: false, status: 404, error: `relation "public.${tableName}" does not exist` };
@@ -1360,7 +1364,7 @@ function createFakeDb(schema, { idPrefix = 'row' } = {}) {
       // is exactly what froze the blog card template for two months. So the
       // conflict target is only consulted when the header asked for a merge.
       let conflictIndex = null;
-      if (mergeDuplicates) {
+      if (mergeDuplicates || ignoreDuplicates) {
         const target = String(params.get('on_conflict') || '').split(',').map((c) => c.trim()).filter(Boolean);
         if (!target.length) {
           // PostgREST falls back to the primary key here; nothing in this repo
@@ -1392,6 +1396,7 @@ function createFakeDb(schema, { idPrefix = 'row' } = {}) {
         if (conflictIndex && conflictIndex.predicate(row) && !hasNullIndexColumn(conflictIndex, row)) {
           const existing = data.get(tableName).find((other) => conflictIndex.predicate(other)
             && conflictIndex.columns.every((column) => String(other[column]) === String(row[column])));
+          if (existing && ignoreDuplicates) continue; // DO NOTHING: untouched, not returned
           if (existing) {
             // ON CONFLICT DO UPDATE SET <every column in the payload> =
             // EXCLUDED.<column>. Columns the payload did not name keep their
