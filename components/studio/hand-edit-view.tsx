@@ -41,12 +41,49 @@ type Overlay = { text: string; start_s: number; end_s: number; position: string 
 
 type GreenScreen = { backdrop_id: string; strength?: number };
 
+/** The crop choice for one clip or b-roll stretch. A saved crop no preset matches stays selectable as "Custom crop". */
+function CropSelect({ crop, subject, onPick }: { crop: Crop | undefined; subject: string; onPick: (crop: Crop | undefined) => void }) {
+  const choice = cropChoice(crop);
+  return (
+    <label className="studio-footage-filter">
+      <span>Crop</span>
+      <select
+        value={choice}
+        aria-label={`Crop of ${subject}`}
+        data-testid="studio-handedit-crop"
+        onChange={(e) => onPick(CROP_PRESETS.find((p) => p.id === e.target.value)?.crop || undefined)}
+      >
+        {choice === 'custom' ? <option value="custom">Custom crop (kept as saved)</option> : null}
+        {CROP_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+      </select>
+    </label>
+  );
+}
+
 export type Backdrop = { id: string; title: string; kind: string };
 
-type Broll = { source_id: string; in_s: number; start_s: number; end_s: number };
+/** Which part of a recording's picture to show, as fractions (0 to 1) of that picture (SC-992). */
+export type Crop = { x: number; y: number; w: number; h: number };
+
+/** The crops on offer. They are fractions, so each fits any recording of the same shape. */
+export const CROP_PRESETS: { id: string; label: string; crop: Crop | null }[] = [
+  { id: 'whole', label: 'Whole picture', crop: null },
+  { id: 'speaker', label: 'Closer on the speaker', crop: { x: 0.257, y: 0.25, w: 0.583, h: 0.583 } },
+  { id: 'page', label: 'Browser page only', crop: { x: 0, y: 0.138, w: 0.993, h: 0.789 } },
+];
+
+const sameCrop = (a: Crop, b: Crop) => (['x', 'y', 'w', 'h'] as const).every((k) => Math.abs(a[k] - b[k]) < 1e-9);
+
+/** The preset id a saved crop is, 'whole' for none, 'custom' for one no preset matches. */
+export function cropChoice(crop: Crop | undefined): string {
+  if (!crop) return 'whole';
+  return CROP_PRESETS.find((p) => p.crop && sameCrop(p.crop, crop))?.id || 'custom';
+}
+
+type Broll = { source_id: string; in_s: number; start_s: number; end_s: number; crop?: Crop };
 
 export type EditItem =
-  | { type: 'clip'; source_id: string; in_s: number; out_s: number; overlays?: Overlay[]; broll?: Broll[]; green_screen?: GreenScreen }
+  | { type: 'clip'; source_id: string; in_s: number; out_s: number; overlays?: Overlay[]; broll?: Broll[]; green_screen?: GreenScreen; crop?: Crop }
   | { type: 'title_card'; text: string; seconds: number }
   | { type: 'music'; track_id: string };
 
@@ -70,10 +107,10 @@ export type Recording = {
 
 type DraftOverlay = { key: number; text: string; startText: string; endText: string; position: string };
 
-type DraftBroll = { key: number; source_id: string; inText: string; startText: string; endText: string };
+type DraftBroll = { key: number; source_id: string; inText: string; startText: string; endText: string; crop?: Crop };
 
 type DraftItem =
-  | { key: number; type: 'clip'; source_id: string; inText: string; outText: string; overlays?: DraftOverlay[]; broll?: DraftBroll[]; green?: GreenScreen }
+  | { key: number; type: 'clip'; source_id: string; inText: string; outText: string; overlays?: DraftOverlay[]; broll?: DraftBroll[]; green?: GreenScreen; crop?: Crop }
   | { key: number; type: 'title_card'; text: string; secondsText: string };
 
 export type Draft = {
@@ -245,10 +282,12 @@ function toDraftItem(item: Exclude<EditItem, { type: 'music' }>): DraftItem {
         key: nextKey++, text: o.text, startText: formatTime(o.start_s), endText: formatTime(o.end_s), position: o.position,
       })),
     } : {}),
+    ...(item.crop ? { crop: { ...item.crop } } : {}),
     ...(item.green_screen ? { green: { ...item.green_screen } } : {}),
     ...(item.broll ? {
       broll: item.broll.map((b) => ({
         key: nextKey++, source_id: b.source_id, inText: formatTime(b.in_s), startText: formatTime(b.start_s), endText: formatTime(b.end_s),
+        ...(b.crop ? { crop: { ...b.crop } } : {}),
       })),
     } : {}),
   };
@@ -267,10 +306,12 @@ function toEditItem(item: DraftItem): Exclude<EditItem, { type: 'music' }> {
         text: o.text, start_s: parseTime(o.startText) as number, end_s: parseTime(o.endText) as number, position: o.position,
       })),
     } : {}),
+    ...(item.crop ? { crop: item.crop } : {}),
     ...(item.green ? { green_screen: item.green } : {}),
     ...(item.broll?.length ? {
       broll: item.broll.map((b) => ({
         source_id: b.source_id, in_s: parseTime(b.inText) as number, start_s: parseTime(b.startText) as number, end_s: parseTime(b.endText) as number,
+        ...(b.crop ? { crop: b.crop } : {}),
       })),
     } : {}),
   };
@@ -573,7 +614,7 @@ export default function HandEditView({ draftRef }: {
   };
 
   const items = draft?.items || [];
-  const setItem = (key: number, patch: { inText?: string; outText?: string; overlays?: DraftOverlay[]; broll?: DraftBroll[]; green?: GreenScreen | undefined }) => change({
+  const setItem = (key: number, patch: { inText?: string; outText?: string; overlays?: DraftOverlay[]; broll?: DraftBroll[]; green?: GreenScreen | undefined; crop?: Crop | undefined }) => change({
     items: items.map((item) => (item.key === key && item.type === 'clip' ? { ...item, ...patch } : item)),
   });
   const setCard = (key: number, patch: { text?: string; secondsText?: string }) => change({
@@ -853,6 +894,7 @@ export default function HandEditView({ draftRef }: {
                               </label>
                             </>
                           ) : null}
+                          <CropSelect crop={item.crop} subject={`clip ${i + 1}`} onPick={(crop) => setItem(item.key, { crop })} />
                           <button type="button" className="btn" data-testid="studio-handedit-add-broll" disabled={!brollable.length} onClick={() => addBroll(item)}>
                             Add b-roll
                           </button>
@@ -957,6 +999,7 @@ export default function HandEditView({ draftRef }: {
                                 <span>To</span>
                                 <input value={piece.endText} aria-label={`End time of ${of}`} data-testid="studio-handedit-broll-end" onChange={(e) => setPiece({ endText: e.target.value })} />
                               </label>
+                              <CropSelect crop={piece.crop} subject={of} onPick={(crop) => setPiece({ crop })} />
                               <button type="button" className="btn" aria-label={`Remove ${of}`} onClick={() => setItem(item.key, { broll: item.broll!.filter((b) => b.key !== piece.key) })}>
                                 Remove b-roll
                               </button>

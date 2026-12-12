@@ -618,3 +618,19 @@ test('real ffmpeg: the green is taken out at the default and the subject survive
   const [r3, g3, b3] = pixel(plain, 10, 10);
   assert.ok(g3 > 140 && r3 < 120 && b3 < 120, `with it off the green stays, got ${[r3, g3, b3]}`);
 });
+
+test('a crop goes in front of the fit for a clip, a b-roll stretch and a green-screen clip; no crop leaves the script as it was', () => {
+  const crop = { x: 0.257, y: 0.25, w: 0.583, h: 0.583 };
+  const base = { type: 'clip', sourceId: 'a', inS: 0, outS: 10, path: '/o/a.mov', hasAudio: true };
+  const run = (part) => plan.filterScript({ parts: [part], width: 1920, height: 1080, rate: '30' });
+  const cropped = run({ ...base, crop, broll: [{ sourceId: 'p', inS: 0, startS: 1, endS: 3, path: '/o/p.mov', crop: { x: 0, y: 0.138, w: 0.993, h: 0.789 } }] });
+  assert.match(cropped, /\[0:v\]crop=iw\*0\.583:ih\*0\.583:iw\*0\.257:ih\*0\.25,scale=1920:1080/);
+  assert.match(cropped, /\[1:v\]crop=iw\*0\.993:ih\*0\.789:iw\*0:ih\*0\.138,scale=1920:1080/);
+  const keyed = run({ ...base, crop, greenScreen: { backdropId: 's', strength: 0.7, kind: 'image', path: '/w/s.png' } });
+  assert.match(keyed, /\[0:v\]crop=iw\*0\.583:ih\*0\.583:iw\*0\.257:ih\*0\.25,format=gbrp,extractplanes/);
+  assert.equal(run({ ...base, crop: null }), run(base), 'no crop is byte-identical to a part that never had one');
+  assert.doesNotMatch(run(base), /crop=iw/);
+  const parts = plan.partsOf([{ ...clip('a', 0, 10), crop, broll: [{ source_id: 'p', in_s: 0, start_s: 1, end_s: 2, crop }] }]).parts;
+  assert.deepEqual(parts[0].crop, crop);
+  assert.deepEqual(parts[0].broll[0].crop, crop);
+});
