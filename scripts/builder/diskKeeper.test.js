@@ -43,3 +43,17 @@ test('disk-keeper is owned by the Mini and is a beat emitter every 15 minutes', 
   assert.equal(heartbeat.NOT_REPORTING_WHY['disk-keeper'], undefined);
   assert.equal(heartbeat.BEAT_EMITTERS['disk-keeper'].intervalMs, 15 * 60 * 1000);
 });
+
+test('a floor setting that cannot be read ends in CANNOT TELL (exit 2), not a crash', () => {
+  const { spawnSync } = require('node:child_process');
+  const path = require('node:path');
+  const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'disk_keeper.mjs'), '--dry-run'], {
+    env: { ...process.env, STUDIO_DISK_FLOOR_BYTES: 'banana' }, encoding: 'utf8',
+  });
+  const out = `${r.stdout}${r.stderr}`;
+  assert.doesNotMatch(out, /ReferenceError|before initialization/);
+  // On a machine that does not own disk-keeper it stands down (3) before reading the floor.
+  if (r.status === 3) return;
+  assert.equal(r.status, 2, out);
+  assert.match(out, /CANNOT TELL/);
+});

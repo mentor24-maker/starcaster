@@ -39,11 +39,11 @@ if (!role.owned) {
 const STAMP = path.join(heartbeat.heartbeatDir(), 'disk-keeper-ticket.json');
 const readState = () => { try { return JSON.parse(fs.readFileSync(STAMP, 'utf8')); } catch { return {}; } };
 
-const floor = resolveDiskFloorBytes();
-if (!floor.ok) { await report({ why: floor.error }); say(`CANNOT TELL — ${floor.error}`); process.exit(2); }
-
 const cacheDir = process.env.STUDIO_CACHE_DIR || path.join(os.homedir(), 'Studio', 'cache');
 const readFree = () => freeBytesFor(cacheDir);
+
+const floor = resolveDiskFloorBytes();
+if (!floor.ok) { await report({ why: floor.error }); say(`CANNOT TELL — ${floor.error}`); process.exit(2); }
 
 const before = readFree();
 if (!before.ok) {

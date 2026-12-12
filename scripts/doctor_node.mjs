@@ -670,14 +670,15 @@ heading('REBOOT TEST — have this machine\'s roles been confirmed since it rest
     + 'including the one that does not own the job. A machine that cannot log in cannot report on itself.');
 }
 
-// --- 7. is there a copy of this machine anywhere else? -----------------------
-
 heading('DISK — is there room above Reel Spinner\'s floor?');
 
 // SC-989. The Mini lost 2 to 3 GB an hour on 2026-12-11 and Dane found out only
 // when a recording was refused. This is the same floor and the same reading the
 // studio worker and `npm run disk-keeper` use (workers/studio/ingest.js).
-{
+const diskWatched = knownNode && provision.schedulesForNode(node.name).some((r) => r === 'disk-keeper' || r === 'studio-worker' || r?.role === 'disk-keeper' || r?.role === 'studio-worker');
+if (!diskWatched) {
+  note(`Skipped: ${node.name || 'this machine'} runs neither the studio worker nor disk-keeper, so Reel Spinner's floor does not apply here.`);
+} else {
   const floor = resolveDiskFloorBytes();
   const free = floor.ok ? freeBytesFor(process.env.STUDIO_CACHE_DIR || path.join(os.homedir(), 'Studio', 'cache')) : null;
   if (!floor.ok) {
@@ -693,6 +694,8 @@ heading('DISK — is there room above Reel Spinner\'s floor?');
     else fail(line, 'Run `npm run disk-keeper`; the "Mac Mini disk space" ticket names what is taking the space.');
   }
 }
+
+// --- 7. is there a copy of this machine anywhere else? -----------------------
 
 heading('BACKUP — would anything survive this machine dying?');
 
