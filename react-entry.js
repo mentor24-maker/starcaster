@@ -22,6 +22,7 @@ import YoutubeOutreachPanel from './components/youtube-outreach/youtube-outreach
 import SubstackNotesPanel from './components/substack-notes/substack-notes-panel';
 import SubstackMinerPanel from './components/substack-miner/substack-miner-panel';
 import RedditCommentsPanel from './components/reddit-comments/reddit-comments-panel';
+import DmListPanel from './components/dm-list/dm-list-panel';
 import OutreachWizardPanel from './components/outreach-wizard/outreach-wizard-panel';
 
 // Host ids that should receive an Associations panel. The vanilla screen names
@@ -134,6 +135,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (substackNotesHost) {
     createRoot(substackNotesHost).render(<SubstackNotesPanel />);
+  }
+
+  const dmListHost = document.getElementById('dmListReactRoot');
+
+  if (dmListHost) {
+    createRoot(dmListHost).render(<DmListPanel />);
   }
 
   const substackMinerHost = document.getElementById('substackMinerReactRoot');

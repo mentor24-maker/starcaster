@@ -1693,8 +1693,9 @@ test('the fake throws on a header or Prefer token it does not implement', async 
       () => db.sbQuery({
         method: 'POST', table: 'video_sessions', body: [{ project_id: 'proj_a', title: 'x' }],
         // Was `resolution=merge-duplicates` until Studio Phase 2 · 1 of 6
-        // (86bcdejyr) implemented upserts; ignore-duplicates still is not.
-        headers: { Prefer: 'resolution=ignore-duplicates' },
+        // (86bcdejyr) implemented upserts, and until SC-991 implemented
+        // ignore-duplicates; `handling=strict` is not implemented.
+        headers: { Prefer: 'handling=strict' },
       }),
       /Prefer token/,
       'an unimplemented Prefer token was read past'
