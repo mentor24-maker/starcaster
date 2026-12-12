@@ -1,4 +1,4 @@
-## 2026-12-11 — Reel Spinner's Editor cannot crop or zoom (slice 1 of 3: crop presets) (#PR)
+## 2026-12-11 — Reel Spinner's Editor cannot crop or zoom (slice 1 of 3: crop presets) (#1175)
 
 The Editor can now crop. Each clip and each b-roll cutaway has a Crop choice with three presets: "Whole picture", "Closer on the speaker" (about 1.7x closer, head near the top, mid-torso at the bottom) and "Browser page only" (cuts off the browser tabs, bookmarks bar and the Dock). The choice is saved with the edit and used by both Preview and Export.
 
