@@ -194,7 +194,11 @@ function realPictureDuration(file, { run = spawnSync, bin = process.env.STUDIO_F
   const res = run(bin, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=duration', '-of', 'csv=p=0', file], {
     encoding: 'utf8', timeout: 60 * 1000,
   });
-  const value = Number(text(res && res.stdout).split('\n')[0]);
+  // Only the first field of the first line. ffprobe's csv ends the line with a
+  // comma ("557.893505,") when the picture carries side data, as a video made
+  // from an iPhone HDR recording does, and Number() of that is NaN: a good file
+  // then read as having no length and was deleted (SC-990).
+  const value = Number(text(res && res.stdout).split('\n')[0].split(',')[0].trim() || NaN);
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
