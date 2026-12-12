@@ -39,6 +39,7 @@ const BACKDROPS = [{ id: "studio", title: "Studio wall", kind: "image" }, { id: 
 type Stored = { id: string; name: string; formatVersion: number; items: any[]; updatedAt: string };
 
 let stored: Stored[] = [];
+let proposals: Record<string, string> = {};
 let writes: { path: string; body: any }[] = [];
 let container: HTMLDivElement;
 let root: Root | null = null;
@@ -64,7 +65,7 @@ async function serve(path: string, options?: RequestInit): Promise<Record<string
     return { ok: true, data: edit };
   }
   if (one) return { ok: true, data: JSON.parse(JSON.stringify(stored.find((e) => e.id === one[1]))) };
-  if (path === "/api/studio/hand-edits") return { ok: true, data: { edits: JSON.parse(JSON.stringify(stored)), truncated: false } };
+  if (path === "/api/studio/hand-edits") return { ok: true, data: { edits: JSON.parse(JSON.stringify(stored)), truncated: false, labelSuggestions: proposals } };
   return { ok: true, data: {} };
 }
 const api = vi.fn(serve);
@@ -377,6 +378,57 @@ describe("Footage › Editor", () => {
     await press(all("studio-handedit-cutaway-link")[1]);
     expect(scrolled).toHaveBeenCalled();
     expect(row.getAttribute("style")).toMatch(/outline/);
+  });
+
+  it("shows a proposed name in an empty Label box, keeps it on save, and never replaces one Dane typed", async () => {
+    // the middle of what plays: in_s 10 + (4 - 0) / 2 = second 12
+    proposals = { "rec-a@12": "Strands", "rec-a@40": "Should Not Show" };
+    stored = [{
+      id: "e1", name: "With cutaways", formatVersion: 2, updatedAt: "2026-12-10T10:00:00Z",
+      items: [{ type: "clip", source_id: "rec-a", in_s: 0, out_s: 60, broll: [
+        { source_id: "rec-a", in_s: 10, start_s: 0, end_s: 4 },
+        { source_id: "rec-a", in_s: 38, start_s: 5, end_s: 9, label: "My own" },
+        { source_id: "rec-a", in_s: 20, start_s: 10, end_s: 14 },
+      ] }],
+    }];
+    try {
+      await mount();
+      await press(one("studio-handedit-open"));
+      const boxes = all<HTMLInputElement>("studio-handedit-broll-label");
+      expect(boxes.map((b) => b.value)).toEqual(["Strands", "My own", ""]);
+      expect(all("studio-handedit-broll-suggested")).toHaveLength(1);
+      expect(all("studio-handedit-cutaway-link")[0].textContent).toContain("Strands");
+      await press(one("studio-handedit-save"));
+      const items = writes[0].body.items[0].broll;
+      expect(items[0].label).toBe("Strands");
+      expect(items[1].label).toBe("My own");
+      expect(items[2]).not.toHaveProperty("label");
+      // typing over a proposal makes it his, and the "suggested" note goes
+      await type(all("studio-handedit-broll-label")[0], "Home page");
+      expect(all("studio-handedit-broll-suggested")).toHaveLength(0);
+    } finally {
+      proposals = {};
+    }
+  });
+
+  it("a suggested name is dropped when the cutaway is pointed at another moment", async () => {
+    proposals = { "rec-a@12": "Strands" };
+    stored = [{
+      id: "e1", name: "With cutaways", formatVersion: 2, updatedAt: "2026-12-10T10:00:00Z",
+      items: [{ type: "clip", source_id: "rec-a", in_s: 0, out_s: 60, broll: [
+        { source_id: "rec-a", in_s: 10, start_s: 0, end_s: 4 },
+      ] }],
+    }];
+    try {
+      await mount();
+      await press(one("studio-handedit-open"));
+      expect(all<HTMLInputElement>("studio-handedit-broll-label")[0].value).toBe("Strands");
+      await type(all("studio-handedit-broll-in")[0], "30");
+      expect(all<HTMLInputElement>("studio-handedit-broll-label")[0].value).toBe("");
+      expect(all("studio-handedit-broll-suggested")).toHaveLength(0);
+    } finally {
+      proposals = {};
+    }
   });
 
   it("a label over 80 characters is refused in plain words and nothing is saved", async () => {

@@ -1295,16 +1295,17 @@ model changes every StarCaster job that uses `fast`, not only Reel Spinner.
 
 ## Pause AI (Reel Spinner usage controls, SC-965)
 
-Reel Spinner spends AI credit on three steps: scoring moments, re-cuts from
-Dane's note, and the YouTube title/description/tags. The **Pause AI** button at
-the top of the Footage screen stops all three at once, without an agent session
+Reel Spinner spends AI credit on four steps: scoring moments, re-cuts from
+Dane's note, the YouTube title/description/tags, and naming cutaways from the
+picture. The **Pause AI** button at
+the top of the Footage screen stops all four at once, without an agent session
 and without a restart.
 
 - **Where it lives:** table `video_studio_ai_pause`
   (`docs/SQL/video_studio_ai_pause.sql`), one row per project. Not Doppler,
   because a Doppler change needs a worker restart.
 - **What paused means:** the daemon reads the switch once per tick. Paused, it
-  skips the three paid kinds of job entirely, so they stay waiting with no AI
+  skips the four paid kinds of job entirely, so they stay waiting with no AI
   call, no attempt used and nothing marked failed or blocked, and the free
   steps keep getting their turn. Each paid pass also checks the switch after
   claiming a job and, if paused, puts the job back (`queue.release`) for 30
@@ -1494,6 +1495,36 @@ no animation.
 
 **Green screen (SC-978).** On a clip, tick **Green Screen**, choose the
 **Backdrop** and slide **Strength**.
+
+**Names for cutaways, read off the picture (SC-996).** A cutaway row with an
+empty **Label** box is given a proposed name by the Mac Mini: it takes one
+still from the middle of the stretch the cutaway plays (from the recording's
+editing copy, so nothing is downloaded), asks the AI door (feature
+`studio_broll_label`, on Observe under Studio / Reel Spinner) for the most
+prominent words on screen, at most five, and keeps the answer in
+`video_broll_labels` (`docs/SQL/video_broll_labels_setup.sql`). The Editor
+shows it in the empty Label box marked "suggested from the picture"; saving
+keeps it as the row's label, and anything Dane types is his and is never read
+for or replaced.
+
+- **Kept per stretch, not per row**: the recording plus the whole second the
+  still is taken at (`in_s` + half the length played). The same stretch used
+  twice, or in two edits, is read once. A stretch with nothing readable on
+  screen is stored as "nothing" so it is not looked at again; the Editor then
+  shows "Cutaway N".
+- **How it is queued**: the website cannot reach the Mini's queue, so a save
+  does not queue anything itself. The Mini's *cutaway name watch* reads the
+  saved edits every five minutes and queues one job per unlabelled stretch that
+  has no proposal yet, so a name appears within about five minutes of a save.
+- **Cost**: one small picture read per distinct stretch. It is a paid step, so
+  it obeys Pause AI and the daily limit like the other three, and the worker
+  never writes the edit itself. **It shares the daily allowance** (20 calls by
+  default) with moments, re-cuts and YouTube text, and its runner goes first, so
+  an edit with 31 distinct cutaways can use a whole day's allowance and hold the
+  main steps until tomorrow. A stretch whose job fails five times, or whose
+  recording is gone from the catalog, is left alone for six hours.
+- **Catch-up**: `npm run studio:backfill-broll-labels` on the Mini lists what
+  it would queue (a dry run); add `-- --apply` to queue it.
 
 ### Preview and Export (SC-975)
 
@@ -1779,7 +1810,7 @@ For an agent session working on this, not for day-to-day use.
   Previews come from Drive with the server's own Drive credential because the
   proxies live on the Mini's disk, which the website cannot reach.
 
-> **How the pause works (SC-965 fix):** the daemon asks the switch once per tick, only when a paid stage has work due. While paused it skips the paid stages entirely, so a backlog of held jobs never crowds out the free steps and costs no database traffic beyond that one read. The "N jobs waiting" count covers all three paid stages and is written at most once a minute; unpausing resets it.
+> **How the pause works (SC-965 fix):** the daemon asks the switch once per tick, only when a paid stage has work due. While paused it skips the paid stages entirely, so a backlog of held jobs never crowds out the free steps and costs no database traffic beyond that one read. The "N jobs waiting" count covers all four paid stages and is written at most once a minute; unpausing resets it.
 
 ## Auto or Manual for each paid step (Reel Spinner usage controls, SC-967)
 

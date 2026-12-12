@@ -91,11 +91,11 @@ test('the daemon logs one line when the switch changes, not one per tick', async
   assert.equal(lines.length, 2);
 });
 
-test('free steps never ask the switch: only the daemon gate and the three paid passes import it', () => {
+test('free steps never ask the switch: only the daemon gate and the four paid passes import it', () => {
   const dir = path.join(__dirname, '..', '..', 'workers', 'studio');
   const users = fs.readdirSync(dir).filter((f) => f.endsWith('.js') && f !== 'aiPause.js')
     .filter((f) => fs.readFileSync(path.join(dir, f), 'utf8').includes("require('./aiPause.js')")).sort();
-  assert.deepEqual(users, ['daemon.js', 'momentsPass.js', 'recutPass.js', 'youtubeCopyPass.js']);
+  assert.deepEqual(users, ['brollLabelPass.js', 'daemon.js', 'momentsPass.js', 'recutPass.js', 'youtubeCopyPass.js']);
 });
 
 test('a project that never switched it reads as not paused', () => {
@@ -159,7 +159,7 @@ test('the waiting count covers all three paid stages and is throttled', async (t
   for (let i = 0; i < 3; i += 1) enqueueMoments(queue, { sourceId: `${i}0000000-1111-4111-8111-111111111111` });
   enqueueRecut(queue, { editId: 'e1' });
   enqueueYoutubeCopy(queue, { editId: 'e2' });
-  assert.deepEqual([...PAID_STAGES].sort(), [STAGE_MOMENTS, STAGE_RECUT, STAGE_YOUTUBE_COPY].sort());
+  assert.deepEqual([...PAID_STAGES].sort(), [STAGE_MOMENTS, STAGE_RECUT, STAGE_YOUTUBE_COPY, 'broll_label'].sort());
   const counts = [];
   const options = { recordWaiting: async (n) => { counts.push(n); } };
   await reportWaiting({ queue, scope: { projectId: PROJECT }, options, now: T0 });
