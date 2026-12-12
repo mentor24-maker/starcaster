@@ -1,0 +1,3 @@
+## 2026-12-11 — Tell Dane on the tracker when the Mac Mini is short of disk space and cannot free it itself (SC-989)
+
+The Mini's disk keeper (SC-988) now reports when it cannot keep Reel Spinner's 50 GB free. It rewrites one tracker ticket, **Mac Mini disk space**, saying how much is free, what the floor is, what is taking the space (snapshots, the Docker disk, session transcripts, Reel Spinner's cache) and how many recordings are waiting. Dane is assigned while the disk is below the floor and unassigned once it recovers. The first time it goes below, one ALARM line goes to the bus, which the tracker texts, and not again for 6 hours. A disk it cannot read says CANNOT TELL, never OK. `npm run doctor:node` also has a new DISK line showing free space against the floor.

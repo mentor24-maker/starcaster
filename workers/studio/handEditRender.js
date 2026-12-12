@@ -56,10 +56,10 @@ const CARD_COLOR = '0x10151c';
 const KEY_FADE = 20;
 const keyGone = (strength) => round(75 - 45 * Math.min(1, Math.max(0, strength)));
 /** The filters that turn a clip's green into see-through, as a chain from `[<i>:v]` to a picture with an alpha. */
-const keyFilter = (i, strength) => {
+const keyFilter = (i, strength, crop = '') => {
   const gone = keyGone(strength);
   const start = round(gone - KEY_FADE);
-  return `[${i}:v]format=gbrp,extractplanes=r+g+b[pr${i}][pg${i}][pb${i}];`
+  return `[${i}:v]${crop}format=gbrp,extractplanes=r+g+b[pr${i}][pg${i}][pb${i}];`
     + `[pb${i}]split[pb${i}a][pb${i}b];[pr${i}]split[pr${i}a][pr${i}b];`
     + `[pb${i}a][pr${i}a]blend=all_mode=lighten,split[mx${i}a][mx${i}b];[pg${i}]split[pg${i}a][pg${i}b];`
     + `[pg${i}a][mx${i}a]blend=all_mode=subtract,`
@@ -70,6 +70,10 @@ const keyFilter = (i, strength) => {
 const OVERLAY_Y = { top: '0', middle: '(H-h)/2', bottom: 'H-h' };
 
 const round = (value) => Math.round(value * 1000) / 1000;
+/** The part of the picture to show, in front of the fit: ffmpeg's crop in fractions of the recorded picture. */
+const cropFilter = (crop) => (crop
+  ? `crop=iw*${round(crop.w)}:ih*${round(crop.h)}:iw*${round(crop.x)}:ih*${round(crop.y)},`
+  : '');
 const even = (value) => Math.max(2, Math.floor(value / 2) * 2);
 
 /**
@@ -91,11 +95,12 @@ function partsOf(items) {
         overlays: (item.overlays || []).map((o) => ({
           text: o.text, startS: o.start_s, endS: o.end_s, position: o.position,
         })),
+        crop: item.crop || null,
         greenScreen: item.green_screen
           ? { backdropId: item.green_screen.backdrop_id, strength: item.green_screen.strength === undefined ? DEFAULT_STRENGTH : item.green_screen.strength }
           : null,
         broll: (item.broll || []).map((b) => ({
-          sourceId: b.source_id, inS: b.in_s, startS: b.start_s, endS: b.end_s,
+          sourceId: b.source_id, inS: b.in_s, startS: b.start_s, endS: b.end_s, crop: b.crop || null,
         })).sort((a, b) => a.startS - b.startS),
       })),
   };
@@ -149,13 +154,13 @@ function filterScript({ parts, width, height, rate, hasMusic = false }) {
       // then the clip is laid over its backdrop, which is cut to fill the picture.
       const g = backdropInput;
       backdropInput += 1;
-      lines.push(`${keyFilter(i, part.greenScreen.strength)}${fit},setsar=1,format=yuva420p,fps=${rate},`
+      lines.push(`${keyFilter(i, part.greenScreen.strength, cropFilter(part.crop))}${fit},setsar=1,format=yuva420p,fps=${rate},`
         + `tpad=stop_mode=clone:stop_duration=1,trim=duration=${seconds},setpts=PTS-STARTPTS[k${i}];`);
       lines.push(`[${g}:v]scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height},`
         + `setsar=1,format=yuv420p,fps=${rate},tpad=stop_mode=clone:stop_duration=1,trim=duration=${seconds},setpts=PTS-STARTPTS[g${i}];`);
       lines.push(`[g${i}][k${i}]overlay=x=(W-w)/2:y=(H-h)/2:format=auto,format=yuv420p${picture};`);
     } else {
-      lines.push(`[${i}:v]${fit},`
+      lines.push(`[${i}:v]${cropFilter(part.crop)}${fit},`
         + `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=${part.type === 'card' ? CARD_COLOR : 'black'},`
         + `setsar=1,format=yuv420p,fps=${rate},`
         // A recording whose picture stops a frame early holds its last frame.
@@ -169,7 +174,7 @@ function filterScript({ parts, width, height, rate, hasMusic = false }) {
     broll.forEach((piece) => {
       const out = next();
       const seconds = round(piece.endS - piece.startS);
-      lines.push(`[${brollInput}:v]${fit},pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black,`
+      lines.push(`[${brollInput}:v]${cropFilter(piece.crop)}${fit},pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black,`
         + `setsar=1,format=yuv420p,fps=${rate},tpad=stop_mode=clone:stop_duration=1,trim=duration=${seconds},`
         + `setpts=PTS-STARTPTS+${round(piece.startS)}/TB[r${brollInput}];`);
       lines.push(`${under}[r${brollInput}]overlay=x=0:y=0`
