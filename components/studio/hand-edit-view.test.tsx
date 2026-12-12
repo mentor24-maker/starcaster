@@ -328,6 +328,29 @@ describe("Footage › Editor", () => {
     expect(writes[1].body.items[0]).not.toHaveProperty("green_screen");
   });
 
+  it("crops a clip and a b-roll stretch from presets, saves it, and shows the same choice after a reload", async () => {
+    await mount();
+    await press(one("studio-handedit-new"));
+    await addClip("rec-a");
+    await press(one("studio-handedit-add-broll"));
+    const [clipCrop, brollCrop] = all<HTMLSelectElement>("studio-handedit-crop");
+    expect(clipCrop.value).toBe("whole");
+    await type(clipCrop, "speaker");
+    await type(all<HTMLSelectElement>("studio-handedit-crop")[1], "page");
+    await press(one("studio-handedit-save"));
+    const saved = writes[0].body.items[0];
+    expect(saved.crop).toEqual({ x: 0.257, y: 0.25, w: 0.583, h: 0.583 });
+    expect(saved.broll[0].crop).toEqual({ x: 0, y: 0.138, w: 0.993, h: 0.789 });
+    const [afterClip, afterBroll] = all<HTMLSelectElement>("studio-handedit-crop");
+    expect(afterClip.value).toBe("speaker");
+    expect(afterBroll.value).toBe("page");
+    // back to the whole picture: no crop is saved at all
+    await type(afterClip, "whole");
+    await press(one("studio-handedit-save"));
+    expect(writes[1].body.items[0]).not.toHaveProperty("crop");
+    expect(brollCrop).toBeTruthy();
+  });
+
   it("keeps the b-roll picker on the recording it holds when the search box narrows the list", async () => {
     await mount();
     await press(one("studio-handedit-new"));

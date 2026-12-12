@@ -1427,6 +1427,15 @@ edit: a name, the project, a format version (now **1**) and the ordered list:
   backdrop picture is held for the clip's length, a backdrop video is looped.
   A typical screen green is keyed at the default; nothing detects green-screen footage, and
   nothing removes a background without one.
+- **Crop** (SC-992, format version 2) is an optional `"crop": { "x", "y", "w", "h" }` on a
+  clip and on a b-roll stretch: which part of the recording's picture to show, as fractions
+  (0 to 1) of that picture, so one crop fits every recording of the same shape. It must lie
+  inside the picture with a width and height above 0, or the save is refused naming the item.
+  The renderer puts `crop=iw*w:ih*h:iw*x:ih*y` in front of the fit (and, on a green-screen clip,
+  in front of the key); the fit and black bars are unchanged, and a part with no crop renders
+  exactly as before. The Editor offers three presets: "Whole picture" (no crop), "Closer on
+  the speaker" (x 0.257, y 0.25, w 0.583, h 0.583) and "Browser page only" (x 0, y 0.138,
+  w 0.993, h 0.789). A saved crop that matches none shows as "Custom crop" and is kept.
 - A later slice that adds a field raises the version; the new field is optional,
   so older edits stay valid. A field the current version does not know is refused.
 

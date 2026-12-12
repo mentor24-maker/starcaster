@@ -107,7 +107,7 @@ test('two clips from two recordings, a title card and an overlay read back exact
     const read = await ctx.store.getHandEdit(made.data.id, SCOPE_A);
     assert.deepEqual(read.data.items, sample(one, two).items);
     assert.equal(read.data.name, input.name);
-    assert.equal(read.data.formatVersion, 1);
+    assert.equal(read.data.formatVersion, 2);
     const rows = ctx.db.data.get('video_hand_edits');
     assert.equal(rows[0].project_id, 'proj_a');
     assert.equal(rows[0].owner_user_id, 'user_1');
@@ -175,7 +175,17 @@ test('the rules: shape, overlays and the shared check the Mini will call', () =>
   assert.match(check({ name: 'x', items: [] }).error, /at least one/);
   assert.match(check({ name: ' ', items: [clip('r', 0, 1)] }).error, /name needs some text/);
   assert.match(check({ name: 'x', items: [clip('r', 0, 1)], music: 'a' }).error, /does not know: music/);
-  assert.match(check({ name: 'x', formatVersion: 2, items: [clip('r', 0, 1)] }).error, /formatVersion 2/);
+  assert.match(check({ name: 'x', formatVersion: 3, items: [clip('r', 0, 1)] }).error, /formatVersion 3/);
+  assert.equal(check({ name: 'x', formatVersion: 1, items: [clip('r', 0, 1)] }).ok, true, 'an older edit stays valid');
+  const crop = { x: 0.25, y: 0.25, w: 0.5, h: 0.5 };
+  assert.equal(check({ name: 'x', items: [clip('r', 0, 1, { crop })] }).ok, true, 'a crop on a clip is kept');
+  assert.match(check({ name: 'x', items: [clip('r', 0, 1, { crop: { ...crop, x: 0.6 } })] }).error, /^Item 1 \(clip\), crop: reaches past the edge of the picture$/);
+  assert.match(check({ name: 'x', items: [clip('r', 0, 1, { crop: { ...crop, w: 0 } })] }).error, /crop: needs a width and a height above 0/);
+  assert.match(check({ name: 'x', items: [clip('r', 0, 1, { crop: { ...crop, x: -0.1 } })] }).error, /crop: starts outside the picture/);
+  assert.match(check({ name: 'x', items: [clip('r', 0, 1, { crop: { ...crop, z: 1 } })] }).error, /crop: has a field this format does not know: z/);
+  const withBroll = (c) => clip('r', 0, 10, { broll: [{ source_id: 'r', in_s: 0, start_s: 1, end_s: 2, crop: c }] });
+  assert.equal(check({ name: 'x', items: [withBroll(crop)] }).ok, true, 'a crop on a b-roll stretch is kept');
+  assert.match(check({ name: 'x', items: [withBroll({ ...crop, h: 2 })] }).error, /b-roll 1: crop reaches past the edge/);
   const overlay = { text: 'hi', start_s: 0, end_s: 11, position: 'top' };
   assert.match(check({ name: 'x', items: [clip('r', 5, 15, { overlays: [overlay] })] }).error,
     /^Item 1 \(clip\), text overlay 1: ends at 11 s, after the clip does \(it plays for 10 s\)$/);
