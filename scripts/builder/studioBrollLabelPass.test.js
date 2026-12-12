@@ -23,9 +23,9 @@ const ENV = { STUDIO_PROJECT_ID: PROJECT };
 const SRC = '11111111-1111-4111-8111-111111111111';
 const T0 = Date.parse('2026-12-12T20:00:00Z');
 
-function tmpQueue(t) {
+function tmpQueue(t, clock = () => T0) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'broll-label-'));
-  const queue = openQueue(path.join(dir, 'queue.sqlite'), { clock: () => T0 });
+  const queue = openQueue(path.join(dir, 'queue.sqlite'), { clock });
   t.after(() => { queue.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   return queue;
 }
@@ -147,4 +147,28 @@ test('the catch-up command lists what it would do without --apply and writes not
   assert.equal(applied.enqueued.length, 2);
   const again = await runBackfill({ queue, catalog, scope: { projectId: PROJECT }, apply: true });
   assert.equal(again.enqueue.length, 0, 'the second run queues nothing');
+});
+
+test('a stretch whose job is blocked is not queued again, so a failing door is not called forever', async (t) => {
+  resetSeen();
+  let clockNow = T0;
+  const queue = tmpQueue(t, () => clockNow);
+  const catalog = fakeCatalog({ edits: [{ id: 'a', items: [clip([piece(10)])] }] });
+  let calls = 0;
+  const generate = async () => { calls += 1; return { ok: false, code: 'refused', error: 'refused' }; };
+  await pass.watchBrollLabels({ queue, env: ENV, catalog });
+  // Drive the job to the queue's own limit (the clock moves on an hour a round, past any retry delay).
+  for (let i = 0; i < 20 && queue.listJobs({ stage: pass.STAGE_BROLL_LABEL, state: 'blocked' }).length === 0; i += 1) {
+    await runWith(queue, catalog, { generate });
+    clockNow += 60 * 60 * 1000; // past any retry delay
+  }
+  const blocked = queue.listJobs({ stage: pass.STAGE_BROLL_LABEL, state: 'blocked' });
+  assert.equal(blocked.length, 1, 'the job ends up blocked');
+  const callsAtBlock = calls;
+  const again = await pass.watchBrollLabels({ queue, env: ENV, catalog });
+  assert.equal(again.processed.length, 0);
+  assert.equal(again.skipped.length, 1);
+  assert.match(again.skipped[0].why, /blocked/);
+  await runWith(queue, catalog, { generate });
+  assert.equal(calls, callsAtBlock, 'no further door calls');
 });

@@ -50,6 +50,8 @@ const STAGE_BROLL_LABEL_WATCH = 'broll_label.watch';
 const SUBJECT_BROLL_STRETCH = 'broll_stretch';
 const BROLL_LABEL_WATCH_EVERY_MS = 5 * 60 * 1000;
 const WATCH_LIMIT = 500;
+/** A stretch whose job was blocked (failed 5 times) is not queued again for this long. */
+const RETRY_BLOCKED_AFTER_MS = 6 * 60 * 60 * 1000;
 const MACHINE_HOLD_MS = 60 * 60 * 1000;
 const CATALOG_HOLD_MS = 15 * 60 * 1000;
 const STILL_TIMEOUT_MS = 2 * 60 * 1000;
@@ -107,7 +109,15 @@ async function watchBrollLabels({ queue, env = process.env, options = {}, catalo
   if (!read.ok) return { ok: false, processed: [], skipped: [], failed: [], error: read.error };
   const processed = [];
   const skipped = [];
+  const now = options.now || Date.now;
+  const blocked = queue.listJobs({ stage: STAGE_BROLL_LABEL, state: 'blocked' });
   for (const s of read.needed) {
+    // A stretch that keeps failing is left alone, or every watch would spend 5 more tries on it.
+    const held = blocked.find((j) => text(j.subjectId) === s.key && now() - Number(j.updatedAt) < RETRY_BLOCKED_AFTER_MS);
+    if (held) {
+      skipped.push({ key: s.key, why: `its job ${held.id} is blocked: ${held.lastError}` });
+      continue;
+    }
     const { job, created } = enqueueBrollLabel(queue, s);
     if (created) processed.push({ key: s.key, jobId: job.id });
     else skipped.push({ key: s.key, why: `job ${job.id} is already waiting` });
@@ -260,5 +270,5 @@ async function runBrollLabel(options = {}) {
 module.exports = {
   runBrollLabel, brollLabelJob, watchBrollLabels, enqueueBrollLabel, stretchesNeeded, readNeeds, realCatalog,
   stillSource, takeStill,
-  STAGE_BROLL_LABEL, STAGE_BROLL_LABEL_WATCH, SUBJECT_BROLL_STRETCH, BROLL_LABEL_WATCH_EVERY_MS, FEATURE,
+  STAGE_BROLL_LABEL, STAGE_BROLL_LABEL_WATCH, SUBJECT_BROLL_STRETCH, BROLL_LABEL_WATCH_EVERY_MS, RETRY_BLOCKED_AFTER_MS, FEATURE,
 };
