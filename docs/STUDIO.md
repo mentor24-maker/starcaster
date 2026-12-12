@@ -1436,6 +1436,13 @@ edit: a name, the project, a format version (now **1**) and the ordered list:
   exactly as before. The Editor offers three presets: "Whole picture" (no crop), "Closer on
   the speaker" (x 0.257, y 0.25, w 0.583, h 0.583) and "Browser page only" (x 0, y 0.138,
   w 0.993, h 0.789). A saved crop that matches none shows as "Custom crop" and is kept.
+- **Label** (SC-995, on format version 2) is an optional `"label"` on a b-roll stretch: a name,
+  at most 80 characters, so Dane can say which cutaway he means. Longer is refused naming the
+  stretch. The render ignores it. In the Editor an empty label shows as "Cutaway N", N counting
+  every cutaway through the whole edit; each row shows "in the video at m:ss" (every clip and
+  title card before it, plus the second of its clip it is shown from), a "Cutaways" list at the
+  top jumps to a row, and a row's "Watch in Drive" opens its recording (times there are the
+  same clock as Starts At).
 - A later slice that adds a field raises the version; the new field is optional,
   so older edits stay valid. A field the current version does not know is refused.
 

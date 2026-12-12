@@ -3,7 +3,7 @@ import { act, Simulate } from "react-dom/test-utils";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import FootagePanel from "./footage-panel";
-import { boxToCrop, enlargementFactor, enlargementNote, moveCrop, resizeCrop } from "./hand-edit-view";
+import { cutawayPlan, boxToCrop, enlargementFactor, enlargementNote, moveCrop, resizeCrop } from "./hand-edit-view";
 // The server's own rules, so the stand-in refuses exactly what the real one does.
 import handEditList from "../../lib/handEditList.js";
 
@@ -351,6 +351,54 @@ describe("Footage › Editor", () => {
     await press(one("studio-handedit-save"));
     expect(writes[1].body.items[0]).not.toHaveProperty("crop");
     expect(brollCrop).toBeTruthy();
+  });
+
+  it("names cutaways: an empty label reads Cutaway N across the whole edit, and a typed one saves and reads back", async () => {
+    await mount();
+    await press(one("studio-handedit-new"));
+    await addClip("rec-a");
+    await addClip("rec-a");
+    await press(all("studio-handedit-add-broll")[0]);
+    await press(all("studio-handedit-add-broll")[1]);
+    const names = () => all("studio-handedit-cutaway-link").map((l) => l.textContent);
+    expect(names()).toEqual(["1. at 0:00 · Cutaway 1", "2. at 1:30 · Cutaway 2"]);
+    expect(all("studio-handedit-broll-at").map((e) => e.textContent)).toEqual([
+      "Cutaway 1: in the video at 0:00", "Cutaway 2: in the video at 1:30"]);
+    await type(all("studio-handedit-broll-label")[1], "Strands");
+    expect(names()[1]).toBe("2. at 1:30 · Strands");
+    await press(one("studio-handedit-save"));
+    expect(writes[0].body.items[1].broll[0].label).toBe("Strands");
+    expect(writes[0].body.items[0].broll[0]).not.toHaveProperty("label");
+    expect(all<HTMLInputElement>("studio-handedit-broll-label")[1].value).toBe("Strands");
+    // a click on the list brings that row into view and marks it
+    const row = all("studio-handedit-broll")[1];
+    const scrolled = vi.fn();
+    row.scrollIntoView = scrolled;
+    await press(all("studio-handedit-cutaway-link")[1]);
+    expect(scrolled).toHaveBeenCalled();
+    expect(row.getAttribute("style")).toMatch(/outline/);
+  });
+
+  it("a label over 80 characters is refused in plain words and nothing is saved", async () => {
+    await mount();
+    await press(one("studio-handedit-new"));
+    await addClip("rec-a");
+    await press(one("studio-handedit-add-broll"));
+    await type(one("studio-handedit-broll-label"), "x".repeat(81));
+    expect(container.textContent).toMatch(/its label is 81 characters; the most it can be is 80/);
+    expect(handEditList.checkHandEdit({ name: "E", items: [{ type: "clip", source_id: "rec-a", in_s: 0, out_s: 10, broll: [{ source_id: "rec-a", in_s: 0, start_s: 0, end_s: 2, label: "x".repeat(81) }] }] }, { projectId: "p1", recordings: new Map([["rec-a", { projectId: "p1", durationS: 90 }]]) }).ok).toBe(false);
+  });
+
+  it("works out when a cutaway shows in the finished video, after a clip and a title card", () => {
+    const clip = (inText: string, outText: string, broll: any[] = []) => ({ key: 1, type: "clip" as const, source_id: "rec-a", inText, outText, broll });
+    const piece = (key: number, startText: string) => ({ key, source_id: "rec-a", inText: "0:00", startText, endText: "9:00" });
+    const plan = cutawayPlan([
+      clip("0:10", "0:40", [piece(11, "0:05")]),
+      { key: 2, type: "title_card" as const, text: "Hi", secondsText: "3" },
+      clip("1:00", "1:20", [piece(12, "0:07"), { ...piece(13, "0:01"), label: " Strands " }]),
+    ] as any);
+    expect(plan.map((c) => [c.n, c.atS, c.name])).toEqual([[1, 5, "Cutaway 1"], [2, 40, "Cutaway 2"], [3, 34, "Strands"]]);
+    expect(cutawayPlan([clip("oops", "0:40", [piece(1, "0:01")]), clip("0:00", "0:10", [piece(2, "0:01")])] as any).map((c) => c.atS)).toEqual([1, null]);
   });
 
   it("puts one crop on every clip and cutaway from the same recording and on nothing else", async () => {

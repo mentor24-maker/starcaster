@@ -126,6 +126,29 @@ test('b-roll replaces the picture for exactly its stretch; the clip\'s sound is 
   assert.ok(args.includes('-ss 10 -t 20 -i /o/a.mov -i /w/hi.png -ss 40 -t 5 -i /o/p.mov -stream_loop -1 -i /m.mp3'), args);
 });
 
+test('a cutaway label is kept, refused past 80 characters, and changes nothing the render plans', () => {
+  const { checkHandEdit } = require('../../lib/handEditList.js');
+  const recordings = new Map([['a', { projectId: 'p', durationS: 100 }], ['b', { projectId: 'p', durationS: 50 }]]);
+  const make = (label) => ({ name: 'E', items: [{ ...clip('a', 0, 20), broll: [{ source_id: 'b', in_s: 1, start_s: 2, end_s: 6, ...(label === undefined ? {} : { label }) }] }] });
+  const check = (edit) => checkHandEdit(edit, { projectId: 'p', recordings, shelf: SHELF });
+  const labelled = check(make('Strands'));
+  assert.equal(labelled.ok, true);
+  assert.equal(labelled.value.items[0].broll[0].label, 'Strands');
+  assert.equal(check(make('x'.repeat(80))).ok, true);
+  assert.match(check(make('x'.repeat(81))).error, /b-roll 1: label is 81 characters; the most it can be is 80/);
+  assert.equal(check(make(7)).ok, false);
+  assert.equal(check({ ...make(), formatVersion: 1 }).ok, true);
+  const parts = (e) => plan.partsOf(e.items).parts;
+  assert.deepEqual(parts(make('Strands')), parts(make()), 'a label never reaches the render');
+  assert.equal(listFingerprint(make('Strands').items), listFingerprint(make().items), 'naming a cutaway does not make a rendered video out of date');
+  const moved = make('Strands');
+  moved.items[0].broll[0].start_s = 3;
+  assert.notEqual(listFingerprint(moved.items), listFingerprint(make('Strands').items), 'a time change still does');
+  assert.equal(check(make('   ')).value.items[0].broll[0].label, undefined, 'an all-spaces label is no label');
+  assert.equal(check(make('  Strands  ')).value.items[0].broll[0].label, 'Strands', 'the label is stored trimmed');
+  assert.equal(check(make(' ' + 'x'.repeat(80) + ' ')).ok, true, 'the length is counted trimmed, as the browser does');
+});
+
 test('the list: music and b-roll are checked, and a stretch past its end is refused with a sentence saying which', () => {
   const { checkShape, checkHandEdit, sourceIdsOf, musicTrackOf } = require('../../lib/handEditList.js');
   const recordings = new Map([['a', { projectId: 'p', durationS: 100 }], ['b', { projectId: 'p', durationS: 50 }]]);
