@@ -121,6 +121,7 @@ export default function DmListPanel() {
   const seq = useRef(0);
   const epoch = useRef(0);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const latest = useRef(new Map<string, number>());
   const [contacts, setContacts] = useState<DmContact[] | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -173,6 +174,8 @@ export default function DmListPanel() {
       setError('');
       setNotice('');
       setImportError('');
+      setImporting(false);
+      latest.current.clear();
       setFilters({ platform: '', search: '', tickedOnly: false });
       const page = hostRef.current?.closest('.app-page');
       if (!page || !page.classList.contains('hidden')) void load();
@@ -185,17 +188,20 @@ export default function DmListPanel() {
     const api = getApi();
     if (!api) return;
     const mine = epoch.current;
+    const ticket = (latest.current.get(contact.id) || 0) + 1;
+    latest.current.set(contact.id, ticket);
+    const isLatest = () => latest.current.get(contact.id) === ticket;
     const next = !contact.selected;
     const set = (value: boolean) => setContacts((list) => (list || []).map((c) => (c.id === contact.id ? { ...c, selected: value } : c)));
     set(next);
     setError('');
     try {
       const reply = await api(`${LIST_PATH}/${encodeURIComponent(contact.id)}`, { method: 'PATCH', body: JSON.stringify({ selected: next }) });
-      if (mine !== epoch.current) return;
+      if (mine !== epoch.current || !isLatest()) return;
       const saved = reply?.data as DmContact | undefined;
       if (saved && typeof saved.selected === 'boolean') set(saved.selected);
     } catch (err) {
-      if (mine !== epoch.current) return;
+      if (mine !== epoch.current || !isLatest()) return;
       set(contact.selected);
       setError(`The tick for ${contact.name} did not save, so it was put back: ${errorText(err, 'unknown error')}`);
     }
@@ -234,7 +240,7 @@ export default function DmListPanel() {
       await navigator.clipboard.writeText(text);
       setNotice(`Copied ${text.split('\n').length} ticked people.`);
     } catch (err) {
-      setError(`Copying did not work in this browser: ${errorText(err, 'clipboard refused')}. Use Download ticked instead.`);
+      setError(`Copying did not work in this browser: ${errorText(err, 'clipboard refused')}. Use Download Ticked instead.`);
     }
   };
 
@@ -271,8 +277,8 @@ export default function DmListPanel() {
         <button type="button" className="btn" disabled={importing} onClick={() => fileRef.current?.click()}>
           {importing ? 'Importing…' : 'Import CSV'}
         </button>
-        <button type="button" className="btn" onClick={copyTicked} disabled={!contacts}>Copy ticked</button>
-        <button type="button" className="btn" onClick={downloadTicked} disabled={!contacts}>Download ticked</button>
+        <button type="button" className="btn" onClick={copyTicked} disabled={!contacts}>Copy Ticked</button>
+        <button type="button" className="btn" onClick={downloadTicked} disabled={!contacts}>Download Ticked</button>
       </div>
       {importError ? <p className="dm-list-error" role="alert">{importError}</p> : null}
       {error ? <p className="dm-list-error" role="alert">{error}</p> : null}
@@ -302,8 +308,8 @@ export default function DmListPanel() {
           {shown.length === 0 ? (
             <p className="dm-list-empty">{emptyMessage(all.length, filters)}</p>
           ) : (
-            <div className="dm-list-table-wrap">
-              <table className="dm-list-table">
+            <div className="table-wrap">
+              <table>
                 <thead>
                   <tr><th>DM</th><th>Name</th><th>Platform</th><th>Headline / company</th><th>Profile</th></tr>
                 </thead>

@@ -72,7 +72,13 @@ async function handle(req, res, pathname, method) {
     if (method !== 'PATCH' && method !== 'PUT') return sendErr(res, 405, 'Method not allowed'), true;
     const body = await readBody(req, res);
     if (!body) return true;
-    return reply(res, await store.setSelected(decodeURIComponent(match), body.selected, scope));
+    let id;
+    try {
+      id = decodeURIComponent(match);
+    } catch {
+      return sendErr(res, 400, 'The contact id in the address is not valid', { code: 'VALIDATION_ERROR' }), true;
+    }
+    return reply(res, await store.setSelected(id, body.selected, scope));
   }
 
   return sendErr(res, 404, 'Unknown DM list endpoint', { code: 'NOT_FOUND' }), true;

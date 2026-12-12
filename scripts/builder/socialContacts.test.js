@@ -68,6 +68,25 @@ test('REFUSED: a file with no name column names the columns it did find', () => 
   assert.match(read.error, /Foo, Bar/);
 });
 
+test('different Facebook people on profile.php?id= are different people; tracking params are ignored', () => {
+  const read = readContactsCsv([
+    'Name,URL',
+    'Amy,https://www.facebook.com/profile.php?id=111',
+    'Ben,https://www.facebook.com/profile.php?id=222',
+    'Amy again,https://facebook.com/profile.php?id=111&fbclid=abc&utm_source=x',
+  ].join('\n'));
+  assert.equal(read.ok, true);
+  assert.deepEqual(read.contacts.map((c) => c.name), ['Amy', 'Ben']);
+  assert.equal(read.repeats, 1);
+  assert.notEqual(read.contacts[0].identityKey, read.contacts[1].identityKey);
+});
+
+test('the no-name-column message lists the widest row, not a notes line', () => {
+  const read = readContactsCsv('Notes:\nFoo,Bar,Baz\n1,2,3\n');
+  assert.equal(read.ok, false);
+  assert.match(read.error, /Foo, Bar, Baz/);
+});
+
 test('a handle-only file (Bluesky style) imports by handle', () => {
   const read = readContactsCsv('Display Name,Handle\nAda,@Ada.bsky.social\n');
   assert.equal(read.ok, true);

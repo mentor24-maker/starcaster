@@ -120,6 +120,29 @@ describe("screen", () => {
     expect(host.textContent).toMatch(/did not save, so it was put back: database said no/);
   });
 
+  it("a slow reply to an earlier tick cannot overwrite a newer click on the same row", async () => {
+    await mount();
+    const resolvers: Array<() => void> = [];
+    const api = (window as unknown as { App: { api: (p: string, o?: { method?: string; body?: string }) => Promise<unknown> } }).App;
+    const original = api.api;
+    api.api = (path, options) => {
+      if (options?.method === "PATCH") {
+        const wanted = JSON.parse(options.body!).selected;
+        return new Promise((resolve) => {
+          resolvers.push(() => resolve({ data: { ...store[0], selected: wanted } }));
+        });
+      }
+      return original(path, options);
+    };
+    const box = () => host.querySelector('input[aria-label="Message Ada Lovelace"]') as HTMLInputElement;
+    await act(async () => { box().click(); });
+    await act(async () => { box().click(); });
+    // the first (stale) reply arrives last and says "ticked"; the box must stay as last clicked
+    await act(async () => { resolvers[1](); });
+    await act(async () => { resolvers[0](); });
+    expect(box().checked).toBe(false);
+  });
+
   it("an empty project shows the explained empty state", async () => {
     store = [];
     await mount();
