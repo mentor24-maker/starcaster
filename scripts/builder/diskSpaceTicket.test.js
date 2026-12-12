@@ -89,3 +89,12 @@ test('the doctor line: PASS above floor+margin, WARN inside the margin, FAIL bel
   assert.equal(t.diskState({ freeBytes: 49 * GIB, floorBytes: FLOOR }), 'FAIL');
   assert.equal(t.diskState({ freeBytes: null, floorBytes: FLOOR }), 'CANNOT TELL');
 });
+
+test('a folder du could not measure is null, never 0 GB', () => {
+  assert.equal(t.parseDuKb(''), null);
+  assert.equal(t.parseDuKb(undefined), null);
+  assert.equal(t.parseDuKb('2048\t/x\n'), 2048 * 1024);
+  assert.equal(t.parseDuKb('0\t/x\n'), 0);
+  assert.equal(t.measureKb('/nonexistent-path-for-disk-test-xyz'), null);
+  assert.equal(t.measureKb('/nonexistent', () => ({ status: 1, stdout: '' })), null);
+});

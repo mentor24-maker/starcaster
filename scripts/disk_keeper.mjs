@@ -94,11 +94,6 @@ process.exit(code);
 
 // ---- the ticket and the alarm (SC-989) ----
 
-function duKb(target) {
-  const r = spawnSync('du', ['-sk', target], { encoding: 'utf8', timeout: 60000 });
-  const kb = Number(String(r.stdout || '').split(/\s+/)[0]);
-  return r.status === null || !Number.isFinite(kb) ? null : kb * 1024;
-}
 
 /** What is big on this disk, for the ticket. Every read can fail and says so. */
 function gatherUsage() {
@@ -107,9 +102,9 @@ function gatherUsage() {
   const count = snaps.status === 0 ? String(snaps.stdout || '').split('\n').filter((l) => /com\.apple\.TimeMachine/.test(l)).length : null;
   return [
     { label: 'Local Time Machine snapshots', note: count === null ? 'could not be listed' : `${count} held (their size is not measurable, but each holds every block deleted since it was taken)` },
-    { label: 'Docker disk (~/.colima)', bytes: duKb(path.join(home, '.colima')) },
-    { label: 'Agent session transcripts (~/.claude/projects)', bytes: duKb(path.join(home, '.claude', 'projects')) },
-    { label: 'Reel Spinner cache (~/Studio/cache)', bytes: duKb(cacheDir) },
+    { label: 'Docker disk (~/.colima)', bytes: diskTicket.measureKb(path.join(home, '.colima')) },
+    { label: 'Agent session transcripts (~/.claude/projects)', bytes: diskTicket.measureKb(path.join(home, '.claude', 'projects')) },
+    { label: 'Reel Spinner cache (~/Studio/cache)', bytes: diskTicket.measureKb(cacheDir) },
   ];
 }
 
@@ -135,7 +130,11 @@ async function report({ freeBytes = null, floorBytes = null, thinned = '', why =
   const verdict = diskTicket.verdictOf({ freeBytes, floorBytes });
   const prev = state.ticket || null;
   // Never invent an OK ticket from nothing: it exists to say when something is wrong.
-  if (verdict === 'ok' && (!prev || prev.fingerprint === 'ok')) return;
+  if (verdict === 'ok' && (!prev || prev.fingerprint === 'ok')) {
+    // Recovered before any ticket was written: still end the 6h alarm window, or a second drop stays silent.
+    if (state.alarmedAt && !dryRun) saveState({ ...state, alarmedAt: '' });
+    return;
+  }
   const now = Date.now();
   const waiting = verdict === 'ok' ? null : countWaiting();
   const rendered = diskTicket.renderDiskTicket({
@@ -182,8 +181,16 @@ async function report({ freeBytes = null, floorBytes = null, thinned = '', why =
   } else if (verdict === 'ok') {
     next.alarmedAt = '';
   }
-  fs.mkdirSync(heartbeat.heartbeatDir(), { recursive: true });
-  fs.writeFileSync(STAMP, `${JSON.stringify(next, null, 2)}\n`);
+  saveState(next);
+}
+
+function saveState(state) {
+  try {
+    fs.mkdirSync(heartbeat.heartbeatDir(), { recursive: true });
+    fs.writeFileSync(STAMP, `${JSON.stringify(state, null, 2)}\n`);
+  } catch (err) {
+    say(`could NOT save the ticket's bookkeeping (${String(err?.message || err).slice(0, 200)}); the ticket may be rewritten or the alarm repeated next run.`);
+  }
 }
 
 function beat() {

@@ -41,7 +41,7 @@ function sourceFiles(dir) {
 // The registry itself
 // ---------------------------------------------------------------------------
 
-test('all seven standing tickets are registered', () => {
+test('all standing tickets are registered (nine names)', () => {
   // Eight names for seven tickets ("SQL waiting for you" joined on task 86bcwam1k,
   // "Broken links on client sites" on 86bcxn69z, "Google Drive sign-in needed on
   // the MacBook" on SC-879): the team chat is registered under its old

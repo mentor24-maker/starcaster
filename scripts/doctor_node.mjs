@@ -675,8 +675,10 @@ heading('DISK — is there room above Reel Spinner\'s floor?');
 // SC-989. The Mini lost 2 to 3 GB an hour on 2026-12-11 and Dane found out only
 // when a recording was refused. This is the same floor and the same reading the
 // studio worker and `npm run disk-keeper` use (workers/studio/ingest.js).
-const diskWatched = knownNode && provision.schedulesForNode(node.name).some((r) => r === 'disk-keeper' || r === 'studio-worker' || r?.role === 'disk-keeper' || r?.role === 'studio-worker');
-if (!diskWatched) {
+const diskWatched = knownNode && provision.schedulesForNode(node.name).some((r) => r.role === 'disk-keeper' || r.role === 'studio-worker');
+if (!knownNode) {
+  unknown('Free disk space against the floor.', 'This machine is not identified, so it cannot be said whether Reel Spinner\'s floor applies here.');
+} else if (!diskWatched) {
   note(`Skipped: ${node.name || 'this machine'} runs neither the studio worker nor disk-keeper, so Reel Spinner's floor does not apply here.`);
 } else {
   const floor = resolveDiskFloorBytes();
