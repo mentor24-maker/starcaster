@@ -411,6 +411,26 @@ describe("Footage › Editor", () => {
     }
   });
 
+  it("a suggested name is dropped when the cutaway is pointed at another moment", async () => {
+    proposals = { "rec-a@12": "Strands" };
+    stored = [{
+      id: "e1", name: "With cutaways", formatVersion: 2, updatedAt: "2026-12-10T10:00:00Z",
+      items: [{ type: "clip", source_id: "rec-a", in_s: 0, out_s: 60, broll: [
+        { source_id: "rec-a", in_s: 10, start_s: 0, end_s: 4 },
+      ] }],
+    }];
+    try {
+      await mount();
+      await press(one("studio-handedit-open"));
+      expect(all<HTMLInputElement>("studio-handedit-broll-label")[0].value).toBe("Strands");
+      await type(all("studio-handedit-broll-in")[0], "30");
+      expect(all<HTMLInputElement>("studio-handedit-broll-label")[0].value).toBe("");
+      expect(all("studio-handedit-broll-suggested")).toHaveLength(0);
+    } finally {
+      proposals = {};
+    }
+  });
+
   it("a label over 80 characters is refused in plain words and nothing is saved", async () => {
     await mount();
     await press(one("studio-handedit-new"));

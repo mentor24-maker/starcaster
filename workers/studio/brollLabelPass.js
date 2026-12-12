@@ -25,7 +25,7 @@
  * paid passes (aiPause.js, dailyLimit.js): paused, the job is put back and no
  * AI call is made.
  *
- * A machine problem (no AI provider able to pay, no network) puts the job back
+ * A machine problem (no AI provider able to pay, a dropped connection) puts the job back
  * for an hour with no attempt spent. A recording whose proxy file is not on
  * this disk is put back for an hour too, because the file comes back with the
  * next proxy run; nothing is read for a picture that cannot be taken.
@@ -189,7 +189,9 @@ async function brollLabelJob({
 
   const found = await catalog.getSourceById(sourceId, scope);
   if (!found.ok) {
-    return found.status === 404 ? finish('moved_on', `recording ${sourceId} is not in the catalog any more`)
+    // Gone from the catalog: block the stretch (the watcher then leaves it alone for 6 h) instead of
+    // completing quietly, or every watch would queue a fresh job for it.
+    return found.status === 404 ? block(`recording ${sourceId} is not in the catalog any more`)
       : release(`recording ${sourceId} could not be read: ${found.error}`);
   }
   const inputPath = stillSource(found.data, exists);
@@ -208,13 +210,26 @@ async function brollLabelJob({
 
   const answered = await readStill({ bytes: still.bytes, scope, subject: { sourceId }, door, generate });
   if (!answered.ok && !(answered.code === 'bad_json' && answered.text)) {
-    if (answered.code === 'no_provider' || answered.code === 'network') {
+    // The door has no 'network' code: a dropped connection arrives as no_answer (momentsPass.js reads it the same way).
+    const machine = answered.code === 'no_provider'
+      || (answered.code === 'no_answer' && !/no answer within/i.test(text(answered.error)));
+    if (machine) {
       return release(`no AI provider could read the picture (${text(answered.error)}); the Mac Mini tries again in an hour`, MACHINE_HOLD_MS);
     }
     queue.fail(job.id, owner, text(answered.error) || 'the AI did not answer');
     return { ...base, outcome: 'failed', jobAction: 'failed', reason: text(answered.error) };
   }
-  const verdict = rules.readAnswer({ json: answered.json, text: answered.text });
+  let said = answered.json;
+  if (!said || typeof said !== 'object') {
+    // A reply cut off mid-JSON must not become the label: take the "words" value or fail the job.
+    const m = /"words"\s*:\s*"([^"]*)"/.exec(text(answered.text));
+    if (!m) {
+      queue.fail(job.id, owner, 'the AI reply was not readable JSON');
+      return { ...base, outcome: 'failed', jobAction: 'failed', reason: 'the AI reply was not readable JSON' };
+    }
+    said = { words: m[1] };
+  }
+  const verdict = rules.readAnswer({ json: said, text: answered.text });
   const saved = await catalog.saveLabel({
     sourceId, atS, state: verdict.state, label: verdict.label || '', model: text(answered.model),
   }, scope);

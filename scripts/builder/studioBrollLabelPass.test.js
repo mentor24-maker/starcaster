@@ -172,3 +172,35 @@ test('a stretch whose job is blocked is not queued again, so a failing door is n
   await runWith(queue, catalog, { generate });
   assert.equal(calls, callsAtBlock, 'no further door calls');
 });
+
+test('a cutaway whose recording is gone from the catalog is queued once, not every watch', async (t) => {
+  const queue = tmpQueue(t);
+  const catalog = { ...fakeCatalog({ edits: [{ id: 'a', items: [clip([piece(10)])] }] }), getSourceById: async () => ({ ok: false, status: 404, error: 'not found' }) };
+  let calls = 0;
+  const generate = async () => { calls += 1; return { ok: true, json: { words: 'X' } }; };
+  const first = await pass.watchBrollLabels({ queue, env: ENV, catalog });
+  assert.equal(first.processed.length, 1);
+  await runWith(queue, catalog, { generate });
+  const second = await pass.watchBrollLabels({ queue, env: ENV, catalog });
+  assert.equal(second.processed.length, 0, 'the second watch queues nothing');
+  assert.equal(second.skipped.length, 1);
+  assert.equal(calls, 0, 'no picture was read');
+});
+
+test('a dropped connection (no_answer) puts the job back; a cut-off reply is not saved as the label', async (t) => {
+  const queue = tmpQueue(t);
+  const catalog = fakeCatalog({ edits: [{ id: 'a', items: [clip([piece(10)])] }] });
+  await pass.watchBrollLabels({ queue, env: ENV, catalog });
+  const dropped = await runWith(queue, catalog, { generate: async () => ({ ok: false, code: 'no_answer', error: 'fetch failed' }) });
+  assert.equal(dropped.released.length, 1, 'put back with no attempt spent');
+  assert.equal(catalog.rows.length, 0);
+  const q2 = tmpQueue(t);
+  await pass.watchBrollLabels({ queue: q2, env: ENV, catalog });
+  const cut = await runWith(q2, catalog, { generate: async () => ({ ok: false, code: 'bad_json', error: 'bad', text: '{"words":"Strands Home' }) });
+  assert.equal(cut.failed.length, 1);
+  assert.equal(catalog.rows.length, 0, 'the broken text is never kept as a label');
+  const q3 = tmpQueue(t);
+  await pass.watchBrollLabels({ queue: q3, env: ENV, catalog });
+  const ok = await runWith(q3, catalog, { generate: async () => ({ ok: false, code: 'bad_json', error: 'bad', text: '{"words":"Strands", junk' }) });
+  assert.equal(ok.written[0].label, 'Strands');
+});

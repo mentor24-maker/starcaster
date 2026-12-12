@@ -3,7 +3,7 @@
 /**
  * Reel Spinner's Pause AI switch, as the Studio worker reads it (SC-965).
  *
- * The three paid passes (moments scoring, re-cut, YouTube text) call
+ * The four paid passes (moments scoring, re-cut, YouTube text, cutaway names) call
  * `holdIfPaused` right after claiming a job. Paused, the job is PUT BACK
  * (`queue.release`), which counts no attempt and marks nothing failed or
  * blocked, with a short hold so the next tick after the switch is turned off
@@ -71,7 +71,7 @@ async function holdIfPaused({ queue, job, owner, scope, options = {} }) {
   return { jobId: job.id, outcome: 'paused', jobAction: released ? 'released' : 'not-released', reason: state.reason };
 }
 
-/** The three stages that make an AI call. Everything else is free. */
+/** The four stages that make an AI call. Everything else is free. */
 const PAID_STAGES = ['moments', 'recut', 'youtube_copy', 'broll_label'];
 
 const WAITING_EVERY_MS = 60 * 1000;

@@ -34,14 +34,17 @@ const { refuseHere } = require('./studio_backfill_transcripts.cjs');
 const text = (value) => String(value == null ? '' : value).trim();
 
 /** The whole run, with its dependencies passed in so the test drives a real queue and a fake catalog. */
-async function runBackfill({ queue, catalog, scope, apply = false }) {
+async function runBackfill({ queue, catalog, scope, apply = false, now = Date.now }) {
   const read = await pass.readNeeds({ catalog, scope });
   if (!read.ok) return { ok: false, error: read.error };
   const live = new Set([...queue.listJobs({ stage: pass.STAGE_BROLL_LABEL, state: 'pending' }),
     ...queue.listJobs({ stage: pass.STAGE_BROLL_LABEL, state: 'running' })].map((j) => text(j.subjectId)));
   const enqueue = [];
   const skipped = [];
-  for (const s of read.needed) (live.has(s.key) ? skipped : enqueue).push(s);
+  // A stretch whose job was blocked lately is left alone, as the watcher does.
+  const held = new Set(queue.listJobs({ stage: pass.STAGE_BROLL_LABEL, state: 'blocked' })
+    .filter((j) => now() - Number(j.updatedAt) < pass.RETRY_BLOCKED_AFTER_MS).map((j) => text(j.subjectId)));
+  for (const s of read.needed) (live.has(s.key) || held.has(s.key) ? skipped : enqueue).push(s);
   const enqueued = [];
   if (apply) {
     for (const s of enqueue) {
@@ -59,7 +62,7 @@ function report(result) {
     lines.push(`  recording ${s.sourceId} at ${s.atS} s${s.jobId ? ` — job ${s.jobId}${s.created ? '' : ', already there'}` : ''}`);
   }
   if (!result.enqueue.length) lines.push('  (none — every unlabelled cutaway has a proposal or a job already)');
-  if (result.skipped.length) lines.push(`Skipped ${result.skipped.length}: a job for that stretch is already waiting.`);
+  if (result.skipped.length) lines.push(`Skipped ${result.skipped.length}: a job for that stretch is already waiting or was blocked in the last 6 hours.`);
   if (result.truncated) lines.push('CANNOT TELL about edits past the newest 500: the read stopped at its ceiling.');
   if (!result.apply && result.enqueue.length) lines.push('Dry run — nothing was written. Add --apply to queue them.');
   return lines.join('\n');

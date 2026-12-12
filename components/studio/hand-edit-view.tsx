@@ -1311,6 +1311,8 @@ export default function HandEditView({ draftRef }: {
                           const setPiece = (patch: Partial<DraftBroll>) => setItem(item.key, {
                             broll: item.broll!.map((b) => (b.key === piece.key ? { ...b, ...patch } : b)),
                           });
+                          // A suggested name belongs to the picture it was read from: moving the recording or the moment drops it.
+                          const movePiece = (patch: Partial<DraftBroll>) => setPiece(piece.suggested ? { ...patch, label: '', suggested: false } : patch);
                           return (
                             <li key={piece.key} className="studio-handedit-controls" data-testid="studio-handedit-broll" data-cutaway-key={piece.key} style={highlightKey === piece.key ? { outline: '2px solid #2563eb', outlineOffset: 2 } : undefined}>
                               <label className="studio-footage-filter">
@@ -1335,7 +1337,7 @@ export default function HandEditView({ draftRef }: {
                               </span>
                               <label className="studio-footage-filter">
                                 <span>B-Roll Recording</span>
-                                <select value={piece.source_id} aria-label={`Recording of ${of}`} data-testid="studio-handedit-broll-source" onChange={(e) => setPiece({ source_id: e.target.value })}>
+                                <select value={piece.source_id} aria-label={`Recording of ${of}`} data-testid="studio-handedit-broll-source" onChange={(e) => movePiece({ source_id: e.target.value })}>
                                   {brollable.some((r) => r.id === piece.source_id) ? null : (
                                     <option value={piece.source_id}>{`Unknown recording "${piece.source_id}" (not in the catalog, or its length is not known)`}</option>
                                   )}
@@ -1344,15 +1346,15 @@ export default function HandEditView({ draftRef }: {
                               </label>
                               <label className="studio-footage-filter studio-handedit-time">
                                 <span>Starts At</span>
-                                <input value={piece.inText} aria-label={`In point of ${of}`} data-testid="studio-handedit-broll-in" onChange={(e) => setPiece({ inText: e.target.value })} />
+                                <input value={piece.inText} aria-label={`In point of ${of}`} data-testid="studio-handedit-broll-in" onChange={(e) => movePiece({ inText: e.target.value })} />
                               </label>
                               <label className="studio-footage-filter studio-handedit-time">
                                 <span>Shown From</span>
-                                <input value={piece.startText} aria-label={`Start time of ${of}`} data-testid="studio-handedit-broll-start" onChange={(e) => setPiece({ startText: e.target.value })} />
+                                <input value={piece.startText} aria-label={`Start time of ${of}`} data-testid="studio-handedit-broll-start" onChange={(e) => movePiece({ startText: e.target.value })} />
                               </label>
                               <label className="studio-footage-filter studio-handedit-time">
                                 <span>To</span>
-                                <input value={piece.endText} aria-label={`End time of ${of}`} data-testid="studio-handedit-broll-end" onChange={(e) => setPiece({ endText: e.target.value })} />
+                                <input value={piece.endText} aria-label={`End time of ${of}`} data-testid="studio-handedit-broll-end" onChange={(e) => movePiece({ endText: e.target.value })} />
                               </label>
                               {(() => {
                                 const watched = byId.get(piece.source_id);
