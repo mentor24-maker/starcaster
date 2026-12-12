@@ -479,6 +479,18 @@ describe("Crop by eye: the arithmetic", () => {
   });
 });
 
+let thumbStatus = 200;
+beforeEach(() => {
+  thumbStatus = 200;
+  (URL as any).createObjectURL = vi.fn(() => "blob:still");
+  (URL as any).revokeObjectURL = vi.fn();
+  vi.stubGlobal("fetch", vi.fn(async () => {
+    if (thumbStatus === 200) return { ok: true, status: 200, headers: { get: (): string => "image/jpeg" }, blob: async () => new Blob(["x"]) };
+    return { ok: false, status: thumbStatus, headers: { get: (): string => "application/json" }, json: async () => ({ ok: false, error: { message: "Drive is not reachable" } }) };
+  }));
+});
+afterEach(() => { vi.unstubAllGlobals(); });
+
 describe("Crop by eye: the screen", () => {
   it("shows the enlargement note for the speaker preset on a 1080p recording, and the unknown-size note otherwise", async () => {
     await mount();
@@ -508,11 +520,31 @@ describe("Crop by eye: the screen", () => {
     await press(one("studio-handedit-new"));
     await addClip("rec-a");
     await press(one("studio-handedit-crop-adjust"));
+    await act(async () => { await Promise.resolve(); });
     await act(async () => { Simulate.load(container.querySelector("img")!, { currentTarget: { naturalWidth: 480, naturalHeight: 270 } } as never); });
     expect(one("studio-handedit-crop-box")).toBeTruthy();
     // drawn as the whole picture, saving means no crop at all
     await press(one("studio-handedit-crop-save"));
     await press(one("studio-handedit-save"));
     expect(writes[0].body.items[0]).not.toHaveProperty("crop");
+  });
+
+  it("says the still could not be loaded, and why, when the request fails (not 'not from Drive'), and retries", async () => {
+    thumbStatus = 503;
+    await mount();
+    await press(one("studio-handedit-new"));
+    await addClip("rec-a");
+    await press(one("studio-handedit-crop-adjust"));
+    await act(async () => { await Promise.resolve(); });
+    const msg = one("studio-handedit-crop-failed").textContent || "";
+    expect(msg).toContain("could not be loaded");
+    expect(msg).toContain("Drive is not reachable");
+    expect(msg).not.toContain("not from Drive");
+    expect(all("studio-handedit-crop-nostill")).toHaveLength(0);
+    thumbStatus = 200;
+    await press(one("studio-handedit-crop-retry"));
+    await act(async () => { await Promise.resolve(); });
+    expect(all("studio-handedit-crop-failed")).toHaveLength(0);
+    expect(container.querySelector("img")).toBeTruthy();
   });
 });

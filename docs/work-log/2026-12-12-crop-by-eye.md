@@ -1,3 +1,5 @@
 ## 2026-12-12 — Set a crop in Reel Spinner's Editor by dragging a box on a still of the recording, and warn when it softens the picture
 
 Dane can now press "Adjust crop" on a clip or a cutaway and see a still picture of that recording with a box on it. He moves the box and drags its corner to resize it (it keeps the finished video's 16:9 shape unless he unticks that), then "Use this crop" saves it as the same crop the presets use. Under any crop the Editor now says how many times it enlarges the picture ("Enlarged 1.7x past what was recorded: this will look softer"), says the size is not known when the catalog has none, and for a recording with no Drive picture says so plainly while the presets keep working.
+
+**Review fix (same PR #1177):** the crop picture now loads the way the Footage screen loads its pictures, carrying the session and project, so it shows for the project on screen. If it cannot load (Drive down, rate limit, signed out) the screen now says it could not be loaded and gives the server's reason, with a Try again button, instead of wrongly claiming the recording is not from Drive. The presets keep working either way.

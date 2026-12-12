@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useReloadOnShow } from './use-reload-on-show';
+import { requestHeaders } from './footage-panel';
 
 /**
  * Assets › Footage › Editor (video editor 2 of 6, SC-974).
@@ -142,11 +143,48 @@ export function resizeCrop(crop: Crop, dx: number, dy: number, aspect: number, l
 function CropEditor({ source, crop, onSave, onClose }: { source: Recording; crop: Crop | undefined; onSave: (crop: Crop | undefined) => void; onClose: () => void }) {
   const [box, setBox] = useState<Crop>(crop || { x: 0, y: 0, w: 1, h: 1 });
   const [lock, setLock] = useState(true);
-  const [still, setStill] = useState<'loading' | 'ok' | 'none'>(source.hasDriveFile === false ? 'none' : 'loading');
+  const [still, setStill] = useState<'loading' | 'ok' | 'none' | 'failed'>(source.hasDriveFile === false ? 'none' : 'loading');
+  const [stillUrl, setStillUrl] = useState('');
+  const [failure, setFailure] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const stage = useRef<HTMLDivElement | null>(null);
   const drag = useRef<{ mode: 'move' | 'size'; x: number; y: number; start: Crop } | null>(null);
   const aspect = source.width && source.height ? source.width / source.height : natural ? natural.w / natural.h : 16 / 9;
+
+  // The still is fetched with the session and project headers (a bare <img src>
+  // sends neither, so the server answers for whichever project it remembered).
+  useEffect(() => {
+    if (source.hasDriveFile === false) return undefined;
+    let cancelled = false;
+    let made = '';
+    setStill('loading');
+    setFailure('');
+    (async () => {
+      try {
+        const res = await fetch(`/api/studio/sources/${encodeURIComponent(source.id)}/thumbnail`, { headers: requestHeaders() });
+        const type = res.headers.get('content-type') || '';
+        if (!res.ok || !type.startsWith('image/')) {
+          let why = `the server answered ${res.status}`;
+          try {
+            const body = await res.json();
+            const msg = body?.error?.message;
+            if (msg) why = `${msg} (${res.status})`;
+          } catch { /* not JSON: keep the status */ }
+          throw new Error(why);
+        }
+        const blob = await res.blob();
+        if (cancelled) return;
+        made = URL.createObjectURL(blob);
+        setStillUrl(made);
+      } catch (err) {
+        if (cancelled) return;
+        setFailure(err instanceof Error ? err.message : 'the request did not go through');
+        setStill('failed');
+      }
+    })();
+    return () => { cancelled = true; if (made) URL.revokeObjectURL(made); };
+  }, [source.id, source.hasDriveFile, attempt]);
 
   const begin = (mode: 'move' | 'size') => (e: React.PointerEvent) => {
     e.preventDefault();
@@ -168,6 +206,11 @@ function CropEditor({ source, crop, onSave, onClose }: { source: Recording; crop
     <div className="studio-handedit-crop-editor" data-testid="studio-handedit-crop-editor">
       {still === 'none' ? (
         <p data-testid="studio-handedit-crop-nostill">This recording has no picture to draw on (it is not from Drive). Pick one of the crops in the list instead.</p>
+      ) : still === 'failed' ? (
+        <div data-testid="studio-handedit-crop-failed">
+          <p>The still of this recording could not be loaded: {failure}. Pick one of the crops in the list instead, or try again.</p>
+          <button type="button" className="btn" data-testid="studio-handedit-crop-retry" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+        </div>
       ) : (
         <div
           ref={stage}
@@ -175,14 +218,14 @@ function CropEditor({ source, crop, onSave, onClose }: { source: Recording; crop
           onPointerMove={dragTo}
           onPointerUp={() => { drag.current = null; }}
         >
-          <img
-            src={`/api/studio/sources/${encodeURIComponent(source.id)}/thumbnail`}
+          {stillUrl ? <img
+            src={stillUrl}
             alt={`A still of ${source.name}`}
             style={{ display: 'block', width: '100%' }}
             draggable={false}
             onLoad={(e) => { setStill('ok'); setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight }); }}
-            onError={() => setStill('none')}
-          />
+            onError={() => { setFailure('the picture came back unreadable'); setStill('failed'); }}
+          /> : null}
           {still === 'ok' ? (
             <div
               data-testid="studio-handedit-crop-box"
