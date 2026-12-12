@@ -160,6 +160,8 @@ function CropEditor({ source, crop, onSave, onClose }: { source: Recording; crop
     let made = '';
     setStill('loading');
     setFailure('');
+    setStillUrl('');
+    setNatural(null);
     (async () => {
       try {
         const res = await fetch(`/api/studio/sources/${encodeURIComponent(source.id)}/thumbnail`, { headers: requestHeaders() });
@@ -214,9 +216,11 @@ function CropEditor({ source, crop, onSave, onClose }: { source: Recording; crop
       ) : (
         <div
           ref={stage}
-          style={{ position: 'relative', maxWidth: 480, touchAction: 'none', userSelect: 'none' }}
+          style={{ position: 'relative', maxWidth: 480, overflow: 'hidden', touchAction: 'none', userSelect: 'none' }}
           onPointerMove={dragTo}
           onPointerUp={() => { drag.current = null; }}
+          onPointerCancel={() => { drag.current = null; }}
+          onLostPointerCapture={() => { drag.current = null; }}
         >
           {stillUrl ? <img
             src={stillUrl}
@@ -238,7 +242,7 @@ function CropEditor({ source, crop, onSave, onClose }: { source: Recording; crop
               <div
                 data-testid="studio-handedit-crop-handle"
                 onPointerDown={begin('size')}
-                style={{ position: 'absolute', right: -6, bottom: -6, width: 14, height: 14, background: '#fff', border: '1px solid #000', cursor: 'nwse-resize' }}
+                style={{ position: 'absolute', right: 0, bottom: 0, width: 14, height: 14, background: '#fff', border: '1px solid #000', cursor: 'nwse-resize' }}
               />
             </div>
           ) : null}
