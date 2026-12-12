@@ -463,3 +463,25 @@ item, that item's check is wrong — not its fix.
 - `lib/nodeProvision.js` — the inventory both commands read
 - `docs/LOCAL_DEVELOPMENT.md` — is this *folder* able to run (`npm run doctor`)
 - vault `doctrine/NODES.md` — the plan this is Slice D of
+
+## The disk keeper (Mac Mini, SC-988)
+
+Reel Spinner's worker refuses a new recording when less than 50 GB is free on the
+Mini. The cause of the slide is macOS's hourly local Time Machine snapshots, which
+hold every block deleted or rewritten since (three held 14.9 GiB on 2026-12-11).
+
+`scripts/disk_keeper.mjs` (role `disk-keeper`, owned by `mac-mini`) runs every 15
+minutes. If free space is under floor + 20 GB (70 GB by default; the floor is the
+worker's own `STUDIO_DISK_FLOOR_BYTES`) it runs `tmutil thinlocalsnapshots / <shortfall> 4`
+and prints one line: free before, what it did, free after.
+
+```
+npm run disk-keeper -- --dry-run          # what it would do
+./scripts/install_disk_keeper.sh --status # schedule loaded? last run? last beat?
+npm run heartbeat                         # disk-keeper should show a beat within ~15 minutes
+```
+
+Exit 0 = at or above the floor, 1 = still below it after thinning, 2 = could not tell,
+3 = another machine's job. A run that ends below the floor does not beat, so the
+roll call notices. Telling Dane when it cannot free enough is SC-989.
+Install from the MAIN checkout (the installer refuses a worktree).
