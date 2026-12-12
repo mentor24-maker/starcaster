@@ -313,7 +313,7 @@ export function cropChoice(crop: Crop | undefined): string {
   return CROP_PRESETS.find((p) => p.crop && sameCrop(p.crop, crop))?.id || 'custom';
 }
 
-type Broll = { source_id: string; in_s: number; start_s: number; end_s: number; crop?: Crop };
+type Broll = { source_id: string; in_s: number; start_s: number; end_s: number; crop?: Crop; label?: string };
 
 export type EditItem =
   | { type: 'clip'; source_id: string; in_s: number; out_s: number; overlays?: Overlay[]; broll?: Broll[]; green_screen?: GreenScreen; crop?: Crop }
@@ -345,7 +345,7 @@ export type Recording = {
 
 type DraftOverlay = { key: number; text: string; startText: string; endText: string; position: string };
 
-type DraftBroll = { key: number; source_id: string; inText: string; startText: string; endText: string; crop?: Crop };
+type DraftBroll = { key: number; source_id: string; inText: string; startText: string; endText: string; crop?: Crop; label?: string };
 
 type DraftItem =
   | { key: number; type: 'clip'; source_id: string; inText: string; outText: string; overlays?: DraftOverlay[]; broll?: DraftBroll[]; green?: GreenScreen; crop?: Crop }
@@ -484,8 +484,10 @@ function itemProblem(item: DraftItem, label: string, durationS: number | null, d
  * Why this b-roll cannot be saved; '' when it can. `clipSeconds` is how long
  * its clip plays, `brollDurationS` how long the b-roll's own recording is.
  */
+export const MAX_LABEL = 80;
+
 export function brollProblem(
-  piece: { inText: string; startText: string; endText: string },
+  piece: { inText: string; startText: string; endText: string; label?: string },
   label: string,
   clipSeconds: number,
   brollDurationS: number | null,
@@ -494,6 +496,9 @@ export function brollProblem(
   const from = parseTime(piece.startText);
   const to = parseTime(piece.endText);
   if (inAt === null || from === null || to === null) return `${label}: its in point, start and end must be times, like 0:02.`;
+  if (piece.label && piece.label.trim().length > MAX_LABEL) {
+    return `${label}: its label is ${piece.label.trim().length} characters; the most it can be is ${MAX_LABEL}.`;
+  }
   if (from >= to) return `${label}: it must start before it ends.`;
   if (to > clipSeconds + SLACK) {
     return `${label}: it ends at ${formatTime(to)}, after the clip does (it plays for ${formatTime(clipSeconds)}).`;
@@ -526,9 +531,41 @@ function toDraftItem(item: Exclude<EditItem, { type: 'music' }>): DraftItem {
       broll: item.broll.map((b) => ({
         key: nextKey++, source_id: b.source_id, inText: formatTime(b.in_s), startText: formatTime(b.start_s), endText: formatTime(b.end_s),
         ...(b.crop ? { crop: { ...b.crop } } : {}),
+        ...(b.label ? { label: b.label } : {}),
       })),
     } : {}),
   };
+}
+
+export type CutawayAt = { key: number; n: number; atS: number | null; label: string; name: string };
+
+/**
+ * Every cutaway in the edit, numbered through the whole edit (1, 2, 3 ...) and
+ * placed on the FINISHED video's clock: the length of every clip and title card
+ * before it, plus the second of its own clip it is shown from. `atS` is null
+ * when something before it has a time that cannot be read, because a guess
+ * would send Dane to the wrong moment. `name` is the label, or "Cutaway N".
+ */
+export function cutawayPlan(items: DraftItem[]): CutawayAt[] {
+  const plan: CutawayAt[] = [];
+  let offset: number | null = 0;
+  for (const item of items) {
+    if (item.type === 'title_card') {
+      const seconds = parseTime(item.secondsText);
+      offset = offset === null || seconds === null ? null : offset + seconds;
+      continue;
+    }
+    for (const piece of item.broll || []) {
+      const shown = parseTime(piece.startText);
+      const n = plan.length + 1;
+      const label = (piece.label || '').trim();
+      plan.push({ key: piece.key, n, atS: offset === null || shown === null ? null : offset + shown, label, name: label || `Cutaway ${n}` });
+    }
+    const from = parseTime(item.inText);
+    const to = parseTime(item.outText);
+    offset = offset === null || from === null || to === null || to < from ? null : offset + (to - from);
+  }
+  return plan;
 }
 
 /** What is sent. Call only when every item is free of problems. */
@@ -550,6 +587,7 @@ function toEditItem(item: DraftItem): Exclude<EditItem, { type: 'music' }> {
       broll: item.broll.map((b) => ({
         source_id: b.source_id, in_s: parseTime(b.inText) as number, start_s: parseTime(b.startText) as number, end_s: parseTime(b.endText) as number,
         ...(b.crop ? { crop: b.crop } : {}),
+        ...(b.label?.trim() ? { label: b.label.trim() } : {}),
       })),
     } : {}),
   };
@@ -560,6 +598,8 @@ const listOf = (items: DraftItem[], music: string): EditItem[] => [
   ...items.map(toEditItem),
   ...(music ? [{ type: 'music' as const, track_id: music }] : []),
 ];
+
+const container = (el: HTMLElement | null): HTMLElement | Document | null => el || (typeof document !== 'undefined' ? document : null);
 
 const lengthOf = (item: EditItem) => (item.type === 'clip' ? item.out_s - item.in_s : item.type === 'title_card' ? item.seconds : 0);
 const totalOf = (items: EditItem[]) => items.reduce((sum, item) => sum + lengthOf(item), 0);
@@ -744,6 +784,7 @@ export default function HandEditView({ draftRef }: {
   const [backdrops, setBackdrops] = useState<Backdrop[] | null>(null);
   const [backdropsError, setBackdropsError] = useState('');
   const [openTranscript, setOpenTranscript] = useState(0);
+  const [highlightKey, setHighlightKey] = useState(0);
   const loadSeq = useRef(0);
   /** Moves on every change of draft, so a late reply never overwrites newer typing. */
   const draftVersion = useRef(0);
@@ -884,6 +925,13 @@ export default function HandEditView({ draftRef }: {
     item, labelOf(item, i), item.type === 'clip' ? byId.get(item.source_id)?.durationS ?? null : null,
     (id) => byId.get(id)?.durationS ?? null,
   ));
+  const cutaways = cutawayPlan(items);
+  const cutawayOf = (key: number) => cutaways.find((c) => c.key === key);
+  const jumpTo = (key: number) => {
+    setHighlightKey(key);
+    const row = container(hostRef.current)?.querySelector<HTMLElement>(`[data-cutaway-key="${key}"]`);
+    if (row && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  };
   const sound = items.filter((_, i) => !problems[i]).map(toEditItem);
   const unsound = problems.filter(Boolean).length;
 
@@ -1044,6 +1092,21 @@ export default function HandEditView({ draftRef }: {
             <span>Name</span>
             <input value={draft.name} data-testid="studio-handedit-name" onChange={(e) => change({ name: e.target.value })} />
           </label>
+
+          {cutaways.length ? (
+            <details className="studio-handedit-cutaways" open data-testid="studio-handedit-cutaways">
+              <summary>{`Cutaways (${cutaways.length})`}</summary>
+              <ol>
+                {cutaways.map((c) => (
+                  <li key={c.key}>
+                    <button type="button" className="btn" data-testid="studio-handedit-cutaway-link" onClick={() => jumpTo(c.key)}>
+                      {`${c.n}. ${c.atS === null ? 'time not known' : `at ${formatTime(c.atS)}`} · ${c.name}`}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </details>
+          ) : null}
 
           {!items.length ? (
             <p className="studio-footage-empty">Nothing on the timeline yet. Pick a recording below and press Add clip, or press Add title card.</p>
@@ -1228,7 +1291,24 @@ export default function HandEditView({ draftRef }: {
                             broll: item.broll!.map((b) => (b.key === piece.key ? { ...b, ...patch } : b)),
                           });
                           return (
-                            <li key={piece.key} className="studio-handedit-controls" data-testid="studio-handedit-broll">
+                            <li key={piece.key} className="studio-handedit-controls" data-testid="studio-handedit-broll" data-cutaway-key={piece.key} style={highlightKey === piece.key ? { outline: '2px solid #2563eb', outlineOffset: 2 } : undefined}>
+                              <label className="studio-footage-filter">
+                                <span>Label</span>
+                                <input
+                                  value={piece.label || ''}
+                                  placeholder={cutawayOf(piece.key)?.name}
+                                  maxLength={MAX_LABEL * 2}
+                                  aria-label={`Label of ${of}`}
+                                  data-testid="studio-handedit-broll-label"
+                                  onChange={(e) => setPiece({ label: e.target.value })}
+                                />
+                              </label>
+                              <span className="studio-handedit-length" data-testid="studio-handedit-broll-at">
+                                {(() => {
+                                  const c = cutawayOf(piece.key);
+                                  return `${c?.name}: ${c && c.atS !== null ? `in the video at ${formatTime(c.atS)}` : 'time in the video not known yet'}`;
+                                })()}
+                              </span>
                               <label className="studio-footage-filter">
                                 <span>B-Roll Recording</span>
                                 <select value={piece.source_id} aria-label={`Recording of ${of}`} data-testid="studio-handedit-broll-source" onChange={(e) => setPiece({ source_id: e.target.value })}>
@@ -1250,6 +1330,15 @@ export default function HandEditView({ draftRef }: {
                                 <span>To</span>
                                 <input value={piece.endText} aria-label={`End time of ${of}`} data-testid="studio-handedit-broll-end" onChange={(e) => setPiece({ endText: e.target.value })} />
                               </label>
+                              {(() => {
+                                const watched = byId.get(piece.source_id);
+                                return watched?.driveUrl ? (
+                                  <span>
+                                    <a href={watched.driveUrl} target="_blank" rel="noopener" data-testid="studio-handedit-broll-watch">Watch in Drive</a>
+                                    <span className="studio-footage-session-meta">{' '}Times in that player match Starts At.</span>
+                                  </span>
+                                ) : null;
+                              })()}
                               <CropSelect crop={piece.crop} subject={of} source={recordings?.find((r) => r.id === piece.source_id)} onPick={(crop) => setPiece({ crop })} onApplyAll={() => applyCropToAll(piece.source_id, piece.crop)} />
                               <button type="button" className="btn" aria-label={`Remove ${of}`} onClick={() => setItem(item.key, { broll: item.broll!.filter((b) => b.key !== piece.key) })}>
                                 Remove b-roll
