@@ -514,3 +514,23 @@ test('the previous edit\'s track is the one before this edit that has one', () =
   assert.equal(pass.previousTrackOf(edits, 'b'), 'x');
   assert.equal(pass.previousTrackOf(edits, 'a'), '');
 });
+
+// SC-990: ffprobe's csv ends the line with a comma when the picture carries
+// side data (an iPhone HDR recording does), and the length then read as none.
+test('the finished file\'s length is read whether or not ffprobe ends the line with a comma', () => {
+  const asked = [];
+  const read = (stdout) => pass.realPictureDuration('/tmp/render.mp4', {
+    bin: 'ffprobe',
+    run: (bin, args) => { asked.push([bin, ...args]); return { stdout }; },
+  });
+  assert.equal(read('557.893505,\n'), 557.893505, 'side data on the picture adds a trailing comma');
+  assert.equal(read('12.5\n'), 12.5, 'a plain number still reads');
+  assert.equal(read('12.5,,\n'), 12.5, 'more than one empty field after it');
+  assert.equal(read('N/A\n'), null, 'no length is still no length');
+  assert.equal(read(',\n'), null, 'an empty first field is no length, never 0');
+  assert.equal(read(''), null, 'nothing printed is no length');
+  assert.equal(read('0\n'), null, 'a zero length is no length');
+  assert.equal(pass.realPictureDuration('/tmp/render.mp4', { bin: 'ffprobe', run: () => null }), null, 'ffprobe that did not run is no length');
+  assert.deepEqual(asked[0].slice(0, 1), ['ffprobe']);
+  assert.equal(asked[0][asked[0].length - 1], '/tmp/render.mp4', 'it measures the file it was given');
+});
