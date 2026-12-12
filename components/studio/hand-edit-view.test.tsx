@@ -351,6 +351,31 @@ describe("Footage › Editor", () => {
     expect(brollCrop).toBeTruthy();
   });
 
+  it("puts one crop on every clip and cutaway from the same recording and on nothing else", async () => {
+    await mount();
+    await press(one("studio-handedit-new"));
+    await addClip("rec-a");
+    await addClip("rec-a");
+    await press(all("studio-handedit-add-broll")[0]); // cutaway of rec-b
+    await press(all("studio-handedit-add-broll")[1]); // cutaway of rec-b
+    // the second clip's cutaway already has another crop
+    const crops = () => all<HTMLSelectElement>("studio-handedit-crop");
+    // order: clip1, broll1, clip2, broll2
+    await type(crops()[3], "speaker");
+    await type(crops()[1], "page");
+    await press(all("studio-handedit-crop-all")[1]); // from clip1's cutaway (rec-b)
+    expect(one("studio-handedit-crop-applied").textContent).toBe("Applied to 0 clips and 2 cutaways from coach.MOV; 1 had a different crop before.");
+    expect(crops().map((c) => c.value)).toEqual(["whole", "page", "whole", "page"]);
+    await type(crops()[0], "speaker");
+    await press(all("studio-handedit-crop-all")[0]); // from clip1 (rec-a)
+    expect(one("studio-handedit-crop-applied").textContent).toContain("Applied to 2 clips and 0 cutaways");
+    expect(crops().map((c) => c.value)).toEqual(["speaker", "page", "speaker", "page"]);
+    await press(one("studio-handedit-save"));
+    const saved = writes[0].body.items;
+    expect(saved[1].crop).toEqual({ x: 0.257, y: 0.25, w: 0.583, h: 0.583 });
+    expect(saved[1].broll[0].crop).toEqual({ x: 0, y: 0.138, w: 0.993, h: 0.789 });
+  });
+
   it("keeps the b-roll picker on the recording it holds when the search box narrows the list", async () => {
     await mount();
     await press(one("studio-handedit-new"));

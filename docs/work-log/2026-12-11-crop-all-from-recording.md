@@ -1,0 +1,3 @@
+## 2026-12-11 — Apply one crop to every clip and cutaway from the same recording in Reel Spinner's Editor
+
+Next to each crop menu in the Editor there is now a button, "Use this crop on every piece from this recording". It copies that piece's crop onto every clip and every cutaway in the edit cut from the same recording, and leaves other recordings alone. A line under the list says how many clips and cutaways it changed and how many already had a different crop, so nothing is overwritten silently. Dane's edit (3 headshot clips, 31 cutaways from 4 screen recordings) now needs 5 crops, not 34. The crop is saved like any other, so it survives save and reload.
