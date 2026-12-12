@@ -43,3 +43,20 @@ test('disk-keeper is owned by the Mini and is a beat emitter every 15 minutes', 
   assert.equal(heartbeat.NOT_REPORTING_WHY['disk-keeper'], undefined);
   assert.equal(heartbeat.BEAT_EMITTERS['disk-keeper'].intervalMs, 15 * 60 * 1000);
 });
+
+test('a floor setting that cannot be read ends in CANNOT TELL (exit 2), not a crash', () => {
+  const { spawnSync } = require('node:child_process');
+  const path = require('node:path');
+  const fs = require('node:fs');
+  const os = require('node:os');
+  // Be the Mini for this one run, so the test means the same on every machine (CI has no identity file).
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dk-home-'));
+  fs.writeFileSync(path.join(home, '.alphire-node'), 'mac-mini\n');
+  const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'disk_keeper.mjs'), '--dry-run'], {
+    env: { ...process.env, HOME: home, STUDIO_DISK_FLOOR_BYTES: 'banana' }, encoding: 'utf8',
+  });
+  const out = `${r.stdout}${r.stderr}`;
+  assert.doesNotMatch(out, /ReferenceError|before initialization/);
+  assert.equal(r.status, 2, out);
+  assert.match(out, /CANNOT TELL/);
+});
