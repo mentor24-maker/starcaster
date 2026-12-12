@@ -42,9 +42,10 @@ type Overlay = { text: string; start_s: number; end_s: number; position: string 
 type GreenScreen = { backdrop_id: string; strength?: number };
 
 /** The crop choice for one clip or b-roll stretch. A saved crop no preset matches stays selectable as "Custom crop". */
-function CropSelect({ crop, subject, onPick }: { crop: Crop | undefined; subject: string; onPick: (crop: Crop | undefined) => void }) {
+function CropSelect({ crop, subject, onPick, onApplyAll }: { crop: Crop | undefined; subject: string; onPick: (crop: Crop | undefined) => void; onApplyAll?: () => void }) {
   const choice = cropChoice(crop);
   return (
+    <>
     <label className="studio-footage-filter">
       <span>Crop</span>
       <select
@@ -57,6 +58,12 @@ function CropSelect({ crop, subject, onPick }: { crop: Crop | undefined; subject
         {CROP_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
       </select>
     </label>
+    {onApplyAll ? (
+      <button type="button" className="btn" aria-label={`Use the crop of ${subject} on every piece from this recording`} data-testid="studio-handedit-crop-all" onClick={onApplyAll}>
+        Use this crop on every piece from this recording
+      </button>
+    ) : null}
+    </>
   );
 }
 
@@ -71,6 +78,35 @@ export const CROP_PRESETS: { id: string; label: string; crop: Crop | null }[] = 
   { id: 'speaker', label: 'Closer on the speaker', crop: { x: 0.257, y: 0.25, w: 0.583, h: 0.583 } },
   { id: 'page', label: 'Browser page only', crop: { x: 0, y: 0.138, w: 0.993, h: 0.789 } },
 ];
+
+type CropTarget = { source_id: string; crop?: Crop; broll?: { source_id: string; crop?: Crop }[]; type?: string };
+
+/**
+ * Puts one crop on every clip and every b-roll stretch cut from one recording
+ * (SC-993) and counts what it touched. `different` is how many of those already
+ * carried another crop, so the message can say what it overwrote.
+ */
+export function applyCropToRecording<T extends { type: string }>(items: T[], sourceId: string, crop: Crop | undefined): { items: T[]; clips: number; cutaways: number; different: number } {
+  let clips = 0;
+  let cutaways = 0;
+  let different = 0;
+  const put = <P extends { crop?: Crop }>(piece: P): P => {
+    const had = piece.crop;
+    if (had && !(crop && sameCrop(had, crop))) different += 1;
+    const { crop: _drop, ...rest } = piece;
+    return (crop ? { ...rest, crop: { ...crop } } : rest) as P;
+  };
+  const next = items.map((raw) => {
+    if (raw.type !== 'clip') return raw;
+    let item = raw as unknown as CropTarget;
+    if (item.source_id === sourceId) { clips += 1; item = put(item); }
+    if (item.broll?.some((b) => b.source_id === sourceId)) {
+      item = { ...item, broll: item.broll.map((b) => { if (b.source_id !== sourceId) return b; cutaways += 1; return put(b); }) };
+    }
+    return item as unknown as T;
+  });
+  return { items: next, clips, cutaways, different };
+}
 
 const sameCrop = (a: Crop, b: Crop) => (['x', 'y', 'w', 'h'] as const).every((k) => Math.abs(a[k] - b[k]) < 1e-9);
 
@@ -497,6 +533,7 @@ export default function HandEditView({ draftRef }: {
   ));
   const [readBack, setReadBack] = useState<HandEdit | null>(null);
   const [refusal, setRefusal] = useState('');
+  const [appliedNote, setAppliedNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [filter, setFilter] = useState('');
   const [pick, setPick] = useState('');
@@ -611,6 +648,15 @@ export default function HandEditView({ draftRef }: {
     setDraft({ ...draft, ...patch, dirty: true });
     setReadBack(null);
     setRefusal('');
+    setAppliedNote('');
+  };
+
+  const applyCropToAll = (sourceId: string, crop: Crop | undefined) => {
+    const r = applyCropToRecording(items, sourceId, crop);
+    change({ items: r.items });
+    const n = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
+    setAppliedNote(`Applied to ${n(r.clips, 'clip')} and ${n(r.cutaways, 'cutaway')} from ${nameOf(sourceId)}`
+      + (r.different ? `; ${r.different} had a different crop before.` : '; none had a different crop before.'));
   };
 
   const items = draft?.items || [];
@@ -894,7 +940,7 @@ export default function HandEditView({ draftRef }: {
                               </label>
                             </>
                           ) : null}
-                          <CropSelect crop={item.crop} subject={`clip ${i + 1}`} onPick={(crop) => setItem(item.key, { crop })} />
+                          <CropSelect crop={item.crop} subject={`clip ${i + 1}`} onPick={(crop) => setItem(item.key, { crop })} onApplyAll={() => applyCropToAll(item.source_id, item.crop)} />
                           <button type="button" className="btn" data-testid="studio-handedit-add-broll" disabled={!brollable.length} onClick={() => addBroll(item)}>
                             Add b-roll
                           </button>
@@ -999,7 +1045,7 @@ export default function HandEditView({ draftRef }: {
                                 <span>To</span>
                                 <input value={piece.endText} aria-label={`End time of ${of}`} data-testid="studio-handedit-broll-end" onChange={(e) => setPiece({ endText: e.target.value })} />
                               </label>
-                              <CropSelect crop={piece.crop} subject={of} onPick={(crop) => setPiece({ crop })} />
+                              <CropSelect crop={piece.crop} subject={of} onPick={(crop) => setPiece({ crop })} onApplyAll={() => applyCropToAll(piece.source_id, piece.crop)} />
                               <button type="button" className="btn" aria-label={`Remove ${of}`} onClick={() => setItem(item.key, { broll: item.broll!.filter((b) => b.key !== piece.key) })}>
                                 Remove b-roll
                               </button>
@@ -1086,6 +1132,7 @@ export default function HandEditView({ draftRef }: {
             </button>
             <span className="studio-handedit-note">{draft.dirty ? 'Not saved yet.' : ''}</span>
           </div>
+          {appliedNote ? <p role="status" data-testid="studio-handedit-crop-applied">{appliedNote}</p> : null}
           {refusal ? <p className="studio-footage-error" role="alert" data-testid="studio-handedit-refusal">{refusal}</p> : null}
 
           {draft.id ? (
