@@ -78,7 +78,7 @@ export function soundLine(sound: SoundRecut | undefined): string {
   if (sound.last?.state === 'refused' && !sound.canRecut) return `Re-cut with the cleaner sound did not happen: ${sound.last.reason}`;
   if (sound.canRecut) {
     const why = sound.last?.state === 'refused' ? ` The last try did not work: ${sound.last.reason}` : '';
-    return `Made with ${sound.madeWith}'s sound; ${sound.available}'s sound is now available — it was lined up after this was cut.${why}`;
+    return `Made with ${sound.madeWith}'s sound; ${sound.available}'s sound is now available.${why}`;
   }
   return '';
 }

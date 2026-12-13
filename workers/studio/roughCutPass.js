@@ -48,7 +48,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
-const { planEdits, trimStart } = require('./editList.js');
+const { planEdits, trimStart, soundFor, soundingWords } = require('./editList.js');
 const { runFfmpeg, encodeTimeoutMs, resolveDerivedDir, FAILURES } = require('./proxy.js');
 const videoSourcesStore = require('../../lib/videoSourcesStore.js');
 const videoTranscriptsStore = require('../../lib/videoTranscriptsStore.js');
@@ -580,7 +580,7 @@ async function watchStartRequests({ queue, env = process.env, options = {}, cata
  * disk. Anything else settles the request with its reason and leaves the edit
  * as it was. A request list that cannot be read is reported and skipped.
  */
-async function applySoundRequests({ catalog, edits, pairs, scope, exists = fs.existsSync }) {
+async function applySoundRequests({ catalog, edits, pairs, scope, words = [], marks = [], exists = fs.existsSync }) {
   const report = { applied: [], refused: [], error: '' };
   if (typeof catalog.listSoundRequests !== 'function') return { edits, report };
   const listed = await catalog.listSoundRequests(scope);
@@ -621,7 +621,22 @@ async function applySoundRequests({ catalog, edits, pairs, scope, exists = fs.ex
       await refuse(`the sound's recording ${cleaner.toId} has no working copy on the Mac Mini (${soundPath || 'no proxy path'}), so it cannot be used yet`);
       continue;
     }
-    const moving = await catalog.moveEdit(edit.id, 'rendering', { audioSourceId: cleaner.toId }, scope);
+    // The same coverage rule the first cut used: the partner may not have been
+    // recording where this edit has speech. Speech with no sound is worse than
+    // the plainer sound, so refuse; uncovered silence is trimmed, picture and
+    // sound together.
+    const pair = pairs.find((p) => p.status === 'done'
+      && [p.sourceAId, p.sourceBId].some((s) => text(s).toLowerCase() === text(edit.sourceId).toLowerCase()));
+    const own = (edit.keepRanges || []).map((r) => ({ start: r.start_s, end: r.end_s }));
+    const sound = soundFor(own, edit.sourceId, pair || null, partner.data && partner.data.durationS, soundingWords(words, marks));
+    if (text(sound.sourceId).toLowerCase() !== cleaner.toId.toLowerCase()) {
+      await refuse(`the Zoom sound would leave speech with no sound, so the rough cut keeps its own sound (${sound.why})`);
+      continue;
+    }
+    const moving = await catalog.moveEdit(edit.id, 'rendering', {
+      audioSourceId: cleaner.toId,
+      keepRanges: toRows(sound.pictureRanges),
+    }, scope);
     if (!moving.ok) {
       // Moved underneath us (Dane answered it): leave the request for the next look, which will refuse it.
       report.refused.push({ editId: edit.id, why: `could not be moved to rendering: ${moving.error}` });
@@ -803,7 +818,15 @@ async function roughCutJob({
     scope,
   });
   base.startRequests = started.report;
-  const resounded = await applySoundRequests({ catalog, edits: started.edits, pairs, scope, exists });
+  const resounded = await applySoundRequests({
+    catalog,
+    edits: started.edits,
+    pairs,
+    scope,
+    words: Array.isArray(transcript.data.words) ? transcript.data.words : [],
+    marks: Array.isArray(cuts.data.marks) ? cuts.data.marks : [],
+    exists,
+  });
   base.soundRequests = resounded.report;
 
   const failures = [];

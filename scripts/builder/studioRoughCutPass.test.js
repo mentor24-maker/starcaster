@@ -721,8 +721,8 @@ test('the start-at watch does not re-queue behind a blocked job: it settles the 
 
 const askSound = (catalog, editId) => catalog.soundRequests.push({ editId, requestedAt: `t${catalog.soundRequests.length}`, appliedAt: '', soundSourceId: '', error: '' });
 /** Cut with the phone's sound, then the line-up arrives and chooses Zoom. */
-async function phoneCutThenZoomChosen(t) {
-  const s = setup(t, { pair: { sourceAId: SRC, sourceBId: ZOOM, offsetS: 2.5, status: 'done', audioSourceId: SRC, chosenBy: 'measured' } });
+async function phoneCutThenZoomChosen(t, offsetS = -3.25) {
+  const s = setup(t, { pair: { sourceAId: SRC, sourceBId: ZOOM, offsetS, status: 'done', audioSourceId: SRC, chosenBy: 'measured' } });
   enqueueRoughCut(s.queue, { sourceId: SRC });
   await s.run();
   assert.ok(!fullOf(s).audioSourceId || fullOf(s).audioSourceId === SRC, 'first made with the phone');
@@ -747,6 +747,39 @@ test('a sound request re-renders the edit with the partner\'s sound, keeps its r
   assert.match(s.ffmpeg.scripts[s.ffmpeg.scripts.length - 1], /\[1:a\]|atrim|asetpts/, 'rendered from the second input\'s sound');
   const r = s.catalog.soundRequests[0];
   assert.deepEqual([r.appliedAt !== '', r.soundSourceId, r.error], [true, ZOOM, '']);
+});
+
+test('a sound request is refused, and the edit untouched, when the partner stopped before speech the edit keeps', async (t) => {
+  const s = await phoneCutThenZoomChosen(t);
+  const ranges = JSON.stringify(fullOf(s).keepRanges);
+  s.pair.audioSourceId = ZOOM;
+  const real = s.catalog.getSourceById;
+  s.catalog.getSourceById = async (id) => {
+    const r = await real(id);
+    return id === ZOOM ? { ...r, data: { ...r.data, durationS: 20 } } : r;
+  };
+  const rendersBefore = renders(s.ffmpegCalls).length;
+  askSound(s.catalog, fullOf(s).id);
+  enqueueRoughCut(s.queue, { sourceId: SRC });
+  await s.run();
+  assert.equal(fullOf(s).status, 'review');
+  assert.notEqual(fullOf(s).audioSourceId, ZOOM);
+  assert.equal(JSON.stringify(fullOf(s).keepRanges), ranges);
+  assert.equal(renders(s.ffmpegCalls).length, rendersBefore);
+  assert.match(s.catalog.soundRequests[0].error, /leave speech with no sound.*already stopped/);
+});
+
+test('a sound request trims silence the partner did not cover, picture and sound together', async (t) => {
+  const s = await phoneCutThenZoomChosen(t, 0.05); // partner starts 0.05 s into this recording; first word at 0.1 s
+  const before = fullOf(s).keepRanges[0].start_s;
+  assert.ok(before < 0.05, `fixture: the first cut starts before the partner does (${before})`);
+  s.pair.audioSourceId = ZOOM;
+  askSound(s.catalog, fullOf(s).id);
+  enqueueRoughCut(s.queue, { sourceId: SRC });
+  await s.run();
+  assert.equal(fullOf(s).audioSourceId, ZOOM);
+  assert.ok(fullOf(s).keepRanges[0].start_s >= 0.05 - 1e-6, `trimmed to ${fullOf(s).keepRanges[0].start_s}`);
+  assert.equal(fullOf(s).status, 'review');
 });
 
 test('a sound request on an edit that is no longer waiting for review is refused with its reason and nothing is touched', async (t) => {
