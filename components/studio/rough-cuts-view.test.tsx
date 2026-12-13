@@ -406,4 +406,21 @@ describe("rough cuts: Start at (SC-987)", () => {
     expect(container!.querySelectorAll('[data-testid="studio-roughcut-startat"]')).toHaveLength(0);
     expect(q('[data-testid="studio-roughcut-start-off"]')!.textContent).toContain("has not been run");
   });
+
+  it("shows Upload again only on a refused upload, and pressing it sends finished (SC-997)", async () => {
+    rows = [
+      edit("refused", { status: "failed", group: "approved", uploadProblem: "Not uploaded to YouTube: quota" }),
+      edit("fine", { status: "approved", group: "approved" }),
+    ];
+    await act(async () => { root!.render(<RoughCutsView />); });
+    await flush();
+    await act(async () => { (container!.querySelector('[data-testid="studio-roughcuts-approved"]') as HTMLButtonElement).click(); });
+    const buttons = container!.querySelectorAll('[data-testid="studio-roughcut-upload-again"]');
+    expect(buttons.length).toBe(1);
+    await act(async () => { (buttons[0] as HTMLButtonElement).click(); });
+    await flush();
+    const post = calls.find((c) => c.method === "POST");
+    expect(post?.path).toContain("/refused/review");
+    expect(post?.body).toEqual({ status: "finished" });
+  });
 });

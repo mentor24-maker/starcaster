@@ -281,7 +281,7 @@ function shortDate(iso: string): string {
   return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-type Verdict = ({ status: 'approved' | 'skipped' | 'sent_back' } | { status?: undefined }) & { daneNote?: string } & TextChange;
+type Verdict = ({ status: 'approved' | 'skipped' | 'sent_back' | 'finished' } | { status?: undefined }) & { daneNote?: string } & TextChange;
 
 function RoughCutItem({ edit, momentsError, onVerdict, manual, onAsk, onStart, startAtError }: {
   edit: RoughCut;
@@ -489,6 +489,14 @@ function RoughCutItem({ edit, momentsError, onVerdict, manual, onAsk, onStart, s
           </div>
         ) : null}
       </div>
+      {edit.status === 'failed' && edit.uploadProblem ? (
+        <div className="studio-roughcut-actions">
+          <button type="button" className="btn btn-primary" disabled={busy} data-testid="studio-roughcut-upload-again"
+            onClick={() => void give({ status: 'finished' })}>
+            {busy ? 'Sending again…' : 'Upload again'}
+          </button>
+        </div>
+      ) : null}
       {edit.status === 'review' && !sendingBack ? (
         <div className="studio-roughcut-actions">
           <button type="button" className="btn btn-save" disabled={busy || !changed} onClick={() => void give({ ...changes })}>
@@ -638,7 +646,8 @@ export default function RoughCutsView(): React.ReactElement {
     }
     const word = verdict.status === 'approved' ? 'Approved'
       : verdict.status === 'skipped' ? 'Skipped'
-        : verdict.status === 'sent_back' ? 'Sent back' : 'YouTube text saved';
+        : verdict.status === 'sent_back' ? 'Sent back'
+          : verdict.status === 'finished' ? 'Sent to upload again' : 'YouTube text saved';
     setDone(`${word}: ${editTitle(edit)} of ${edit.recordingName}.`);
     // Read the list again, so the screen shows what the database now holds.
     if (!(await load())) setDone((d) => `${d} The list could not be read again — Refresh to see it.`);
