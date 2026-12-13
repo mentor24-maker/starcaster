@@ -164,6 +164,22 @@ test('the attribution line is there when the licence needs one, and absent when 
   assert.equal(copy.composeDescription(once, card, need.attribution), once);
 });
 
+test('a hand-made edit\'s description ends with the credit alone: no invitation, no address, and nothing when the licence needs none', () => {
+  const need = copy.attributionFor('inspired', SHELF);
+  const credited = copy.composeDescription('Body.', null, need.attribution, { creditOnly: true });
+  assert.equal(credited, `Body.\n\nMusic:\n${need.attribution}`);
+  assert.doesNotMatch(credited, /wavecenter|Come and/i, 'no invitation or address from an end card');
+  const free = copy.attributionFor('free', SHELF);
+  assert.equal(copy.composeDescription('Body.', null, free.attribution, { creditOnly: true }), 'Body.');
+  // Composing twice does not add the credit twice, and a long body gives way before the credit does.
+  assert.equal(copy.composeDescription(credited, null, need.attribution, { creditOnly: true }), credited);
+  const long = copy.composeDescription(`${'A sentence about the courts. '.repeat(400)}`, null, need.attribution, { creditOnly: true });
+  assert.ok(long.length <= copy.DESCRIPTION_MAX);
+  assert.ok(long.endsWith(`Music:\n${need.attribution}`));
+  // The default is untouched: the invitation is still there when no option is given.
+  assert.match(copy.composeDescription('Body.', CARDS.get('WaveCenter'), need.attribution), /https:\/\/wavecenter\.com/);
+});
+
 test('clickbait is refused by name, and so is a shouted title', () => {
   const card = CARDS.get('WaveCenter');
   const beg = copy.checkAnswer({ title: 'Building courts', description: 'Smash that like button!', tags: ['a'] }, { card });

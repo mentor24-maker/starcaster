@@ -15,7 +15,7 @@ const { parseSchemaText, createFakeDb } = require('./sqlSchemaFake.js');
 const { checkHandEdit, checkShape } = require('../../lib/handEditList.js');
 
 const SQL_DIR = path.join(__dirname, '..', '..', 'docs', 'SQL');
-const SQL_TEXT = ['video_studio_setup.sql', 'video_hand_edits_setup.sql']
+const SQL_TEXT = ['video_studio_setup.sql', 'video_hand_edits_setup.sql', 'video_hand_edit_renders_setup.sql', 'video_hand_edit_youtube_setup.sql']
   .map((file) => fs.readFileSync(path.join(SQL_DIR, file), 'utf8'))
   .join('\n');
 
@@ -43,6 +43,7 @@ function withDb() {
       isConfigured: () => true,
       tableConfig: () => ({
         videoSessions: 'video_sessions', videoSources: 'video_sources', videoHandEdits: 'video_hand_edits',
+        videoHandEditRenders: 'video_hand_edit_renders',
       }),
       sbQuery: (req) => {
         if (req.table === 'video_hand_edits' && req.method !== 'GET') writes.push(req);
@@ -245,5 +246,161 @@ test('the API: create, list, read, save, and a refusal in the usual envelope', a
     assert.equal((await call('GET', url, undefined, SCOPE_B)).status, 404);
     assert.equal((await call('DELETE', url)).status, 405);
     assert.equal((await call('GET', '/api/studio/footage')).handled, false);
+  } finally { ctx.restore(); }
+});
+
+// ── Sending an Export to YouTube (SC-1000) ──
+
+/** An edit with a ready, current Export on Drive. */
+async function withReadyExport(ctx, patch = {}) {
+  const one = await seedSource(ctx, 149.2);
+  const made = await ctx.store.createHandEdit({ name: 'Courts', items: [clip(one, 0, 10)] }, SCOPE_A);
+  assert.equal(made.ok, true, JSON.stringify(made));
+  const id = made.data.id;
+  assert.equal((await ctx.store.requestRender(id, 'export', SCOPE_A)).ok, true);
+  const hash = require('../../lib/handEditList.js').listFingerprint(made.data.items);
+  const updated = await ctx.store.updateRender(id, 'export', { status: 'ready', listHash: hash, driveFileId: 'drive-1', link: 'https://drive/1', ...patch }, SCOPE_A);
+  assert.equal(updated.ok, true, JSON.stringify(updated));
+  return id;
+}
+
+test('the YouTube columns are in the setup file, with a FEATURE line and a RUN AFTER', () => {
+  const text = fs.readFileSync(path.join(SQL_DIR, 'video_hand_edit_youtube_setup.sql'), 'utf8');
+  assert.match(text, /^-- FEATURE: .+/m);
+  assert.match(text, /^-- RUN AFTER docs\/SQL\/video_hand_edit_renders_setup\.sql$/m);
+  const columns = parseSchemaText(SQL_TEXT).tables.get('video_hand_edit_renders').columns;
+  for (const name of ['youtube_status', 'youtube_title', 'youtube_description', 'youtube_tags', 'youtube_video_id', 'youtube_message']) {
+    assert.ok(columns.has(name), name);
+  }
+});
+
+test('a ready, current export can be sent: the row reads requested with Dane\'s text, and it comes back on getRenders', async () => {
+  const ctx = withDb();
+  try {
+    const id = await withReadyExport(ctx);
+    const sent = await ctx.store.requestYoutubeUpload(id, { title: '  Courts   at dawn ', description: 'Words.', tags: 'tennis, dawn,' }, SCOPE_A);
+    assert.equal(sent.ok, true, JSON.stringify(sent));
+    const read = (await ctx.store.getRenders(id, SCOPE_A)).data.export.youtube;
+    assert.deepEqual(read, { status: 'requested', title: 'Courts at dawn', description: 'Words.', tags: ['tennis', 'dawn'], videoId: '', message: '' });
+    const waiting = await ctx.store.listPendingYoutubeUploads(100, SCOPE_A);
+    assert.deepEqual(waiting.data.map((r) => r.editId), [id]);
+    assert.deepEqual((await ctx.store.listPendingYoutubeUploads(100, SCOPE_B)).data, [], 'another project sees nothing');
+  } finally { ctx.restore(); }
+});
+
+test('an export that is not ready, out of date, or missing is refused with a plain message', async () => {
+  const ctx = withDb();
+  try {
+    const one = await seedSource(ctx, 149.2);
+    const made = await ctx.store.createHandEdit({ name: 'Courts', items: [clip(one, 0, 10)] }, SCOPE_A);
+    const id = made.data.id;
+    const none = await ctx.store.requestYoutubeUpload(id, { title: 'T' }, SCOPE_A);
+    assert.equal(none.status, 409);
+    assert.match(none.error, /Make an Export first/);
+
+    await ctx.store.requestRender(id, 'export', SCOPE_A);
+    const early = await ctx.store.requestYoutubeUpload(id, { title: 'T' }, SCOPE_A);
+    assert.match(early.error, /requested, not ready/);
+
+    const hash = require('../../lib/handEditList.js').listFingerprint(made.data.items);
+    await ctx.store.updateRender(id, 'export', { status: 'ready', listHash: hash, driveFileId: 'drive-1' }, SCOPE_A);
+    await ctx.store.saveHandEdit(id, { name: 'Courts', items: [clip(one, 0, 20)] }, SCOPE_A);
+    const stale = await ctx.store.requestYoutubeUpload(id, { title: 'T' }, SCOPE_A);
+    assert.equal(stale.status, 409);
+    assert.match(stale.error, /changed since this Export was made/);
+    assert.equal((await ctx.store.requestYoutubeUpload(id, { title: 'T' }, SCOPE_B)).status, 404, 'not another project\'s edit');
+  } finally { ctx.restore(); }
+});
+
+test('an empty title is refused, and so is one past 100 characters', async () => {
+  const ctx = withDb();
+  try {
+    const id = await withReadyExport(ctx);
+    for (const title of ['', '   ', undefined]) {
+      const res = await ctx.store.requestYoutubeUpload(id, { title }, SCOPE_A);
+      assert.equal(res.status, 400);
+      assert.match(res.error, /title/);
+    }
+    assert.match((await ctx.store.requestYoutubeUpload(id, { title: 'x'.repeat(101) }, SCOPE_A)).error, /101 characters/);
+    assert.equal((await ctx.store.getRenders(id, SCOPE_A)).data.export.youtube.status, 'none', 'nothing was written');
+  } finally { ctx.restore(); }
+});
+
+test('a send already on its way or done is refused; a failed one can be sent again', async () => {
+  const ctx = withDb();
+  try {
+    const id = await withReadyExport(ctx);
+    assert.equal((await ctx.store.requestYoutubeUpload(id, { title: 'T' }, SCOPE_A)).ok, true);
+    const twice = await ctx.store.requestYoutubeUpload(id, { title: 'T' }, SCOPE_A);
+    assert.equal(twice.status, 409);
+    assert.match(twice.error, /already on its way/);
+
+    await ctx.store.updateYoutube(id, { status: 'uploading' }, SCOPE_A);
+    assert.match((await ctx.store.requestYoutubeUpload(id, { title: 'T' }, SCOPE_A)).error, /already on its way/);
+    // Making the export again while it is being sent would pull the file out from under the Mac Mini.
+    assert.equal((await ctx.store.requestRender(id, 'export', SCOPE_A)).status, 409);
+
+    await ctx.store.updateYoutube(id, { status: 'on_youtube', videoId: 'abc123' }, SCOPE_A);
+    assert.match((await ctx.store.requestYoutubeUpload(id, { title: 'T' }, SCOPE_A)).error, /already on YouTube/);
+
+    await ctx.store.updateYoutube(id, { status: 'failed', message: 'no' }, SCOPE_A);
+    assert.equal((await ctx.store.requestYoutubeUpload(id, { title: 'Again' }, SCOPE_A)).ok, true);
+    assert.equal((await ctx.store.getRenders(id, SCOPE_A)).data.export.youtube.message, '', 'the old reason is cleared');
+  } finally { ctx.restore(); }
+});
+
+test('making a new export clears the old export\'s YouTube answer', async () => {
+  const ctx = withDb();
+  try {
+    const id = await withReadyExport(ctx);
+    await ctx.store.requestYoutubeUpload(id, { title: 'T', tags: ['a'] }, SCOPE_A);
+    await ctx.store.updateYoutube(id, { status: 'on_youtube', videoId: 'abc123' }, SCOPE_A);
+    assert.equal((await ctx.store.requestRender(id, 'export', SCOPE_A)).ok, true);
+    const youtube = (await ctx.store.getRenders(id, SCOPE_A)).data.export.youtube;
+    assert.equal(youtube.status, 'none');
+    assert.equal(youtube.videoId, '');
+    assert.deepEqual(youtube.tags, []);
+  } finally { ctx.restore(); }
+});
+
+test('the route sends an export to YouTube with POST, and reads the title from the body', async () => {
+  const ctx = withDb();
+  try {
+    const id = await withReadyExport(ctx);
+    const call = async (method, body) => {
+      const sent = [];
+      const { Readable } = require('node:stream');
+      const req = Object.assign(Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]), {
+        method, headers: { 'content-type': 'application/json' }, projectContext: { project: { id: SCOPE_A.projectId } }, authUser: { id: SCOPE_A.userId },
+      });
+      const res = { statusCode: 0, setHeader() {}, writeHead(code) { this.statusCode = code; }, end(text) { sent.push(text); } };
+      const handled = await ctx.route.handleHandEdits(req, res, `/api/studio/hand-edits/${id}/youtube`, method);
+      return { handled, status: res.statusCode, body: sent.length ? JSON.parse(sent[0]) : null };
+    };
+    const get = await call('GET');
+    assert.equal(get.handled, true);
+    assert.equal(get.status, 405);
+    const empty = await call('POST', { title: '' });
+    assert.equal(empty.status, 400);
+    const ok = await call('POST', { title: 'Courts at dawn', description: 'D', tags: ['x'] });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.equal(ok.body.data.youtube.status, 'requested');
+  } finally { ctx.restore(); }
+});
+
+test('before the setup file is run, renders still read and the send says it is not set up yet', async () => {
+  const ctx = withDb();
+  try {
+    const id = await withReadyExport(ctx);
+    ctx.db.refuse = (req) => (/youtube_/.test(`${req.query || ''} ${JSON.stringify(req.body || {})}`)
+      ? { ok: false, status: 400, error: 'column video_hand_edit_renders.youtube_status does not exist' }
+      : null);
+    const renders = await ctx.store.getRenders(id, SCOPE_A);
+    assert.equal(renders.ok, true, JSON.stringify(renders));
+    assert.equal(renders.data.export.status, 'ready');
+    const sent = await ctx.store.requestYoutubeUpload(id, { title: 'T' }, SCOPE_A);
+    assert.equal(sent.status, 503);
+    assert.match(sent.error, /not set up yet/);
+    assert.deepEqual((await ctx.store.listPendingYoutubeUploads(100, SCOPE_A)).data, []);
   } finally { ctx.restore(); }
 });
