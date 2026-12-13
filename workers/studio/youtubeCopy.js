@@ -37,7 +37,7 @@
 const { generate } = require('../../lib/aiClient.js');
 
 /** Bump when the prompt or a check changes. */
-const RULES_VERSION = '1';
+const RULES_VERSION = '2';
 const FEATURE = 'studio_youtube_copy';
 const DEFAULT_TIER = 'strong';
 const DEFAULT_MAX_TOKENS = 2000;
@@ -53,6 +53,9 @@ const TAGS_MAX_COUNT = 15;
 
 /** The kept words handed to the model, at most. A full edit of an hour is ~9,000 words. */
 const WORDS_MAX = 12000;
+
+/** His script, at most this many characters, so the prompt stays bounded. */
+const SCRIPT_MAX = 30000;
 
 /**
  * What a "content creator" says and Dane does not. Matched without case on
@@ -180,7 +183,10 @@ function keptWords(words, keepRanges) {
  * The prompt. `brief` is Dane's Reel Spinner notes; `project` the end card's
  * project; `said` the kept words.
  */
-function buildPrompt({ kind, said, brief, project, invitation, quote = '' }) {
+function buildPrompt({ kind, said, brief, project, invitation, quote = '', script = null }) {
+  const scriptBody = script && typeof script === 'object' ? String(script.body == null ? '' : script.body).trim() : '';
+  const scriptCut = scriptBody.length > SCRIPT_MAX;
+  const scriptShown = scriptCut ? `${scriptBody.slice(0, SCRIPT_MAX)}…` : scriptBody;
   const words = said.length > WORDS_MAX ? [...said.slice(0, WORDS_MAX), '…'] : said;
   const system = [
     'You write the YouTube title, description and tags for one of Dane\'s own videos.',
@@ -202,6 +208,10 @@ function buildPrompt({ kind, said, brief, project, invitation, quote = '' }) {
     `  The invitation that will be added is: "${oneLine(invitation)}".`,
     '- Tags: 5 to 12 short tags, each a word or a short phrase someone looking for this subject would type.',
     '- Use only what is said in the transcript. Never invent a fact, a name or a claim he did not make.',
+    ...(scriptBody ? [
+      '- Spell names, places and project names exactly as his script spells them. Describe only what the edit KEEPS (the transcript):',
+      '  the script is for spelling and intent, never for adding things he did not say on camera.',
+    ] : []),
     '',
     'Answer with ONE JSON object and nothing else, exactly this shape:',
     '{ "title": "...", "description": "...", "tags": ["...", "..."] }',
@@ -212,6 +222,12 @@ function buildPrompt({ kind, said, brief, project, invitation, quote = '' }) {
     '',
     'WHAT IS SAID IN IT (the transcript of what the edit keeps):',
     words.join(' '),
+    ...(scriptBody ? [
+      '',
+      `WHAT HE MEANT TO SAY (his script, "${oneLine(script.title) || 'untitled'}"):`,
+      ...(scriptCut ? [`(the script is longer than ${SCRIPT_MAX} characters; only its first ${SCRIPT_MAX} are shown, cut off at the …)`] : []),
+      scriptShown,
+    ] : []),
   ].join('\n');
   return { system, user };
 }
@@ -341,6 +357,7 @@ async function writeYoutubeCopy(input, deps = {}) {
 module.exports = {
   RULES_VERSION,
   FEATURE,
+  SCRIPT_MAX,
   TITLE_MAX,
   DESCRIPTION_MAX,
   TAGS_TOTAL_MAX,
