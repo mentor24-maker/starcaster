@@ -2,6 +2,9 @@
 import { act } from "react-dom/test-utils";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// The Rough Cuts view reads its own endpoints; only which view is open matters here.
+vi.mock("./rough-cuts-view", () => ({ default: () => <div data-testid="rough-cuts-stub" /> }));
+
 import FootagePanel, {
   PROJECT_SWITCH_EVENT, timestamp, transcriptSentence, noMatchSentence, queryTooShort, queryWords,
   cutSummary, cutsSentence, markWords, spokenDuration,
@@ -576,5 +579,37 @@ describe("Footage panel — the words Reel Spinner would cut (86bcwaw8e)", () =>
       [{ start: 0, end: 1, kind: "retake", keep_s: 0, line: "We are here." }]);
     expect(shown[0]).toMatchObject({ cut: "retake", why: "We are here." });
     expect(cutsSentence({ state: "done", reason: "", marks: [{ start: 0, end: 1, kind: "filler", keep_s: 0 }] })).toBe("");
+  });
+});
+
+describe("Footage panel — opens on the view the Reel Spinner menu names (SC-1001)", () => {
+  function menuLink(step: string) {
+    const link = document.createElement("a");
+    link.setAttribute("data-reel-step", step);
+    document.body.appendChild(link);
+    return link;
+  }
+  const pressed = (id: string) => container?.querySelector(`[data-testid="${id}"]`)?.getAttribute("aria-pressed");
+
+  it("Cut/Finish/Publish open Rough cuts, and Footage puts it back on Recordings", async () => {
+    await mount();
+    expect(pressed("studio-screen-roughcuts")).toBe("false");
+    const cut = menuLink("roughCuts");
+    await act(async () => { cut.click(); });
+    expect(pressed("studio-screen-roughcuts")).toBe("true");
+    const footageLink = menuLink("recordings");
+    await act(async () => { footageLink.click(); });
+    expect(pressed("studio-screen-roughcuts")).toBe("false");
+    cut.remove();
+    footageLink.remove();
+  });
+
+  it("a link with no data-reel-step changes nothing", async () => {
+    await mount();
+    const other = document.createElement("a");
+    document.body.appendChild(other);
+    await act(async () => { other.click(); });
+    expect(pressed("studio-screen-roughcuts")).toBe("false");
+    other.remove();
   });
 });

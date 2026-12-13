@@ -799,6 +799,21 @@ function stateSummary(counts: Record<string, number>): string {
   return keys.map((k) => `${counts[k]} ${k}`).join(' · ');
 }
 
+/** The views a Reel Spinner menu link can name. */
+export type ReelStep = 'recordings' | 'roughCuts';
+
+/** Listen for clicks on menu links carrying data-reel-step; returns the unsubscribe. */
+export function onReelStep(handler: (step: ReelStep) => void): () => void {
+  const onClick = (event: Event) => {
+    const target = event.target as Element | null;
+    const link = target && typeof target.closest === 'function' ? target.closest('[data-reel-step]') : null;
+    const step = link?.getAttribute('data-reel-step');
+    if (step === 'recordings' || step === 'roughCuts') handler(step);
+  };
+  document.addEventListener('click', onClick);
+  return () => document.removeEventListener('click', onClick);
+}
+
 export default function FootagePanel(): React.ReactElement {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [data, setData] = useState<Footage | null>(null);
@@ -818,6 +833,10 @@ export default function FootagePanel(): React.ReactElement {
   const [searching, setSearching] = useState(false);
   const searchSeq = useRef(0);
   const [screen, setScreen] = useState<'recordings' | 'roughCuts' | 'editor'>('recordings');
+  // The Reel Spinner menu names a starting view with data-reel-step on its
+  // links (src/layout.html). The menu wins over whichever view was last open;
+  // an unsaved Editor draft survives because it lives in editorDraft.
+  useEffect(() => onReelStep((step) => setScreen(step)), []);
   // The Editor's unsaved edit, held here so a look at another screen keeps it.
   const editorDraft = useRef<Draft | null>(null);
 
