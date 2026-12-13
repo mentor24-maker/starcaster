@@ -55,9 +55,9 @@
  *     (UPLOAD_PROBLEM_PREFIX) so the Rough cuts card keeps showing it.
  *
  * A FAILED EDIT IS WHERE THIS STOPS. Nothing moves a failed edit on by itself,
- * and the Rough cuts screen has no button that does (the website sets only
- * approved, skipped and sent_back). So every `failed` reason says that, in
- * those words, rather than naming a step Dane cannot take from the screen.
+ * and only one button does: Upload again on the video's Rough cuts card, which
+ * puts an upload problem back to `finished`. So every `failed` reason says
+ * that, rather than naming a step Dane cannot take from the screen.
  */
 
 const fs = require('node:fs');
@@ -91,7 +91,7 @@ const PIECE_LEASE_MS = 15 * 60 * 1000;
 const READ_BACK_TRIES = 7;
 const READ_BACK_WAIT_MS = 5 * 1000;
 /** The last words of every `failed` reason: what happens next, which is nothing on its own. */
-const NOTHING_MORE = 'Nothing more happens to this video on its own, and this screen has no button that sends it again yet';
+const NOTHING_MORE = 'Nothing more happens to this video on its own: fix the cause, then press Upload again on its Rough cuts card';
 /** People & Blogs, what the 6b test upload used. */
 const CATEGORY_ID = '22';
 
