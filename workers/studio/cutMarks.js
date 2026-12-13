@@ -403,6 +403,13 @@ const RETAKE_MIN_LINE_WORDS = 4;
 const RETAKE_STOP_WORDS = 1;
 /** A take is a full read when it reaches the line's last word with at least this share of the line's words in order. */
 const RETAKE_FULL_SHARE = 0.8;
+/**
+ * A take is cut only when its restart follows right after it: the next take of the
+ * same line must start within this many seconds of where the abandoned one's own
+ * words end. A recap a minute later is never evidence of an earlier try (Dane chose
+ * this rule, SC-998 option A, after four review rounds of recaps cutting good reads).
+ */
+const RETAKE_RESTART_GAP_S = 4;
 const RETAKE_LINE_MAX_CHARS = 300;
 
 /** The script's non-empty lines, a line of several sentences split at its sentence ends. */
@@ -500,7 +507,12 @@ function retakeMarks({ scriptText = '', verbatimWords = [] } = {}) {
       }
       lastHit = false;
     });
-    return lastHit && matched >= RETAKE_FULL_SHARE * take.line.words.length;
+    if (matched < RETAKE_FULL_SHARE * take.line.words.length) return false;
+    if (lastHit) return true;
+    // A misheard last word ("serves" for "serve") must not turn a full read into an
+    // abandoned one: if the line's words were nearly all there AND some other word was
+    // spoken in the last one's place before the restart, it was read to the end.
+    return pos < upTo;
   };
 
   const marks = [];
@@ -547,6 +559,10 @@ function retakeMarks({ scriptText = '', verbatimWords = [] } = {}) {
       const start = Number(first.start);
       const end = Number(last.end);
       if (!(Number.isFinite(start) && Number.isFinite(end) && end > start)) continue;
+      // The restart must come right after this try, or it is not a retake of it.
+      const restart = verbatimWords[tokens[spaced[idx + 1].from].at];
+      const restartAt = Number(restart && restart.start);
+      if (!(Number.isFinite(restartAt) && restartAt - end <= RETAKE_RESTART_GAP_S)) continue;
       const shown = line.text.length > RETAKE_LINE_MAX_CHARS ? `${line.text.slice(0, RETAKE_LINE_MAX_CHARS - 1)}…` : line.text;
       marks.push({
         start,

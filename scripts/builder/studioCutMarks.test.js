@@ -536,3 +536,32 @@ test('SC-998 round 4: a line read twice in full keeps both reads (Dane trims by 
   const words = speak(['Welcome to the show today friends.', 'Welcome to the show today friends.']);
   assert.deepEqual(retakeMarks({ scriptText: SCRIPT, verbatimWords: words }), []);
 });
+
+test('SC-998 option A: a misheard last word ("serves") plus a later recap does not cut the real read', () => {
+  const words = speak([
+    'The toss is the most important part of the serves.',
+    'Practice it every single day.',
+    'So remember the toss is the most important part of the serve.',
+  ]);
+  assert.deepEqual(retakeMarks({ scriptText: RECAP_SCRIPT, verbatimWords: words }), []);
+});
+
+test('SC-998 option A: an abandoned try whose restart comes a minute later is not cut', () => {
+  const first = speak(['We are going to talk']);
+  const later = speak(['We are going to talk about growing tomatoes in small gardens.'], 60);
+  assert.deepEqual(retakeMarks({ scriptText: SCRIPT, verbatimWords: [...first, ...later] }), []);
+});
+
+test('SC-998 option A: an abandoned try restarted right away is still cut', () => {
+  const first = speak(['We are going to talk']);
+  const later = speak(['We are going to talk about growing tomatoes in small gardens.'], 3);
+  assert.equal(retakeMarks({ scriptText: SCRIPT, verbatimWords: [...first, ...later] }).length, 1);
+});
+
+test('SC-998 option A: a full read with a misheard last word, re-read straight after, is not called abandoned', () => {
+  const words = [
+    ...speak(['The toss is the most important part of the serves.']),
+    ...speak(['The toss is the most important part of the serve.'], 6),
+  ];
+  assert.deepEqual(retakeMarks({ scriptText: RECAP_SCRIPT, verbatimWords: words }), []);
+});
