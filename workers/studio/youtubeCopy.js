@@ -123,9 +123,11 @@ function linkFor(address) {
  *
  * @param {{ invitation: string, address: string }} card   the end card (cards.js)
  * @param {string} attribution  the track's attribution line, '' when none is needed
+ * @param {{ creditOnly?: boolean }} [options]  `creditOnly`: a hand-made edit has no end card, so
+ *   the ending is the music credit alone (and '' when the track needs none). `card` is not read.
  */
-function descriptionEnding(card, attribution = '') {
-  const parts = [`${youtubeSafe(text(card.invitation))}\n${linkFor(card.address)}`];
+function descriptionEnding(card, attribution = '', { creditOnly = false } = {}) {
+  const parts = creditOnly ? [] : [`${youtubeSafe(text(card.invitation))}\n${linkFor(card.address)}`];
   const credit = youtubeSafe(text(attribution));
   if (credit) parts.push(`Music:\n${credit}`);
   return parts.join('\n\n');
@@ -136,10 +138,11 @@ function descriptionEnding(card, attribution = '') {
  * never cut: the body gives way. Idempotent — an ending already there is not
  * added twice.
  */
-function composeDescription(body, card, attribution = '') {
-  const ending = descriptionEnding(card, attribution);
+function composeDescription(body, card, attribution = '', options = {}) {
+  const ending = descriptionEnding(card, attribution, options);
   let said = youtubeSafe(body).trim();
-  if (said.endsWith(ending)) said = said.slice(0, -ending.length).trim();
+  if (ending && said.endsWith(ending)) said = said.slice(0, -ending.length).trim();
+  if (!ending) return cutAtSentence(said, DESCRIPTION_MAX);
   const room = DESCRIPTION_MAX - ending.length - 2;
   if (room <= 0) return ending.slice(0, DESCRIPTION_MAX);
   said = cutAtSentence(said, room);
