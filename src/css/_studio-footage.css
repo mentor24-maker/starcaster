@@ -819,3 +819,20 @@ table.studio-footage-table:not(.builder-module-preview-table):not(.builder-previ
   flex-direction: column;
   gap: 0.5rem;
 }
+
+/* Send to YouTube (private) under a ready Export (SC-1004). It sits in the Export's row, so it
+   takes the whole line rather than sharing it with the buttons. */
+.studio-handedit-youtube {
+  flex-basis: 100%;
+}
+.studio-handedit-youtube-form {
+  display: grid;
+  gap: 8px;
+  max-width: 560px;
+  margin-top: 8px;
+}
+.studio-handedit-youtube-form input,
+.studio-handedit-youtube-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+}

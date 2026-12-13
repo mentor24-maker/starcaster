@@ -682,7 +682,19 @@ export type Render = {
   link: string;
   message: string;
   outOfDate?: boolean;
+  /** Where the Export's trip to YouTube has got to (SC-1000). Absent on an older answer. */
+  youtube?: YoutubeState;
 };
+export type YoutubeState = {
+  status: 'none' | 'requested' | 'uploading' | 'on_youtube' | 'failed';
+  title: string;
+  description: string;
+  tags: string[];
+  videoId: string;
+  message: string;
+};
+/** YouTube's own limit on a video title. */
+export const YOUTUBE_TITLE_LIMIT = 100;
 type Renders = { preview: Render | null; export: Render | null };
 
 /** How often a render that is on its way is looked at again. */
@@ -694,6 +706,138 @@ const RENDER_KINDS = [
 ] as const;
 
 const onItsWay = (render: Render | null) => render?.status === 'requested' || render?.status === 'rendering';
+const youtubeOnItsWay = (render: Render | null) => render?.youtube?.status === 'requested' || render?.youtube?.status === 'uploading';
+
+function youtubeLine(youtube: YoutubeState): string {
+  if (youtube.status === 'requested') return 'Waiting for the Mac Mini.';
+  if (youtube.status === 'uploading') return 'Uploading to YouTube.';
+  if (youtube.status === 'on_youtube') return 'On YouTube (private).';
+  if (youtube.status === 'failed') return `Not uploaded to YouTube: ${youtube.message || 'no reason was given'}`;
+  return '';
+}
+
+/**
+ * The Send to YouTube (private) form under a ready Export. What goes up is what he typed here, so once
+ * it is on YouTube the boxes are read-only.
+ */
+function YoutubeSend({ editId, youtube, musicTitle, onAsked }: {
+  editId: string; youtube: YoutubeState; musicTitle: string; onAsked: () => void;
+}): React.ReactElement {
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [tags, setTags] = useState('');
+  const [titleError, setTitleError] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+
+  const onYoutube = youtube.status === 'on_youtube';
+  const busy = sending || youtube.status === 'requested' || youtube.status === 'uploading';
+  const shown = onYoutube || busy;
+  const form = shown
+    ? { title: youtube.title || title, description: youtube.status === 'none' || youtube.status === 'failed' ? description : youtube.description, tags: youtube.status === 'none' || youtube.status === 'failed' ? tags : youtube.tags.join(', ') }
+    : { title, description, tags };
+
+  const send = async () => {
+    const cleaned = title.trim();
+    if (!cleaned) { setTitleError('Give the video a title.'); return; }
+    if (cleaned.length > YOUTUBE_TITLE_LIMIT) { setTitleError(`The title is ${cleaned.length} characters; YouTube allows ${YOUTUBE_TITLE_LIMIT}.`); return; }
+    setTitleError('');
+    setSending(true);
+    setError('');
+    try {
+      await call(`${HAND_EDITS_PATH}/${editId}/youtube`, {
+        method: 'POST',
+        body: JSON.stringify({ title: cleaned, description, tags: tags.split(',').map((t) => t.trim()).filter(Boolean) }),
+      });
+      onAsked();
+    } catch (err) {
+      setError(`The Mac Mini was not asked to send it to YouTube: ${messageOf(err)}`);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const line = youtubeLine(youtube);
+  return (
+    <div className="studio-handedit-youtube" data-testid="studio-handedit-youtube">
+      <div className="studio-handedit-bar">
+        <button
+          type="button"
+          className="btn"
+          data-testid="studio-handedit-youtube-open"
+          disabled={busy || onYoutube}
+          onClick={() => setOpen(true)}
+        >
+          Send to YouTube (private)
+        </button>
+        {line ? (
+          <span
+            className={youtube.status === 'failed' ? 'studio-footage-error' : 'studio-handedit-note'}
+            data-testid="studio-handedit-youtube-status"
+          >
+            {line}
+          </span>
+        ) : null}
+        {onYoutube && youtube.videoId ? (
+          <a href={`https://studio.youtube.com/video/${encodeURIComponent(youtube.videoId)}/edit`} target="_blank" rel="noopener">
+            Open in YouTube Studio
+          </a>
+        ) : null}
+      </div>
+      {open || shown ? (
+        <div className="studio-handedit-youtube-form">
+          <label className="studio-footage-filter">
+            <span>Title</span>
+            <input
+              type="text"
+              value={form.title}
+              readOnly={shown}
+              aria-label="YouTube title"
+              data-testid="studio-handedit-youtube-title"
+              onChange={(e) => { setTitle(e.target.value); setTitleError(''); }}
+            />
+          </label>
+          {titleError ? <p className="studio-footage-error" role="alert" data-testid="studio-handedit-youtube-title-error">{titleError}</p> : null}
+          <label className="studio-footage-filter">
+            <span>Description</span>
+            <textarea
+              rows={4}
+              value={form.description}
+              readOnly={shown}
+              aria-label="YouTube description"
+              data-testid="studio-handedit-youtube-description"
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </label>
+          <p className="studio-handedit-note">
+            {musicTitle
+              ? `The credit for the music "${musicTitle}" is added at the end of the description automatically.`
+              : 'If the edit has music, its credit is added at the end of the description automatically.'}
+          </p>
+          <label className="studio-footage-filter">
+            <span>Tags</span>
+            <input
+              type="text"
+              value={form.tags}
+              readOnly={shown}
+              placeholder="comma, separated"
+              aria-label="YouTube tags"
+              data-testid="studio-handedit-youtube-tags"
+              onChange={(e) => setTags(e.target.value)}
+            />
+          </label>
+          {!shown ? (
+            <button type="button" className="btn" data-testid="studio-handedit-youtube-send" onClick={() => void send()}>
+              Send (private)
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {error ? <p className="studio-footage-error" role="alert">{error}</p> : null}
+    </div>
+  );
+}
 
 function renderLine(render: Render, ready: string): string {
   if (render.status === 'requested') return render.message || 'Waiting for the Mac Mini.';
@@ -706,7 +850,7 @@ function renderLine(render: Render, ready: string): string {
  * Preview and Export for one saved edit. `savedAt` changes with every save, so
  * "out of date" is read again after one.
  */
-function RenderControls({ editId, unsaved, savedAt }: { editId: string; unsaved: boolean; savedAt: string }): React.ReactElement {
+function RenderControls({ editId, unsaved, savedAt, musicTitle }: { editId: string; unsaved: boolean; savedAt: string; musicTitle: string }): React.ReactElement {
   const [renders, setRenders] = useState<Renders | null>(null);
   const [error, setError] = useState('');
   const [asking, setAsking] = useState(false);
@@ -722,7 +866,7 @@ function RenderControls({ editId, unsaved, savedAt }: { editId: string; unsaved:
     return () => { cancelled = true; };
   }, [editId, savedAt, tick]);
 
-  const waiting = Boolean(renders && (onItsWay(renders.preview) || onItsWay(renders.export)));
+  const waiting = Boolean(renders && (onItsWay(renders.preview) || onItsWay(renders.export) || youtubeOnItsWay(renders.export)));
   useEffect(() => {
     if (!waiting) return undefined;
     const timer = window.setInterval(() => setTick((n) => n + 1), RENDER_POLL_MS);
@@ -768,6 +912,9 @@ function RenderControls({ editId, unsaved, savedAt }: { editId: string; unsaved:
             ) : null}
             {render?.status === 'ready' && render.link ? (
               <a href={render.link} target="_blank" rel="noopener">{link}</a>
+            ) : null}
+            {kind === 'export' && render?.status === 'ready' && !render.outOfDate && render.youtube ? (
+              <YoutubeSend editId={editId} youtube={render.youtube} musicTitle={musicTitle} onAsked={() => setTick((n) => n + 1)} />
             ) : null}
           </div>
         );
@@ -1461,6 +1608,7 @@ export default function HandEditView({ draftRef }: {
               editId={draft.id}
               unsaved={draft.dirty}
               savedAt={edits?.find((e) => e.id === draft.id)?.updatedAt || ''}
+              musicTitle={draft.music ? ((tracks || []).find((t) => t.id === draft.music)?.title || '') : ''}
             />
           ) : null}
 

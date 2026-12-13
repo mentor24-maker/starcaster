@@ -541,6 +541,79 @@ describe("Footage › Editor", () => {
   });
 });
 
+describe("Send to YouTube (private)", () => {
+  const exportWith = (extra: Record<string, any>, youtube: Record<string, any> = {}) => ({
+    preview: null,
+    export: {
+      status: "ready", requestedAt: "", link: "https://drive.google.com/file/d/e/view", message: "",
+      youtube: { status: "none", title: "", description: "", tags: [], videoId: "", message: "", ...youtube },
+      ...extra,
+    },
+  });
+  const open = async (renders: () => Record<string, any>, sent?: (body: any) => void) => {
+    api.mockImplementation(async (path: string, options?: RequestInit) => {
+      if (path.endsWith("/youtube")) { sent?.(JSON.parse(String(options?.body))); return { ok: true, data: {} }; }
+      if (path.endsWith("/renders")) return { ok: true, data: renders() };
+      return serve(path, options);
+    });
+    await mount();
+    await press(one("studio-handedit-new"));
+    await addClip("rec-a");
+    await press(one("studio-handedit-save"));
+  };
+  afterEach(() => api.mockImplementation(serve));
+
+  it("shows no button while the Export is missing, failed, rendering or out of date", async () => {
+    for (const export_ of [null, { status: "failed", message: "x" }, { status: "rendering" }, { outOfDate: true }]) {
+      const renders: Record<string, any> = export_ === null ? { preview: null, export: null } : exportWith(export_);
+      await open(() => renders);
+      expect(one("studio-handedit-youtube-open")).toBeUndefined();
+      unmount();
+    }
+  });
+
+  it("refuses an empty title next to the box, then sends title, description and tags", async () => {
+    const sent: any[] = [];
+    await open(() => exportWith({}), (body) => sent.push(body));
+    await press(one("studio-handedit-youtube-open"));
+    await press(one("studio-handedit-youtube-send"));
+    expect(one("studio-handedit-youtube-title-error").textContent).toContain("title");
+    expect(sent).toHaveLength(0);
+    await type(one("studio-handedit-youtube-title"), "My video");
+    await type(one("studio-handedit-youtube-description"), "About it");
+    await type(one("studio-handedit-youtube-tags"), "tennis, serve ,");
+    await press(one("studio-handedit-youtube-send"));
+    expect(sent).toEqual([{ title: "My video", description: "About it", tags: ["tennis", "serve"] }]);
+    expect(container.textContent).not.toMatch(/public\b(?!\))/i);
+  });
+
+  it("says where it has got to: waiting, uploading, and the reason it failed", async () => {
+    let youtube: Record<string, any> = { status: "requested", title: "T" };
+    await open(() => exportWith({}, youtube));
+    expect(one("studio-handedit-youtube-status").textContent).toBe("Waiting for the Mac Mini.");
+    expect(one<HTMLButtonElement>("studio-handedit-youtube-open").disabled).toBe(true);
+    youtube = { status: "uploading", title: "T" };
+    await press(one("studio-screen-recordings"));
+    await press(one("studio-screen-editor"));
+    expect(one("studio-handedit-youtube-status").textContent).toBe("Uploading to YouTube.");
+    youtube = { status: "failed", title: "T", message: "wrong channel" };
+    await press(one("studio-screen-recordings"));
+    await press(one("studio-screen-editor"));
+    expect(one("studio-handedit-youtube-status").textContent).toBe("Not uploaded to YouTube: wrong channel");
+    expect(one<HTMLButtonElement>("studio-handedit-youtube-open").disabled).toBe(false);
+  });
+
+  it("links to the right video in YouTube Studio and makes the boxes read-only", async () => {
+    await open(() => exportWith({}, { status: "on_youtube", title: "T", description: "D", tags: ["a", "b"], videoId: "abc123" }));
+    expect(one("studio-handedit-youtube-status").textContent).toBe("On YouTube (private).");
+    expect(container.querySelector('a[href="https://studio.youtube.com/video/abc123/edit"]')?.textContent).toBe("Open in YouTube Studio");
+    expect(one<HTMLInputElement>("studio-handedit-youtube-title").readOnly).toBe(true);
+    expect(one<HTMLInputElement>("studio-handedit-youtube-title").value).toBe("T");
+    expect(one<HTMLInputElement>("studio-handedit-youtube-tags").value).toBe("a, b");
+    expect(one("studio-handedit-youtube-send")).toBeUndefined();
+  });
+});
+
 describe("Crop by eye: the arithmetic", () => {
   it("says how many times a crop enlarges the picture, and nothing for an uncropped 1080p recording", () => {
     const speaker = { x: 0.257, y: 0.25, w: 0.583, h: 0.583 };
