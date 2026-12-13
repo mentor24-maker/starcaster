@@ -458,12 +458,37 @@ function retakeMarks({ scriptText = '', verbatimWords = [] } = {}) {
   // next word), or stops dead at the opening (another take starts within
   // RETAKE_STOP_WORDS of it). Speech that opens like the line and then wanders off
   // is off-script talk, and is kept.
-  const confident = claimed.filter((t) => {
+  const confidentAll = claimed.filter((t) => {
     const openEnd = t.from + RETAKE_OPEN_WORDS;
     if (t.line.words.length <= RETAKE_OPEN_WORDS) return true;
     if (openEnd < tokens.length && tokens[openEnd].w === t.line.words[RETAKE_OPEN_WORDS]) return true;
     return claimed.some((o) => o !== t && o.from >= openEnd && o.from <= openEnd + RETAKE_STOP_WORDS);
   });
+
+  // A take of line A is not evidence when it sits INSIDE a confident read of a
+  // different line B ("the toss is the most important part" appears inside
+  // "Remember that the toss is the most important part of all"). Walk the takes
+  // in order; each kept take claims the stretch its line's words cover, and a
+  // take of another line that starts inside that stretch is dropped.
+  const spanEnd = (take) => {
+    const bound = Math.min(tokens.length, take.from + take.line.words.length * 2);
+    let pos = take.from;
+    let matched = 0;
+    for (const word of take.line.words) {
+      for (let k = pos; k < bound; k += 1) {
+        if (tokens[k].w === word) { matched += 1; pos = k + 1; break; }
+      }
+    }
+    return matched >= RETAKE_FULL_SHARE * take.line.words.length ? pos : take.from + RETAKE_OPEN_WORDS;
+  };
+  const kept = [];
+  const claimedUntil = [];
+  for (const t of confidentAll) {
+    if (kept.some((o, i) => o.line !== t.line && t.from > o.from && t.from < claimedUntil[i])) continue;
+    kept.push(t);
+    claimedUntil.push(spanEnd(t));
+  }
+  const confident = kept;
 
   const reads = (take, upTo) => {
     let pos = take.from;

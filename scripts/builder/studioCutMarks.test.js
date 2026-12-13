@@ -437,6 +437,24 @@ test('SC-998: a restart after a full read never makes the good read look abandon
   assert.deepEqual(retakeMarks({ scriptText: script, verbatimWords: words }), [], 'nothing is cut: when unsure, keep the speech');
 });
 
+test('SC-998: a script line\'s words inside another line\'s read are not a second take (review round 2, probe 1)', () => {
+  const script = 'The toss is the most important part.\nRemember that the toss is the most important part of all.';
+  const words = speak([
+    'The toss is the most important part.',
+    'Remember that the toss is the most important part of all.',
+  ]);
+  assert.deepEqual(retakeMarks({ scriptText: script, verbatimWords: words }), [], 'each line read once: no marks');
+});
+
+test('SC-998: the same two lines in the opposite order are not cut either (review round 2, probe 2)', () => {
+  const script = 'The toss is the most important part.\nRemember that the toss is the most important part of all.';
+  const words = speak([
+    'Remember that the toss is the most important part of all.',
+    'The toss is the most important part.',
+  ]);
+  assert.deepEqual(retakeMarks({ scriptText: script, verbatimWords: words }), [], 'each line read once: no marks');
+});
+
 test('SC-998: a line never read in full keeps its last take and marks the earlier ones', () => {
   const words = speak([
     'We are going to talk about',
