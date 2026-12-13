@@ -1,0 +1,3 @@
+## 2026-12-13 — Offer a re-cut with the partner's sound once a Zoom pair is lined up
+
+When an iPhone recording is lined up with its Zoom partner after its rough cuts were already made, the rough-cut card on Rough Cuts now says the cut was made with the phone's sound and that the Zoom sound is available, and offers a free "Re-cut with the cleaner sound" button. Pressing it asks the Mac Mini to render that cut again with the Zoom sound, keeping the same cuts. Before, an agent session had to delete rows by hand and run a catch-up script. Approved, skipped and uploaded cuts never show the button and are never touched. The button needs one new database file run once (`docs/SQL/video_edit_sound_requests.sql`); until then the card says it is off and why.

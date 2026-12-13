@@ -57,6 +57,8 @@ const videoMomentsStore = require('../../lib/videoMomentsStore.js');
 const videoAudioPairsStore = require('../../lib/videoAudioPairsStore.js');
 const videoEditsStore = require('../../lib/videoEditsStore.js');
 const startRequestsStore = require('../../lib/videoEditStartRequestsStore.js');
+const soundRequestsStore = require('../../lib/videoEditSoundRequestsStore.js');
+const { cleanerSoundFor } = require('../../lib/studioRoughCuts.js');
 
 const STAGE_ROUGH_CUT = 'rough_cut';
 const SUBJECT_VIDEO_SOURCE = 'video_source';
@@ -120,6 +122,8 @@ function realCatalog() {
     getEditById: videoEditsStore.getEditById,
     listStartRequests: startRequestsStore.listPending,
     settleStartRequest: startRequestsStore.settleRequest,
+    listSoundRequests: soundRequestsStore.listPending,
+    settleSoundRequest: soundRequestsStore.settleRequest,
   };
 }
 
@@ -564,6 +568,114 @@ async function watchStartRequests({ queue, env = process.env, options = {}, cata
 }
 
 /**
+ * "Re-cut with the cleaner sound" requests (SC-1002). For each edit still
+ * waiting for review that Dane asked to re-make with the sound its line-up now
+ * chooses: set the edit's sound, move it review → rendering (no AI, no re-cut
+ * count, kept ranges untouched, so a Start at trim survives), and settle the
+ * request. The ordinary loop then renders it.
+ *
+ * Re-checked here, never trusted from the card: the edit must still be in
+ * review (approved or published work is never touched), the line-up must still
+ * choose a different sound, and that recording's working copy must be on this
+ * disk. Anything else settles the request with its reason and leaves the edit
+ * as it was. A request list that cannot be read is reported and skipped.
+ */
+async function applySoundRequests({ catalog, edits, pairs, scope, exists = fs.existsSync }) {
+  const report = { applied: [], refused: [], error: '' };
+  if (typeof catalog.listSoundRequests !== 'function') return { edits, report };
+  const listed = await catalog.listSoundRequests(scope);
+  if (!listed.ok) {
+    report.error = `sound requests could not be read: ${listed.error}`;
+    return { edits, report };
+  }
+  const out = [...edits];
+  for (const request of listed.data) {
+    const at = out.findIndex((e) => text(e.id).toLowerCase() === text(request.editId).toLowerCase());
+    if (at < 0) continue; // another recording's edit: its own job settles it
+    const edit = out[at];
+    const settle = async (patch) => {
+      const done = await catalog.settleSoundRequest(edit.id, { ...patch, requestedAt: request.requestedAt }, scope);
+      if (!done.ok && done.status !== 409) report.error = `sound request for edit ${edit.id} could not be settled: ${done.error}`;
+    };
+    const refuse = async (why) => {
+      await settle({ error: why });
+      report.refused.push({ editId: edit.id, why });
+    };
+    if (edit.status !== 'review') {
+      await refuse(`this rough cut is ${edit.status}, not waiting for review, so it was left alone`);
+      continue;
+    }
+    const cleaner = cleanerSoundFor(edit, pairs);
+    if (!cleaner) {
+      await refuse('this rough cut already uses the sound its line-up chose, so there was nothing to change');
+      continue;
+    }
+    const partner = await catalog.getSourceById(cleaner.toId, scope);
+    if (!partner.ok) {
+      // Could not tell: leave the request for the next look rather than answering it wrongly.
+      report.refused.push({ editId: edit.id, why: `the sound's recording ${cleaner.toId} could not be read: ${partner.error}` });
+      continue;
+    }
+    const soundPath = text(partner.data && partner.data.proxyPath);
+    if (!soundPath || !exists(soundPath)) {
+      await refuse(`the sound's recording ${cleaner.toId} has no working copy on the Mac Mini (${soundPath || 'no proxy path'}), so it cannot be used yet`);
+      continue;
+    }
+    const moving = await catalog.moveEdit(edit.id, 'rendering', { audioSourceId: cleaner.toId }, scope);
+    if (!moving.ok) {
+      // Moved underneath us (Dane answered it): leave the request for the next look, which will refuse it.
+      report.refused.push({ editId: edit.id, why: `could not be moved to rendering: ${moving.error}` });
+      continue;
+    }
+    out[at] = moving.data;
+    await settle({ soundSourceId: cleaner.toId });
+    report.applied.push({ editId: edit.id, soundSourceId: cleaner.toId });
+  }
+  return { edits: out, report };
+}
+
+/**
+ * The sound watcher: queue a rough-cut job for the recording of every pending
+ * sound request, so the job above picks it up. Clock-driven because the
+ * request is a row the website writes and the website cannot reach this queue.
+ */
+const STAGE_SOUND_WATCH = 'rough_cut.sound_watch';
+const SOUND_WATCH_EVERY_MS = 60 * 1000;
+
+async function watchSoundRequests({ queue, env = process.env, options = {}, catalog = realCatalog() } = {}) {
+  const scope = scopeFor(options, env);
+  if (!scope) return { ok: true, processed: [], skipped: [], failed: [], notConfigured: 'STUDIO_PROJECT_ID is not set' };
+  const listed = await catalog.listSoundRequests(scope);
+  if (!listed.ok) return { ok: false, processed: [], skipped: [], failed: [], error: `sound requests could not be read: ${listed.error}` };
+  const processed = [];
+  const skipped = [];
+  const failed = [];
+  // A blocked job is not "waiting": see watchStartRequests.
+  const blockedJobs = typeof queue.listJobs === 'function'
+    ? queue.listJobs({ stage: STAGE_ROUGH_CUT, state: 'blocked' })
+    : [];
+  for (const request of listed.data) {
+    const edit = await catalog.getEditById(request.editId, scope);
+    if (!edit.ok) { failed.push({ editId: request.editId, why: edit.error }); continue; }
+    if (!edit.data) { skipped.push({ editId: request.editId, why: 'the edit no longer exists' }); continue; }
+    const askedAt = Date.parse(request.requestedAt) || 0;
+    const blocked = blockedJobs.find((j) => text(j.subjectId).toLowerCase() === text(edit.data.sourceId).toLowerCase()
+      && Number(j.updatedAt) >= askedAt);
+    if (blocked) {
+      const why = `Could not re-cut with the cleaner sound: ${text(blocked.lastError) || 'the rough-cut job for this recording is blocked'}`;
+      const done = await catalog.settleSoundRequest(edit.data.id, { error: why, requestedAt: request.requestedAt }, scope);
+      if (!done.ok && done.status !== 409) failed.push({ editId: edit.data.id, why: `could not be settled: ${done.error}` });
+      else skipped.push({ editId: edit.data.id, why: `job ${blocked.id} is blocked: ${text(blocked.lastError)}` });
+      continue;
+    }
+    const { job, created } = enqueueRoughCut(queue, { sourceId: edit.data.sourceId, why: `sound request for edit ${edit.data.id}` });
+    if (created) processed.push({ editId: edit.data.id, jobId: job.id });
+    else skipped.push({ editId: edit.data.id, why: `job ${job.id} is already waiting` });
+  }
+  return { ok: !failed.length, processed, skipped, failed };
+}
+
+/**
  * Make one claimed job's rough cuts. The caller owns the claim; this never
  * claims. Every return says what happened (`outcome`) and what the queue was
  * told (`jobAction`), and lists each edit with its length, size and timings.
@@ -691,9 +803,11 @@ async function roughCutJob({
     scope,
   });
   base.startRequests = started.report;
+  const resounded = await applySoundRequests({ catalog, edits: started.edits, pairs, scope, exists });
+  base.soundRequests = resounded.report;
 
   const failures = [];
-  for (const edit of editsToRender(started.edits)) {
+  for (const edit of editsToRender(resounded.edits)) {
     const ranges = Array.isArray(edit.keepRanges) ? edit.keepRanges : [];
     const keptS = keptSeconds(ranges);
     const entry = { editId: edit.id, kind: edit.kind, momentIndex: edit.momentIndex, keptS: round(keptS) };
@@ -842,8 +956,12 @@ module.exports = {
   enqueueRoughCut,
   applyStartRequests,
   watchStartRequests,
+  applySoundRequests,
+  watchSoundRequests,
   STAGE_START_WATCH,
   START_WATCH_EVERY_MS,
+  STAGE_SOUND_WATCH,
+  SOUND_WATCH_EVERY_MS,
   // Reused by the re-cut pass (workers/studio/recutPass.js, Reel Spinner 4d),
   // so a re-cut renders and uploads exactly the way a first cut does.
   realCatalog,

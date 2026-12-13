@@ -64,7 +64,8 @@ const {
   runMoments, watchRescores, STAGE_MOMENTS, STAGE_RESCORE_WATCH, RESCORE_WATCH_EVERY_MS,
 } = require('./momentsPass.js');
 const {
-  runRoughCut, watchStartRequests, STAGE_ROUGH_CUT, STAGE_START_WATCH, START_WATCH_EVERY_MS,
+  runRoughCut, watchStartRequests, watchSoundRequests, STAGE_ROUGH_CUT, STAGE_START_WATCH, START_WATCH_EVERY_MS,
+  STAGE_SOUND_WATCH, SOUND_WATCH_EVERY_MS,
 } = require('./roughCutPass.js');
 const {
   runRecut, watchSentBack, STAGE_RECUT, STAGE_RECUT_WATCH, RECUT_WATCH_EVERY_MS,
@@ -320,6 +321,13 @@ const WATCHERS = {
     label: 'start-at watch',
     everyMs: START_WATCH_EVERY_MS,
     run: ({ queue, env }) => watchStartRequests({ queue, env }),
+  },
+  // Clock-driven because a "Re-cut with the cleaner sound" press is a row the
+  // website writes (SC-1002), and the website cannot reach this queue. No AI.
+  [STAGE_SOUND_WATCH]: {
+    label: 'sound watch',
+    everyMs: SOUND_WATCH_EVERY_MS,
+    run: ({ queue, env }) => watchSoundRequests({ queue, env }),
   },
   // Clock-driven because an empty title box is a fact on the edit's row, and
   // the website (where Dane clears one) cannot reach this queue.
@@ -724,6 +732,7 @@ function formatWatch(w) {
   if (w.stage === STAGE_RESCORE_WATCH) return formatRescoreWatch(w.label, r);
   if (w.stage === STAGE_RECUT_WATCH) return formatRecutWatch(w.label, r);
   if (w.stage === STAGE_START_WATCH) return formatStartWatch(w.label, r);
+  if (w.stage === STAGE_SOUND_WATCH) return formatSoundWatch(w.label, r);
   if (w.stage === STAGE_YOUTUBE_COPY_WATCH) return formatYoutubeCopyWatch(w.label, r);
   if (w.stage === STAGE_BROLL_LABEL_WATCH) return formatBrollLabelWatch(w.label, r);
   if (w.stage === STAGE_FINAL_RENDER_WATCH) return formatFinalRenderWatch(w.label, r);
@@ -767,6 +776,13 @@ function formatStartWatch(label, r) {
   if (r.notConfigured) return `${label} OFF: ${r.notConfigured}`;
   if (!r.ok) return `${label} COULD NOT TELL: ${r.error || (r.failed || []).map((f) => f.why).join('; ') || 'no reason given'}`;
   return `${label} OK: ${(r.processed || []).length} start-at request(s) queued, ${(r.skipped || []).length} already waiting`;
+}
+
+/** The sound watch's outcome, in the tick line. Same three words again. */
+function formatSoundWatch(label, r) {
+  if (r.notConfigured) return `${label} OFF: ${r.notConfigured}`;
+  if (!r.ok) return `${label} COULD NOT TELL: ${r.error || (r.failed || []).map((f) => f.why).join('; ') || 'no reason given'}`;
+  return `${label} OK: ${(r.processed || []).length} sound request(s) queued, ${(r.skipped || []).length} already waiting`;
 }
 
 /** The YouTube-text watch's outcome, in the tick line. Same three words again. */

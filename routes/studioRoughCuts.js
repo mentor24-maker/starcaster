@@ -40,10 +40,13 @@ const { roughCutsView, MAKING } = require('../lib/studioRoughCuts');
 const { loadShelf } = require('../lib/studioMusicShelf');
 const modesStore = require('../lib/videoStudioStepModesStore');
 const startStore = require('../lib/videoEditStartRequestsStore');
+const soundStore = require('../lib/videoEditSoundRequestsStore');
+const { listAudioPairs } = require('../lib/videoAudioPairsStore');
 
 const LIST_PATH = '/api/studio/rough-cuts';
 const REVIEW_PATH = /^\/api\/studio\/rough-cuts\/([^/]+)\/review$/;
 const START_PATH = /^\/api\/studio\/rough-cuts\/([^/]+)\/start-at$/;
+const SOUND_PATH = /^\/api\/studio\/rough-cuts\/([^/]+)\/recut-sound$/;
 
 /** The most edits one read takes. Past it the counts are a minimum, said so. */
 const EDIT_READ_LIMIT = 500; // listEditsByStatus's own ceiling
@@ -123,12 +126,14 @@ async function manualSteps(scope) {
 async function sendList(req, res) {
   const scope = requestScope(req);
   if (!scope.projectId) return sendErr(res, 400, 'No active project', { code: 'PROJECT_REQUIRED' });
-  const [waiting, others, notUploaded, sources, startRequests] = await Promise.all([
+  const [waiting, others, notUploaded, sources, startRequests, soundRequests, pairs] = await Promise.all([
     listEditsByStatus(EDIT_READ_LIMIT, WAITING_STATUSES, scope),
     listEditsByStatus(EDIT_READ_LIMIT, OTHER_STATUSES, scope),
     listUploadProblemEdits(EDIT_READ_LIMIT, scope),
     listSources(SOURCE_READ_LIMIT, scope),
     startStore.listRequests(scope),
+    soundStore.listRequests(scope),
+    listAudioPairs(5000, scope),
   ]);
   // A failed read is an error, never "no rough cuts yet".
   for (const edits of [waiting, others, notUploaded]) {
@@ -139,7 +144,9 @@ async function sendList(req, res) {
   const moments = await readMoments(edits, scope);
   let shelf = null;
   try { shelf = loadShelf(); } catch { shelf = null; }
-  const view = roughCutsView({ edits, sources: sources.data, momentsBySource: moments.bySource, shelf, startRequests: startRequests.ok ? startRequests.data : [] });
+  const view = roughCutsView({ edits, sources: sources.data, momentsBySource: moments.bySource, shelf, startRequests: startRequests.ok ? startRequests.data : [],
+    soundRequests: soundRequests.ok ? soundRequests.data : [],
+    pairs: pairs.ok ? pairs.data : [] });
   return sendOk(res, 200, {
     ...view,
     manual: await manualSteps(scope),
@@ -149,6 +156,9 @@ async function sendList(req, res) {
     momentsError: moments.error,
     // A failed read hides the Start at box and says why, never "no requests".
     startAtError: startRequests.ok ? '' : `The Start at box is off: ${startRequests.error}`,
+    // Same for the sound button: off and why, never a quiet missing button.
+    soundError: !soundRequests.ok ? `The Re-cut with the cleaner sound button is off: ${soundRequests.error}`
+      : !pairs.ok ? `The Re-cut with the cleaner sound button is off: the line-ups could not be read: ${pairs.error}` : '',
   });
 }
 
@@ -229,6 +239,22 @@ async function sendStartAt(req, res, editId) {
   return sendOk(res, 200, { editId: saved.data.editId, startS: saved.data.startS, requestedAt: saved.data.requestedAt });
 }
 
+/** POST …/recut-sound — saved, and read back, before it answers. */
+async function sendRecutSound(req, res, editId) {
+  const scope = requestScope(req);
+  if (!scope.projectId) return sendErr(res, 400, 'No active project', { code: 'PROJECT_REQUIRED' });
+  const saved = await soundStore.requestSound(editId, scope);
+  if (!saved.ok) {
+    return sendErr(res, saved.status || 500, saved.error || 'The request was not saved', {
+      code: saved.status === 404 ? 'NOT_FOUND' : saved.status === 409 ? 'CONFLICT' : saved.status === 400 ? 'VALIDATION_ERROR' : undefined,
+    });
+  }
+  if (String(saved.data.editId).toLowerCase() !== String(editId).toLowerCase() || saved.data.appliedAt) {
+    return sendErr(res, 502, 'The database answered, but the row it returned is not the request that was saved');
+  }
+  return sendOk(res, 200, { editId: saved.data.editId, requestedAt: saved.data.requestedAt });
+}
+
 /** true when this module answered the request. */
 async function handleRoughCuts(req, res, pathname, method) {
   const path = String(pathname || '');
@@ -238,6 +264,22 @@ async function handleRoughCuts(req, res, pathname, method) {
       return true;
     }
     await sendList(req, res);
+    return true;
+  }
+  const soundMatch = path.match(SOUND_PATH);
+  if (soundMatch) {
+    if (method !== 'POST') {
+      sendErr(res, 405, 'Ask for the cleaner sound with POST', { code: 'METHOD_NOT_ALLOWED' });
+      return true;
+    }
+    let soundEditId;
+    try {
+      soundEditId = decodeURIComponent(soundMatch[1]);
+    } catch {
+      sendErr(res, 400, 'That rough cut id is not a valid address', { code: 'VALIDATION_ERROR' });
+      return true;
+    }
+    await sendRecutSound(req, res, soundEditId);
     return true;
   }
   const startMatch = path.match(START_PATH);

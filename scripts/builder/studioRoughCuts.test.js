@@ -18,7 +18,7 @@ const path = require('node:path');
 const { roughCutsView, savedSeconds } = require('../../lib/studioRoughCuts');
 
 const SQL_DIR = path.join(__dirname, '..', '..', 'docs', 'SQL');
-const SQL_TEXT = ['video_studio_setup.sql', 'video_transcripts_setup.sql', 'video_cut_marks_setup.sql', 'video_reel_spinner_setup.sql', 'video_edits_start_at.sql']
+const SQL_TEXT = ['video_studio_setup.sql', 'video_transcripts_setup.sql', 'video_cut_marks_setup.sql', 'video_reel_spinner_setup.sql', 'video_edits_start_at.sql', 'video_edit_sound_requests.sql']
   .map((file) => fs.readFileSync(path.join(SQL_DIR, file), 'utf8'))
   .join('\n');
 const { parseSchemaText, createFakeDb } = require('./sqlSchemaFake.js');
@@ -35,6 +35,7 @@ const MODULES = [
   '../../lib/videoAudioPairsStore.js',
   '../../lib/videoEditsStore.js',
   '../../lib/videoEditStartRequestsStore.js',
+  '../../lib/videoEditSoundRequestsStore.js',
   '../../routes/studioMoments.js',
   '../../routes/studioPairs.js',
   '../../routes/studioRoughCuts.js',
@@ -121,6 +122,7 @@ function withRoute() {
       videoAudioPairs: 'video_audio_pairs',
       videoEdits: 'video_edits',
       videoEditStartRequests: 'video_edit_start_requests',
+      videoEditSoundRequests: 'video_edit_sound_requests',
     }),
     sbQuery: (args) => (db.refuse && db.refuse(args)) || db.sbQuery(args),
   });
@@ -518,6 +520,95 @@ test('Start at: a short is refused, and a settled request shows where it really 
     // settling twice, or settling a request that was replaced, writes nothing
     const twice = await store.settleRequest(editId, { error: 'x' }, SCOPE_A);
     assert.equal(twice.ok, false);
+  } finally {
+    ctx.restore();
+  }
+});
+
+// ── Re-cut with the cleaner sound (SC-1002) ────────────────────────────────
+
+const SOUND = (editId) => `/api/studio/rough-cuts/${editId}/recut-sound`;
+const { cleanerSoundFor } = require('../../lib/studioRoughCuts');
+
+test('Sound: the offer shows only on a review cut made with the phone while the line-up chooses the other recording', () => {
+  const pair = { sourceAId: 's1', sourceBId: 'z1', status: 'done', offsetS: 2, audioSourceId: 'z1', chosenBy: 'measured' };
+  const sources = [{ id: 's1', localPath: '/m/IMG_1.MOV' }, { id: 'z1', localPath: '/m/zoom.mp4' }];
+  const view = (e, pairs = [pair], soundRequests = []) => roughCutsView({ edits: [e], sources, pairs, soundRequests }).edits[0].sound;
+  const offered = view(edit('a'));
+  assert.deepEqual([offered.canRecut, offered.madeWith, offered.available], [true, 'IMG_1.MOV', 'zoom.mp4']);
+  // read from the other recording's side too
+  assert.equal(cleanerSoundFor({ sourceId: 'z1' }, [{ ...pair, audioSourceId: 's1' }]).toId, 's1');
+  // already using the chosen sound: neither line nor button
+  assert.equal(view(edit('b', { audioSourceId: 'z1' })).canRecut, false);
+  // the line-up chose the phone itself, is not done, or has no offset: nothing to offer
+  assert.equal(view(edit('c'), [{ ...pair, audioSourceId: 's1' }]).canRecut, false);
+  assert.equal(view(edit('d'), [{ ...pair, status: 'failed' }]).canRecut, false);
+  assert.equal(view(edit('e'), [{ ...pair, offsetS: null }]).canRecut, false);
+  assert.equal(view(edit('f'), []).canRecut, false);
+  // approved, skipped and published work is never offered it
+  for (const status of ['approved', 'skipped', 'finished', 'on_youtube', 'sent_back']) {
+    assert.equal(view(edit(`g-${status}`, { status })).canRecut, false, status);
+  }
+  // what the Mini last did with the press
+  const withReq = (r) => view(edit('h'), [pair], [{ editId: 'h', ...r }]).last;
+  assert.equal(withReq({ appliedAt: '', error: '' }).state, 'waiting');
+  assert.deepEqual(withReq({ appliedAt: 't', error: 'no working copy' }), { state: 'refused', reason: 'no working copy' });
+  assert.equal(withReq({ appliedAt: 't', error: '' }).state, 'done');
+});
+
+test('Sound: pressing the button saves one pending request, read back, and a second press is the same row', async () => {
+  const ctx = withRoute();
+  try {
+    const { sourceId, editId } = await waitingEdit(ctx, SCOPE_A);
+    const pairs = require('../../lib/videoAudioPairsStore.js');
+    const zoom = await ctx.sources.createSource({ sessionId: (await ctx.sources.getSourceById(sourceId, SCOPE_A)).data.sessionId, durationS: 150 }, SCOPE_A);
+    assert.equal(zoom.ok, true, zoom.error);
+    // no line-up yet: nothing to re-cut
+    const none = await call(ctx.route, SOUND(editId), SCOPE_A, 'POST', {});
+    assert.equal(none.res.statusCode, 409);
+    const saved = await pairs.upsertAudioPair(sourceId, zoom.data.id, { status: 'done', offsetS: 2, audioSourceId: zoom.data.id }, SCOPE_A);
+    assert.equal(saved.ok, true, saved.error);
+
+    const { res, json } = await call(ctx.route, SOUND(editId), SCOPE_A, 'POST', {});
+    assert.equal(res.statusCode, 200, res.body);
+    assert.equal(json().data.editId, editId);
+    const store = require('../../lib/videoEditSoundRequestsStore.js');
+    const stored = await store.listRequests(SCOPE_A);
+    assert.deepEqual(stored.data.map((r) => [r.editId, r.appliedAt]), [[editId, '']]);
+    // the edit itself is untouched by the press
+    assert.equal((await storedStatus(ctx, editId, SCOPE_A)).status, 'review');
+    const list = (await call(ctx.route, '/api/studio/rough-cuts', SCOPE_A)).json().data;
+    assert.equal(list.soundError, '');
+    assert.equal(list.edits[0].sound.canRecut, true);
+    assert.equal(list.edits[0].sound.last.state, 'waiting');
+    await call(ctx.route, SOUND(editId), SCOPE_A, 'POST', {});
+    assert.equal((await store.listRequests(SCOPE_A)).data.length, 1);
+    // another project cannot press it
+    assert.equal((await call(ctx.route, SOUND(editId), SCOPE_B, 'POST', {})).res.statusCode, 404);
+    // settled: the Mini's answer shows, and settling twice writes nothing
+    const pending = await store.listPending(SCOPE_A);
+    const settled = await store.settleRequest(editId, { soundSourceId: zoom.data.id, requestedAt: pending.data[0].requestedAt }, SCOPE_A);
+    assert.equal(settled.ok, true, settled.error);
+    assert.equal((await store.listPending(SCOPE_A)).data.length, 0);
+    assert.equal((await store.settleRequest(editId, { error: 'x' }, SCOPE_A)).ok, false);
+    // once approved, the button is refused
+    await call(ctx.route, `/api/studio/rough-cuts/${editId}/review`, SCOPE_A, 'POST', { status: 'approved' });
+    assert.equal((await call(ctx.route, SOUND(editId), SCOPE_A, 'POST', {})).res.statusCode, 409);
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('Sound: until the SQL file is run the list says the button is off and why, and the rest of the screen still loads', async () => {
+  const ctx = withRoute();
+  try {
+    await waitingEdit(ctx, SCOPE_A);
+    ctx.db.refuse = (args) => (args.table === 'video_edit_sound_requests'
+      ? { ok: false, status: 404, error: 'relation "public.video_edit_sound_requests" does not exist' } : null);
+    const { res, json } = await call(ctx.route, '/api/studio/rough-cuts', SCOPE_A);
+    assert.equal(res.statusCode, 200, res.body);
+    assert.match(json().data.soundError, /video_edit_sound_requests\.sql has not been run/);
+    assert.equal(json().data.edits.length, 1);
   } finally {
     ctx.restore();
   }

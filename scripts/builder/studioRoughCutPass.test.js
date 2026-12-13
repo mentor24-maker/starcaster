@@ -113,12 +113,23 @@ function setup(t, { pair = null, momentsStatus = 'done' } = {}) {
       if (to === 'failed' && !patch.error) return { ok: false, status: 400, error: 'error is required' };
       edit.status = to;
       if (patch.keepRanges) edit.keepRanges = patch.keepRanges;
+      if (patch.audioSourceId) edit.audioSourceId = patch.audioSourceId;
       edit.error = to === 'failed' ? patch.error : '';
       if (patch.roughCutDriveFileId) edit.roughCutDriveFileId = patch.roughCutDriveFileId;
       return { ok: true, status: 200, data: { ...edit } };
     },
     getEditById: async (id) => ({ ok: true, status: 200, data: { ...(edits.find((e) => e.id === id) || null) } }),
     // "Start at" requests (SC-987): the same shape lib/videoEditStartRequestsStore.js hands back.
+    soundRequests: [],
+    listSoundRequests: async () => ({ ok: true, status: 200, data: catalog.soundRequests.filter((r) => !r.appliedAt).map((r) => ({ ...r })) }),
+    settleSoundRequest: async (editId, patch) => {
+      const r = catalog.soundRequests.find((x) => x.editId === editId && !x.appliedAt);
+      if (!r) return { ok: false, status: 409, error: 'already settled' };
+      r.appliedAt = 'now';
+      r.soundSourceId = patch.error ? '' : patch.soundSourceId;
+      r.error = patch.error || '';
+      return { ok: true, status: 200, data: { ...r } };
+    },
     startRequests: [],
     listStartRequests: async () => ({ ok: true, status: 200, data: catalog.startRequests.filter((r) => !r.appliedAt).map((r) => ({ ...r })) }),
     settleStartRequest: async (editId, patch) => {
@@ -182,7 +193,7 @@ function setup(t, { pair = null, momentsStatus = 'done' } = {}) {
     freeBytes: () => ({ ok: true, value: 100 * GB }),
   };
   const run = (extra = {}) => runRoughCut({ ...options, ...extra });
-  return { queue, catalog, drive, ffmpeg, ffmpegCalls, options, run, advance, derivedDir, proxy, zoomProxy };
+  return { queue, catalog, drive, ffmpeg, ffmpegCalls, options, run, advance, derivedDir, proxy, zoomProxy, pair };
 }
 
 function renders(ffmpegCalls) {
@@ -704,4 +715,102 @@ test('the start-at watch does not re-queue behind a blocked job: it settles the 
   s.catalog.startRequests.push({ editId: fullOf(s).id, startS: 15, requestedAt: askedAt(base + 5000), appliedAt: '', snappedStartS: null, error: '' });
   const third = await watchStartRequests({ queue: s.queue, env: s.options.env, catalog: s.catalog });
   assert.equal(third.processed.length, 1);
+});
+
+// ── Re-cut with the cleaner sound (SC-1002) ─────────────────────────────────
+
+const askSound = (catalog, editId) => catalog.soundRequests.push({ editId, requestedAt: `t${catalog.soundRequests.length}`, appliedAt: '', soundSourceId: '', error: '' });
+/** Cut with the phone's sound, then the line-up arrives and chooses Zoom. */
+async function phoneCutThenZoomChosen(t) {
+  const s = setup(t, { pair: { sourceAId: SRC, sourceBId: ZOOM, offsetS: 2.5, status: 'done', audioSourceId: SRC, chosenBy: 'measured' } });
+  enqueueRoughCut(s.queue, { sourceId: SRC });
+  await s.run();
+  assert.ok(!fullOf(s).audioSourceId || fullOf(s).audioSourceId === SRC, 'first made with the phone');
+  return s;
+}
+
+test('a sound request re-renders the edit with the partner\'s sound, keeps its ranges and re-count, and settles the request', async (t) => {
+  const s = await phoneCutThenZoomChosen(t);
+  const full = fullOf(s);
+  const ranges = JSON.stringify(full.keepRanges);
+  const uploadsBefore = s.drive.uploads;
+  // the line-up now chooses Zoom (the fake hands back the same pair object)
+  s.pair.audioSourceId = ZOOM;
+  askSound(s.catalog, full.id);
+  enqueueRoughCut(s.queue, { sourceId: SRC, why: 'sound' });
+  const run = await s.run();
+  assert.equal(run.done.length, 1, JSON.stringify(run));
+  assert.equal(fullOf(s).audioSourceId, ZOOM);
+  assert.equal(JSON.stringify(fullOf(s).keepRanges), ranges, 'the kept ranges are not changed');
+  assert.equal(fullOf(s).status, 'review');
+  assert.equal(s.drive.uploads, uploadsBefore + 1, 'one new rough cut uploaded');
+  assert.match(s.ffmpeg.scripts[s.ffmpeg.scripts.length - 1], /\[1:a\]|atrim|asetpts/, 'rendered from the second input\'s sound');
+  const r = s.catalog.soundRequests[0];
+  assert.deepEqual([r.appliedAt !== '', r.soundSourceId, r.error], [true, ZOOM, '']);
+});
+
+test('a sound request on an edit that is no longer waiting for review is refused with its reason and nothing is touched', async (t) => {
+  const s = await phoneCutThenZoomChosen(t);
+  s.pair.audioSourceId = ZOOM;
+  fullOf(s).status = 'approved';
+  const rendersBefore = renders(s.ffmpegCalls).length;
+  askSound(s.catalog, fullOf(s).id);
+  enqueueRoughCut(s.queue, { sourceId: SRC });
+  await s.run();
+  assert.equal(fullOf(s).status, 'approved');
+  assert.notEqual(fullOf(s).audioSourceId, ZOOM);
+  assert.equal(renders(s.ffmpegCalls).length, rendersBefore);
+  assert.match(s.catalog.soundRequests[0].error, /approved.*left alone/);
+});
+
+test('a sound request whose partner working copy is not on the disk is answered with the reason and the edit stays in review', async (t) => {
+  const s = await phoneCutThenZoomChosen(t);
+  s.pair.audioSourceId = ZOOM;
+  const real = s.catalog.getSourceById;
+  s.catalog.getSourceById = async (id) => {
+    const r = await real(id);
+    return id === ZOOM ? { ...r, data: { ...r.data, proxyPath: '/gone/zoom.mp4' } } : r;
+  };
+  askSound(s.catalog, fullOf(s).id);
+  enqueueRoughCut(s.queue, { sourceId: SRC });
+  await s.run();
+  assert.equal(fullOf(s).status, 'review');
+  assert.match(s.catalog.soundRequests[0].error, /no working copy/);
+});
+
+test('a sound request for an edit already using the chosen sound changes nothing', async (t) => {
+  const s = await phoneCutThenZoomChosen(t); // line-up still chooses the phone
+  const rendersBefore = renders(s.ffmpegCalls).length;
+  askSound(s.catalog, fullOf(s).id);
+  enqueueRoughCut(s.queue, { sourceId: SRC });
+  await s.run();
+  assert.equal(renders(s.ffmpegCalls).length, rendersBefore);
+  assert.match(s.catalog.soundRequests[0].error, /already uses the sound/);
+});
+
+test('a sound request that cannot be read does not stop the ordinary renders', async (t) => {
+  const s = setup(t);
+  s.catalog.listSoundRequests = async () => ({ ok: false, status: 500, error: 'table missing' });
+  enqueueRoughCut(s.queue, { sourceId: SRC });
+  const run = await s.run();
+  assert.equal(run.done.length, 1, JSON.stringify(run));
+  assert.equal(fullOf(s).status, 'review');
+});
+
+test('the sound watch queues one rough-cut job per pending request, a second look queues nothing new, and a blocked job answers the request', async (t) => {
+  const s = setup(t);
+  enqueueRoughCut(s.queue, { sourceId: SRC });
+  await s.run();
+  askSound(s.catalog, fullOf(s).id);
+  const { watchSoundRequests } = require('../../workers/studio/roughCutPass.js');
+  const first = await watchSoundRequests({ queue: s.queue, env: s.options.env, catalog: s.catalog });
+  assert.equal(first.processed.length, 1);
+  const second = await watchSoundRequests({ queue: s.queue, env: s.options.env, catalog: s.catalog });
+  assert.equal(second.processed.length, 0);
+  assert.equal(second.skipped.length, 1);
+  const job = s.queue.listJobs({ stage: 'rough_cut', state: 'pending' })[0];
+  s.queue.block({ stage: job.stage, subjectKind: job.subjectKind, subjectId: job.subjectId, reason: 'no working copy on this disk', payload: job.payload, jobId: job.id });
+  const third = await watchSoundRequests({ queue: s.queue, env: s.options.env, catalog: s.catalog });
+  assert.equal(third.processed.length, 0);
+  assert.match(s.catalog.soundRequests[0].error, /Could not re-cut with the cleaner sound: .*no working copy/);
 });
