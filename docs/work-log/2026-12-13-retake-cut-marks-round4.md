@@ -1,0 +1,3 @@
+## 2026-12-13 — Mark retakes in cut marks by comparing the recording to its script (#1181, round 4)
+
+Review found that a line read once, in full, could still be cut when its words came up again later (a recap, a mis-heard word on the next line). The fix narrows what a retake is: only an abandoned try is cut, one that never reaches the end of its line and is followed by another take. A line read twice in full keeps both reads, and you trim by hand. A retake mark also now stops at the end of the try's own words, so speech between the try and the restart is no longer swept in. The three review cases are tests, and each fails if the rule is removed.

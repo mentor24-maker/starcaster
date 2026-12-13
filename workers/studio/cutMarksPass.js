@@ -63,6 +63,7 @@ const { runFfmpeg, FAILURES } = require('./proxy.js');
 const saveRetry = require('./saveRetry.js');
 const {
   findCutMarks,
+  retakeMarks,
   parseSilencedetect,
   verbatimWhisperArgs,
   silencedetectFilter,
@@ -109,6 +110,9 @@ function realCatalog() {
     getTrimStrength: require('../../lib/videoStudioAiPauseStore.js').getTrimStrength,
     // Reel Spinner 2d: is this recording already scored? (see settle below)
     getMomentsBySource: require('../../lib/videoMomentsStore.js').getMomentsBySource,
+    // SC-998: the linked teleprompter script, to find retakes against.
+    getSessionById: require('../../lib/videoSessionsStore.js').getSessionById,
+    getScript: require('../../lib/teleprompterScriptsStore.js').getScript,
     ...require('./stepModes.js').realStepCatalog(),
   };
 }
@@ -148,6 +152,33 @@ async function readTrim(catalog, scope) {
   } catch (err) {
     return { strength: 'normal', unreadable: `the Trimming choice could not be read (${err.message}), so Normal was used` };
   }
+}
+
+/**
+ * The script this source's session is linked to (SC-998).
+ * `{ outage }` when the catalog could not be asked — the caller releases the
+ * job, never cuts unscripted in its place. `{ text: '', note }` when there is
+ * no script to use (cut as before, and the note goes in the log line).
+ */
+async function readScript(catalog, row, scope) {
+  if (typeof catalog.getSessionById !== 'function' || typeof catalog.getScript !== 'function') return { text: '', note: '' };
+  const sessionId = text(row && row.sessionId);
+  if (!sessionId) return { text: '', note: '' };
+  const session = await catalog.getSessionById(sessionId, scope);
+  if (!session.ok) {
+    if (session.status === 404) return { text: '', note: '' };
+    return { outage: `the session ${sessionId} could not be read to look for its script: ${text(session.error)}` };
+  }
+  const scriptId = text(session.data && session.data.scriptId);
+  if (!scriptId) return { text: '', note: '' };
+  const script = await catalog.getScript(scriptId, scope);
+  if (!script.ok) {
+    if (script.status === 404) return { text: '', note: `its linked script ${scriptId} no longer exists, so it was cut without one` };
+    return { outage: `the linked script ${scriptId} could not be read: ${text(script.error)}` };
+  }
+  const body = text(script.data && script.data.body);
+  if (!body.trim()) return { text: '', note: `its linked script ${scriptId} is empty, so it was cut without one` };
+  return { text: body, note: '' };
 }
 
 /**
@@ -384,6 +415,11 @@ async function cutMarksJob({
     return { ...result, savedFromEarlierTry: kept.file };
   }
 
+  const script = await readScript(catalog, row.data, scope);
+  if (script.outage) {
+    return releaseIt(`${script.outage} — no cuts were looked for and source ${sourceId} was left as it was; it will be tried again.`);
+  }
+
   // Stretch the lease BEFORE either tool starts, while this process can still talk.
   if (!queue.heartbeat(job.id, owner, { leaseMs: leaseForCutMarks(durationS) })) {
     return { ...base, outcome: 'lost', jobAction: 'none',
@@ -421,6 +457,7 @@ async function cutMarksJob({
     silences: parseSilencedetect(silence.stderr),
     durationS,
     strength: trim.strength,
+    retakes: script.text ? retakeMarks({ scriptText: script.text, verbatimWords: v.words }) : null,
   });
   const counts = {};
   for (const m of found.marks) counts[m.kind] = (counts[m.kind] || 0) + 1;
@@ -436,7 +473,7 @@ async function cutMarksJob({
     verbatimWords: v.words,
     marks: found.marks,
   }, 'done',
-    `${found.marks.length} mark(s) (${summary}), ${found.cutS} s to cut, trimming ${trim.strength}${trim.unreadable ? ` (${trim.unreadable})` : ''}`,
+    `${found.marks.length} mark(s) (${summary}), ${found.cutS} s to cut, trimming ${trim.strength}${script.note ? ` (${script.note})` : ''}${script.text ? ', against its script' : ''}${trim.unreadable ? ` (${trim.unreadable})` : ''}`,
     { keep: true });
 }
 

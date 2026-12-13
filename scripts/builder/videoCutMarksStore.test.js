@@ -347,3 +347,13 @@ test('listCutMarkStates refuses the wrong shape instead of guessing', async () =
     assert.match(tooMany.error, /at most/);
   } finally { ctx.restore(); }
 });
+
+test('SC-998: a retake mark is accepted and keeps the script line it repeats; an unknown kind is still refused', () => {
+  const { marksOrError } = require('../../lib/videoCutMarksStore.js');
+  const ok = marksOrError([{ start: 1, end: 2, kind: 'retake', keep_s: 0, words: 'we are', why: 'x', line: 'We are going.' }]);
+  assert.equal(ok.ok, true);
+  assert.equal(ok.value[0].line, 'We are going.');
+  assert.equal('line' in marksOrError([{ start: 1, end: 2, kind: 'filler' }]).value[0], false, 'other marks gain no line');
+  assert.equal(marksOrError([{ start: 1, end: 2, kind: 'blooper' }]).ok, false);
+  assert.equal(marksOrError([{ start: 1, end: 2, kind: 'retake', line: 7 }]).ok, false);
+});

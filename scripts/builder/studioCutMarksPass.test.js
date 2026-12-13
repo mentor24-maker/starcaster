@@ -389,6 +389,68 @@ test('the catalog unreachable is the machine\'s fault: released, no row', async 
   assert.equal(queue.listJobs({ stage: STAGE_CUT_MARKS })[0].attempts, 0);
 });
 
+
+// ── SC-998: the linked script ───────────────────────────────────────────────
+
+/** A catalog whose one source belongs to a session with the given script link. */
+function scriptedCatalog({ scriptId = 'scr_1', script = { ok: true, status: 200, data: { id: 'scr_1', body: 'Nothing here matches the speech at all.' } }, session } = {}) {
+  const catalog = fakeCatalog();
+  catalog.sources[0].sessionId = 'ses_1';
+  catalog.getSessionById = async () => session || { ok: true, status: 200, data: { id: 'ses_1', scriptId } };
+  catalog.getScript = async () => script;
+  return catalog;
+}
+
+async function cutOnce(t, catalog) {
+  const { env, tmpRoot } = machine(t);
+  const queue = tmpQueue(t);
+  enqueueCutMarks(queue, { sourceId: 'src_1' });
+  const report = await runCutMarks({ queue, owner: OWNER, catalog, env, run: fakeTools().run, stat: STAT_300S, options: { tmpRoot } });
+  return { report, queue };
+}
+
+test('SC-998: a scripted recording records the +script version; a script nothing matches adds no marks', async (t) => {
+  const plain = fakeCatalog();
+  await cutOnce(t, plain);
+  const catalog = scriptedCatalog();
+  const { report } = await cutOnce(t, catalog);
+  assert.equal(report.done.length, 1, JSON.stringify(report));
+  const row = catalog.cuts.get('src_1');
+  assert.equal(row.rulesVersion, `${RULES_VERSION}+script`);
+  assert.deepEqual(row.marks, plain.cuts.get('src_1').marks, 'the same marks as unscripted: nothing in the speech was a retake');
+});
+
+for (const [label, build] of [
+  ['no session id', () => { const c = fakeCatalog(); return c; }],
+  ['a session with no script', () => scriptedCatalog({ scriptId: '' })],
+  ['a deleted session', () => scriptedCatalog({ session: { ok: false, status: 404, error: 'Session not found' } })],
+  ['a deleted script', () => scriptedCatalog({ script: { ok: false, status: 404, error: 'gone' } })],
+  ['an empty script', () => scriptedCatalog({ script: { ok: true, status: 200, data: { id: 'scr_1', body: '  \n ' } } })],
+]) {
+  test(`SC-998: ${label}: cut exactly as before (same marks, same version)`, async (t) => {
+    const plain = fakeCatalog();
+    await cutOnce(t, plain);
+    const catalog = build();
+    const { report } = await cutOnce(t, catalog);
+    assert.equal(report.done.length, 1);
+    const row = catalog.cuts.get('src_1');
+    assert.equal(row.rulesVersion, RULES_VERSION);
+    assert.deepEqual(row.marks, plain.cuts.get('src_1').marks);
+  });
+}
+
+test('SC-998: a script that cannot be read releases the job; unscripted marks are never written in its place', async (t) => {
+  const catalog = scriptedCatalog({ script: { ok: false, status: 503, error: 'fetch failed' } });
+  const { report, queue } = await cutOnce(t, catalog);
+  assert.equal(report.released.length, 1);
+  assert.equal(catalog.writes.length, 0);
+  assert.equal(queue.listJobs({ stage: STAGE_CUT_MARKS })[0].attempts, 0);
+  const sessionDown = scriptedCatalog({ session: { ok: false, status: 503, error: 'fetch failed' } });
+  const second = await cutOnce(t, sessionDown);
+  assert.equal(second.report.released.length, 1);
+  assert.equal(sessionDown.writes.length, 0);
+});
+
 // ── The file's faults: a failed row with the reason ─────────────────────────
 
 test('whisper failing on the file writes a FAILED row with its reason and fails the job through retries', async (t) => {

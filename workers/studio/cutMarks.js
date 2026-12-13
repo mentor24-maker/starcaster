@@ -67,9 +67,12 @@ function trimSettings(strength) {
 }
 
 /** What the cut-marks row stores to say which choice made it. Normal stays '1'. */
-function rulesVersionFor(strength) {
+function rulesVersionFor(strength, scripted = false) {
   const { strength: key } = trimSettings(strength);
-  return key === DEFAULT_TRIM ? RULES_VERSION : `${RULES_VERSION}+${key}`;
+  const base = key === DEFAULT_TRIM ? RULES_VERSION : `${RULES_VERSION}+${key}`;
+  // SC-998: a run that read a linked script found retakes by other rules, so
+  // it says so. An unscripted run is byte-identical to before.
+  return scripted ? `${base}+script` : base;
 }
 
 /**
@@ -377,6 +380,204 @@ function giveRoom(mark, silences, roomS, durationS) {
   return end - start > EPS ? { ...mark, start, end } : mark;
 }
 
+/**
+ * RETAKES (SC-998): where a linked teleprompter script says what was meant to
+ * be read, a line read twice has an abandoned earlier take.
+ *
+ * How a take is recognised, and why it is this strict: a take of a script line
+ * is a place in the word-for-word transcript where the line's OPENING words
+ * come in order, exactly — the first RETAKE_OPEN_WORDS of them. No substitution
+ * is allowed: with one, "we are going to be late" read twice matched the line
+ * "we are going to talk about…" (4 of 5), a false retake. whisper mishearing
+ * an opening word only costs a retake left in. A line shorter than
+ * RETAKE_MIN_LINE_WORDS is never matched: "Thanks for watching." appears in
+ * ordinary speech and one shared common word is not evidence. Two script lines
+ * that open with the same words cannot be told apart, so neither is matched.
+ * Fillers in the speech are skipped over, not counted. Every number errs
+ * toward keeping speech, the file's rule: a miss costs a retake left in, a
+ * false match costs a real read removed.
+ */
+const RETAKE_OPEN_WORDS = 5;
+const RETAKE_MIN_LINE_WORDS = 4;
+/** A take that stops this many words past its opening, then restarts, is an abandoned try. */
+const RETAKE_STOP_WORDS = 1;
+/** A take is a full read when it reaches the line's last word with at least this share of the line's words in order. */
+const RETAKE_FULL_SHARE = 0.8;
+/**
+ * A take is cut only when its restart follows right after it: the next take of the
+ * same line must start within this many seconds of where the abandoned one's own
+ * words end. A recap a minute later is never evidence of an earlier try (Dane chose
+ * this rule, SC-998 option A, after four review rounds of recaps cutting good reads).
+ */
+const RETAKE_RESTART_GAP_S = 4;
+const RETAKE_LINE_MAX_CHARS = 300;
+
+/** The script's non-empty lines, a line of several sentences split at its sentence ends. */
+function scriptLines(scriptText) {
+  const out = [];
+  for (const raw of String(scriptText == null ? '' : scriptText).split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const sentences = line.split(/(?<=[.!?])\s+/).map((x) => x.trim()).filter(Boolean);
+    for (const text of sentences.length ? sentences : [line]) {
+      const words = text.split(/\s+/).map(norm).filter(Boolean);
+      if (words.length) out.push({ text, words });
+    }
+  }
+  return out;
+}
+
+/**
+ * The retake marks for one recording: `[{ start, end, kind: 'retake', keep_s: 0,
+ * words, why, line }]`, for every ABANDONED take of a script line that a later
+ * take of the same line follows. A full read is never marked. A mark runs from
+ * the take's first word to the end of its own words, never to the restart.
+ */
+function retakeMarks({ scriptText = '', verbatimWords = [] } = {}) {
+  const lines = scriptLines(scriptText).filter((l) => l.words.length >= RETAKE_MIN_LINE_WORDS);
+  if (!lines.length || !Array.isArray(verbatimWords)) return [];
+
+  // Speech tokens: no fillers, no empty words; `at` is the index in verbatimWords.
+  const tokens = [];
+  for (let i = 0; i < verbatimWords.length; i += 1) {
+    const w = norm(verbatimWords[i] && verbatimWords[i].word);
+    if (w && !FILLER.test(w)) tokens.push({ w, at: i });
+  }
+
+  const opening = (l) => l.words.slice(0, RETAKE_OPEN_WORDS);
+  const key = (l) => opening(l).join(' ');
+  const usable = lines.filter((l) => lines.filter((o) => key(o) === key(l)).length === 1);
+
+  const takes = []; // { line, from, to } token indexes; `to` filled in below
+  for (const line of usable) {
+    const open = opening(line);
+    for (let i = 0; i + open.length <= tokens.length; i += 1) {
+      if (open.every((w, j) => tokens[i + j].w === w)) takes.push({ line, from: i });
+    }
+  }
+  takes.sort((a, b) => a.from - b.from);
+  // One place in the speech is one take: where two lines claim the same start, neither is trusted.
+  const claimed = takes.filter((t, i) => !takes.some((o, k) => k !== i && o.from === t.from));
+
+  // Opening words alone are not evidence: "today we are going to be late" opens
+  // exactly like "today we are going to talk about…". A take counts only when the
+  // speech keeps following the line past its opening (the next word is the line's
+  // next word), or stops dead at the opening (another take starts within
+  // RETAKE_STOP_WORDS of it). Speech that opens like the line and then wanders off
+  // is off-script talk, and is kept.
+  const confidentAll = claimed.filter((t) => {
+    const openEnd = t.from + RETAKE_OPEN_WORDS;
+    if (t.line.words.length <= RETAKE_OPEN_WORDS) return true;
+    if (openEnd < tokens.length && tokens[openEnd].w === t.line.words[RETAKE_OPEN_WORDS]) return true;
+    return claimed.some((o) => o !== t && o.from >= openEnd && o.from <= openEnd + RETAKE_STOP_WORDS);
+  });
+
+  // A take of line A is not evidence when it sits INSIDE a confident read of a
+  // different line B ("the toss is the most important part" appears inside
+  // "Remember that the toss is the most important part of all"). Walk the takes
+  // in order; each kept take claims the stretch its line's words cover, and a
+  // take of another line that starts inside that stretch is dropped.
+  const spanEnd = (take) => {
+    const bound = Math.min(tokens.length, take.from + take.line.words.length * 2);
+    let pos = take.from;
+    let matched = 0;
+    for (const word of take.line.words) {
+      for (let k = pos; k < bound; k += 1) {
+        if (tokens[k].w === word) { matched += 1; pos = k + 1; break; }
+      }
+    }
+    return matched >= RETAKE_FULL_SHARE * take.line.words.length ? pos : take.from + RETAKE_OPEN_WORDS;
+  };
+  const kept = [];
+  const claimedUntil = [];
+  for (const t of confidentAll) {
+    if (kept.some((o, i) => o.line !== t.line && t.from > o.from && t.from < claimedUntil[i])) continue;
+    kept.push(t);
+    claimedUntil.push(spanEnd(t));
+  }
+  const confident = kept;
+
+  const reads = (take, upTo) => {
+    let pos = take.from;
+    let matched = 0;
+    let lastHit = false;
+    take.line.words.forEach((word, n) => {
+      for (let k = pos; k < upTo; k += 1) {
+        if (tokens[k].w === word) { matched += 1; pos = k + 1; lastHit = n === take.line.words.length - 1; return; }
+      }
+      lastHit = false;
+    });
+    if (matched < RETAKE_FULL_SHARE * take.line.words.length) return false;
+    if (lastHit) return true;
+    // A misheard last word ("serves" for "serve") must not turn a full read into an
+    // abandoned one: if the line's words were nearly all there AND some other word was
+    // spoken in the last one's place before the restart, it was read to the end.
+    return pos < upTo;
+  };
+
+  const marks = [];
+  const byLine = new Map();
+  for (const t of confident) {
+    if (!byLine.has(t.line)) byLine.set(t.line, []);
+    byLine.get(t.line).push(t);
+  }
+  for (const [line, mine] of byLine) {
+    // Takes of one line cannot overlap: a start inside the previous take's opening is the same take.
+    const spaced = mine.filter((t, i) => i === 0 || t.from >= mine[i - 1].from + Math.min(RETAKE_OPEN_WORDS, line.words.length));
+    if (spaced.length < 2) continue;
+    // A read never counts words past where another script line's take begins.
+    const upTo = (idx) => {
+      const t = spaced[idx];
+      let end = idx + 1 < spaced.length ? spaced[idx + 1].from : Math.min(tokens.length, t.from + line.words.length * 2);
+      const other = claimed.find((o) => o.line !== line && o.from > t.from && o.from < end);
+      if (other) end = other.from;
+      return end;
+    };
+    // Only an ABANDONED take is cut: one that does not itself reach the line's end,
+    // with a later take of the same line after it. A full read is never cut on the
+    // strength of a later match (a recap, a repeated phrase): every such probe in
+    // review turned into removing good speech. A line read twice in full keeps both.
+    for (let idx = 0; idx + 1 < spaced.length; idx += 1) {
+      const t = spaced[idx];
+      if (reads(t, upTo(idx))) continue;
+      // The mark ends where this take's own words end — the opening, then the line's
+      // next words while they keep coming (a few words of slack) — never at the restart,
+      // so speech between the try and the restart stays.
+      const limit = upTo(idx);
+      let pos = Math.min(limit, t.from + RETAKE_OPEN_WORDS);
+      for (let n = RETAKE_OPEN_WORDS; n < line.words.length; n += 1) {
+        let hit = -1;
+        for (let k = pos; k < Math.min(limit, pos + 3); k += 1) {
+          if (tokens[k].w === line.words[n]) { hit = k; break; }
+        }
+        if (hit < 0) break;
+        pos = hit + 1;
+      }
+      const endTok = pos - 1; // last word of the take
+      const first = verbatimWords[tokens[t.from].at];
+      const last = verbatimWords[tokens[endTok].at];
+      const start = Number(first.start);
+      const end = Number(last.end);
+      if (!(Number.isFinite(start) && Number.isFinite(end) && end > start)) continue;
+      // The restart must come right after this try, or it is not a retake of it.
+      const restart = verbatimWords[tokens[spaced[idx + 1].from].at];
+      const restartAt = Number(restart && restart.start);
+      if (!(Number.isFinite(restartAt) && restartAt - end <= RETAKE_RESTART_GAP_S)) continue;
+      const shown = line.text.length > RETAKE_LINE_MAX_CHARS ? `${line.text.slice(0, RETAKE_LINE_MAX_CHARS - 1)}…` : line.text;
+      marks.push({
+        start,
+        end,
+        kind: 'retake',
+        keep_s: 0,
+        words: verbatimWords.slice(tokens[t.from].at, tokens[endTok].at + 1).map((w) => w.word).join(' '),
+        why: `An earlier take of the script line "${shown}": the last full read is kept.`,
+        line: shown,
+      });
+    }
+  }
+  return marks.sort((a, b) => a.start - b.start);
+}
+
 function round3(value) {
   return Math.round(value * 1000) / 1000;
 }
@@ -394,7 +595,7 @@ function round3(value) {
  *   overlapping (overlaps merge); `cutS` the seconds they remove, computed
  *   the way the store computes it.
  */
-function findCutMarks({ cleanWords = [], verbatimWords = [], silences = [], durationS = null, strength = DEFAULT_TRIM } = {}) {
+function findCutMarks({ cleanWords = [], verbatimWords = [], silences = [], durationS = null, strength = DEFAULT_TRIM, retakes = null } = {}) {
   const t = trimSettings(strength);
   const duration = Number.isFinite(Number(durationS)) && Number(durationS) > 0 ? Number(durationS) : Infinity;
   const every = (Array.isArray(silences) ? silences : []).filter((s) => s && Number.isFinite(s.start));
@@ -429,6 +630,7 @@ function findCutMarks({ cleanWords = [], verbatimWords = [], silences = [], dura
     }
   }
   raw.push(...pauseMarks(quiet, keptStarts, duration, t));
+  if (Array.isArray(retakes)) raw.push(...retakes.map((m) => ({ ...m })));
 
   const sorted = raw
     .map((m) => ({ ...m, start: round3(Math.max(0, m.start)), end: round3(Math.min(duration, m.end)) }))
@@ -454,7 +656,7 @@ function findCutMarks({ cleanWords = [], verbatimWords = [], silences = [], dura
     marks.push({ ...m });
   }
   const cutS = round3(marks.reduce((sum, m) => sum + (m.end - m.start - m.keep_s), 0));
-  return { marks, cutS, rulesVersion: rulesVersionFor(t.strength), strength: t.strength };
+  return { marks, cutS, rulesVersion: rulesVersionFor(t.strength, Array.isArray(retakes)), strength: t.strength };
 }
 
 module.exports = {
@@ -469,6 +671,8 @@ module.exports = {
   rulesVersionFor,
   silenceMinFor,
   findCutMarks,
+  retakeMarks,
+  scriptLines,
   parseSilencedetect,
   verbatimWhisperArgs,
   silencedetectFilter,

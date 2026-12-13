@@ -1,0 +1,3 @@
+## 2026-12-13 — Mark retakes in cut marks by comparing the recording to its script (#1181), review fixes
+
+Review found two ways the retake finder could cut good speech. Off-script talk that happened to open with the same five words as a script line ("today we are going to be late" against "today we are going to talk…") was counted as a take; now a stretch only counts when it keeps following the line past its opening, or stops dead at the opening and restarts. And a read of one line could borrow the next line's words to look "full", which made a good read look abandoned; a read now stops where another script line's take begins. Both cases have tests, and both fail without the fix. When unsure, the speech is kept.

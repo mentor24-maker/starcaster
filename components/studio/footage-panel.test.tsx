@@ -567,6 +567,14 @@ describe("Footage panel — the words Reel Spinner would cut (86bcwaw8e)", () =>
       { start: 2, end: 3, kind: "false_start", keep_s: 0 },
     ] }, 1864)).toBe("Would cut 3 min 10 s of 31 min 4 s — 2 false starts");
     expect(cutSummary({ cutS: 0, durationS: null, marks: [] }, null)).toBe("Would cut 0 s");
+    // SC-998: retakes are counted, and name the script line they repeat.
+    expect(cutSummary({ cutS: 9, durationS: null, marks: [
+      { start: 0, end: 1, kind: "retake", keep_s: 0, line: "We are here." },
+      { start: 2, end: 3, kind: "retake", keep_s: 0, line: "We are here." },
+    ] }, null)).toBe("Would cut 9 s — 2 retakes");
+    const shown = markWords([{ start: 0, end: 0.5, word: "we" }, { start: 2, end: 2.5, word: "we" }],
+      [{ start: 0, end: 1, kind: "retake", keep_s: 0, line: "We are here." }]);
+    expect(shown[0]).toMatchObject({ cut: "retake", why: "We are here." });
     expect(cutsSentence({ state: "done", reason: "", marks: [{ start: 0, end: 1, kind: "filler", keep_s: 0 }] })).toBe("");
   });
 });
