@@ -51,7 +51,7 @@ const SOURCE_READ_LIMIT = 1000;
 
 const TEXT_FIELDS = ['youtubeTitle', 'youtubeDescription', 'youtubeTags'];
 const VERDICT_FIELDS = ['status', 'daneNote', ...TEXT_FIELDS];
-const VERDICTS = ['approved', 'skipped', 'sent_back'];
+const VERDICTS = ['approved', 'skipped', 'sent_back', 'finished'];
 
 /**
  * Every status but failed: a failed edit has no rough cut to watch. The one

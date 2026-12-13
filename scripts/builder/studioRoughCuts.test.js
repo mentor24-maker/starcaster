@@ -245,7 +245,7 @@ test('a verdict out of order, on another project\'s edit, or touching another fi
 
     const extra = await call(ctx.route, `/api/studio/rough-cuts/${editId}/review`, SCOPE_A, 'POST', { status: 'approved', musicTrack: 'x' });
     assert.equal(extra.res.statusCode, 400, extra.res.body);
-    const machine = await call(ctx.route, `/api/studio/rough-cuts/${editId}/review`, SCOPE_A, 'POST', { status: 'finished' });
+    const machine = await call(ctx.route, `/api/studio/rough-cuts/${editId}/review`, SCOPE_A, 'POST', { status: 'uploading' });
     assert.equal(machine.res.statusCode, 400, machine.res.body);
     assert.equal((await storedStatus(ctx, editId, SCOPE_A)).status, 'review');
 
@@ -335,6 +335,27 @@ test('an approved video that did not upload is shown, and old machine failures n
     assert.match(shown.uploadProblem, /invalid title/);
     assert.equal(data.counts.approved, 1, 'machine failures are not counted');
     assert.equal(data.truncated, false, 'old machine failures are never read, so they cannot truncate the read');
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('Upload again sends a refused upload back to finished, and refuses any other failed edit (SC-997)', async () => {
+  const ctx = withRoute();
+  try {
+    const { editId } = await waitingEdit(ctx, SCOPE_A);
+    const { UPLOAD_PROBLEM_PREFIX } = require('../../lib/videoEditsStore.js');
+    const row = ctx.db.data.get('video_edits').find((r) => r.id === editId);
+    row.status = 'failed';
+    row.error = 'ffmpeg exited 1';
+    const no = await call(ctx.route, `/api/studio/rough-cuts/${editId}/review`, SCOPE_A, 'POST', { status: 'finished' });
+    assert.equal(no.res.statusCode, 409, no.res.body);
+    assert.equal(row.status, 'failed');
+    row.error = `${UPLOAD_PROBLEM_PREFIX}quota`;
+    const yes = await call(ctx.route, `/api/studio/rough-cuts/${editId}/review`, SCOPE_A, 'POST', { status: 'finished' });
+    assert.equal(yes.res.statusCode, 200, yes.res.body);
+    assert.equal(row.status, 'finished');
+    assert.ok(!row.error);
   } finally {
     ctx.restore();
   }
