@@ -48,6 +48,9 @@ const cards = require('./cards.js');
 const videoEditsStore = require('../../lib/videoEditsStore.js');
 const videoTranscriptsStore = require('../../lib/videoTranscriptsStore.js');
 const videoMomentsStore = require('../../lib/videoMomentsStore.js');
+const videoSourcesStore = require('../../lib/videoSourcesStore.js');
+const videoSessionsStore = require('../../lib/videoSessionsStore.js');
+const teleprompterScriptsStore = require('../../lib/teleprompterScriptsStore.js');
 
 const STAGE_YOUTUBE_COPY = 'youtube_copy';
 const STAGE_YOUTUBE_COPY_WATCH = 'youtube_copy.watch';
@@ -81,6 +84,9 @@ function realCatalog() {
     clearYoutubeCopyProblem: videoEditsStore.clearYoutubeCopyProblem,
     getTranscriptBySource: videoTranscriptsStore.getTranscriptBySource,
     getMomentsBySource: videoMomentsStore.getMomentsBySource,
+    getSourceById: videoSourcesStore.getSourceById,
+    getSessionById: videoSessionsStore.getSessionById,
+    getScript: teleprompterScriptsStore.getScript,
     ...require('./stepModes.js').realStepCatalog(),
     ...realLimitCatalog(),
   };
@@ -129,6 +135,41 @@ function machineReason(result) {
     return `${label}: ${text(s.reason) || 'cannot serve'}`;
   });
   return `Reel Spinner's YouTube titles are stopped: no AI provider can pay. ${said.length ? `${said.join('. ')}.` : text(result.reason)}`;
+}
+
+/**
+ * The script the edit's recording is tied to: edit → source → recording
+ * session → script. `{ ok: true, script }` (null when none), or
+ * `{ ok: false, reason }` when a read FAILED: the caller releases the job,
+ * never writes without a script it could not read. A script that is gone
+ * (404) is `script: null` with `deleted: true`.
+ */
+async function readScriptFor(catalog, sourceId, scope) {
+  if (typeof catalog.getSourceById !== 'function' || typeof catalog.getSessionById !== 'function' || typeof catalog.getScript !== 'function') {
+    return { ok: true, script: null };
+  }
+  const source = await catalog.getSourceById(sourceId, scope);
+  if (!source.ok) {
+    if (source.status === 404) return { ok: true, script: null };
+    return { ok: false, reason: `source ${sourceId} could not be read to find its script: ${source.error}` };
+  }
+  const sessionId = text(source.data && source.data.sessionId);
+  if (!sessionId) return { ok: true, script: null };
+  const session = await catalog.getSessionById(sessionId, scope);
+  if (!session.ok) {
+    if (session.status === 404) return { ok: true, script: null };
+    return { ok: false, reason: `the recording ${sessionId} could not be read to find its script: ${session.error}` };
+  }
+  const scriptId = text(session.data && session.data.scriptId);
+  if (!scriptId) return { ok: true, script: null };
+  const found = await catalog.getScript(scriptId, scope);
+  if (!found.ok) {
+    if (found.status === 404) return { ok: true, script: null, deleted: true };
+    return { ok: false, reason: `the script ${scriptId} could not be read: ${found.error}` };
+  }
+  const body = text(found.data && found.data.body);
+  if (!body) return { ok: true, script: null };
+  return { ok: true, script: { id: scriptId, title: text(found.data.title), body } };
 }
 
 /** Which fields of an edit are still empty. */
@@ -299,6 +340,13 @@ async function youtubeCopyJob({
   const credit = copy.attributionFor(edit.musicTrack, musicShelf);
   if (!credit.ok) return blockIt(credit.reason);
 
+  const scripted = await readScriptFor(catalog, sourceId, scope);
+  if (!scripted.ok) return releaseIt(scripted.reason);
+  const script = scripted.script;
+  Object.assign(base, {
+    script: script ? { title: script.title, chars: script.body.length } : null,
+  });
+
   const brief = await readBrief({ projectId: scope.projectId, use: 'reel-spinner' });
   if (!brief || !brief.ok) return releaseIt(`the Reel Spinner notes could not be read: ${(brief && brief.error) || 'no answer'}`);
   const briefText = text(brief.data && brief.data.text);
@@ -318,6 +366,7 @@ async function youtubeCopyJob({
     quote,
     card: card.card,
     attribution: credit.attribution,
+    script,
   }, { door, config, scope, subject: { sourceId, editId } });
   Object.assign(base, { model: answer.model || '', usage: answer.usage || null });
 
@@ -356,7 +405,7 @@ async function youtubeCopyJob({
   const clearNote = cleared && cleared.ok ? '' : ` (the old reason could not be taken off the card: ${cleared && cleared.error})`;
   const kept = filled.kept.length ? `; left as Dane wrote them: ${filled.kept.join(', ')}` : '';
   return completeIt(filled.written.length ? 'written' : 'kept',
-    `wrote ${filled.written.join(', ') || 'nothing'}${kept}${clearNote}${which.isDefault ? `; end card: ${which.why}` : ''}`,
+    `wrote ${filled.written.join(', ') || 'nothing'}${kept}${clearNote}${scripted.deleted ? '; its script was deleted, so it was written from the recording alone' : ''}${which.isDefault ? `; end card: ${which.why}` : ''}`,
     { written: filled.written, kept: filled.kept, title: answer.title, project: which.project });
 }
 
@@ -405,6 +454,7 @@ module.exports = {
   watchYoutubeCopy,
   enqueueYoutubeCopy,
   emptyFields,
+  readScriptFor,
   machineReason,
   STAGE_YOUTUBE_COPY,
   STAGE_YOUTUBE_COPY_WATCH,
