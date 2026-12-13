@@ -3,7 +3,7 @@ import { act } from "react-dom/test-utils";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import RoughCutsView, {
-  emptySentence, editTitle, lengthLine, verdictLine, parseStartTime, startAtLine, type Group, type RoughCut, type RoughCuts,
+  emptySentence, editTitle, lengthLine, verdictLine, parseStartTime, startAtLine, soundLine, type Group, type RoughCut, type RoughCuts,
 } from "./rough-cuts-view";
 
 /**
@@ -76,6 +76,10 @@ beforeEach(() => {
       const id = decodeURIComponent(path.split("/")[4]);
       const row = rows.find((r) => r.id === id);
       if (!row) return { ok: false, error: { message: "That edit does not exist in this project" } };
+      if (path.endsWith("/recut-sound")) {
+        row.sound = { madeWith: "", available: "", ...row.sound, canRecut: true, last: { state: "waiting", reason: "" } };
+        return { ok: true, data: { editId: id } };
+      }
       if (path.endsWith("/start-at")) {
         row.startAt = { canSet: true, opensAtS: 0, endsAtS: 123, last: { state: "waiting", startS: body.startS, snappedS: null, reason: "" } };
         return { ok: true, data: { editId: id, startS: body.startS } };
@@ -422,5 +426,39 @@ describe("rough cuts: Start at (SC-987)", () => {
     const post = calls.find((c) => c.method === "POST");
     expect(post?.path).toContain("/refused/review");
     expect(post?.body).toEqual({ status: "finished" });
+  });
+});
+
+describe("rough cuts: Re-cut with the cleaner sound (SC-1002)", () => {
+  const offer = { canRecut: true, madeWith: "IMG_1962.MOV", available: "zoom.mp4", last: null };
+
+  it("says which sound the cut has and which is available", () => {
+    expect(soundLine(undefined)).toBe("");
+    expect(soundLine({ ...offer, canRecut: false })).toBe("");
+    expect(soundLine(offer)).toContain("Made with IMG_1962.MOV's sound; zoom.mp4's sound is now available");
+    expect(soundLine({ ...offer, last: { state: "waiting", reason: "" } })).toContain("waiting for the Mac Mini");
+    expect(soundLine({ ...offer, last: { state: "refused", reason: "no working copy" } })).toContain("no working copy");
+    expect(soundLine({ ...offer, canRecut: false, last: { state: "refused", reason: "already approved" } })).toContain("already approved");
+  });
+
+  it("shows the button only where the sound can change, and a press sends the request and says it is waiting", async () => {
+    rows = [edit("full-1", { sound: offer }), edit("full-2", { sound: { ...offer, canRecut: false } })];
+    await mount();
+    expect(container!.querySelectorAll('[data-testid="studio-roughcut-sound-button"]')).toHaveLength(1);
+    await click(button(cards()[0], "Re-cut with the cleaner sound"));
+    const post = calls.find((c) => c.method === "POST");
+    expect(post?.path).toBe("/api/studio/rough-cuts/full-1/recut-sound");
+    expect(cards()[0].querySelector('[data-testid="studio-roughcut-sound-line"]')!.textContent).toContain("waiting for the Mac Mini");
+    expect(cards()[0].querySelector('[data-testid="studio-roughcut-sound-button"]')).toBeNull();
+  });
+
+  it("says why the button is off when the database file has not been run", async () => {
+    rows = [edit("full-1", { sound: offer })];
+    (window as unknown as { App: { api: (p: string) => Promise<unknown> } }).App.api = async () => ({
+      ok: true, data: { ...answer(), soundError: "The Re-cut with the cleaner sound button is off: the database file docs/SQL/video_edit_sound_requests.sql has not been run" },
+    });
+    await mount();
+    expect(container!.querySelectorAll('[data-testid="studio-roughcut-sound-button"]')).toHaveLength(0);
+    expect(q('[data-testid="studio-roughcut-sound-off"]')!.textContent).toContain("has not been run");
   });
 });

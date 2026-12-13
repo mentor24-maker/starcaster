@@ -776,8 +776,24 @@ and only then is the copy on the Mini deleted.
 **It does not wait for a line-up.** The rough cut is queued when the moments
 finish, whether or not the recording has been lined up with a Zoom partner. If
 the partner is lined up later, the edit rows already made keep the phone's
-sound, and nothing redoes them; delete that recording's `video_edits` rows and
-run `npm run studio:backfill-roughcuts -- --apply` to make them again.
+sound, and nothing redoes them on its own. Instead the rough-cut card on Rough
+Cuts says *"Made with <phone>'s sound; <Zoom>'s sound is now available"* and
+offers a free **Re-cut with the cleaner sound** button (SC-1002). It shows only
+on a cut waiting for review, whose recording's line-up is done and now chooses
+the other recording's sound (`cleanerSoundFor` in `lib/studioRoughCuts.js`
+decides, for the screen and the Mini alike).
+
+Pressing it saves one row in `video_edit_sound_requests`
+(`docs/SQL/video_edit_sound_requests.sql`, run once on production; until it is
+run the card says the button is off and why). The Mini's **sound watch**
+(`workers/studio/daemon.js`, every minute) queues an ordinary rough-cut job for
+that recording, and the rough-cut pass sets the edit's sound to the line-up's
+choice and renders it again: same kept ranges (a Start at trim survives), no AI
+call, no re-cut counted, so it works with Pause AI on. The pass re-checks
+before acting: an edit that has since been approved, skipped or uploaded is
+left alone, and a partner recording with no working copy on the Mini's disk
+cannot be used. Either way the request is answered with the reason, shown on
+the card, and the button comes back where it still applies.
 
 **A retry never uploads twice.** If an upload worked but the edit could not be
 marked **review**, the next try finds its own file in Rough cuts by name and

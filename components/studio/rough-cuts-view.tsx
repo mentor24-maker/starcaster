@@ -54,12 +54,34 @@ export type RoughCut = {
   youtube?: YoutubeText;
   /** The Start at box (SC-987): shown only when `canSet`; `last` is what the Mac Mini did with his last ask. */
   startAt?: StartAt;
+  /** The Re-cut with the cleaner sound button (SC-1002): shown only when `canRecut`. */
+  sound?: SoundRecut;
   /** On YouTube (6c): its page in YouTube Studio, where he makes it public. '' otherwise. */
   youtubeUrl?: string;
   /** Not uploaded (6c): the reason, starting "Not uploaded to YouTube: ". '' otherwise. */
   uploadProblem?: string;
   updatedAt: string;
 };
+
+export type SoundRecut = {
+  canRecut: boolean;
+  /** The recording whose sound the cut was made with, and the one now chosen. */
+  madeWith: string;
+  available: string;
+  last: { state: 'waiting' | 'done' | 'refused'; reason: string } | null;
+};
+
+/** What the card says about the cleaner-sound offer and its last press, or '' when neither applies. */
+export function soundLine(sound: SoundRecut | undefined): string {
+  if (!sound) return '';
+  if (sound.last?.state === 'waiting') return 'Re-cut with the cleaner sound: waiting for the Mac Mini. The new rough cut should be here within a few minutes — press Refresh to look.';
+  if (sound.last?.state === 'refused' && !sound.canRecut) return `Re-cut with the cleaner sound did not happen: ${sound.last.reason}`;
+  if (sound.canRecut) {
+    const why = sound.last?.state === 'refused' ? ` The last try did not work: ${sound.last.reason}` : '';
+    return `Made with ${sound.madeWith}'s sound; ${sound.available}'s sound is now available.${why}`;
+  }
+  return '';
+}
 
 export type StartAt = {
   canSet: boolean;
@@ -195,6 +217,7 @@ export type RoughCuts = {
   manual?: ManualSteps;
   /** Why the Start at box is off ('' when it works). */
   startAtError?: string;
+  soundError?: string;
 };
 
 type Api = (path: string, options?: RequestInit) => Promise<Record<string, any>>;
@@ -283,14 +306,16 @@ function shortDate(iso: string): string {
 
 type Verdict = ({ status: 'approved' | 'skipped' | 'sent_back' | 'finished' } | { status?: undefined }) & { daneNote?: string } & TextChange;
 
-function RoughCutItem({ edit, momentsError, onVerdict, manual, onAsk, onStart, startAtError }: {
+function RoughCutItem({ edit, momentsError, onVerdict, manual, onAsk, onStart, onSound, startAtError, soundError }: {
   edit: RoughCut;
   momentsError: string;
   onVerdict: (edit: RoughCut, verdict: Verdict) => Promise<string>;
   manual?: ManualSteps;
   onAsk?: (edit: RoughCut, step: StepName) => Promise<string>;
   onStart?: (edit: RoughCut, startS: number) => Promise<string>;
+  onSound?: (edit: RoughCut) => Promise<string>;
   startAtError?: string;
+  soundError?: string;
 }): React.ReactElement {
   const [startText, setStartText] = useState('');
   const [sendingBack, setSendingBack] = useState(false);
@@ -405,6 +430,20 @@ function RoughCutItem({ edit, momentsError, onVerdict, manual, onAsk, onStart, s
         );
       })}
       {startLine ? <p className="studio-moments-note" data-testid="studio-roughcut-start-line">{startLine}</p> : null}
+      {soundLine(edit.sound) ? <p className="studio-moments-note" data-testid="studio-roughcut-sound-line">{soundLine(edit.sound)}</p> : null}
+      {edit.sound?.canRecut && !soundError && edit.sound.last?.state !== 'waiting' ? (
+        <div className="studio-roughcut-actions">
+          <button type="button" className="btn" disabled={busy} data-testid="studio-roughcut-sound-button"
+            title="Free — no AI. Works with Pause AI on."
+            onClick={async () => { setBusy(true); setProblem(''); const failed = await onSound?.(edit); setBusy(false); if (failed) setProblem(failed); }}>
+            Re-cut with the cleaner sound
+          </button>
+          <span className="studio-roughcut-count">Free — No AI</span>
+        </div>
+      ) : null}
+      {edit.sound?.canRecut && soundError ? (
+        <p className="studio-moments-note" data-testid="studio-roughcut-sound-off">{soundError}</p>
+      ) : null}
       {edit.startAt?.canSet && startAtError ? (
         <p className="studio-moments-note" data-testid="studio-roughcut-start-off">{startAtError}</p>
       ) : null}
@@ -625,6 +664,29 @@ export default function RoughCutsView(): React.ReactElement {
     return '';
   }, [load]);
 
+  /** '' when the request was saved; otherwise what went wrong. */
+  const onSound = useCallback(async (edit: RoughCut): Promise<string> => {
+    const api = getApp()?.api;
+    if (typeof api !== 'function') return 'The admin app is still loading — try again in a moment.';
+    try {
+      const body = await api(`${ROUGH_CUTS_PATH}/${encodeURIComponent(edit.id)}/recut-sound`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      if (!body?.ok || String(body?.data?.editId || '').toLowerCase() !== edit.id.toLowerCase()) {
+        void load();
+        return `Not saved: ${body?.error?.message || 'the server did not confirm it'}`;
+      }
+    } catch (err) {
+      void load();
+      return `Not saved: ${err instanceof Error ? err.message : 'the request failed'}`;
+    }
+    setDone(`Sent to the Mac Mini: re-cut ${editTitle(edit)} of ${edit.recordingName} with the cleaner sound.`);
+    if (!(await load())) setDone((d) => `${d} The list could not be read again — Refresh to see it.`);
+    return '';
+  }, [load]);
+
   const onVerdict = useCallback(async (edit: RoughCut, verdict: Verdict): Promise<string> => {
     const api = getApp()?.api;
     if (typeof api !== 'function') return 'The admin app is still loading — try again in a moment.';
@@ -685,6 +747,7 @@ export default function RoughCutsView(): React.ReactElement {
           : `Only ${view.readLimit} of the answered rough cuts were read, so those counts are a minimum. Every rough cut waiting for you is shown.`}</p>
       ) : null}
       {error ? <p className="studio-footage-error" role="alert">{error}</p> : null}
+      {view.soundError && !view.edits.some((e) => e.sound?.canRecut) ? <p className="studio-moments-note" data-testid="studio-roughcuts-sound-error">{view.soundError}</p> : null}
       {view.manual?.error ? <p className="studio-footage-error" role="alert" data-testid="studio-roughcuts-manual-error">{view.manual.error}</p> : null}
       {done ? <p className="studio-moments-note" role="status" data-testid="studio-roughcuts-done">{done}</p> : null}
       {sentence ? (
@@ -692,7 +755,7 @@ export default function RoughCutsView(): React.ReactElement {
       ) : (
         <ol className="studio-moments-list" data-ui-no-sideways="rough cuts">
           {shown.map((edit) => (
-            <RoughCutItem key={edit.id} edit={edit} momentsError={view.momentsError} onVerdict={onVerdict} manual={view.manual} onAsk={onAsk} onStart={onStart} startAtError={view.startAtError} />
+            <RoughCutItem key={edit.id} edit={edit} momentsError={view.momentsError} onVerdict={onVerdict} manual={view.manual} onAsk={onAsk} onStart={onStart} onSound={onSound} startAtError={view.startAtError} soundError={view.soundError} />
           ))}
         </ol>
       )}
