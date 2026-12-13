@@ -399,6 +399,8 @@ function giveRoom(mark, silences, roomS, durationS) {
  */
 const RETAKE_OPEN_WORDS = 5;
 const RETAKE_MIN_LINE_WORDS = 4;
+/** A take that stops this many words past its opening, then restarts, is an abandoned try. */
+const RETAKE_STOP_WORDS = 1;
 /** A take is a full read when it reaches the line's last word with at least this share of the line's words in order. */
 const RETAKE_FULL_SHARE = 0.8;
 const RETAKE_LINE_MAX_CHARS = 300;
@@ -450,6 +452,19 @@ function retakeMarks({ scriptText = '', verbatimWords = [] } = {}) {
   // One place in the speech is one take: where two lines claim the same start, neither is trusted.
   const claimed = takes.filter((t, i) => !takes.some((o, k) => k !== i && o.from === t.from));
 
+  // Opening words alone are not evidence: "today we are going to be late" opens
+  // exactly like "today we are going to talk about…". A take counts only when the
+  // speech keeps following the line past its opening (the next word is the line's
+  // next word), or stops dead at the opening (another take starts within
+  // RETAKE_STOP_WORDS of it). Speech that opens like the line and then wanders off
+  // is off-script talk, and is kept.
+  const confident = claimed.filter((t) => {
+    const openEnd = t.from + RETAKE_OPEN_WORDS;
+    if (t.line.words.length <= RETAKE_OPEN_WORDS) return true;
+    if (openEnd < tokens.length && tokens[openEnd].w === t.line.words[RETAKE_OPEN_WORDS]) return true;
+    return claimed.some((o) => o !== t && o.from >= openEnd && o.from <= openEnd + RETAKE_STOP_WORDS);
+  });
+
   const reads = (take, upTo) => {
     let pos = take.from;
     let matched = 0;
@@ -465,7 +480,7 @@ function retakeMarks({ scriptText = '', verbatimWords = [] } = {}) {
 
   const marks = [];
   const byLine = new Map();
-  for (const t of claimed) {
+  for (const t of confident) {
     if (!byLine.has(t.line)) byLine.set(t.line, []);
     byLine.get(t.line).push(t);
   }
@@ -473,7 +488,14 @@ function retakeMarks({ scriptText = '', verbatimWords = [] } = {}) {
     // Takes of one line cannot overlap: a start inside the previous take's opening is the same take.
     const spaced = mine.filter((t, i) => i === 0 || t.from >= mine[i - 1].from + Math.min(RETAKE_OPEN_WORDS, line.words.length));
     if (spaced.length < 2) continue;
-    const upTo = (idx) => (idx + 1 < spaced.length ? spaced[idx + 1].from : Math.min(tokens.length, spaced[idx].from + line.words.length * 2));
+    // A read never counts words past where another script line's take begins.
+    const upTo = (idx) => {
+      const t = spaced[idx];
+      let end = idx + 1 < spaced.length ? spaced[idx + 1].from : Math.min(tokens.length, t.from + line.words.length * 2);
+      const other = claimed.find((o) => o.line !== line && o.from > t.from && o.from < end);
+      if (other) end = other.from;
+      return end;
+    };
     let lastFull = -1;
     spaced.forEach((t, idx) => { if (reads(t, upTo(idx))) lastFull = idx; });
     const keep = lastFull >= 0 ? lastFull : spaced.length - 1;

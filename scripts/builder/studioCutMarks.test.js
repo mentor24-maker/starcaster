@@ -411,6 +411,32 @@ test('SC-998: off-script talk, and a short line, are never marked', () => {
   assert.deepEqual(retakeMarks({ scriptText: '', verbatimWords: words }), []);
 });
 
+const TOSS = [
+  'Today we are going to talk about serving well.',
+  'The toss is the most important part of the serve.',
+  'Practice it every single day.',
+].join('\n');
+
+test('SC-998: off-script chatter sharing a line\'s five opening words is kept (review: criterion 3)', () => {
+  const words = speak([
+    'okay so today we are going to be late.',
+    'Today we are going to talk about serving well.',
+    'The toss is the most important part of the serve.',
+    'Practice it every single day.',
+  ]);
+  assert.deepEqual(retakeMarks({ scriptText: TOSS, verbatimWords: words }), []);
+});
+
+test('SC-998: a restart after a full read never makes the good read look abandoned, even when the next line shares its words (review)', () => {
+  const script = 'The toss is the most important part of the serve.\nPractice the most important part of the serve every day.';
+  const words = speak([
+    'The toss is the most important part of the serve.',  // good full read
+    'The toss is the most',                               // abandoned restart
+    'Practice the most important part of the serve every day.',
+  ]);
+  assert.deepEqual(retakeMarks({ scriptText: script, verbatimWords: words }), [], 'nothing is cut: when unsure, keep the speech');
+});
+
 test('SC-998: a line never read in full keeps its last take and marks the earlier ones', () => {
   const words = speak([
     'We are going to talk about',
