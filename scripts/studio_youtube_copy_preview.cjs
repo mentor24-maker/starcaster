@@ -62,17 +62,34 @@ async function main() {
     clearYoutubeCopyProblem: async () => ({ ok: true, cleared: false }),
   };
 
+  // Records what the AI was sent, then asks the real door: the preview shows the script block by eye.
+  const sent = [];
+  const door = async (req) => {
+    sent.push(req);
+    return require('../lib/aiClient.js').generate(req);
+  };
+
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ytcopy-preview-'));
   const queue = openQueue(path.join(dir, 'queue.sqlite'));
   try {
     // `force`: a preview may ask for text an edit already has, since it writes none.
     pass.enqueueYoutubeCopy(queue, { editId, why: 'preview' });
     const report = await pass.runYoutubeCopy({
-      queue, env: process.env, catalog, alarm: () => ({ said: 'not posted (preview)' }), clearAlarm: () => {}, force: true,
+      queue, env: process.env, catalog, alarm: () => ({ said: 'not posted (preview)' }), clearAlarm: () => {}, force: true, door,
     });
     const result = [...report.written, ...report.kept, ...report.movedOn, ...report.failed, ...report.blocked, ...report.released, ...report.lost][0];
     console.log(`Edit ${editId}: ${result ? `${result.outcome} — ${result.reason}` : 'nothing ran'}`);
     if (result && result.model) console.log(`Model: ${result.model}`);
+    console.log('\n--- SCRIPT ---');
+    if (result && result.script) {
+      console.log(`"${result.script.title || 'untitled'}" (${result.script.chars} characters)`);
+      const asked = sent[0] && typeof sent[0].messages === 'string' ? sent[0].messages : '';
+      const at = asked.indexOf('WHAT HE MEANT TO SAY');
+      if (at >= 0) console.log(asked.slice(at));
+    } else {
+      console.log('(no script tied to this recording)');
+    }
+    console.log('');
     for (const n of notes) console.log(`The card would say: YouTube text not written yet: ${n}`);
     if (!written.length) return 1;
     const w = written[0];

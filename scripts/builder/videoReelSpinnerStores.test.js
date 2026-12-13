@@ -524,8 +524,8 @@ test('edits: a status that skips a step is refused, naming both statuses, and no
     assert.match(machineVerdict.error, /Dane's verdict, set through reviewEdit/);
     const noNote = await ctx.edits.reviewEdit(edit.id, { status: 'sent_back' }, SCOPE_A);
     assert.match(noNote.error, /needs a note/);
-    const websiteMachine = await ctx.edits.reviewEdit(edit.id, { status: 'finished' }, SCOPE_A);
-    assert.match(websiteMachine.error, /only to approved, skipped, sent_back/);
+    const websiteMachine = await ctx.edits.reviewEdit(edit.id, { status: 'uploading' }, SCOPE_A);
+    assert.match(websiteMachine.error, /only to approved, skipped, sent_back, finished/);
     const skipped = await ctx.edits.reviewEdit(edit.id, { status: 'skipped' }, SCOPE_A);
     assert.equal(skipped.ok, true);
     const after = await ctx.edits.moveEdit(edit.id, 'rendering', {}, SCOPE_A);
@@ -571,6 +571,38 @@ test('edits: failing needs a why; trying again clears it; a refused write is ret
     const refused = await ctx.edits.moveEdit(edit.id, 'rendering', {}, SCOPE_A);
     assert.deepEqual([refused.ok, refused.status, refused.data], [false, 503, undefined]);
     assert.equal(ctx.db.data.get('video_edits')[0].status, 'draft');
+  } finally { ctx.restore(); }
+});
+
+test('edits: Upload again moves only a refused upload from failed back to finished (SC-997)', async () => {
+  const ctx = withDb();
+  try {
+    assert.equal(ctx.edits.stepError('failed', 'finished'), null);
+    const sourceId = await seedSource(ctx);
+    const refused = (await ctx.edits.createEdit(sourceId, { kind: 'full' }, SCOPE_A)).data;
+    await walk(ctx, refused.id, [['rendering'], ['review']]);
+    await ctx.edits.reviewEdit(refused.id, { status: 'approved' }, SCOPE_A);
+    await walk(ctx, refused.id, [['finished'], ['failed', { error: 'Not uploaded to YouTube: quota' }]]);
+    const again = await ctx.edits.reviewEdit(refused.id, { status: 'finished' }, SCOPE_A);
+    assert.equal(again.ok, true, JSON.stringify(again));
+    const row = ctx.db.data.get('video_edits').find((r) => r.id === refused.id);
+    assert.equal(row.status, 'finished');
+    assert.ok(!row.error, 'the old reason is cleared');
+
+    // A broken render has nothing to upload: refused, row unchanged.
+    const broken = (await ctx.edits.createEdit(sourceId, { kind: 'short', momentIndex: 0 }, SCOPE_A)).data;
+    await walk(ctx, broken.id, [['rendering'], ['failed', { error: 'ffmpeg exited 1' }]]);
+    const no = await ctx.edits.reviewEdit(broken.id, { status: 'finished' }, SCOPE_A);
+    assert.equal(no.status, 409);
+    assert.match(no.error, /did not fail at the YouTube upload/);
+    const brokenRow = ctx.db.data.get('video_edits').find((r) => r.id === broken.id);
+    assert.equal(brokenRow.status, 'failed');
+    assert.equal(brokenRow.error, 'ffmpeg exited 1');
+
+    // Not failed at all: refused as before.
+    const fresh = (await ctx.edits.createEdit(sourceId, { kind: 'short', momentIndex: 1 }, SCOPE_A)).data;
+    await walk(ctx, fresh.id, [['rendering'], ['review']]);
+    assert.match((await ctx.edits.reviewEdit(fresh.id, { status: 'finished' }, SCOPE_A)).error, /cannot move from review to finished/);
   } finally { ctx.restore(); }
 });
 

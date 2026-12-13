@@ -85,6 +85,10 @@ const {
   runHandEditRender, watchHandEditRenders, STAGE_HAND_EDIT_RENDER, STAGE_HAND_EDIT_RENDER_WATCH,
   WATCH_EVERY_MS: HAND_EDIT_RENDER_WATCH_EVERY_MS,
 } = require('./handEditRenderPass.js');
+const {
+  runHandEditUpload, watchHandEditUploads, STAGE_HAND_EDIT_UPLOAD, STAGE_HAND_EDIT_UPLOAD_WATCH,
+  WATCH_EVERY_MS: HAND_EDIT_UPLOAD_WATCH_EVERY_MS,
+} = require('./handEditUploadPass.js');
 const { sweepReadyOriginals } = require('./evict.js');
 
 /** How long to wait after a tick that found nothing to do. */
@@ -229,6 +233,12 @@ const STAGE_RUNNERS = {
     label: 'YouTube upload',
     run: ({ queue, owner, env }) => runUpload({ queue, owner, env, max: 1 }),
   },
+  // Dane pressed Send to YouTube on a ready Export of a hand-made edit
+  // (workers/studio/handEditUploadPass.js, SC-1000): Private only, one at a time.
+  [STAGE_HAND_EDIT_UPLOAD]: {
+    label: 'hand-edit YouTube upload',
+    run: ({ queue, owner, env }) => runHandEditUpload({ queue, owner, env, max: 1 }),
+  },
   // LAST, on purpose: a tick runs the first stage in this list with work due,
   // so a backlog of cut-marks jobs (the backfill queues ~28 at once) waits
   // behind any new recording's transcription rather than in front of it.
@@ -338,6 +348,13 @@ const WATCHERS = {
     label: 'cutaway name watch',
     everyMs: BROLL_LABEL_WATCH_EVERY_MS,
     run: ({ queue, env }) => watchBrollLabels({ queue, env }),
+  },
+  // Clock-driven for the same reason: Send to YouTube is a column on the
+  // export's row, written by the website.
+  [STAGE_HAND_EDIT_UPLOAD_WATCH]: {
+    label: 'hand-edit YouTube watch',
+    everyMs: HAND_EDIT_UPLOAD_WATCH_EVERY_MS,
+    run: ({ queue, env }) => watchHandEditUploads({ queue, env }),
   },
   // Clock-driven for the same reason: `finished` is a status on the edit's
   // row, and the upload is the step after it.
@@ -712,6 +729,7 @@ function formatWatch(w) {
   if (w.stage === STAGE_FINAL_RENDER_WATCH) return formatFinalRenderWatch(w.label, r);
   if (w.stage === STAGE_HAND_EDIT_RENDER_WATCH) return formatHandEditRenderWatch(w.label, r);
   if (w.stage === STAGE_UPLOAD_WATCH) return formatUploadWatch(w.label, r);
+  if (w.stage === STAGE_HAND_EDIT_UPLOAD_WATCH) return formatHandEditUploadWatch(w.label, r);
   if (r.blocked) return `${w.label} BLOCKED (${r.blocked.kind}): ${r.blocked.reason}`;
   const queued = Array.isArray(r.processed) ? r.processed.length : 0;
   const skipped = Array.isArray(r.skipped) ? r.skipped.length : 0;
@@ -783,6 +801,13 @@ function formatHandEditRenderWatch(label, r) {
   if (r.notConfigured) return `${label} OFF: ${r.notConfigured}`;
   if (!r.ok) return `${label} COULD NOT TELL: ${r.error || 'no reason given'}`;
   return `${label} OK: ${(r.processed || []).length} render(s) queued, ${(r.skipped || []).length} already waiting or given up`;
+}
+
+/** The hand-edit YouTube watch's outcome, in the tick line. */
+function formatHandEditUploadWatch(label, r) {
+  if (r.notConfigured) return `${label} OFF: ${r.notConfigured}`;
+  if (!r.ok) return `${label} COULD NOT TELL: ${r.error || 'no reason given'}`;
+  return `${label} OK: ${(r.processed || []).length} export(s) queued for YouTube, ${(r.skipped || []).length} already waiting`;
 }
 
 /** The upload watch's outcome, in the tick line. Same three words again. */

@@ -1570,6 +1570,36 @@ button again. Only the database or Drive not answering is retried by itself
 after success and failure alike. Older previews stay in Drive until deleted by
 hand.
 
+### Sending an Export to YouTube (SC-1000)
+
+A ready Export of a hand-made edit can be asked to go up to Dane of Earth's YouTube channel as **Private**. This
+is the Mac Mini's half and its database columns and route; the Editor's button is SC-1004.
+
+- **Asking.** `POST /api/studio/hand-edits/:id/youtube` with `{ title, description?, tags? }`. The title is
+  required (100 characters at most). It is refused, in plain words, unless the Export is `ready`, current (the edit
+  has not changed since) and not already `requested`, `uploading` or `on_youtube`. A `failed` send can be asked
+  for again. Making a new Export while one is being sent is refused, and a new Export clears the old one's YouTube
+  answer. The answer lives on the Export row of `video_hand_edit_renders` (`youtube_status`, `youtube_title`,
+  `youtube_description`, `youtube_tags`, `youtube_video_id`, `youtube_message`), written by
+  `docs/SQL/video_hand_edit_youtube_setup.sql`. **That file must be run on production first.** Until it is, Preview
+  and Export read as they always did and the route answers "Sending to YouTube is not set up yet".
+- **The job.** `workers/studio/handEditUploadPass.js`, a one-a-minute watcher plus one `hand_edit_upload` job per
+  row, wired into `workers/studio/daemon.js`. It follows `uploadPass.js`: a fresh sign-in, the channel check
+  against `EXPECTED_CHANNEL`, a resumable upload whose session note is saved first, read-back until the video is
+  there. **Private is the only privacy it sends.** The Export's local copy is deleted once it is on Drive, so the job
+  downloads it from Drive (size and md5 checked) into `<finished dir>/.work/hand-youtube-<edit id>/`, named by the
+  Drive file's id so a copy of an older export is never mistaken for this one. That copy is deleted only after
+  YouTube confirms the video and the row reads `on_youtube`. **The Drive file is never touched.** A retry after the
+  video id was saved never uploads a second copy.
+- **The text.** Dane's description, then the music credit its track needs (`attributionFor` +
+  `composeDescription(..., { creditOnly: true })`). A hand-made edit has no end card, so there is no invitation or
+  address line. A track the shelf does not know stops the send with the reason on the row, rather than going up
+  without credit.
+- **What is charged to the row.** The day's allowance used up, a refused or wrong-channel sign-in, the network or
+  the database not answering put the job back with nothing written (the sign-in case tells the bus once per six
+  hours, as Rough cuts uploads do). YouTube refusing this video, an unknown track, or the file being gone from Drive
+  marks the row `failed` with a reason starting "Not sent to YouTube: ".
+
 ## Teleprompter (Reel Spinner, the step before recording — SC-982)
 
 **Assets › Teleprompter** is where a script is read from. Load it, set how it

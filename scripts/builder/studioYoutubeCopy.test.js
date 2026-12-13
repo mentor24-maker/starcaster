@@ -164,6 +164,22 @@ test('the attribution line is there when the licence needs one, and absent when 
   assert.equal(copy.composeDescription(once, card, need.attribution), once);
 });
 
+test('a hand-made edit\'s description ends with the credit alone: no invitation, no address, and nothing when the licence needs none', () => {
+  const need = copy.attributionFor('inspired', SHELF);
+  const credited = copy.composeDescription('Body.', null, need.attribution, { creditOnly: true });
+  assert.equal(credited, `Body.\n\nMusic:\n${need.attribution}`);
+  assert.doesNotMatch(credited, /wavecenter|Come and/i, 'no invitation or address from an end card');
+  const free = copy.attributionFor('free', SHELF);
+  assert.equal(copy.composeDescription('Body.', null, free.attribution, { creditOnly: true }), 'Body.');
+  // Composing twice does not add the credit twice, and a long body gives way before the credit does.
+  assert.equal(copy.composeDescription(credited, null, need.attribution, { creditOnly: true }), credited);
+  const long = copy.composeDescription(`${'A sentence about the courts. '.repeat(400)}`, null, need.attribution, { creditOnly: true });
+  assert.ok(long.length <= copy.DESCRIPTION_MAX);
+  assert.ok(long.endsWith(`Music:\n${need.attribution}`));
+  // The default is untouched: the invitation is still there when no option is given.
+  assert.match(copy.composeDescription('Body.', CARDS.get('WaveCenter'), need.attribution), /https:\/\/wavecenter\.com/);
+});
+
 test('clickbait is refused by name, and so is a shouted title', () => {
   const card = CARDS.get('WaveCenter');
   const beg = copy.checkAnswer({ title: 'Building courts', description: 'Smash that like button!', tags: ['a'] }, { card });
@@ -320,4 +336,92 @@ test('an edit that is uploading is left alone', async (t) => {
   assert.equal(s.asked.length, 0);
   const filled = await s.ctx.edits.fillYoutubeCopy(s.id, { youtubeTitle: 'late' }, SCOPE);
   assert.deepEqual(filled.written, []);
+});
+
+// ── The recording's script (SC-999) ───────────────────────────────────────
+
+const SCRIPT = { id: 'script-1', title: 'WaveCenter pitch', body: 'WaveCenter, not Wave Centre. The D.E.O. movement.' };
+
+/** A catalog whose recording points at `scriptId`, with `getScript` answering as given. */
+function scripted(s, scriptId, getScript) {
+  return {
+    ...s.catalog,
+    getSourceById: s.ctx.sources.getSourceById,
+    getSessionById: async (id, scope) => {
+      const res = await s.ctx.sessions.getSessionById(id, scope);
+      return res.ok ? { ...res, data: { ...res.data, scriptId } } : res;
+    },
+    getScript,
+  };
+}
+
+test('the prompt with a script carries its text and the spelling rule; without one it is byte-identical', () => {
+  const said = copy.keptWords(WORDS, [{ start_s: 0, end_s: 30 }]);
+  const base = { kind: 'full', said, brief: BRIEF, project: 'WaveCenter', invitation: 'Come and build it with us' };
+  const plain = copy.buildPrompt(base);
+  for (const none of [undefined, null, { title: 'x', body: '' }, { title: 'x', body: '   ' }]) {
+    assert.deepEqual(copy.buildPrompt({ ...base, script: none }), plain);
+  }
+  assert.ok(!plain.user.includes('WHAT HE MEANT TO SAY'));
+  assert.equal(copy.RULES_VERSION, '2');
+  const withScript = copy.buildPrompt({ ...base, script: SCRIPT });
+  assert.ok(withScript.user.includes('WHAT HE MEANT TO SAY (his script, "WaveCenter pitch")'));
+  assert.ok(withScript.user.includes(SCRIPT.body));
+  assert.match(withScript.system, /exactly as his script spells them/);
+  assert.match(withScript.system, /never for adding things he did not say on camera/);
+  assert.ok(withScript.user.indexOf('kept0') < withScript.user.indexOf(SCRIPT.body));
+});
+
+test('a script over the limit is cut and the prompt says so', () => {
+  const said = ['hello'];
+  const body = 'x'.repeat(copy.SCRIPT_MAX + 500);
+  const { user } = copy.buildPrompt({ kind: 'full', said, brief: BRIEF, project: 'WaveCenter', invitation: 'Come', script: { title: 'Long', body } });
+  assert.match(user, /only its first 30000 are shown/);
+  assert.ok(user.includes(`${'x'.repeat(copy.SCRIPT_MAX)}…`));
+  assert.ok(!user.includes('x'.repeat(copy.SCRIPT_MAX + 1)));
+});
+
+test('an edit whose recording has a script sends the script to the AI door', async (t) => {
+  const s = await setup(t);
+  s.ctx.pass.enqueueYoutubeCopy(s.queue, { editId: s.id });
+  const report = await s.run({ catalog: scripted(s, 'script-1', async () => ({ ok: true, status: 200, data: SCRIPT })) });
+  assert.equal(report.written.length, 1, JSON.stringify(report));
+  assert.equal(s.asked.length, 1);
+  assert.ok(s.asked[0].messages.includes(SCRIPT.body));
+  assert.match(s.asked[0].system, /exactly as his script spells them/);
+  assert.deepEqual(report.written[0].script, { title: 'WaveCenter pitch', chars: SCRIPT.body.length });
+});
+
+test('an edit with no script sends exactly today\'s prompt', async (t) => {
+  const getScript = async () => { throw new Error('must not be asked'); };
+  for (const scriptId of ['', null]) {
+    const s = await setup(t);
+    s.ctx.pass.enqueueYoutubeCopy(s.queue, { editId: s.id });
+    const report = await s.run({ catalog: scripted(s, scriptId, getScript) });
+    assert.equal(report.written.length, 1, JSON.stringify(report));
+    const said = copy.keptWords(WORDS, [{ start_s: 0, end_s: 30 }]);
+    const expected = copy.buildPrompt({ kind: 'full', said, brief: BRIEF, project: 'WaveCenter', invitation: 'Come and build it with us', quote: '' });
+    assert.equal(s.asked[0].system, expected.system);
+    assert.equal(s.asked[0].messages, expected.user);
+    assert.equal(report.written[0].script, null);
+  }
+});
+
+test('a deleted script: written without it, and the reason says so', async (t) => {
+  const s = await setup(t);
+  s.ctx.pass.enqueueYoutubeCopy(s.queue, { editId: s.id });
+  const report = await s.run({ catalog: scripted(s, 'script-gone', async () => ({ ok: false, status: 404, error: 'Script not found' })) });
+  assert.equal(report.written.length, 1, JSON.stringify(report));
+  assert.match(report.written[0].reason, /its script was deleted, so it was written from the recording alone/);
+  assert.ok(!s.asked[0].messages.includes('WHAT HE MEANT TO SAY'));
+});
+
+test('a script read that fails releases the job: nothing written, no AI call', async (t) => {
+  const s = await setup(t);
+  s.ctx.pass.enqueueYoutubeCopy(s.queue, { editId: s.id });
+  const report = await s.run({ catalog: scripted(s, 'script-1', async () => ({ ok: false, status: 500, error: 'database refused' })) });
+  assert.equal(report.released.length, 1, JSON.stringify(report));
+  assert.match(report.released[0].reason, /script script-1 could not be read: database refused/);
+  assert.equal(s.asked.length, 0);
+  assert.equal((await s.stored()).youtubeTitle, '');
 });

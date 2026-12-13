@@ -12,6 +12,8 @@
  *   POST /api/studio/hand-edits/:id    save     { name, items, formatVersion? }
  *   GET  /api/studio/hand-edits/:id/renders  where its preview and export have got to
  *   POST /api/studio/hand-edits/:id/renders  ask for one   { kind: 'preview' | 'export' }
+ *   POST /api/studio/hand-edits/:id/youtube  send the ready Export to YouTube as Private
+ *                                            { title, description?, tags? }
  *
  * What is checked, and the shape of `items`, is lib/handEditList.js.
  */
@@ -26,6 +28,7 @@ const MUSIC_PATH = '/api/studio/hand-edits/music';
 const BACKDROPS_PATH = '/api/studio/hand-edits/backdrops';
 const ONE_PATH = /^\/api\/studio\/hand-edits\/([^/]+)$/;
 const RENDERS_PATH = /^\/api\/studio\/hand-edits\/([^/]+)\/renders$/;
+const YOUTUBE_PATH = /^\/api\/studio\/hand-edits\/([^/]+)\/youtube$/;
 const LIST_LIMIT = 500;
 
 /**
@@ -69,7 +72,12 @@ async function handleHandEdits(req, res, pathname, method) {
   const path = String(pathname || '');
   const match = path === MUSIC_PATH || path === BACKDROPS_PATH ? null : path.match(ONE_PATH);
   const renders = path.match(RENDERS_PATH);
-  if (path !== LIST_PATH && path !== MUSIC_PATH && path !== BACKDROPS_PATH && !match && !renders) return false;
+  const youtube = path.match(YOUTUBE_PATH);
+  if (path !== LIST_PATH && path !== MUSIC_PATH && path !== BACKDROPS_PATH && !match && !renders && !youtube) return false;
+  if (youtube && method !== 'POST') {
+    sendErr(res, 405, 'Send an export to YouTube with POST', { code: 'METHOD_NOT_ALLOWED' });
+    return true;
+  }
   if (method !== 'GET' && method !== 'POST') {
     sendErr(res, 405, 'Read an edit with GET, save it with POST', { code: 'METHOD_NOT_ALLOWED' });
     return true;
@@ -131,6 +139,10 @@ async function handleHandEdits(req, res, pathname, method) {
     body = (await parseJsonBody(req)) || {};
   } catch (err) {
     sendErr(res, 400, err.message || 'Invalid JSON body', { code: 'VALIDATION_ERROR' });
+    return true;
+  }
+  if (youtube) {
+    sendResult(res, await store.requestYoutubeUpload(youtube[1], body, scope), 'The Mac Mini was not asked to send it to YouTube');
     return true;
   }
   if (renders) {
