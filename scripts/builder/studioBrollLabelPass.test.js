@@ -165,7 +165,7 @@ test('a stretch whose job is blocked is not queued again, so a failing door is n
   const blocked = queue.listJobs({ stage: pass.STAGE_BROLL_LABEL, state: 'blocked' });
   assert.equal(blocked.length, 1, 'the job ends up blocked');
   const callsAtBlock = calls;
-  const again = await pass.watchBrollLabels({ queue, env: ENV, catalog });
+  const again = await pass.watchBrollLabels({ queue, env: ENV, catalog, options: { now: () => clockNow } });
   assert.equal(again.processed.length, 0);
   assert.equal(again.skipped.length, 1);
   assert.match(again.skipped[0].why, /blocked/);
@@ -181,7 +181,7 @@ test('a cutaway whose recording is gone from the catalog is queued once, not eve
   const first = await pass.watchBrollLabels({ queue, env: ENV, catalog });
   assert.equal(first.processed.length, 1);
   await runWith(queue, catalog, { generate });
-  const second = await pass.watchBrollLabels({ queue, env: ENV, catalog });
+  const second = await pass.watchBrollLabels({ queue, env: ENV, catalog, options: { now: () => T0 } });
   assert.equal(second.processed.length, 0, 'the second watch queues nothing');
   assert.equal(second.skipped.length, 1);
   assert.equal(calls, 0, 'no picture was read');
