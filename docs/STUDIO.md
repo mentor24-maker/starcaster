@@ -1,10 +1,10 @@
-# Studio — the operator's guide
+# Reel Spinner — the operator's guide
 
 The Studio is the part of StarCaster that collects every video you record,
 on every device, into one list. You drop footage into a folder on Google
 Drive; a program on the Mac Mini picks it up, reads what it is, makes a
 lighter copy for editing, and writes it into a catalog. You see the catalog
-in the admin app under **Assets › Footage**.
+in the admin app under **Reel Spinner › Footage**.
 
 This is Phase 1: the pipeline and the list. Nothing here edits a video yet.
 
@@ -206,7 +206,7 @@ iCloud download, nothing else on the phone sent anywhere.
    finishes; a long take can take a few minutes.
 
 The Mac Mini picks it up on its next look at the Inbox, and it appears under
-**Assets › Footage** like any other file.
+**Reel Spinner › Footage** like any other file.
 
 **What was checked on the real thing** (IMG_2124.MOV, uploaded 2026-11-25 at
 10:19 AM MT, read off the file after it arrived):
@@ -298,7 +298,7 @@ library is blocked, so every call also has a time limit.
 ## The Footage screen
 
 Open the admin app, choose the project the Studio files into, then
-**Assets › Footage**.
+**Reel Spinner › Footage**.
 
 - **One block per session, newest session first.** Inside a block, files are
   in the order they were recorded — the order you would stack them in an edit.
@@ -548,7 +548,7 @@ Nothing touches a video file until the last step of the Reel Spinner.
   stays (a quarter second each side), so the speech keeps a beat rather than
   being jammed together. That is the **Normal** setting; see below.
 
-**How hard it trims (SC-986).** Assets › Footage has a **Trimming** line,
+**How hard it trims (SC-986).** Reel Spinner › Footage has a **Trimming** line,
 one choice per project, stored on the `video_studio_ai_pause` row
 (`docs/SQL/video_studio_trim_strength.sql`):
 
@@ -715,7 +715,7 @@ finishing. It has the "um"s, repeats and long pauses taken out and uses the
 chosen sound. It has no music, no title cards and no full-quality picture:
 those come with the finished render (step 5c).
 
-**Where Dane says yes, no or "change this".** Assets › Footage › **Rough
+**Where Dane says yes, no or "change this".** Reel Spinner › Footage › **Rough
 cuts** (Reel Spinner 4c, `components/studio/rough-cuts-view.tsx`). Each rough
 cut waiting for him shows full or short, its length, how much was taken out,
 the moment's score and reasons for a short, a link to watch it in Drive, and
@@ -994,7 +994,7 @@ Exit 0 done, 1 refused, 2 could not tell.
 When Dane presses **Approve** on a rough cut, the Mini makes the **finished
 video** (5c, SC-840): the same cuts as the rough cut, at the original's full
 quality, with the chosen sound, the picked music under the speech, and the
-title card before and the end card after. The card on Assets › Footage ›
+title card before and the end card after. The card on Reel Spinner › Footage ›
 Rough cuts then reads **"Approved — finished, waiting to upload."**
 
 **How it gets there.** Approve is a status on the edit's row, which the Mini
@@ -1147,7 +1147,7 @@ console's Quotas page for `starcaster-498505` (a browser login).
 ### The upload (Reel Spinner step 6c)
 
 Once a video is finished, the Mini uploads it to **Dane of Earth as Private**
-(SC-842). Nothing is ever made public by the Mini: the card on **Assets ›
+(SC-842). Nothing is ever made public by the Mini: the card on **Reel Spinner ›
 Footage › Rough cuts** reads **"Approved — on YouTube (private)."** with an
 **Open in YouTube Studio** link, and Dane makes it public there with one click.
 
@@ -1225,7 +1225,7 @@ failed, refused or unconfirmed upload leaves it on the Mini.
 
 Every rough cut gets a YouTube title, description and tags, written by the
 Mac Mini through the AI door (`generate()`, tier `strong`) and shown in boxes
-on its card on **Assets › Footage › Rough cuts**. He can change any of them;
+on its card on **Reel Spinner › Footage › Rough cuts**. He can change any of them;
 **Save text** keeps his words, and **Approve** sends what is in the boxes with
 the verdict.
 
@@ -1344,7 +1344,7 @@ first stops the day. The site-wide AI spend alarm is separate and unchanged.
 
 ## What each recording cost (SC-969)
 
-Assets › Footage has an **AI Cost** column: "AI cost: $0.04 (3 calls)". Press
+Reel Spinner › Footage has an **AI Cost** column: "AI cost: $0.04 (3 calls)". Press
 **Show Calls** under it to list each call: the step (scoring moments, re-cut, YouTube text), the
 model, tokens in and out, dollars and the time in Mountain time. Observe ›
 Dashboard lists the last 30 days by recording under the AI spend line.
@@ -1472,7 +1472,7 @@ backdrop's Drive file before downloading anything, and a backdrop that is gone
 from Drive, will not download, or is not a picture or video fails the render
 naming the backdrop and the reason.
 
-### Assets › Footage › Editor
+### Reel Spinner › Footage › Editor
 
 The screen for building an edit by hand
 (`components/studio/hand-edit-view.tsx`). **Editor** lists the saved edits and
@@ -1602,7 +1602,7 @@ is the Mac Mini's half and its database columns and route; the Editor's button i
 
 ## Teleprompter (Reel Spinner, the step before recording — SC-982)
 
-**Assets › Teleprompter** is where a script is read from. Load it, set how it
+**Reel Spinner › Script** is where a script is read from. Load it, set how it
 looks and how fast it moves, press **Start Prompting**, and the script fills
 the window in large white type on black, scrolling up past a reading line.
 
@@ -1692,26 +1692,26 @@ paste the text instead.
 
 ### How Reel Spinner is meant to come together
 
-Reel Spinner is one job done in order, and today its screens are filed in
-three places under two names (Assets › Teleprompter, Assets › Footage with its
-Rough Cuts and Editor views, and this guide still calling the whole thing
-Studio). The order is the product:
+Reel Spinner is one job done in order, and it has **one entry in the admin
+menu** (SC-1001), placed right after Assets. Its six steps are listed in this
+order, each opening the screen that does it:
 
-1. **Script** — write or load what will be said. *Teleprompter, today.*
-2. **Record** — read it on camera. *Teleprompter, today.*
-3. **Footage** — the recording arrives and is transcribed. *Assets › Footage.*
+1. **Script** — write or load what will be said. *Opens the Teleprompter.*
+2. **Record** — read it on camera. *Opens the Teleprompter.*
+3. **Footage** — the recording arrives and is transcribed. *Opens Footage, on
+   Recordings.*
 4. **Cut** — what to drop, the best moments, the rough cut, a hand-made edit.
-   *Footage: Moments, Rough Cuts, Editor.*
-5. **Finish** — music, cards, the finished video.
-6. **Publish** — titles and the upload to YouTube.
+   *Opens Footage, on Rough cuts (Moments is inside a recording's transcript;
+   the Editor is one click from Rough cuts).*
+5. **Finish** — music, cards, the finished video. *Footage, on Rough cuts.*
+6. **Publish** — titles and the upload to YouTube. *Footage, on Rough cuts.*
 
-The teleprompter was built as its own screen with its own files so that
-consolidating is a move, not a rewrite: when Reel Spinner gets one menu entry,
-its views become the steps above, in that order.
+Clicking the **Reel Spinner** entry itself opens step 1. Choosing a step
+always wins over whichever view the Footage screen was last on.
 
 **The slice that makes it one feature rather than two is built:** saved
 scripts (SC-984) and the link from each recording to the script it was read
-from (SC-985). On Assets › Footage every recording session shows
+from (SC-985). On Reel Spinner › Footage every recording session shows
 "Script: <title>" with a picker of the project's saved scripts and a Clear
 button. The session stores the script's **id** (`video_sessions.script_id`),
 never a copy of its title, so renaming a script on the Teleprompter screen
