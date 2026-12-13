@@ -422,9 +422,9 @@ function scriptLines(scriptText) {
 
 /**
  * The retake marks for one recording: `[{ start, end, kind: 'retake', keep_s: 0,
- * words, why, line }]`, for every take of a script line before its last full
- * read. A take runs from its first word to where the next take of the same
- * line starts, cut short if a take of a DIFFERENT line starts inside it.
+ * words, why, line }]`, for every ABANDONED take of a script line that a later
+ * take of the same line follows. A full read is never marked. A mark runs from
+ * the take's first word to the end of its own words, never to the restart.
  */
 function retakeMarks({ scriptText = '', verbatimWords = [] } = {}) {
   const lines = scriptLines(scriptText).filter((l) => l.words.length >= RETAKE_MIN_LINE_WORDS);
@@ -521,18 +521,31 @@ function retakeMarks({ scriptText = '', verbatimWords = [] } = {}) {
       if (other) end = other.from;
       return end;
     };
-    let lastFull = -1;
-    spaced.forEach((t, idx) => { if (reads(t, upTo(idx))) lastFull = idx; });
-    const keep = lastFull >= 0 ? lastFull : spaced.length - 1;
-    for (let idx = 0; idx < keep; idx += 1) {
+    // Only an ABANDONED take is cut: one that does not itself reach the line's end,
+    // with a later take of the same line after it. A full read is never cut on the
+    // strength of a later match (a recap, a repeated phrase): every such probe in
+    // review turned into removing good speech. A line read twice in full keeps both.
+    for (let idx = 0; idx + 1 < spaced.length; idx += 1) {
       const t = spaced[idx];
-      let endTok = spaced[idx + 1].from;
-      const other = claimed.find((o) => o.line !== line && o.from > t.from && o.from < endTok);
-      if (other) endTok = other.from;
+      if (reads(t, upTo(idx))) continue;
+      // The mark ends where this take's own words end — the opening, then the line's
+      // next words while they keep coming (a few words of slack) — never at the restart,
+      // so speech between the try and the restart stays.
+      const limit = upTo(idx);
+      let pos = Math.min(limit, t.from + RETAKE_OPEN_WORDS);
+      for (let n = RETAKE_OPEN_WORDS; n < line.words.length; n += 1) {
+        let hit = -1;
+        for (let k = pos; k < Math.min(limit, pos + 3); k += 1) {
+          if (tokens[k].w === line.words[n]) { hit = k; break; }
+        }
+        if (hit < 0) break;
+        pos = hit + 1;
+      }
+      const endTok = pos - 1; // last word of the take
       const first = verbatimWords[tokens[t.from].at];
-      const next = verbatimWords[tokens[endTok].at];
+      const last = verbatimWords[tokens[endTok].at];
       const start = Number(first.start);
-      const end = Number(next.start);
+      const end = Number(last.end);
       if (!(Number.isFinite(start) && Number.isFinite(end) && end > start)) continue;
       const shown = line.text.length > RETAKE_LINE_MAX_CHARS ? `${line.text.slice(0, RETAKE_LINE_MAX_CHARS - 1)}…` : line.text;
       marks.push({
@@ -540,7 +553,7 @@ function retakeMarks({ scriptText = '', verbatimWords = [] } = {}) {
         end,
         kind: 'retake',
         keep_s: 0,
-        words: verbatimWords.slice(tokens[t.from].at, tokens[endTok].at).map((w) => w.word).join(' '),
+        words: verbatimWords.slice(tokens[t.from].at, tokens[endTok].at + 1).map((w) => w.word).join(' '),
         why: `An earlier take of the script line "${shown}": the last full read is kept.`,
         line: shown,
       });
