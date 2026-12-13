@@ -348,3 +348,113 @@ test('Gentle with no silence beside the word adds nothing', () => {
   const n = findCutMarks({ ...base, strength: 'normal' }).marks.find((m) => m.kind === 'filler');
   assert.deepEqual([g.start, g.end], [n.start, n.end]);
 });
+
+// ── SC-998: retakes, found by lining the speech up against a linked script ──
+
+const { retakeMarks } = require('../../workers/studio/cutMarks.js');
+
+/** Words at one per half second, from a sentence list. */
+function speak(sentences, startAt = 0) {
+  const words = [];
+  let t = startAt;
+  for (const w of sentences.join(' ').split(/\s+/)) {
+    words.push({ start: t, end: t + 0.4, word: w });
+    t += 0.5;
+  }
+  return words;
+}
+
+const SCRIPT = [
+  'Welcome to the show today, friends.',
+  'We are going to talk about growing tomatoes in small gardens.',
+  'Thanks for watching and see you next time.',
+].join('\n');
+
+test('SC-998: a line read three times (two abandoned) gets two retakes naming the line; the full read is untouched', () => {
+  const words = speak([
+    'Welcome to the show today friends.',
+    'We are going to talk',                       // abandoned
+    'We are going to talk about growing',         // abandoned
+    'We are going to talk about growing tomatoes in small gardens.', // full
+    'Thanks for watching and see you next time.',
+  ]);
+  const marks = retakeMarks({ scriptText: SCRIPT, verbatimWords: words });
+  assert.equal(marks.length, 2);
+  assert.ok(marks.every((m) => m.kind === 'retake' && m.keep_s === 0));
+  assert.equal(marks[0].line, 'We are going to talk about growing tomatoes in small gardens.');
+  assert.equal(marks[0].words, 'We are going to talk');
+  assert.equal(marks[0].start, words[6].start);
+  assert.equal(marks[0].end, words[11].start, 'a take runs to where the next take starts');
+  assert.equal(marks[1].end, words[18].start, 'and the last abandoned take ends where the full read starts');
+  assert.match(marks[0].why, /earlier take of the script line "We are going/);
+  assert.ok(marks[1].end <= words[18].start, 'the full read is untouched');
+});
+
+test('SC-998: a line read once in full is never marked, even next to a retaken line', () => {
+  const words = speak([
+    'Welcome to the show today friends.',
+    'Welcome to the show today friends.',
+    'We are going to talk about growing tomatoes in small gardens.',
+  ]);
+  const marks = retakeMarks({ scriptText: SCRIPT, verbatimWords: words });
+  assert.equal(marks.length, 1);
+  assert.match(marks[0].line, /^Welcome/);
+});
+
+test('SC-998: off-script talk, and a short line, are never marked', () => {
+  const words = speak([
+    'Thanks for watching.', 'Thanks for watching.',   // a short line shares a few words, not enough
+    'We are going to be late I think.',               // shares only "we are going to"
+    'We are going to be late I think.',
+  ]);
+  assert.deepEqual(retakeMarks({ scriptText: SCRIPT, verbatimWords: words }), []);
+  assert.deepEqual(retakeMarks({ scriptText: '', verbatimWords: words }), []);
+});
+
+test('SC-998: a line never read in full keeps its last take and marks the earlier ones', () => {
+  const words = speak([
+    'We are going to talk about',
+    'We are going to talk about growing',
+  ]);
+  const marks = retakeMarks({ scriptText: SCRIPT, verbatimWords: words });
+  assert.equal(marks.length, 1);
+  assert.equal(marks[0].end, words[6].start);
+});
+
+test('SC-998: a take of a different line inside an abandoned take is kept', () => {
+  const words = speak([
+    'We are going to talk',
+    'Welcome to the show today friends.',
+    'We are going to talk about growing tomatoes in small gardens.',
+  ]);
+  const marks = retakeMarks({ scriptText: SCRIPT, verbatimWords: words });
+  assert.equal(marks.length, 1);
+  assert.equal(marks[0].end, words[5].start, 'cut short where the other line starts');
+});
+
+test('SC-998: two script lines opening with the same words cannot be told apart, so neither is marked', () => {
+  const script = 'We are going to talk about tomatoes today.\nWe are going to talk about peppers tomorrow.';
+  const words = speak(['We are going to talk', 'We are going to talk about tomatoes today.']);
+  assert.deepEqual(retakeMarks({ scriptText: script, verbatimWords: words }), []);
+});
+
+test('SC-998: fillers in the speech do not hide a take', () => {
+  const words = speak(['We are going um to talk', 'We are going to talk about growing tomatoes in small gardens.']);
+  assert.equal(retakeMarks({ scriptText: SCRIPT, verbatimWords: words }).length, 1);
+});
+
+test('SC-998: findCutMarks takes retakes as one more input — one kind per second, and the version says so', () => {
+  const words = speak(['We are going um to talk', 'We are going to talk about growing tomatoes in small gardens.']);
+  const retakes = retakeMarks({ scriptText: SCRIPT, verbatimWords: words });
+  const plain = findCutMarks({ cleanWords: words, verbatimWords: words, silences: [], durationS: 30 });
+  assert.equal(plain.rulesVersion, RULES_VERSION);
+  assert.equal(findCutMarks({ cleanWords: words, verbatimWords: words, silences: [], durationS: 30, retakes: null }).rulesVersion, RULES_VERSION);
+  const found = findCutMarks({ cleanWords: words, verbatimWords: words, silences: [], durationS: 30, retakes });
+  assert.equal(found.rulesVersion, `${RULES_VERSION}+script`);
+  assert.equal(found.marks.length, 1);
+  assert.equal(found.marks[0].kind, 'retake');
+  assert.equal(found.marks[0].line, SCRIPT.split('\n')[1]);
+  assert.equal(found.cutS, found.marks[0].end - found.marks[0].start);
+  assert.ok(marksOrError(found.marks).ok, 'the store accepts what the rules produce');
+  assert.equal(rulesVersionFor('tight', true), `${RULES_VERSION}+tight+script`);
+});

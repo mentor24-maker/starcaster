@@ -80,9 +80,9 @@ type Transcript = {
 };
 
 /** lib/videoCutMarksStore.js MARK_KINDS. */
-export type CutKind = 'pause' | 'filler' | 'repeat' | 'false_start';
+export type CutKind = 'pause' | 'filler' | 'repeat' | 'false_start' | 'retake';
 
-export type CutMark = { start: number; end: number; kind: CutKind; keep_s: number; words?: string; why?: string };
+export type CutMark = { start: number; end: number; kind: CutKind; keep_s: number; words?: string; why?: string; line?: string };
 
 export type VerbatimWord = { start: number; end: number; word: string };
 
@@ -390,6 +390,7 @@ const CUT_KIND_LABELS: Record<Exclude<CutKind, 'pause'>, string> = {
   filler: 'filler',
   repeat: 'repeated word',
   false_start: 'false start',
+  retake: 'retake',
 };
 
 /** A span of seconds the way a person says it: "45 s", "3 min 10 s", "1 h 2 min 5 s". */
@@ -451,7 +452,7 @@ export function markWords(words: VerbatimWord[], marks: CutMark[]): MarkedPiece[
       type: 'word',
       word: w.word,
       cut: mark ? (mark.kind as Exclude<CutKind, 'pause'>) : null,
-      why: mark?.why || '',
+      why: mark?.why || mark?.line || '',
     });
   }
   for (; p < pauses.length; p += 1) pushPause(pauses[p]);
@@ -475,6 +476,7 @@ export function cutSummary(cuts: Pick<Cuts, 'cutS' | 'marks' | 'durationS'>, fil
     count('filler') ? counted(count('filler'), 'filler', 'fillers') : '',
     count('repeat') ? counted(count('repeat'), 'repeat', 'repeats') : '',
     count('false_start') ? counted(count('false_start'), 'false start', 'false starts') : '',
+    count('retake') ? counted(count('retake'), 'retake', 'retakes') : '',
     count('pause') ? `${counted(count('pause'), 'pause', 'pauses')} shortened` : '',
   ].filter(Boolean);
   const head = `Would cut ${spokenDuration(cuts.cutS)}${of !== null && Number.isFinite(of) ? ` of ${spokenDuration(of)}` : ''}`;

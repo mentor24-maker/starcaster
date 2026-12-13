@@ -387,3 +387,13 @@ test('trimStart: a leftover under a quarter second goes, unless a word sounds in
   const kept = trim([{ start_s: 0, end_s: 5 }, { start_s: 8, end_s: 20 }], 4.9, { words: [{ start: 4.92, end: 5, word: 'hi' }], marks: [] });
   assert.equal(kept.ranges.length, 2);
 });
+
+test('SC-998: a retake mark is taken out of the cut like any other non-pause mark', () => {
+  const words = [
+    { start: 0, end: 0.4, word: 'we' }, { start: 0.5, end: 0.9, word: 'are' },
+    { start: 5, end: 5.4, word: 'we' }, { start: 5.5, end: 5.9, word: 'are' }, { start: 6, end: 6.4, word: 'here' },
+  ];
+  const marks = [{ start: 0, end: 5, kind: 'retake', keep_s: 0, line: 'We are here.' }];
+  const heard = soundingWords(words, marks);
+  assert.deepEqual(heard.map((w) => w.start), [5, 5.5, 6], 'the abandoned take does not sound');
+});

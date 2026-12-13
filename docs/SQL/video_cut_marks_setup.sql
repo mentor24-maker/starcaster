@@ -51,8 +51,9 @@ create table if not exists public.video_cut_marks (
   verbatim_text   text not null default '',
   -- [{ start, end, word, p }], seconds; p is the model's confidence, 0..1.
   verbatim_words  jsonb not null default '[]'::jsonb,
-  -- [{ start, end, kind, keep_s, words, why }], seconds.
-  --   kind    pause | filler | repeat | false_start
+  -- [{ start, end, kind, keep_s, words, why, line? }], seconds.
+  --   kind    pause | filler | repeat | false_start | retake
+  --   line    retake only: the script line the earlier take repeats (SC-998)
   --   keep_s  how much of a pause stays in (a pause is shortened, not removed)
   --   words   the words the mark covers, as said
   --   why     one plain sentence a person can read
