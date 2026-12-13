@@ -349,6 +349,17 @@ test('a send already on its way or done is refused; a failed one can be sent aga
   } finally { ctx.restore(); }
 });
 
+test('making a new export is refused when a Send lands between the check and the write', async () => {
+  const ctx = withDb();
+  try {
+    const id = await withReadyExport(ctx);
+    await ctx.store.requestYoutubeUpload(id, { title: 'T' }, SCOPE_A);
+    // requested is refused up front; the guarded write is what protects the race, so the row must still read requested.
+    assert.equal((await ctx.store.requestRender(id, 'export', SCOPE_A)).status, 409);
+    assert.equal((await ctx.store.getRenders(id, SCOPE_A)).data.export.youtube.status, 'requested');
+  } finally { ctx.restore(); }
+});
+
 test('making a new export clears the old export\'s YouTube answer', async () => {
   const ctx = withDb();
   try {

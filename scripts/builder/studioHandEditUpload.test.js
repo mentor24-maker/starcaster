@@ -294,6 +294,42 @@ test('the watcher queues each waiting export once', async (t) => {
   assert.equal(again.skipped.length, 1);
 });
 
+test('an Export whose edit changed after Send is not uploaded: its music credit could name the wrong track', async (t) => {
+  const s = setup(t);
+  s.exported.outOfDate = true;
+  const { result } = await s.run();
+  assert.equal(result.outcome, 'failed');
+  assert.equal(s.exported.youtube.status, 'failed');
+  assert.match(s.exported.youtube.message, /edit has changed since this Export was made/);
+  assert.equal(s.youtube.starts, 0, 'YouTube was not asked');
+  assert.equal(s.youtube.channelReads, 0);
+  assert.equal(s.driveCalls.opened.length, 0, 'nothing was downloaded');
+});
+
+test('the watcher says OFF, not "0 queued", while the YouTube columns are not in the database', async (t) => {
+  const s = setup(t);
+  s.catalog.listPendingYoutubeUploads = async () => ({ ok: true, status: 200, data: [], notSetUp: true });
+  const r = await pass.watchHandEditUploads({ queue: s.queue, env: { STUDIO_PROJECT_ID: PROJECT }, catalog: s.catalog });
+  assert.match(r.notConfigured, /video_hand_edit_youtube_setup\.sql/);
+});
+
+test('a late pass cannot write failed or on_youtube onto a row a newer Export reset', async (t) => {
+  const s = setup(t, { youtube: { title: '   ' } });
+  const original = s.catalog.updateYoutube;
+  // The row is reset to none between the read and the write.
+  s.catalog.updateYoutube = async (...args) => { s.exported.youtube.status = 'none'; return original(...args); };
+  const { result } = await s.run();
+  assert.equal(result.outcome, 'moved_on');
+  assert.equal(s.exported.youtube.status, 'none', 'the newer row was not overwritten');
+});
+
+test('a refused upload deletes the session note, so a later Send does not resume the old title', async (t) => {
+  const s = setup(t);
+  s.youtube.refuseInsert = 'The request metadata specifies an invalid video title.';
+  await s.run();
+  assert.equal(fs.existsSync(s.paths().session), false);
+});
+
 test('the daemon runs the stage and its watcher, and says what the watch did', () => {
   assert.equal(typeof daemon.STAGE_RUNNERS[pass.STAGE_HAND_EDIT_UPLOAD].run, 'function');
   assert.equal(daemon.WATCHERS[pass.STAGE_HAND_EDIT_UPLOAD_WATCH].everyMs, pass.WATCH_EVERY_MS);

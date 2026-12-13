@@ -56,6 +56,7 @@ const WATCH_LIMIT = 100;
 const DOWNLOAD_LEASE_MS = 30 * 60 * 1000;
 const READ_BACK_WAIT_MS = 5 * 1000;
 const FAILED_PREFIX = 'Not sent to YouTube: ';
+const IN_FLIGHT = ['requested', 'uploading'];
 const NOTHING_MORE = 'Press Send to YouTube again to try again';
 
 const text = (value) => String(value == null ? '' : value).trim();
@@ -110,6 +111,7 @@ async function watchHandEditUploads({ queue, env = process.env, options = {}, ca
   if (!scope) return { ok: true, processed: [], skipped: [], notConfigured: 'STUDIO_PROJECT_ID is not set' };
   const asked = await catalog.listPendingYoutubeUploads(WATCH_LIMIT, scope);
   if (!asked.ok) return { ok: false, processed: [], skipped: [], error: `the exports waiting for YouTube could not be read: ${asked.error}` };
+  if (asked.notSetUp) return { ok: true, processed: [], skipped: [], notConfigured: 'the YouTube columns are not in the database yet (docs/SQL/video_hand_edit_youtube_setup.sql)' };
   const processed = [];
   const skipped = [];
   for (const { editId } of asked.data) {
@@ -189,7 +191,9 @@ async function handEditUploadJob({
   // This video will not go up: said on the row, the job ends. `afterMarked` runs only once that write landed.
   const stopHere = async (why, { afterMarked = null } = {}) => {
     const reason = `${FAILED_PREFIX}${why}. ${NOTHING_MORE}`;
-    const moved = await catalog.updateYoutube(editId, { status: 'failed', message: reason }, scope);
+    const moved = await catalog.updateYoutube(editId, { status: 'failed', message: reason }, scope, { onlyFrom: IN_FLIGHT });
+    // 404 = the row moved on (a newer Export reset it): nothing of ours to write, and nothing to keep.
+    if (!moved.ok && moved.status === 404) return completeIt('moved_on', `the export of edit ${editId} moved on before it could be marked failed (${why})`);
     if (!moved.ok) return releaseIt(`${reason} (and the row could not be marked failed: ${moved.error})`);
     if (afterMarked) afterMarked();
     return completeIt('failed', reason);
@@ -225,6 +229,8 @@ async function handEditUploadJob({
 
   let meta = null;
   if (!videoId) {
+    // The music credit is read from the edit as it is NOW, so it must still be the edit this Export was made from.
+    if (exported.outOfDate) return stopHere('the edit has changed since this Export was made, so its music credit may not match the video. Make a new Export first');
     const edit = await catalog.getHandEdit(editId, scope);
     if (!edit.ok) return edit.status === 404 ? completeIt('moved_on', `edit ${editId} is not in the catalog any more`) : releaseIt(`edit ${editId} could not be read: ${edit.error}`);
     let musicShelf = shelf;
@@ -326,7 +332,7 @@ async function handEditUploadJob({
       }
       if (up.kind === 'auth') return signInStopped(up.why);
       if (up.kind === 'refused' && up.local) return stopHere(`the downloaded export could not be read whole (${up.why}), so YouTube was not sent it`, { afterMarked: () => removeQuietly(paths.video, io) });
-      if (up.kind === 'refused') return stopHere(`YouTube refused it (${up.why})`);
+      if (up.kind === 'refused') return stopHere(`YouTube refused it (${up.why})`, { afterMarked: () => removeQuietly(paths.session, io) });
       return releaseIt(`the upload stopped part-way (${up.why}); it carries on from where YouTube got to`);
     }
     videoId = text(up.video && up.video.id);
@@ -350,7 +356,10 @@ async function handEditUploadJob({
   if (confirmed.privacy !== 'private') base.warning = `it was uploaded as Private, but YouTube reads it back as "${confirmed.privacy}"`;
 
   // ── 7. The row moves to on_youtube, and is read back ───────────────────
-  const done = await catalog.updateYoutube(editId, { status: 'on_youtube', videoId, message: '' }, scope);
+  const done = await catalog.updateYoutube(editId, { status: 'on_youtube', videoId, message: '' }, scope, { onlyFrom: IN_FLIGHT });
+  if (!done.ok && done.status === 404) {
+    return completeIt('moved_on', `video ${videoId} is on YouTube, but the export of edit ${editId} was reset (a newer Export) before it could be marked; the copy is kept`);
+  }
   if (!done.ok) return releaseIt(`video ${videoId} is on YouTube, but the export of edit ${editId} could not be marked on_youtube: ${done.error}. The copy is kept; the next try only does this write`);
   const back = await catalog.getRenders(editId, scope);
   if (!back.ok) return releaseIt(`the export was marked on_youtube, but reading it back failed: ${back.error}. The copy is kept`);
