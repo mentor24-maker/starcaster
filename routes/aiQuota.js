@@ -42,7 +42,7 @@ async function handle(req, res, pathname, method) {
   if (pathname === `${PREFIX}/check`) {
     if (method !== 'GET' && method !== 'POST') return sendErr(res, 405, 'Method not allowed'), true;
     // `req.cronPublish` is set in routes/index.js only for a CRON_PATHS path
-    // carrying Vercel's cron header or the CRON_SECRET bearer token.
+    // carrying the CRON_SECRET bearer token.
     if (!req.cronPublish) {
       return sendErr(res, 403, 'The AI spending check runs on a schedule only', { code: 'CRON_ONLY' }), true;
     }
