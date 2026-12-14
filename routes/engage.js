@@ -15,7 +15,9 @@ const {
 const socialStore = require('../lib/promoteSocialStore');
 const { requestProjectScope } = require('../lib/requestProjectScope');
 const { wallLocalToUtcIso } = require('../lib/wallTimeUtc');
-const { getProjectTimezoneForUser } = require('../lib/projectsStore');
+const { getProjectTimezoneForUser, getPublicProjectById } = require('../lib/projectsStore');
+const { planScheduledCredentials, shouldRetryScheduled } = require('../lib/scheduledPostCredentials');
+const connectionCredentials = require('../lib/connections/resolveCredentials');
 const xClient = require('../lib/xClient');
 const telegramClient = require('../lib/telegramClient');
 const blueskyClient = require('../lib/blueskyClient');
@@ -1168,16 +1170,41 @@ async function publishStoredPost(post, req) {
    * client's own connection first, the shared keys second (Connections 3 of 7,
    * 86bbpz1ed).
    *
-   * The cron path keeps `envOnly`, and envOnly deliberately skips the
-   * connection lookup: a scheduled publish that ran as whichever project
-   * happened to be attached to the row is not what "post from Starcaster's own
-   * account" means, and slice 6 is where scheduled posting learns to carry a
-   * grant properly.
+   * The scheduled sender (`req.cronPublish`) is stricter, because nobody is
+   * watching it: a post in a project uses that project's own connection and is
+   * REFUSED when there is none, never sent from the shared keys (SC-1011,
+   * lib/scheduledPostCredentials.js). A post with no project keeps the shared
+   * keys, as before.
    */
-  const publishCredOpts = req?.cronPublish
-    ? { envOnly: true }
-    : { projectId: safeText(scope?.projectId), userId: safeText(scope?.userId) };
+  let publishCredOpts = { projectId: safeText(scope?.projectId), userId: safeText(scope?.userId) };
   const channel = String(post.channel || 'x').trim().toLowerCase();
+  let scheduledPlan = null;
+  if (req?.cronPublish && PUBLISH_NOW_CHANNELS.includes(channel)) {
+    scheduledPlan = await planScheduledCredentials(post, {
+      resolveCredentials: connectionCredentials.resolveCredentials,
+      getProjectName: async (id) => (await getPublicProjectById(id))?.data?.name,
+    });
+    if (!scheduledPlan.ok) {
+      // A lookup that could not answer, or a connection that lapsed, stays
+      // scheduled for the next 5-minute pass, but only for an hour past its time
+      // (shouldRetryScheduled); anything else, or later, is failed with its reason.
+      const retryable = shouldRetryScheduled(scheduledPlan, post);
+      const refused = await socialStore.updatePost(post.id, {
+        status: retryable ? 'scheduled' : 'failed',
+        error: scheduledPlan.error,
+        diagnostics: {
+          checkedAt: new Date().toISOString(),
+          channel,
+          publishMode: 'cron',
+          attempts: [{ endpoint: '', ok: false, status: scheduledPlan.status, message: scheduledPlan.error }],
+        },
+      }, scope);
+      return { ok: false, status: scheduledPlan.status, error: scheduledPlan.error, post: refused };
+    }
+    publishCredOpts = scheduledPlan.credOpts;
+  } else if (req?.cronPublish) {
+    publishCredOpts = { envOnly: true };
+  }
 
   if (!PUBLISH_NOW_CHANNELS.includes(channel)) {
     const skipped = await socialStore.updatePost(post.id, {
