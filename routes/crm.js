@@ -2,7 +2,7 @@
 
 const { sendOk, sendErr, parseJsonBody, getUrlObj, nextId } = require('./http');
 const { resolvePublicProjectForRequest } = require('../lib/publicSiteHostBinding');
-const { listConfigs, getConfig, createConfig, updateConfig, deleteConfig } = require('../lib/crmConfigStore');
+const { listConfigs, getConfig, createConfig, updateConfig, deleteConfig, getLastConfigStoreError } = require('../lib/crmConfigStore');
 const { listContacts, getContact, createContact, updateContact, deleteContact, findContactByEmail } = require('../lib/crmContactsStore');
 const { listForms, getForm, createForm, updateForm, deleteForm, getLastFormStoreError } = require('../lib/crmFormsStore');
 const { logActivity } = require('../lib/activityLog');
@@ -156,6 +156,18 @@ async function notifyContactAlertEmail({ projectId, form, email, data, isDuplica
   }
 }
 
+// A store that returns null for a write either found no such config (404) or
+// was refused by the database. The store says which through
+// getLastConfigStoreError(); a refusal must never read as "not found" or as
+// success (SC-1027, landmine 15). Returns true when it answered.
+function configWriteFailed(res, fallbackMessage) {
+  const reason = String(getLastConfigStoreError() || '').trim();
+  if (!reason && !fallbackMessage) return false;
+  const status = /does not exist yet/i.test(reason) ? 503 : 500;
+  sendErr(res, status, `The CRM settings could not be saved: ${reason || fallbackMessage}`, { code: 'SAVE_FAILED' });
+  return true;
+}
+
 async function handle(req, res, pathname, method) {
   const urlObj = getUrlObj(req);
 
@@ -176,7 +188,7 @@ async function handle(req, res, pathname, method) {
       standardFields: Array.isArray(body.standardFields) ? body.standardFields : ['email', 'first_name', 'last_name', 'phone'],
       customFields: Array.isArray(body.customFields) ? body.customFields : [],
     }, requestScope(req));
-    if (!created) return sendErr(res, 500, 'Failed to create CRM config'), true;
+    if (!created) return configWriteFailed(res, 'Failed to create CRM config'), true;
     logActivity({ action: 'crm_config.created', entityType: 'crm_config', entityId: created.id, summary: `CRM created: "${name}"` });
     return sendOk(res, 201, created, { config: created }), true;
   }
@@ -201,7 +213,7 @@ async function handle(req, res, pathname, method) {
     if (body.standardFields !== undefined) patch.standardFields = Array.isArray(body.standardFields) ? body.standardFields : [];
     if (body.customFields !== undefined) patch.customFields = Array.isArray(body.customFields) ? body.customFields : [];
     const updated = await updateConfig(id, patch, requestScope(req));
-    if (!updated) return sendErr(res, 404, 'CRM config not found', { code: 'NOT_FOUND' }), true;
+    if (!updated) return (configWriteFailed(res, '') || sendErr(res, 404, 'CRM config not found', { code: 'NOT_FOUND' })), true;
     logActivity({ action: 'crm_config.updated', entityType: 'crm_config', entityId: id, summary: `CRM updated: "${updated.name}"` });
     return sendOk(res, 200, updated, { config: updated }), true;
   }
@@ -209,7 +221,7 @@ async function handle(req, res, pathname, method) {
   if (configMatch && method === 'DELETE') {
     const id = decodeURIComponent(configMatch[1]);
     const deleted = await deleteConfig(id, requestScope(req));
-    if (!deleted) return sendErr(res, 404, 'CRM config not found', { code: 'NOT_FOUND' }), true;
+    if (!deleted) return (configWriteFailed(res, '') || sendErr(res, 404, 'CRM config not found', { code: 'NOT_FOUND' })), true;
     logActivity({ action: 'crm_config.deleted', entityType: 'crm_config', entityId: id, summary: `CRM config deleted: ${id}` });
     return sendOk(res, 200, { deleted: true, id }, { deleted: true }), true;
   }
