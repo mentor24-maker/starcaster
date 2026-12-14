@@ -1,4 +1,4 @@
-## 2026-12-14 — Make saved section saves and deletes report failure instead of answering success (#PR)
+## 2026-12-14 — Make saved section saves and deletes report failure instead of answering success (#1204)
 
 When the database briefly refused to save, change or delete a saved section (a reusable header, footer or block in the Builder), StarCaster wrote a local file the live site throws away and told the editor it worked. A delete never even checked its own write. A short database hiccup was also remembered as "the table is missing" until the server restarted.
 
