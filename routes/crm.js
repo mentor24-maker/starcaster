@@ -40,8 +40,7 @@ function requestScope(req) {
 
 /**
  * Sends a refusal and returns true for a contacts request with no active
- * project; returns false otherwise. The
- * contacts store skips its project filter when the project id is blank, so
+ * project; returns false otherwise. The contacts store skips its project filter when the project id is blank, so
  * without this a request with no project selected reads or writes unscoped
  * (SC-1017).
  */
@@ -387,9 +386,12 @@ async function handle(req, res, pathname, method) {
 
   if (contactMatch && method === 'DELETE') {
     const id = decodeURIComponent(contactMatch[1]);
-    // deleteContact deletes by id alone, so prove the contact is this project's first.
-    const owned = await getContact(id, requestScope(req));
-    if (!owned) return sendErr(res, 404, 'Contact not found', { code: 'NOT_FOUND' }), true;
+    // deleteContact deletes by id alone, so prove the contact is this project's
+    // first. Ownership runs through its CRM (as the list does), not the
+    // contact's own project_id: older rows have a blank one (SC-1017).
+    const owned = await getContact(id, null);
+    const ownCrm = owned ? await getConfig(owned.crmConfigId, requestScope(req)) : null;
+    if (!owned || !ownCrm) return sendErr(res, 404, 'Contact not found', { code: 'NOT_FOUND' }), true;
     const deleted = await deleteContact(id, requestScope(req));
     if (!deleted) return sendErr(res, 404, 'Contact not found', { code: 'NOT_FOUND' }), true;
     logActivity({ action: 'crm_contact.deleted', entityType: 'crm_contact', entityId: id, summary: `CRM contact deleted: ${id}` });

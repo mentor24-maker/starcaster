@@ -138,3 +138,12 @@ test('own contact can still be opened, edited and deleted', async () => {
   assert.equal((await call('DELETE', '/api/crm/contacts/c_a', 'proj_a')).status, 200);
   assert.equal(contacts.length, 1);
 });
+
+test('a blank-project contact under the own CRM deletes from its project, not from another', async () => {
+  reset();
+  contacts.push({ id: 'c_old', crmConfigId: 'cfg_a', projectId: '', email: 'old@a.test' });
+  assert.equal((await call('DELETE', '/api/crm/contacts/c_old', 'proj_b')).status, 404);
+  assert.ok(contacts.some((c) => c.id === 'c_old'));
+  assert.equal((await call('DELETE', '/api/crm/contacts/c_old', 'proj_a')).status, 200);
+  assert.ok(!contacts.some((c) => c.id === 'c_old'));
+});
