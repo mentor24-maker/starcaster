@@ -39,7 +39,8 @@ function requestScope(req) {
 }
 
 /**
- * A refusal for a contacts request with no active project, else null. The
+ * Sends a refusal and returns true for a contacts request with no active
+ * project; returns false otherwise. The
  * contacts store skips its project filter when the project id is blank, so
  * without this a request with no project selected reads or writes unscoped
  * (SC-1017).
@@ -332,7 +333,9 @@ async function handle(req, res, pathname, method) {
     // The config must be this project's; another project's id answers 404 (SC-1017).
     const config = await getConfig(crmConfigId, scope);
     if (!config) return sendErr(res, 404, 'CRM not found', { code: 'NOT_FOUND' }), true;
-    const contacts = await listContacts(crmConfigId, scope);
+    // Ownership is proven above, so list by the CRM alone: older contacts saved
+    // with a blank project_id would be hidden by a second project filter.
+    const contacts = await listContacts(crmConfigId, null);
     return sendOk(res, 200, contacts, { contacts }, { total: contacts.length }), true;
   }
 

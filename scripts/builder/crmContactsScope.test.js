@@ -97,6 +97,14 @@ test('own config id still lists its contacts', async () => {
   assert.match(r.raw, /a@a\.test/);
 });
 
+test('a contact under the own CRM with a blank project id still lists', async () => {
+  reset();
+  contacts.push({ id: 'c_old', crmConfigId: 'cfg_a', projectId: '', email: 'old@a.test' });
+  const r = await call('GET', '/api/crm/contacts?configId=cfg_a', 'proj_a');
+  assert.equal(r.status, 200);
+  assert.match(r.raw, /old@a\.test/);
+});
+
 test("another project's contact: GET, PUT and DELETE answer 404 and change nothing", async () => {
   reset();
   for (const [m, body] of [['GET'], ['PUT', { email: 'x@x.test' }], ['DELETE']]) {
