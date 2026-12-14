@@ -50,6 +50,19 @@ function refuseWithoutProject(res, scope) {
   return true;
 }
 
+/**
+ * True only when the CRM list exists AND belongs to this project. A blank
+ * project is always no: the config store treats a blank project as "any
+ * project", so it cannot be left to say no itself (SC-1018).
+ */
+async function configBelongsToProject(crmConfigId, projectId) {
+  const pid = String(projectId || '').trim();
+  const cid = String(crmConfigId || '').trim();
+  if (!pid || !cid) return false;
+  const config = await getConfig(cid, { projectId: pid });
+  return !!config && String(config.projectId || config.project_id || '').trim() === pid;
+}
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -252,6 +265,11 @@ async function handle(req, res, pathname, method) {
     const bind = await resolvePublicProjectForRequest(req, body.projectId);
     if (!bind.ok) return sendErr(res, bind.status || 403, bind.error, { code: bind.code }), true;
     const scopedProjectId = bind.projectId;
+    // The list id comes from the sender: it must be this site's own (SC-1018).
+    // Nothing is saved or emailed otherwise.
+    if (!(await configBelongsToProject(crmConfigId, scopedProjectId))) {
+      return sendErr(res, 404, 'This form is not set up on this site', { code: 'NOT_FOUND' }), true;
+    }
     const submittedEmail = String(body.email || '').trim().toLowerCase() || null;
     // A "Choose several" answer arrives as a list; store it as readable text.
     const submittedData = flattenSubmittedAnswers((body.data && typeof body.data === 'object') ? body.data : {});
@@ -342,6 +360,9 @@ async function handle(req, res, pathname, method) {
     const body = await parseJsonBody(req);
     const crmConfigId = String(body.crmConfigId || '').trim();
     if (!crmConfigId) return sendErr(res, 400, 'crmConfigId is required', { code: 'VALIDATION_ERROR' }), true;
+    if (!(await configBelongsToProject(crmConfigId, requestScope(req).projectId))) {
+      return sendErr(res, 404, 'CRM not found', { code: 'NOT_FOUND' }), true;
+    }
     try {
       const created = await createContact({
         crmConfigId,
@@ -424,6 +445,9 @@ async function handle(req, res, pathname, method) {
     const name = String(body.name || '').trim();
     if (!crmConfigId || !name) {
       return sendErr(res, 400, 'crmConfigId and name are required', { code: 'VALIDATION_ERROR' }), true;
+    }
+    if (!(await configBelongsToProject(crmConfigId, requestScope(req).projectId))) {
+      return sendErr(res, 404, 'CRM not found', { code: 'NOT_FOUND' }), true;
     }
     const confirmProblem = confirmationSettingsProblem(body.handling, body.fields);
     if (confirmProblem) return sendErr(res, 400, confirmProblem, { code: 'VALIDATION_ERROR' }), true;
