@@ -12,6 +12,7 @@
  *   POST /api/phoebe/projects/<id>/posts      project.post.add  { channel, text, imageUrl?, imageAlt? } (SC-1009: a DRAFT)
  *   POST /api/phoebe/projects/<id>/campaigns  project.campaign.create  { name, description? } (SC-1010: a DRAFT, no segment)
  *   POST /api/phoebe/projects/<id>/campaigns/<campaignId>/posts  project.campaign.posts.add  { postIds: [...] }
+ *   POST /api/phoebe/projects/<id>/campaigns/<campaignId>/schedule  project.campaign.schedule  { posts: [{ id, at }] } (SC-1012: at = "2026-12-21 09:00" in the project's timezone, or null to unschedule)
  *
  * PUBLIC by necessity (Phoebe has no StarCaster login), so routes/index.js
  * exempts the /api/phoebe/ prefix. That grants nothing by itself. In order:
@@ -33,6 +34,7 @@ const door = require('../lib/phoebeDoor');
 const rules = require('../lib/socialPostRules');
 const campaignRules = require('../lib/campaignRules');
 const { validate } = require('../lib/validate');
+const { wallLocalToUtcIso, partsInTimeZone, isValidIanaTimeZone } = require('../lib/wallTimeUtc');
 
 const manifest = { id: 'phoebeDoor', label: 'Phoebe\'s door', prefixes: ['/api/phoebe'] };
 
@@ -211,6 +213,74 @@ const WRITES = {
       saved.push({ id: back.id, channel: back.channel, status: back.status, campaignId: back.campaignId });
     }
     return { ok: true, status: 200, data: saved, why: `${saved.length} post(s) into campaign ${campaignId}` };
+  },
+  // The step that makes a post fire. Every entry is checked (time, campaign,
+  // status) before any post is changed, and the first problem is named by post
+  // id, so a bad request changes nothing. Each change is then read back; if a
+  // write fails part-way, the answer names the posts already changed.
+  async 'project.campaign.schedule'(scope, body, params) {
+    const campaignId = params[1];
+    const bad = (status, message, code) => ({ ok: false, status, message, code });
+    const entries = Array.isArray(body?.posts) ? body.posts : [];
+    if (!entries.length || entries.some((e) => !e || typeof e !== 'object' || !String(e.id || '').trim())) {
+      return bad(400, 'Send a JSON body like { "posts": [{ "id": "spost_...", "at": "2026-12-21 09:00" }] }; use "at": null to take a time away', 'SCHEDULE_REQUIRED');
+    }
+    const ids = entries.map((e) => String(e.id).trim());
+    if (new Set(ids).size !== ids.length) return bad(400, 'posts names the same post twice', 'POST_IDS_REPEATED');
+    const camps = await deps.campaigns().listCampaigns(scope);
+    if (!camps.ok) return unreadable('campaigns', 'CAMPAIGNS_UNREADABLE', camps.status);
+    if (!(Array.isArray(camps.data) ? camps.data : []).some((r) => r && String(r.id) === String(campaignId))) {
+      return bad(404, 'no such campaign in this project', 'NO_SUCH_CAMPAIGN');
+    }
+    // The project's own timezone, or a refusal. Never a quiet 'UTC': a "09:00"
+    // that meant Mountain would be saved as 2 AM Mountain and answered 200.
+    const mineRes = await deps.projects().listProjectsForUser(scope.userId);
+    if (!mineRes.ok) return bad(502, "the project's timezone could not be read, nothing was changed", 'TIMEZONE_UNREADABLE');
+    const row = (Array.isArray(mineRes.data) ? mineRes.data : []).find((r) => r && String(r.id) === String(scope.projectId));
+    const tz = String(row?.timezone || '').trim();
+    if (!tz) return bad(502, "the project's timezone could not be read (it has none set), nothing was changed", 'TIMEZONE_UNREADABLE');
+    if (!isValidIanaTimeZone(tz)) return bad(502, `the project's timezone "${tz}" is not a timezone name StarCaster knows, so nothing was changed`, 'TIMEZONE_INVALID');
+    const store = deps.posts();
+    const now = Date.now();
+    const plan = [];
+    for (const e of entries) {
+      const id = String(e.id).trim();
+      const post = await store.getPost(id, scope);
+      if (!post) return bad(404, `Post ${id} is not in this project`, 'NO_SUCH_POST');
+      if (String(post.campaignId || '') !== String(campaignId)) return bad(409, `Post ${id} is not in this campaign, so it was left alone and nothing was changed`, 'POST_NOT_IN_CAMPAIGN');
+      if (post.status !== 'draft' && post.status !== 'scheduled') return bad(409, `Post ${id} is ${post.status}, so it was left alone and nothing was changed`, 'POST_NOT_SCHEDULABLE');
+      if (e.at === null) {
+        plan.push({ id, patch: { status: 'draft', scheduledFor: '', error: '' } });
+        continue;
+      }
+      const wall = String(e.at ?? '').trim().replace(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/, '$1T$2');
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(wall)) {
+        return bad(400, `Post ${id}: "at" must be a clock time like "2026-12-21 09:00" in the project's timezone (${tz}), or null`, 'TIME_INVALID');
+      }
+      const iso = wallLocalToUtcIso(wall, tz);
+      if (!iso) return bad(400, `Post ${id}: ${wall.replace('T', ' ')} does not exist in the project's timezone (${tz}), for example the hour skipped when clocks go forward. Nothing was changed`, 'TIME_INVALID');
+      if (new Date(iso).getTime() <= now) return bad(400, `Post ${id}: ${wall.replace('T', ' ')} (${tz}) is in the past, so it was left a draft and nothing was changed`, 'TIME_IN_PAST');
+      plan.push({ id, patch: { status: 'scheduled', scheduledFor: iso, error: '' } });
+    }
+    const saved = [];
+    for (const { id, patch } of plan) {
+      const back = await store.updatePost(id, patch, scope);
+      const wantTime = patch.scheduledFor ? new Date(patch.scheduledFor).getTime() : null;
+      const confirmed = back && back.status === patch.status
+        && (wantTime === null ? !back.scheduledFor : new Date(back.scheduledFor).getTime() === wantTime);
+      if (!confirmed) {
+        return bad(502, `Post ${id} could not be ${patch.status === 'scheduled' ? 'scheduled' : 'unscheduled'}${saved.length ? ` (already changed: ${saved.map((p) => p.id).join(', ')})` : ''}`, 'POST_NOT_SCHEDULED');
+      }
+      const p = back.scheduledFor ? partsInTimeZone(new Date(back.scheduledFor).getTime(), tz) : null;
+      const pad = (n) => String(n).padStart(2, '0');
+      saved.push({
+        id: back.id, channel: back.channel, status: back.status,
+        scheduledFor: back.scheduledFor || '',
+        at: p ? `${p.y}-${pad(p.mo)}-${pad(p.d)} ${pad(p.h)}:${pad(p.mi)}` : '',
+        timezone: tz,
+      });
+    }
+    return { ok: true, status: 200, data: saved, why: `${saved.filter((p) => p.status === 'scheduled').length} scheduled, ${saved.filter((p) => p.status === 'draft').length} unscheduled in campaign ${campaignId}` };
   },
 };
 
