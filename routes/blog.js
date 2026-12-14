@@ -2,7 +2,7 @@
 
 const { sendOk, sendErr, parseJsonBody, getUrlObj, sendAuthCheckUnavailable } = require('./http');
 const { listCategories, getCategory, getCategoryBySlug, createCategory, updateCategory, deleteCategory } = require('../lib/blogCategoriesStore');
-const { listPosts, getPost, getPostBySlug, createPost, updatePost, deletePost } = require('../lib/blogPostsStore');
+const { BlogSaveError, listPosts, getPost, getPostBySlug, createPost, updatePost, deletePost } = require('../lib/blogPostsStore');
 const { getCardTemplate, saveCardTemplate } = require('../lib/blogCardTemplateStore');
 const { listTags, listPostsWithTag, renameTag, removeTag } = require('../lib/blogTagsStore');
 const { listCandidates: listAutoTagCandidates, runBatch: runAutoTagBatch, describeRun: describeAutoTagRun, undoRun: undoAutoTagRun } = require('../lib/blogAutoTagRun');
@@ -14,6 +14,18 @@ const { canPreviewDraft, isPublishedPost } = require('../lib/blogDraftPreview');
 const { getPublicProjectById } = require('../lib/projectsStore');
 const { checkEndpointLimit } = require('../lib/rateLimiter');
 const { logActivity } = require('../lib/activityLog');
+
+// A post write the database refused answers an error the editor can show,
+// never 201/200 and never "Post not found" (SC-1022). Only a BlogSaveError is
+// caught; anything else is a real bug and still throws.
+const SAVE_REFUSED = Symbol('save-refused');
+function saveRefusal(res) {
+  return (error) => {
+    if (!(error instanceof BlogSaveError)) throw error;
+    sendErr(res, error.status, error.message, { code: 'SAVE_FAILED' });
+    return SAVE_REFUSED;
+  };
+}
 
 function requestScope(req) {
   return {
@@ -121,7 +133,8 @@ async function handle(req, res, pathname, method) {
       readingTimeMinutes:   body.readingTimeMinutes != null ? Number(body.readingTimeMinutes) : null,
       publishedAt:          body.publishedAt || null,
       categoryIds:          Array.isArray(body.categoryIds) ? body.categoryIds : [],
-    }, requestScope(req));
+    }, requestScope(req), { reportRefusal: true }).catch(saveRefusal(res));
+    if (created === SAVE_REFUSED) return true;
     if (!created) return sendErr(res, 500, 'Failed to create post'), true;
     logActivity({ action: 'blog_post.created', entityType: 'blog_post', entityId: created.id, summary: `Blog post created: "${title}"` });
     return sendOk(res, 201, created, { post: created }), true;
@@ -179,7 +192,8 @@ async function handle(req, res, pathname, method) {
     if (body.readingTimeMinutes   !== undefined) patch.readingTimeMinutes   = body.readingTimeMinutes != null ? Number(body.readingTimeMinutes) : null;
     if (body.publishedAt          !== undefined) patch.publishedAt          = body.publishedAt || null;
     if (body.categoryIds          !== undefined) patch.categoryIds          = Array.isArray(body.categoryIds) ? body.categoryIds : [];
-    const updated = await updatePost(id, patch, requestScope(req));
+    const updated = await updatePost(id, patch, requestScope(req), { reportRefusal: true }).catch(saveRefusal(res));
+    if (updated === SAVE_REFUSED) return true;
     if (!updated) return sendErr(res, 404, 'Post not found', { code: 'NOT_FOUND' }), true;
     logActivity({ action: 'blog_post.updated', entityType: 'blog_post', entityId: id, summary: `Blog post updated: "${updated.title}"` });
     return sendOk(res, 200, updated, { post: updated }), true;
@@ -187,7 +201,8 @@ async function handle(req, res, pathname, method) {
 
   if (postMatch && method === 'DELETE') {
     const id = decodeURIComponent(postMatch[1]);
-    const deleted = await deletePost(id, requestScope(req));
+    const deleted = await deletePost(id, requestScope(req), { reportRefusal: true }).catch(saveRefusal(res));
+    if (deleted === SAVE_REFUSED) return true;
     if (!deleted) return sendErr(res, 404, 'Post not found', { code: 'NOT_FOUND' }), true;
     logActivity({ action: 'blog_post.deleted', entityType: 'blog_post', entityId: id, summary: `Blog post deleted: ${id}` });
     return sendOk(res, 200, { deleted: true, id }, { deleted: true }), true;
