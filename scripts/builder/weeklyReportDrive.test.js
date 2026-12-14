@@ -925,3 +925,22 @@ test('replaceEditionPage on a missing edition errors naming the date and creates
   assert.match(res.error, /1999-01-01/);
   assert.ok(!d.state.calls.some((c) => c.startsWith('upload:') || c.startsWith('update:')));
 });
+
+test('replaceEditionPage passes when the page ends in HTML entities and the Doc export shows the real characters', async () => {
+  const d = driveWithEdition({
+    async updateFileMedia({ fileId, fileBuffer }) {
+      const f = d.state.files.get(fileId);
+      f.bytes = fileBuffer.length;
+      // A real Doc export shows the characters, not the entities, and no tags.
+      f.text = fileId === 'doc-1'
+        ? fileBuffer.toString('utf8').replace(/<[^>]*>/g, ' ').replace(/&rsquo;/g, '’').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/&#8217;/g, '’')
+        : fileBuffer.toString('utf8');
+      return { ok: true, data: { id: fileId } };
+    },
+  });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ed-put-'));
+  const page = path.join(tmp, 'p.html');
+  fs.writeFileSync(page, '<p>Ranked by area labels rather than the script&rsquo;s area labels &amp; Mountain&nbsp;time.&#8217;s</p>');
+  const res = await drive.replaceEditionPage({ date: '2026-12-13', pagePath: page, env: ENV }, d);
+  assert.equal(res.ok, true, res.error);
+});
