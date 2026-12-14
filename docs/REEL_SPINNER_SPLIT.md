@@ -189,11 +189,6 @@ still loaded.
 |---|---|
 | `scripts/builder/diskKeeper.test.js` |  |
 | `scripts/builder/fakeYoutube.js` |  |
-| `scripts/lib/trackerDoor.cjs` | `scripts/media_intake.mjs` (line 155, inside a function: the Zoom sign-in ticket) | `lib/loopNoticeboards.js`, `lib/diskSpaceTicket.js` callers, `scripts/disk_keeper.mjs`, `scripts/pipeline.mjs`, the loop scripts |
-| `lib/pulseDigest.js` | `scripts/media_intake.mjs` (line 156, inside a function) | `lib/loopNoticeboards.js`, `scripts/pulse_publish.mjs` |
-| `scripts/builder/pulse.js` | `lib/pulseDigest.js` | the pipeline pulse |
-| `scripts/builder/loopStatuses.js` | `scripts/builder/pulse.js` | the loop scripts and the ticket door |
-| `lib/unappliedSql.js` | `lib/diskSpaceTicket.js`, `lib/driveSigninTicket.js` (both `copy`) | `scripts/unapplied_sql_watch.mjs`, `lib/busMove.js`, `lib/loopThroughput.js`, `scripts/stale_answer.mjs` |
 | `scripts/builder/fixtures/studio-alignment/iphone-talking-silencedetect.txt` |  |
 | `scripts/builder/fixtures/studio-alignment/iphone-talking.json` |  |
 | `scripts/builder/fixtures/studio-alignment/zoom-call-silencedetect.txt` |  |
@@ -523,6 +518,11 @@ and its neighbours added the AI door's whole family.
 | `lib/blobStorage.js` | `lib/contextStore.js` | Assets, fonts, generated video, Context files |
 | `lib/contextUses.js`, `lib/contextFileTypes.js` | `lib/contextStore.js`, `lib/contextFor.js`, `lib/contextReadout.js` | Context manager screen |
 | `components/observe/ai-spend-summary.tsx`, `components/settings/ai-quota-page.tsx`, `ai-billed-section.tsx`, `ai-spend-alarm-section.tsx`, `mini-ai-limit.tsx` | reached only from the test `components/studio/ai-cost.test.tsx` (it imports `ai-spend-summary`) | Observe and Settings screens |
+| `scripts/lib/trackerDoor.cjs` | `scripts/media_intake.mjs` (line 155, inside a function: the Zoom sign-in ticket) | `lib/loopNoticeboards.js`, `lib/diskSpaceTicket.js` callers, `scripts/disk_keeper.mjs`, `scripts/pipeline.mjs`, the loop scripts |
+| `lib/pulseDigest.js` | `scripts/media_intake.mjs` (line 156, inside a function) | `lib/loopNoticeboards.js`, `scripts/pulse_publish.mjs` |
+| `scripts/builder/pulse.js` | `lib/pulseDigest.js` | the pipeline pulse |
+| `scripts/builder/loopStatuses.js` | `scripts/builder/pulse.js` | the loop scripts and the ticket door |
+| `lib/unappliedSql.js` | `lib/diskSpaceTicket.js`, `lib/driveSigninTicket.js` (both `copy`) | `scripts/unapplied_sql_watch.mjs`, `lib/busMove.js`, `lib/loopThroughput.js`, `scripts/stale_answer.mjs` |
 | `scripts/builder/sqlSchemaFake.js` | 11 Reel Spinner tests | many tests (listed in section 1 as `copy`) |
 | `scripts/builder/fakeYoutube.js` | `studioHandEditUpload.test.js` | nobody (listed as `move`) |
 
