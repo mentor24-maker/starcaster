@@ -218,8 +218,8 @@ test('a path or method not on the list is 404, recorded, even with everything on
   assert.equal(logged.length, 4);
 }));
 
-test('the list: two abilities, each with a plain sentence', () => {
-  assert.deepEqual(door.ABILITIES.map((a) => a.id), ['projects.read', 'project.domain.set']);
+test('the list: five abilities, each with a plain sentence', () => {
+  assert.deepEqual(door.ABILITIES.map((a) => a.id), ['projects.read', 'project.domain.set', 'project.channels.read', 'project.posts.read', 'project.campaigns.read']);
   assert.ok(door.ABILITIES.every((a) => a.says.length > 10));
   assert.equal(door.allowedAbilities({}).size, 0);
   assert.deepEqual([...door.allowedAbilities({ PHOEBE_DOOR_ALLOWED: ' projects.read , ' })], ['projects.read']);
@@ -230,3 +230,97 @@ test('the exemption in routes/index.js covers the /api/phoebe/ prefix and nothin
   assert.match(src, /const isPhoebeDoor = String\(pathname \|\| ''\)\.startsWith\('\/api\/phoebe\/'\);/);
   assert.equal((src.match(/&& !isPhoebeDoor/g) || []).length, 2);
 });
+
+// ---- SC-1008: the three reads ------------------------------------------------
+const READS_ON = { ...ALL, PHOEBE_DOOR_ALLOWED: 'project.channels.read,project.posts.read,project.campaigns.read' };
+const FUTURE = new Date(Date.now() + 86400000).toISOString();
+const LATER = new Date(Date.now() + 2 * 86400000).toISOString();
+function withReads(env, over, fn) {
+  return withDoor(env, async (ctx) => {
+    const saved = { ...route.deps };
+    route.deps.connections = () => ({ listConnections: async () => ({ ok: true, status: 200, data: [
+      { provider: 'x', accountLabel: '@dane', status: 'expired', expiresAt: 'e', lastVerifiedAt: 'v', lastError: 'old', hasAccessToken: true, accountId: 'secret-id', scopes: ['a'], keyVersion: 'k1' },
+    ] }) });
+    route.deps.facebook = () => ({
+      getFacebookPage: async () => ({ pageId: 'pg', pageName: 'Page', accessToken: 'TOKEN-XYZ', hasAccessToken: true, connectedAt: 'c' }),
+      publicFacebookPageSummary: require('../../lib/projectSocialCredentialsStore').publicFacebookPageSummary,
+    });
+    route.deps.posts = () => ({ listPostsResult: async () => ({ ok: true, status: 200, data: [
+      { id: 's1', channel: 'x', campaignId: 'c1', text: 'hi', status: 'scheduled', scheduledFor: LATER, publishedAt: '', error: '', diagnostics: { t: 1 }, ownerUserId: 'u1' },
+      { id: 's2', channel: 'x', campaignId: 'c1', text: 'soon', status: 'scheduled', scheduledFor: FUTURE, publishedAt: '', error: '' },
+      { id: 's3', channel: 'x', campaignId: 'c1', text: 'bad', status: 'failed', scheduledFor: '', publishedAt: '', error: '401' },
+      { id: 's4', channel: 'x', campaignId: 'c1', text: 'ok', status: 'published', scheduledFor: '', publishedAt: 'p', error: '' },
+    ] }) });
+    route.deps.campaigns = () => ({
+      rowToCampaign: require('../../lib/store').rowToCampaign,
+      listCampaigns: async () => ({ ok: true, status: 200, data: [{ id: 'c1', name: 'Launch', status: 'pending', created_at: 'cr', content: 'BODY' }] }),
+    });
+    Object.assign(route.deps, over);
+    try { await fn(ctx); } finally { Object.assign(route.deps, saved); }
+  });
+}
+const P = '/api/phoebe/projects/p1';
+
+test('the three reads are 403 naming the ability while off, and read nothing', withReads({ ...ALL, PHOEBE_DOOR_ALLOWED: 'projects.read' }, {}, async ({ logged }) => {
+  for (const [p, id] of [['channels', 'project.channels.read'], ['posts', 'project.posts.read'], ['campaigns', 'project.campaigns.read']]) {
+    const { res } = await call('Bearer k-secret', 'GET', `${P}/${p}`);
+    assert.equal(res.statusCode, 403);
+    assert.match(res.body.error.message, new RegExp(id.replace(/\./g, '\\.')));
+  }
+  assert.equal(logged.length, 3);
+}));
+
+test('a project that is not his is 404 and reads nothing', withReads(READS_ON, { posts: () => { throw new Error('must not read'); } }, async ({ logged }) => {
+  const { res } = await call('Bearer k-secret', 'GET', '/api/phoebe/projects/other-guys/posts');
+  assert.equal(res.statusCode, 404);
+  assert.match(res.body.error.message, /no such project for Phoebe/);
+  assert.equal(logged.at(-1).meta.outcome, 'refused');
+}));
+
+test('channels: safe fields only, never a token', withReads(READS_ON, {}, async ({ logged }) => {
+  const { res } = await call('Bearer k-secret', 'GET', `${P}/channels`);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.body.data.connections[0], { provider: 'x', accountLabel: '@dane', status: 'expired', expiresAt: 'e', lastVerifiedAt: 'v', lastError: 'old' });
+  assert.equal(res.body.data.facebookPage.connected, true);
+  const text = JSON.stringify(res.body);
+  assert.doesNotMatch(text, /TOKEN-XYZ|secret-id|k1|hasAccessToken|accessToken/);
+  assert.equal(logged.at(-1).actor, 'phoebe');
+}));
+
+test('posts: each post with its error, nothing extra', withReads(READS_ON, {}, async () => {
+  const { res } = await call('Bearer k-secret', 'GET', `${P}/posts`);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.data.length, 4);
+  assert.equal(res.body.data[2].error, '401');
+  assert.doesNotMatch(JSON.stringify(res.body), /diagnostics|ownerUserId/);
+}));
+
+test('a failed posts read is an error, never an empty list', withReads(READS_ON, { posts: () => ({ listPostsResult: async () => ({ ok: false, status: 500, error: 'PostgREST secret detail' }) }) }, async ({ logged }) => {
+  for (const p of ['posts', 'campaigns']) {
+    const { res } = await call('Bearer k-secret', 'GET', `${P}/${p}`);
+    assert.equal(res.statusCode, 500, p);
+    assert.equal(res.body.ok, false);
+    assert.doesNotMatch(JSON.stringify(res.body), /PostgREST|secret detail/);
+    assert.match(res.body.error.message, /could not be read/);
+  }
+  assert.equal(logged.at(-1).meta.outcome, 'refused');
+}));
+
+test('a failed channels read is an error, not an empty list', withReads(READS_ON, { connections: () => ({ listConnections: async () => ({ ok: false, status: 500, error: 'raw' }) }) }, async () => {
+  const { res } = await call('Bearer k-secret', 'GET', `${P}/channels`);
+  assert.equal(res.statusCode, 500);
+  assert.equal(res.body.ok, false);
+}));
+
+test('campaigns: counts and the soonest scheduled post; empty when nothing scheduled', withReads(READS_ON, {}, async () => {
+  const { res } = await call('Bearer k-secret', 'GET', `${P}/campaigns`);
+  assert.equal(res.statusCode, 200);
+  const c = res.body.data[0];
+  assert.deepEqual([c.scheduled, c.sent, c.failed, c.nextFires], [2, 1, 1, FUTURE]);
+  assert.doesNotMatch(JSON.stringify(res.body), /BODY/);
+}));
+
+test('campaigns with nothing scheduled have an empty nextFires', withReads(READS_ON, { posts: () => ({ listPostsResult: async () => ({ ok: true, status: 200, data: [] }) }) }, async () => {
+  const { res } = await call('Bearer k-secret', 'GET', `${P}/campaigns`);
+  assert.equal(res.body.data[0].nextFires, '');
+}));

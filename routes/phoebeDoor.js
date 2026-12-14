@@ -6,6 +6,9 @@
  *
  *   GET  /api/phoebe/projects              projects.read
  *   POST /api/phoebe/projects/<id>/domain  project.domain.set  { "domain": "..." }
+ *   GET  /api/phoebe/projects/<id>/channels   project.channels.read   (SC-1008, read only)
+ *   GET  /api/phoebe/projects/<id>/posts      project.posts.read
+ *   GET  /api/phoebe/projects/<id>/campaigns  project.campaigns.read
  *
  * PUBLIC by necessity (Phoebe has no StarCaster login), so routes/index.js
  * exempts the /api/phoebe/ prefix. That grants nothing by itself. In order:
@@ -30,6 +33,10 @@ const manifest = { id: 'phoebeDoor', label: 'Phoebe\'s door', prefixes: ['/api/p
 // Swappable in tests only.
 const deps = {
   projects: () => require('../lib/projectsStore'),
+  connections: () => require('../lib/projectConnectionsStore'),
+  facebook: () => require('../lib/projectSocialCredentialsStore'),
+  posts: () => require('../lib/promoteSocialStore'),
+  campaigns: () => require('../lib/store'),
   logActivity: (entry) => require('../lib/activityLog').logActivity(entry),
 };
 
@@ -72,6 +79,63 @@ async function refuse(res, status, message, code, abilityId, projectId, actor = 
   await record(abilityId, projectId, 'refused', message, {}, actor);
   return sendErr(res, status, message, { code }), true;
 }
+
+const unreadable = (what, code, status) => ({ ok: false, status: Number(status) || 502, message: `The ${what} could not be read right now, so this is not an empty list`, code });
+
+// Each answer is built field by field from named fields, never by passing a row
+// through, because these tables sit next to encrypted tokens.
+const READS = {
+  async 'project.channels.read'(scope) {
+    const res = await deps.connections().listConnections(500, scope);
+    if (!res.ok) return unreadable('connected channels', 'CHANNELS_UNREADABLE', res.status);
+    const connections = (Array.isArray(res.data) ? res.data : []).map((c) => ({
+      provider: c.provider,
+      accountLabel: c.accountLabel,
+      status: c.status,
+      expiresAt: c.expiresAt || '',
+      lastVerifiedAt: c.lastVerifiedAt || '',
+      lastError: c.lastError || '',
+    }));
+    let page = { connected: false, pageId: '', pageName: '', connectedAt: '' };
+    try {
+      const fb = deps.facebook();
+      page = fb.publicFacebookPageSummary(await fb.getFacebookPage(scope.projectId));
+    } catch { return unreadable('Facebook Page link', 'CHANNELS_UNREADABLE', 502); }
+    return { ok: true, data: { connections, facebookPage: page }, why: `${connections.length} connection(s)` };
+  },
+  async 'project.posts.read'(scope) {
+    const res = await deps.posts().listPostsResult(scope);
+    if (!res.ok) return unreadable('posts', 'POSTS_UNREADABLE', res.status);
+    const data = res.data.map((p) => ({
+      id: p.id, channel: p.channel, campaignId: p.campaignId, text: p.text, status: p.status,
+      scheduledFor: p.scheduledFor, publishedAt: p.publishedAt, error: p.error,
+    }));
+    return { ok: true, data, why: `${data.length} post(s)` };
+  },
+  async 'project.campaigns.read'(scope) {
+    const store = deps.campaigns();
+    const [camps, posts] = await Promise.all([store.listCampaigns(scope), deps.posts().listPostsResult(scope)]);
+    if (!camps.ok) return unreadable('campaigns', 'CAMPAIGNS_UNREADABLE', camps.status);
+    if (!posts.ok) return unreadable('posts behind the campaigns', 'POSTS_UNREADABLE', posts.status);
+    const now = Date.now();
+    const data = (Array.isArray(camps.data) ? camps.data : []).map((row) => {
+      const c = store.rowToCampaign(row);
+      const mine = posts.data.filter((p) => p.campaignId && p.campaignId === c.id);
+      const scheduled = mine.filter((p) => p.status === 'scheduled');
+      const upcoming = scheduled.map((p) => p.scheduledFor).filter((t) => t && new Date(t).getTime() >= now).sort();
+      return {
+        id: c.id, name: c.name, status: c.status,
+        createdAt: c.createdAt || '',
+        lastSentAt: c.lastSentAt || '',
+        scheduled: scheduled.length,
+        sent: mine.filter((p) => p.status === 'published' || p.status === 'sent').length,
+        failed: mine.filter((p) => p.status === 'failed').length,
+        nextFires: upcoming[0] || '',
+      };
+    });
+    return { ok: true, data, why: `${data.length} campaign(s)` };
+  },
+};
 
 async function handle(req, res, pathname, method) {
   if (!String(pathname || '').startsWith(door.PREFIX)) return false;
@@ -126,6 +190,20 @@ async function handle(req, res, pathname, method) {
     const saved = { id: result.data.id, name: result.data.name, domain: result.data.domain || '' };
     await record(ability.id, projectId, 'allowed', `domain is now ${saved.domain || '(empty)'}`);
     return sendOk(res, 200, saved), true;
+  }
+
+  if (READS[ability.id]) {
+    // Only projects Dane's user belongs to: any other id reads nothing.
+    const mine = await projects.listProjectsForUser(userId);
+    if (!mine.ok) return refuse(res, mine.status || 502, 'Could not read the projects', 'PROJECTS_UNREADABLE', ability.id, projectId);
+    if (!(Array.isArray(mine.data) ? mine.data : []).some((p) => p && String(p.id) === String(projectId))) {
+      return refuse(res, 404, 'no such project for Phoebe', 'NO_SUCH_PROJECT', ability.id, projectId);
+    }
+    const scope = { projectId, userId };
+    const out = await READS[ability.id](scope);
+    if (!out.ok) return refuse(res, out.status || 502, out.message, out.code, ability.id, projectId);
+    await record(ability.id, projectId, 'allowed', out.why);
+    return sendOk(res, 200, out.data), true;
   }
 
   return refuse(res, 404, `Phoebe's door has no handler for ${ability.id}`, 'NOT_ON_THE_LIST', ability.id, projectId);
