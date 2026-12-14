@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
-const { costByRecording } = require('../../lib/studioRecordingCost');
+const { costByRecording, callOf } = require('../../lib/studioRecordingCost');
 const { readRecordingCosts, nameRecordings, FIRST_POSSIBLE } = require('../../lib/studioRecordingCostStore');
 const { generate, AI_PROVIDERS } = require('../../lib/aiClient');
 const { writeYoutubeCopy } = require('../../workers/studio/youtubeCopy');
@@ -33,6 +33,15 @@ test('the cost of a recording is the sum of its rows; unpriced is counted, never
   const noTokens = row('c', 'claude-sonnet-5-5');
   noTokens.metadata.tokens_known = false;
   assert.strictEqual(costByRecording([noTokens]).bySource.c.items[0].costUsd, null);
+});
+
+test('a cutaway-naming call is listed as "Cutaway name" with its price', () => {
+  const r = row('a', 'claude-sonnet-5-5');
+  r.metadata.feature = 'studio_broll_label';
+  assert.strictEqual(callOf(r).step, 'Cutaway name');
+  const item = costByRecording([r]).bySource.a.items[0];
+  assert.strictEqual(item.step, 'Cutaway name');
+  assert.ok(item.costUsd > 0);
 });
 
 test('the read is one project’s tagged rows, and a refusal is not an empty answer', async () => {
