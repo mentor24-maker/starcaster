@@ -56,6 +56,13 @@ async function record(abilityId, projectId, outcome, why, extra = {}) {
   } catch { /* logging never breaks the call */ }
 }
 
+// Store messages written for people (400/403/404/409) pass through; anything
+// else (a 5xx carrying raw database text) is replaced by a fixed sentence.
+function safeStoreMessage(result, fallback = 'The domain was not saved') {
+  const status = Number(result?.status) || 502;
+  return status >= 400 && status < 500 && result?.error ? String(result.error) : fallback;
+}
+
 async function refuse(res, status, message, code, abilityId, projectId) {
   await record(abilityId, projectId, 'refused', message);
   return sendErr(res, status, message, { code }), true;
@@ -90,7 +97,7 @@ async function handle(req, res, pathname, method) {
 
   if (ability.id === 'projects.read') {
     const result = await projects.listProjectsForUser(userId);
-    if (!result.ok) return refuse(res, result.status || 502, result.error || 'Could not read the projects', 'PROJECTS_UNREADABLE', ability.id, null);
+    if (!result.ok) return refuse(res, result.status || 502, safeStoreMessage(result, 'Could not read the projects'), 'PROJECTS_UNREADABLE', ability.id, null);
     const data = (Array.isArray(result.data) ? result.data : []).map((p) => ({ id: p.id, name: p.name, domain: p.domain || '' }));
     await record(ability.id, null, 'allowed', `${data.length} project(s)`);
     return sendOk(res, 200, data), true;
@@ -99,11 +106,12 @@ async function handle(req, res, pathname, method) {
   if (ability.id === 'project.domain.set') {
     let body;
     try { body = await parseJsonBody(req); } catch { body = null; }
-    if (!body || typeof body !== 'object' || typeof body.domain !== 'string') {
-      return refuse(res, 400, 'Send a JSON body like { "domain": "example.com" }', 'DOMAIN_REQUIRED', ability.id, projectId);
+    if (!body || typeof body !== 'object' || typeof body.domain !== 'string' || !body.domain.trim()) {
+      // "set" never means "clear": an empty domain would take a live site off its address.
+      return refuse(res, 400, 'Send a JSON body like { "domain": "example.com" } with a domain in it. This ability sets a domain; it cannot clear one.', 'DOMAIN_REQUIRED', ability.id, projectId);
     }
-    const result = await projects.updateProjectForUser(projectId, { domain: body.domain }, userId);
-    if (!result.ok) return refuse(res, result.status || 502, result.error || 'The domain was not saved', 'DOMAIN_NOT_SAVED', ability.id, projectId);
+    const result = await projects.updateProjectForUser(projectId, { domain: body.domain }, userId, { nameDomainHolder: true });
+    if (!result.ok) return refuse(res, result.status || 502, safeStoreMessage(result), 'DOMAIN_NOT_SAVED', ability.id, projectId);
     const saved = { id: result.data.id, name: result.data.name, domain: result.data.domain || '' };
     await record(ability.id, projectId, 'allowed', `domain is now ${saved.domain || '(empty)'}`);
     return sendOk(res, 200, saved), true;

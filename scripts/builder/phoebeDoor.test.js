@@ -50,10 +50,11 @@ function withDoor(env, fn) {
           { id: 'p2', name: 'Other', domain: 'other.com' },
         ] };
       },
-      updateProjectForUser: async (id, patch, u) => {
+      updateProjectForUser: async (id, patch, u, options = {}) => {
         calls.push(['update', id, patch, u]);
+        if (patch.domain === 'boom.com') return { ok: false, status: 500, error: 'PostgREST: relation "app_projects" secret detail' };
         if (patch.domain === 'bad domain') return { ok: false, status: 400, error: 'domain must be a valid hostname (e.g. example.com)' };
-        if (patch.domain === 'other.com') return { ok: false, status: 409, error: 'other.com already belongs to the project Other' };
+        if (patch.domain === 'other.com') return { ok: false, status: 409, error: options.nameDomainHolder ? 'other.com already belongs to the project Other' : 'Domain is already mapped to another project' };
         return { ok: true, data: { id, name: 'Strands Movie', domain: patch.domain, slug: 'x' } };
       },
     });
@@ -146,6 +147,46 @@ test('a bad hostname is 400, a domain another project holds is 409 naming it, bo
   assert.equal(logged.length, 2);
   assert.ok(logged.every((e) => e.actor === 'phoebe' && e.meta.outcome === 'refused'));
 }));
+
+test('an empty or blank domain is refused: setting never clears', withDoor(ALL, async ({ calls, logged }) => {
+  for (const domain of ['', '   ']) {
+    const { res } = await call('Bearer k-secret', 'POST', '/api/phoebe/projects/p1/domain', { domain });
+    assert.equal(res.status, 400);
+    assert.match(res.body.error.message, /cannot clear/);
+  }
+  assert.deepEqual(calls, []);
+  assert.equal(logged.length, 2);
+}));
+
+test('a database failure never reaches Phoebe as raw text', withDoor(ALL, async () => {
+  const { res } = await call('Bearer k-secret', 'POST', '/api/phoebe/projects/p1/domain', { domain: 'boom.com' });
+  assert.equal(res.status, 500);
+  assert.doesNotMatch(JSON.stringify(res.body), /PostgREST|secret detail/);
+}));
+
+test("the door's rate-limit key exists, so the limiter does not wave it through as unknown", () => {
+  const src = fs.readFileSync(path.join(__dirname, '../../lib/rateLimiter.js'), 'utf8');
+  assert.match(src, /'phoebeDoor':\s*\{/);
+});
+
+test('the shared store does NOT name the project holding a domain unless asked (cross-client leak)', async () => {
+  for (const key of Object.keys(require.cache)) if (key.includes('/lib/')) delete require.cache[key];
+  const supabase = require('../../lib/supabase');
+  supabase.isConfigured = () => true;
+  supabase.sbQuery = async ({ table, query }) => {
+    if (/memberships/i.test(table)) return { ok: true, status: 200, data: [{ project_id: 'mine', user_id: 'u9', role: 'owner', status: 'active' }] };
+    if (/select=\*&id=eq\.mine/.test(query)) return { ok: true, status: 200, data: [{ id: 'mine', name: 'Mine', slug: 'mine' }] };
+    if (/select=id,name&domain=eq/.test(query)) return { ok: true, status: 200, data: [{ id: 'theirs', name: 'Marinoff' }] };
+    return { ok: true, status: 200, data: [] };
+  };
+  const store = require('../../lib/projectsStore');
+  const plain = await store.updateProjectForUser('mine', { domain: 'brandonmarinoff.com' }, 'u9');
+  assert.equal(plain.status, 409);
+  assert.doesNotMatch(plain.error, /Marinoff/);
+  const asked = await store.updateProjectForUser('mine', { domain: 'brandonmarinoff.com' }, 'u9', { nameDomainHolder: true });
+  assert.match(asked.error, /project Marinoff/);
+  for (const key of Object.keys(require.cache)) if (key.includes('/lib/')) delete require.cache[key];
+});
 
 test('a missing domain in the body is 400 and nothing is saved', withDoor(ALL, async ({ calls }) => {
   const { res } = await call('Bearer k-secret', 'POST', '/api/phoebe/projects/p1/domain', {});
