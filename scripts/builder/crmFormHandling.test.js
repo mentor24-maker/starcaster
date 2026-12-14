@@ -160,6 +160,8 @@ function loadRoute({ form = null, projectAlertEmails = [], pages = [] } = {}) {
     require.cache[file] = { id: file, filename: file, loaded: true, exports };
   };
   swap('lib/supabase.js', db.module);
+  // Every config id belongs to whichever project asks: ownership is tested in crmConfigWriteScope.test.js.
+  swap('lib/crmConfigStore.js', { getConfig: async (id, scope) => ({ id, projectId: scope?.projectId || '' }), listConfigs: async () => [] });
   swap('lib/crmContactsStore.js', {
     createContact: async (row, scope) => {
       if (row.email && contacts.some((c) => c.email === row.email)) {
