@@ -1,0 +1,3 @@
+## 2026-12-14 — Scope polls to each client so one client cannot edit or delete another's polls (#1200)
+
+Polls are one shared question bank (the Would You Rather questions) that every site reads. Until now any signed-in user of any client could change or delete them. Dane chose to keep one shared bank and lock the changing of it: adding, editing, deleting and importing polls now needs a StarCaster owner or admin. A client's own site admin, or an ordinary member, gets a "Only StarCaster admins can change the shared polls" refusal and nothing is written. Reading polls is unchanged, so sites keep showing them.
