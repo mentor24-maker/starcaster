@@ -1,0 +1,3 @@
+## 2026-12-13 — Let Phoebe read a project's connected channels, posts and campaigns through her StarCaster door
+
+Phoebe's door into StarCaster can now answer three more questions, for a project Dane names: which channels are connected and in what state, what posts exist and how each one went, and what campaigns exist and when each next fires. All three are read only, each stays off until Dane turns it on in the door's list, every call is logged, and no token ever appears in an answer. If the database cannot be read she is told so, instead of being shown an empty list that looks like "nothing there".
