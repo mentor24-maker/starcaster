@@ -244,6 +244,8 @@ function crmMocks(written) {
       ...require('../../lib/projectSiteSettingsStore.js'),
       getContactAlertEmails: async () => [],
     },
+    // Ownership is tested in crmConfigWriteScope.test.js.
+    'lib/crmConfigStore.js': { getConfig: async (id, scope) => ({ id, projectId: scope?.projectId || '' }), listConfigs: async () => [] },
     'lib/mailer.js': { sendEmail: async () => ({ ok: true }) },
     'lib/activityLog.js': { logActivity: () => {} },
   };
