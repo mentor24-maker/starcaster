@@ -38,6 +38,18 @@ function requestScope(req) {
   };
 }
 
+/**
+ * A refusal for a contacts request with no active project, else null. The
+ * contacts store skips its project filter when the project id is blank, so
+ * without this a request with no project selected reads or writes unscoped
+ * (SC-1017).
+ */
+function refuseWithoutProject(res, scope) {
+  if (scope.projectId) return false;
+  sendErr(res, 400, 'Select a project before working with contacts.', { code: 'PROJECT_REQUIRED' });
+  return true;
+}
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -315,8 +327,12 @@ async function handle(req, res, pathname, method) {
   if (pathname === '/api/crm/contacts' && method === 'GET') {
     const crmConfigId = String(urlObj.searchParams.get('configId') || '').trim();
     if (!crmConfigId) return sendErr(res, 400, 'configId is required', { code: 'VALIDATION_ERROR' }), true;
-    // configId is the primary scope; no additional project filter needed for reads.
-    const contacts = await listContacts(crmConfigId, null);
+    const scope = requestScope(req);
+    if (refuseWithoutProject(res, scope)) return true;
+    // The config must be this project's; another project's id answers 404 (SC-1017).
+    const config = await getConfig(crmConfigId, scope);
+    if (!config) return sendErr(res, 404, 'CRM not found', { code: 'NOT_FOUND' }), true;
+    const contacts = await listContacts(crmConfigId, scope);
     return sendOk(res, 200, contacts, { contacts }, { total: contacts.length }), true;
   }
 
@@ -343,6 +359,8 @@ async function handle(req, res, pathname, method) {
 
   const contactMatch = pathname.match(/^\/api\/crm\/contacts\/([^/]+)$/);
 
+  if (contactMatch && refuseWithoutProject(res, requestScope(req))) return true;
+
   if (contactMatch && method === 'GET') {
     const id = decodeURIComponent(contactMatch[1]);
     const contact = await getContact(id, requestScope(req));
@@ -366,6 +384,9 @@ async function handle(req, res, pathname, method) {
 
   if (contactMatch && method === 'DELETE') {
     const id = decodeURIComponent(contactMatch[1]);
+    // deleteContact deletes by id alone, so prove the contact is this project's first.
+    const owned = await getContact(id, requestScope(req));
+    if (!owned) return sendErr(res, 404, 'Contact not found', { code: 'NOT_FOUND' }), true;
     const deleted = await deleteContact(id, requestScope(req));
     if (!deleted) return sendErr(res, 404, 'Contact not found', { code: 'NOT_FOUND' }), true;
     logActivity({ action: 'crm_contact.deleted', entityType: 'crm_contact', entityId: id, summary: `CRM contact deleted: ${id}` });
