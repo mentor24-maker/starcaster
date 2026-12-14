@@ -1,0 +1,5 @@
+## 2026-12-14 — Let Phoebe add posts and build scheduled campaigns in a StarCaster project through her door (#1192)
+
+Phoebe's door into StarCaster can now add a social post to a project, but only as a **draft**. A draft shows on the Social posts screen, where Dane can read, edit or delete it, and StarCaster's sender never sends it, because the sender only picks up posts marked "scheduled". This is the first of four slices of the request; building a campaign and giving posts times come next.
+
+The door entry is off until Dane names it in the door's list. If Phoebe asks for a channel StarCaster cannot send to, such as LinkedIn, the door says so and names the channels it can send to, instead of saving a post that would only fail on the day. The "text is required" and length checks that the Social posts screen used now live in one shared file, so the screen and the door cannot disagree. If the database refuses the save, the door says it failed; it never hands back a post that was not saved.

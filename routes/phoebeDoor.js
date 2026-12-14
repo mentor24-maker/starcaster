@@ -9,6 +9,7 @@
  *   GET  /api/phoebe/projects/<id>/channels   project.channels.read   (SC-1008, read only)
  *   GET  /api/phoebe/projects/<id>/posts      project.posts.read
  *   GET  /api/phoebe/projects/<id>/campaigns  project.campaigns.read
+ *   POST /api/phoebe/projects/<id>/posts      project.post.add  { channel, text, imageUrl?, imageAlt? } (SC-1009: a DRAFT)
  *
  * PUBLIC by necessity (Phoebe has no StarCaster login), so routes/index.js
  * exempts the /api/phoebe/ prefix. That grants nothing by itself. In order:
@@ -27,6 +28,7 @@ const crypto = require('crypto');
 const { sendOk, sendErr, parseJsonBody } = require('./http');
 const { checkLimit } = require('../lib/rateLimiter');
 const door = require('../lib/phoebeDoor');
+const rules = require('../lib/socialPostRules');
 
 const manifest = { id: 'phoebeDoor', label: 'Phoebe\'s door', prefixes: ['/api/phoebe'] };
 
@@ -137,6 +139,34 @@ const READS = {
   },
 };
 
+// Writes. Each answers like a read: { ok, data, why } or { ok:false, status, message, code }.
+const WRITES = {
+  // A DRAFT: the sender only takes `scheduled` posts, so this never fires.
+  async 'project.post.add'(scope, body) {
+    const b = body && typeof body === 'object' ? body : {};
+    const channel = String(b.channel || '').trim().toLowerCase();
+    const text = String(b.text || '').trim();
+    const bad = (message, code) => ({ ok: false, status: 400, message, code });
+    const channelProblem = rules.unsendableChannelProblem(channel);
+    if (channelProblem) return bad(channelProblem, 'CHANNEL_NOT_SENDABLE');
+    const textProblem = rules.postTextProblem(channel, text);
+    if (textProblem) return bad(textProblem, 'VALIDATION_ERROR');
+    const res = await deps.posts().createPostResult({
+      channel, text, status: 'draft',
+      imageUrl: String(b.imageUrl || '').trim(),
+      imageAlt: String(b.imageAlt || '').trim(),
+    }, scope);
+    if (!res.ok) return { ok: false, status: 502, message: 'The post was not saved', code: 'POST_NOT_SAVED' };
+    const p = res.data;
+    return {
+      ok: true,
+      status: 201,
+      data: { id: p.id, channel: p.channel, text: p.text, status: p.status, imageUrl: p.imageUrl, imageAlt: p.imageAlt, createdAt: p.createdAt },
+      why: `draft ${p.channel} post ${p.id}`,
+    };
+  },
+};
+
 async function handle(req, res, pathname, method) {
   if (!String(pathname || '').startsWith(door.PREFIX)) return false;
   const verb = String(method || '').toUpperCase();
@@ -192,7 +222,7 @@ async function handle(req, res, pathname, method) {
     return sendOk(res, 200, saved), true;
   }
 
-  if (READS[ability.id]) {
+  if (READS[ability.id] || WRITES[ability.id]) {
     // Only projects Dane's user belongs to: any other id reads nothing.
     const mine = await projects.listProjectsForUser(userId);
     if (!mine.ok) return refuse(res, mine.status || 502, 'Could not read the projects', 'PROJECTS_UNREADABLE', ability.id, projectId);
@@ -200,10 +230,17 @@ async function handle(req, res, pathname, method) {
       return refuse(res, 404, 'no such project for Phoebe', 'NO_SUCH_PROJECT', ability.id, projectId);
     }
     const scope = { projectId, userId };
-    const out = await READS[ability.id](scope);
+    let out;
+    if (WRITES[ability.id]) {
+      let body;
+      try { body = await parseJsonBody(req); } catch { body = null; }
+      out = await WRITES[ability.id](scope, body);
+    } else {
+      out = await READS[ability.id](scope);
+    }
     if (!out.ok) return refuse(res, out.status || 502, out.message, out.code, ability.id, projectId);
     await record(ability.id, projectId, 'allowed', out.why);
-    return sendOk(res, 200, out.data), true;
+    return sendOk(res, out.status || 200, out.data), true;
   }
 
   return refuse(res, 404, `Phoebe's door has no handler for ${ability.id}`, 'NOT_ON_THE_LIST', ability.id, projectId);

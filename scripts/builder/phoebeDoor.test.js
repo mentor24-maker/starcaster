@@ -218,8 +218,8 @@ test('a path or method not on the list is 404, recorded, even with everything on
   assert.equal(logged.length, 4);
 }));
 
-test('the list: five abilities, each with a plain sentence', () => {
-  assert.deepEqual(door.ABILITIES.map((a) => a.id), ['projects.read', 'project.domain.set', 'project.channels.read', 'project.posts.read', 'project.campaigns.read']);
+test('the list: six abilities, each with a plain sentence', () => {
+  assert.deepEqual(door.ABILITIES.map((a) => a.id), ['projects.read', 'project.domain.set', 'project.channels.read', 'project.posts.read', 'project.campaigns.read', 'project.post.add']);
   assert.ok(door.ABILITIES.every((a) => a.says.length > 10));
   assert.equal(door.allowedAbilities({}).size, 0);
   assert.deepEqual([...door.allowedAbilities({ PHOEBE_DOOR_ALLOWED: ' projects.read , ' })], ['projects.read']);
@@ -324,3 +324,83 @@ test('campaigns with nothing scheduled have an empty nextFires', withReads(READS
   const { res } = await call('Bearer k-secret', 'GET', `${P}/campaigns`);
   assert.equal(res.body.data[0].nextFires, '');
 }));
+
+// ---- SC-1009: add a post as a draft -------------------------------------------
+const ADD_ON = { ...ALL, PHOEBE_DOOR_ALLOWED: 'project.post.add' };
+function withAdd(env, create, fn) {
+  return withDoor(env, async (ctx) => {
+    const saved = { ...route.deps };
+    ctx.created = [];
+    route.deps.posts = () => ({ createPostResult: async (input, scope) => {
+      ctx.created.push([input, scope]);
+      return create(input, scope);
+    } });
+    try { await fn(ctx); } finally { Object.assign(route.deps, saved); }
+  });
+}
+const savedOk = async (input) => ({ ok: true, status: 201, data: { id: 'spost_1', ...input, imageUrl: '', imageAlt: '', createdAt: 'now', ownerUserId: 'u1', diagnostics: { secret: 1 } } });
+const add = (body) => call('Bearer k-secret', 'POST', `${P}/posts`, body);
+
+test('post.add is 403 naming itself while off, and saves nothing', withAdd({ ...ALL, PHOEBE_DOOR_ALLOWED: 'project.posts.read' }, savedOk, async ({ created }) => {
+  const { res } = await add({ channel: 'x', text: 'hi' });
+  assert.equal(res.status, 403);
+  assert.match(res.body.error.message, /project\.post\.add/);
+  assert.deepEqual(created, []);
+}));
+
+test('post.add on a project that is not his is 404 and saves nothing', withAdd(ADD_ON, savedOk, async ({ created }) => {
+  const { res } = await call('Bearer k-secret', 'POST', '/api/phoebe/projects/p9/posts', { channel: 'x', text: 'hi' });
+  assert.equal(res.status, 404);
+  assert.deepEqual(created, []);
+}));
+
+test('post.add saves a DRAFT in his project, answers it read back, records it as phoebe', withAdd(ADD_ON, savedOk, async ({ created, logged }) => {
+  const { res } = await add({ channel: 'X', text: '  Test draft  ' });
+  assert.equal(res.status, 201);
+  assert.equal(res.body.data.status, 'draft');
+  assert.equal(res.body.data.text, 'Test draft');
+  assert.equal(res.body.data.channel, 'x');
+  assert.doesNotMatch(JSON.stringify(res.body), /diagnostics|ownerUserId/);
+  assert.equal(created[0][0].status, 'draft');
+  assert.deepEqual(created[0][1], { projectId: 'p1', userId: 'u1' });
+  assert.equal(logged.at(-1).actor, 'phoebe');
+  assert.equal(logged.at(-1).meta.outcome, 'allowed');
+}));
+
+test('post.add: an empty or too-long post gets the screen\'s own message', withAdd(ADD_ON, savedOk, async ({ created }) => {
+  let { res } = await add({ channel: 'x', text: '   ' });
+  assert.equal(res.status, 400);
+  assert.equal(res.body.error.message, 'Post text is required');
+  ({ res } = await add({ channel: 'x', text: 'a'.repeat(281) }));
+  assert.equal(res.status, 400);
+  assert.equal(res.body.error.message, 'X posts must be 280 characters or fewer');
+  assert.deepEqual(created, []);
+}));
+
+test('post.add: LinkedIn (or no channel) is refused naming what StarCaster can send, nothing saved', withAdd(ADD_ON, savedOk, async ({ created }) => {
+  for (const body of [{ channel: 'linkedin', text: 'hi' }, { text: 'hi' }, { channel: 'facebook_personal', text: 'hi' }]) {
+    const { res } = await add(body);
+    assert.equal(res.status, 400);
+    assert.match(res.body.error.message, /can send X, Facebook, Instagram, Threads, Bluesky, Telegram and Buffer\./);
+  }
+  assert.match((await add({ text: 'hi' })).res.body.error.message, /^Say which channel/);
+  assert.match((await add({ channel: 'linkedin', text: 'hi' })).res.body.error.message, /^StarCaster cannot send LinkedIn posts; /);
+  assert.deepEqual(created, []);
+}));
+
+test('post.add: a database refusal is an error, never a post, and leaks nothing', withAdd(ADD_ON, async () => ({ ok: false, status: 409, error: 'PostgREST duplicate key secret detail' }), async ({ logged }) => {
+  const { res } = await add({ channel: 'x', text: 'hi' });
+  assert.equal(res.status, 502);
+  assert.equal(res.body.ok, false);
+  assert.equal(res.body.data, undefined);
+  assert.doesNotMatch(JSON.stringify(res.body), /PostgREST|secret detail/);
+  assert.equal(logged.at(-1).meta.outcome, 'refused');
+}));
+
+test('the screen and the door share one set of post rules; a draft is not sent', () => {
+  const engage = fs.readFileSync(path.join(__dirname, '../../routes/engage.js'), 'utf8');
+  assert.match(engage, /require\('..\/lib\/socialPostRules'\)/);
+  assert.doesNotMatch(engage, /const maxLengths = \{/);
+  const store = fs.readFileSync(path.join(__dirname, '../../lib/promoteSocialStore.js'), 'utf8');
+  assert.match(store, /async function listDuePosts[\s\S]*?'scheduled'/);
+});

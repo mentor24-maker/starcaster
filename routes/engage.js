@@ -61,7 +61,7 @@ const {
 } = require('../lib/acquire/YoutubeCommentSuggestions');
 const { postYoutubeComment } = require('../lib/acquire/YoutubeCommentPost');
 const { getAccessToken, config: getGoogleDriveConfig } = require('../lib/googleDrive');
-const PUBLISH_NOW_CHANNELS = ['x', 'telegram', 'bluesky', 'facebook', 'facebook_personal', 'threads', 'instagram', 'buffer'];
+const { PUBLISH_NOW_CHANNELS, postTextProblem } = require('../lib/socialPostRules');
 
 function safeText(value) {
   return String(value || '').trim();
@@ -2892,23 +2892,8 @@ async function handle(req, res, pathname, method) {
     const publishNow = Boolean(body.publishNow);
     let scheduledFor = String(body.scheduledFor || '').trim();
     const scheduledForWall = String(body.scheduledForWall || '').trim();
-    const maxLengths = {
-      x: 280,
-      facebook: 63206,
-      facebook_personal: 63206,
-      instagram: 2200,
-      linkedin: 3000,
-      threads: 500,
-      bluesky: 300,
-      pinterest: 500,
-      reddit: 40000,
-      telegram: 4096,
-      buffer: 5000,
-    };
-    const maxLen = Number(maxLengths[channel] || 5000);
-
-    if (!text) return sendErr(res, 400, 'Post text is required', { code: 'VALIDATION_ERROR' }), true;
-    if (text.length > maxLen) return sendErr(res, 400, `${channel.toUpperCase()} posts must be ${maxLen} characters or fewer`, { code: 'VALIDATION_ERROR' }), true;
+    const textProblem = postTextProblem(channel, text);
+    if (textProblem) return sendErr(res, 400, textProblem, { code: 'VALIDATION_ERROR' }), true;
 
     const scope = requestProjectScope(req);
     const userId = safeText(req?.authUser?.id);
