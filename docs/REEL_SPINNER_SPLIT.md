@@ -21,7 +21,7 @@ cram into Starcaster."*
 
 ## Counts
 
-Counts: **204 move**, **7 copy**, **50 stay** (261 files in the Files section), plus **42** files that match the search words but are not Reel Spinner.
+Counts: **204 move**, **7 copy**, **50 stay** (261 files in the Files section), plus **43** files that match the search words but are not Reel Spinner.
 
 The search from the ticket (`git ls-files | grep -i -E "studio|reel|teleprompter|video"`)
 prints **257** files. Every one of them is in the Files section or in the "Not
@@ -189,6 +189,11 @@ still loaded.
 |---|---|
 | `scripts/builder/diskKeeper.test.js` |  |
 | `scripts/builder/fakeYoutube.js` |  |
+| `scripts/lib/trackerDoor.cjs` | `scripts/media_intake.mjs` (line 155, inside a function: the Zoom sign-in ticket) | `lib/loopNoticeboards.js`, `lib/diskSpaceTicket.js` callers, `scripts/disk_keeper.mjs`, `scripts/pipeline.mjs`, the loop scripts |
+| `lib/pulseDigest.js` | `scripts/media_intake.mjs` (line 156, inside a function) | `lib/loopNoticeboards.js`, `scripts/pulse_publish.mjs` |
+| `scripts/builder/pulse.js` | `lib/pulseDigest.js` | the pipeline pulse |
+| `scripts/builder/loopStatuses.js` | `scripts/builder/pulse.js` | the loop scripts and the ticket door |
+| `lib/unappliedSql.js` | `lib/diskSpaceTicket.js`, `lib/driveSigninTicket.js` (both `copy`) | `scripts/unapplied_sql_watch.mjs`, `lib/busMove.js`, `lib/loopThroughput.js`, `scripts/stale_answer.mjs` |
 | `scripts/builder/fixtures/studio-alignment/iphone-talking-silencedetect.txt` |  |
 | `scripts/builder/fixtures/studio-alignment/iphone-talking.json` |  |
 | `scripts/builder/fixtures/studio-alignment/zoom-call-silencedetect.txt` |  |
@@ -317,11 +322,6 @@ still loaded.
 | File | Note |
 |---|---|
 | `scripts/builder/diskSpaceTicket.test.js` | tests the copied `diskSpaceTicket.js` |
-| `scripts/lib/trackerDoor.cjs` | `scripts/media_intake.mjs` (line 155, inside a function: the Zoom sign-in ticket) | `lib/loopNoticeboards.js`, `lib/diskSpaceTicket.js` callers, `scripts/disk_keeper.mjs`, `scripts/pipeline.mjs`, the loop scripts |
-| `lib/pulseDigest.js` | `scripts/media_intake.mjs` (line 156, inside a function) | `lib/loopNoticeboards.js`, `scripts/pulse_publish.mjs` |
-| `scripts/builder/pulse.js` | `lib/pulseDigest.js` | the pipeline pulse |
-| `scripts/builder/loopStatuses.js` | `scripts/builder/pulse.js` | the loop scripts and the ticket door |
-| `lib/unappliedSql.js` | `lib/diskSpaceTicket.js`, `lib/driveSigninTicket.js` (both `copy`) | `scripts/unapplied_sql_watch.mjs`, `lib/busMove.js`, `lib/loopThroughput.js`, `scripts/stale_answer.mjs` |
 | `scripts/builder/sqlSchemaFake.js` | used by many non-Reel-Spinner tests (booking, blog, acquire) |
 
 
@@ -454,6 +454,7 @@ First, files that **stay but must be edited** when Reel Spinner leaves (the "EDI
 | Assets › Video "Curation Studio" (a different feature that shares the word Studio) | 2 file(s): `docs/SQL/assets_video_curation_setup.sql`, `public/js/assetsVideo.js` |
 | Builder video backgrounds | 1 file(s): `docs/VIDEO_BACKGROUNDS.md` |
 | Acquire › YouTube video downloads | 3 file(s): `lib/acquire/YoutubeVideosStore.js`, `scripts/builder/youtubeVideosStoreMerge.test.js`, `supabase/migrations/20260730000001_acquire_youtube_video_media.sql` |
+| this document itself (its name contains "reel") | 1 file(s): `docs/REEL_SPINNER_SPLIT.md` |
 | stages video for Buffer posts (Engage) | 1 file(s): `lib/bufferVideoStaging.js` |
 | Assets: generated-video storage | 1 file(s): `lib/generatedVideoStorage.js` |
 | stock illustrations and icons with "video" or "reel" in the name | 19 file(s): `public/images/community_assets/illustrations/freelancer.svg`, `public/images/community_assets/illustrations/group-video.svg`, `public/images/community_assets/illustrations/online-video.svg`, `public/images/community_assets/illustrations/retro-video-game.svg`, `public/images/community_assets/illustrations/tutorial-video.svg`, `public/images/community_assets/illustrations/video-call.svg`, `public/images/community_assets/illustrations/video-files.svg`, `public/images/community_assets/illustrations/video-game-night.svg`, `public/images/community_assets/illustrations/video-games.svg`, `public/images/community_assets/illustrations/video-influencer.svg`, `public/images/community_assets/illustrations/video-streaming.svg`, `public/images/community_assets/illustrations/video-tutorial.svg`, `public/images/community_assets/illustrations/video-upload.svg`, `public/images/community_assets/illustrations/videographer.svg`, `public/images/community_assets/illustrations/watching-reels.svg`, `public/images/community_assets/ui_icons/outline/video-camera-slash.svg`, `public/images/community_assets/ui_icons/outline/video-camera.svg`, `public/images/community_assets/ui_icons/solid/video-camera-slash.svg`, `public/images/community_assets/ui_icons/solid/video-camera.svg` |
