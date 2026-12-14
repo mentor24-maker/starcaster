@@ -242,14 +242,19 @@ const CRON_PATHS = new Set([
   '/api/anthropic-cost/refresh',
 ]);
 
+// Only Vercel's scheduler holds CRON_SECRET, and it sends it as
+// `Authorization: Bearer <CRON_SECRET>`. The `x-vercel-cron` header alone proves
+// nothing: anyone can send it, so it must never authorize a job (SC-1020).
 function isAuthorizedCronRequest(req, pathname) {
   if (!CRON_PATHS.has(pathname)) return false;
-  const vercelCron = String(req?.headers?.['x-vercel-cron'] || '').trim();
-  if (vercelCron) return true;
-  const authHeader = String(req?.headers?.authorization || '').trim();
   const cronSecret = String(process.env.CRON_SECRET || '').trim();
-  if (!cronSecret || !authHeader.startsWith('Bearer ')) return false;
-  return authHeader.slice('Bearer '.length).trim() === cronSecret;
+  if (!cronSecret) return false;
+  const authHeader = String(req?.headers?.authorization || '').trim();
+  if (!authHeader.startsWith('Bearer ')) return false;
+  const given = Buffer.from(authHeader.slice('Bearer '.length).trim());
+  const wanted = Buffer.from(cronSecret);
+  if (given.length !== wanted.length) return false;
+  return require('crypto').timingSafeEqual(given, wanted);
 }
 
 // ---------------------------------------------------------------------------
@@ -737,4 +742,4 @@ const {
   pagePathnameForRequest,
 } = require('./publicSitePages').createPublicSitePageHandlers({ isRegisteredApiPath });
 
-module.exports = { handleRequest, logRegistry, ROUTE_MODULES };
+module.exports = { handleRequest, logRegistry, ROUTE_MODULES, isAuthorizedCronRequest };
