@@ -219,7 +219,7 @@ test('a path or method not on the list is 404, recorded, even with everything on
 }));
 
 test('the list: six abilities, each with a plain sentence', () => {
-  assert.deepEqual(door.ABILITIES.map((a) => a.id), ['projects.read', 'project.domain.set', 'project.channels.read', 'project.posts.read', 'project.campaigns.read', 'project.post.add']);
+  assert.deepEqual(door.ABILITIES.map((a) => a.id), ['projects.read', 'project.domain.set', 'project.channels.read', 'project.posts.read', 'project.campaigns.read', 'project.post.add', 'project.campaign.create', 'project.campaign.posts.add']);
   assert.ok(door.ABILITIES.every((a) => a.says.length > 10));
   assert.equal(door.allowedAbilities({}).size, 0);
   assert.deepEqual([...door.allowedAbilities({ PHOEBE_DOOR_ALLOWED: ' projects.read , ' })], ['projects.read']);
@@ -403,4 +403,109 @@ test('the screen and the door share one set of post rules; a draft is not sent',
   assert.doesNotMatch(engage, /const maxLengths = \{/);
   const store = fs.readFileSync(path.join(__dirname, '../../lib/promoteSocialStore.js'), 'utf8');
   assert.match(store, /async function listDuePosts[\s\S]*?'scheduled'/);
+});
+
+// ---- SC-1010: create a campaign, put draft posts in it ---------------------------
+const CAMP_ON = { ...ALL, PHOEBE_DOOR_ALLOWED: 'project.campaign.create,project.campaign.posts.add' };
+function withCamp(env, over, fn) {
+  return withDoor(env, async (ctx) => {
+    const saved = { ...route.deps };
+    ctx.made = []; ctx.moved = [];
+    const posts = {
+      p_draft: { id: 'p_draft', channel: 'x', status: 'draft', campaignId: '' },
+      p_draft2: { id: 'p_draft2', channel: 'x', status: 'draft', campaignId: '' },
+      p_sched: { id: 'p_sched', channel: 'x', status: 'scheduled', campaignId: '' },
+    };
+    route.deps.campaigns = () => ({
+      rowToCampaign: require('../../lib/store').rowToCampaign,
+      createCampaign: async (c, scope) => { ctx.made.push([c, scope]); return { ok: true, status: 201, data: [{ id: c.id, name: c.name, subject: c.subject, content: c.content, status: c.status, segment_id: c.segmentId, created_at: 'cr' }] }; },
+      listCampaigns: async () => ({ ok: true, status: 200, data: [{ id: 'c1', name: 'Launch' }] }),
+    });
+    route.deps.posts = () => ({
+      getPost: async (id) => posts[id] || null,
+      updatePost: async (id, patch, scope) => { ctx.moved.push([id, patch, scope]); return { ...posts[id], ...patch }; },
+    });
+    Object.assign(route.deps, over);
+    try { await fn(ctx); } finally { Object.assign(route.deps, saved); }
+  });
+}
+const mk = (body) => call('Bearer k-secret', 'POST', `${P}/campaigns`, body);
+const put = (body, id = 'c1') => call('Bearer k-secret', 'POST', `${P}/campaigns/${id}/posts`, body);
+
+test('campaign abilities are 403 naming themselves while off, and change nothing', withCamp({ ...ALL, PHOEBE_DOOR_ALLOWED: 'project.post.add' }, {}, async ({ made, moved }) => {
+  let { res } = await mk({ name: 'x' });
+  assert.equal(res.status, 403);
+  assert.match(res.body.error.message, /project\.campaign\.create/);
+  ({ res } = await put({ postIds: ['p_draft'] }));
+  assert.equal(res.status, 403);
+  assert.match(res.body.error.message, /project\.campaign\.posts\.add/);
+  assert.deepEqual([made, moved], [[], []]);
+}));
+
+test('campaign.create makes a DRAFT with no segment, answers it, records phoebe', withCamp(CAMP_ON, {}, async ({ made, logged }) => {
+  const { res } = await mk({ name: '  Solutions article ', description: 'Dane of Earth' });
+  assert.equal(res.status, 201);
+  assert.equal(res.body.data.name, 'Solutions article');
+  assert.equal(res.body.data.status, 'draft');
+  assert.equal(made[0][0].segmentId, null);
+  assert.equal(made[0][0].subject, 'Solutions article');
+  assert.equal(JSON.parse(made[0][0].content).builder, 'campaign-v1');
+  assert.deepEqual(made[0][1], { projectId: 'p1', userId: 'u1' });
+  assert.equal(logged.at(-1).actor, 'phoebe');
+}));
+
+test('campaign.create with no name is 400 with the screen\'s own message', withCamp(CAMP_ON, {}, async ({ made }) => {
+  const { validate } = require('../../lib/validate');
+  const { CAMPAIGN_CREATE_SCHEMA } = require('../../lib/campaignRules');
+  const screen = validate(CAMPAIGN_CREATE_SCHEMA, { name: '', subject: '', content: '{}' }).errors[0];
+  const { res } = await mk({ description: 'x' });
+  assert.equal(res.status, 400);
+  assert.equal(res.body.error.message, screen);
+  assert.deepEqual(made, []);
+}));
+
+test('campaign.create: a database refusal is 502 and leaks nothing', withCamp(CAMP_ON, { campaigns: () => ({ rowToCampaign: () => ({}), createCampaign: async () => ({ ok: false, status: 409, error: 'PostgREST secret detail' }) }) }, async () => {
+  const { res } = await mk({ name: 'x' });
+  assert.equal(res.status, 502);
+  assert.doesNotMatch(JSON.stringify(res.body), /PostgREST|secret detail/);
+}));
+
+test('posts.add puts draft posts in the campaign and reads each back', withCamp(CAMP_ON, {}, async ({ moved, logged }) => {
+  const { res } = await put({ postIds: ['p_draft', 'p_draft2'] });
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.data.map((p) => [p.id, p.campaignId]), [['p_draft', 'c1'], ['p_draft2', 'c1']]);
+  assert.deepEqual(moved.map((m) => m[1]), [{ campaignId: 'c1' }, { campaignId: 'c1' }]);
+  assert.equal(logged.at(-1).meta.outcome, 'allowed');
+}));
+
+test('posts.add refuses a scheduled post by id and changes NOTHING', withCamp(CAMP_ON, {}, async ({ moved }) => {
+  const { res } = await put({ postIds: ['p_draft', 'p_sched'] });
+  assert.equal(res.status, 409);
+  assert.match(res.body.error.message, /p_sched is scheduled/);
+  assert.deepEqual(moved, []);
+}));
+
+test('posts.add refuses a post from another project (not found in scope) by id', withCamp(CAMP_ON, {}, async ({ moved }) => {
+  const { res } = await put({ postIds: ['p_other'] });
+  assert.equal(res.status, 404);
+  assert.match(res.body.error.message, /p_other is not in this project/);
+  assert.deepEqual(moved, []);
+}));
+
+test('posts.add: a campaign not in this project is 404; a bad body is 400', withCamp(CAMP_ON, {}, async ({ moved }) => {
+  assert.equal((await put({ postIds: ['p_draft'] }, 'c9')).res.status, 404);
+  assert.equal((await put({})).res.status, 400);
+  assert.equal((await put({ postIds: ['p_draft', 'p_draft'] })).res.status, 400);
+  assert.deepEqual(moved, []);
+}));
+
+test('posts.add: an unconfirmed read-back is an error, not success', withCamp(CAMP_ON, { posts: () => ({ getPost: async () => ({ id: 'p_draft', status: 'draft' }), updatePost: async () => ({ id: 'p_draft', status: 'draft', campaignId: '' }) }) }, async () => {
+  const { res } = await put({ postIds: ['p_draft'] });
+  assert.equal(res.status, 502);
+}));
+
+test('the screen and the door share one campaign schema', () => {
+  const contacts = fs.readFileSync(path.join(__dirname, '../../routes/contacts.js'), 'utf8');
+  assert.match(contacts, /require\('..\/lib\/campaignRules'\)/);
+  assert.doesNotMatch(contacts, /const CAMPAIGN_CREATE_SCHEMA = \{/);
 });

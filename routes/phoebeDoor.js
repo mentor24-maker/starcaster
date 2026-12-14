@@ -10,6 +10,8 @@
  *   GET  /api/phoebe/projects/<id>/posts      project.posts.read
  *   GET  /api/phoebe/projects/<id>/campaigns  project.campaigns.read
  *   POST /api/phoebe/projects/<id>/posts      project.post.add  { channel, text, imageUrl?, imageAlt? } (SC-1009: a DRAFT)
+ *   POST /api/phoebe/projects/<id>/campaigns  project.campaign.create  { name, description? } (SC-1010: a DRAFT, no segment)
+ *   POST /api/phoebe/projects/<id>/campaigns/<campaignId>/posts  project.campaign.posts.add  { postIds: [...] }
  *
  * PUBLIC by necessity (Phoebe has no StarCaster login), so routes/index.js
  * exempts the /api/phoebe/ prefix. That grants nothing by itself. In order:
@@ -29,6 +31,8 @@ const { sendOk, sendErr, parseJsonBody } = require('./http');
 const { checkLimit } = require('../lib/rateLimiter');
 const door = require('../lib/phoebeDoor');
 const rules = require('../lib/socialPostRules');
+const campaignRules = require('../lib/campaignRules');
+const { validate } = require('../lib/validate');
 
 const manifest = { id: 'phoebeDoor', label: 'Phoebe\'s door', prefixes: ['/api/phoebe'] };
 
@@ -165,6 +169,49 @@ const WRITES = {
       why: `draft ${p.channel} post ${p.id}`,
     };
   },
+  // A DRAFT campaign with no segment: nothing here can be sent as email.
+  async 'project.campaign.create'(scope, body) {
+    const b = body && typeof body === 'object' ? body : {};
+    const input = campaignRules.socialCampaignInput(b.name, b.description);
+    const v = validate(campaignRules.CAMPAIGN_CREATE_SCHEMA, input);
+    if (!v.ok) return { ok: false, status: 400, message: v.errors[0], code: 'VALIDATION_ERROR' };
+    const store = deps.campaigns();
+    const res = await store.createCampaign({ id: `campaign_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, ...v.data, segmentId: null }, scope);
+    const row = res.ok ? (Array.isArray(res.data) ? res.data[0] : res.data) : null;
+    if (!row) return { ok: false, status: 502, message: 'The campaign was not saved', code: 'CAMPAIGN_NOT_SAVED' };
+    const c = store.rowToCampaign(row);
+    return { ok: true, status: 201, data: { id: c.id, name: c.name, status: c.status, createdAt: c.createdAt || '' }, why: `campaign ${c.id}` };
+  },
+
+  // Sets each draft post's campaign. All-or-nothing: every post is checked
+  // before any is changed, and the first problem is named by id.
+  async 'project.campaign.posts.add'(scope, body, params) {
+    const campaignId = params[1];
+    const bad = (status, message, code) => ({ ok: false, status, message, code });
+    const ids = Array.isArray(body?.postIds) ? body.postIds.map((x) => String(x || '').trim()) : [];
+    if (!ids.length || ids.some((x) => !x)) return bad(400, 'Send a JSON body like { "postIds": ["spost_..."] } naming the posts to put in the campaign', 'POST_IDS_REQUIRED');
+    if (new Set(ids).size !== ids.length) return bad(400, 'postIds names the same post twice', 'POST_IDS_REPEATED');
+    const camps = await deps.campaigns().listCampaigns(scope);
+    if (!camps.ok) return unreadable('campaigns', 'CAMPAIGNS_UNREADABLE', camps.status);
+    if (!(Array.isArray(camps.data) ? camps.data : []).some((r) => r && String(r.id) === String(campaignId))) {
+      return bad(404, 'no such campaign in this project', 'NO_SUCH_CAMPAIGN');
+    }
+    const store = deps.posts();
+    for (const id of ids) {
+      const post = await store.getPost(id, scope);
+      if (!post) return bad(404, `Post ${id} is not in this project`, 'NO_SUCH_POST');
+      if (post.status !== 'draft') return bad(409, `Post ${id} is ${post.status}, not a draft, so it was left alone and nothing was changed`, 'POST_NOT_DRAFT');
+    }
+    const saved = [];
+    for (const id of ids) {
+      const back = await store.updatePost(id, { campaignId }, scope);
+      if (!back || back.campaignId !== campaignId) {
+        return bad(502, `Post ${id} could not be put in the campaign${saved.length ? ` (already moved: ${saved.map((p) => p.id).join(', ')})` : ''}`, 'POST_NOT_MOVED');
+      }
+      saved.push({ id: back.id, channel: back.channel, status: back.status, campaignId: back.campaignId });
+    }
+    return { ok: true, status: 200, data: saved, why: `${saved.length} post(s) into campaign ${campaignId}` };
+  },
 };
 
 async function handle(req, res, pathname, method) {
@@ -234,7 +281,7 @@ async function handle(req, res, pathname, method) {
     if (WRITES[ability.id]) {
       let body;
       try { body = await parseJsonBody(req); } catch { body = null; }
-      out = await WRITES[ability.id](scope, body);
+      out = await WRITES[ability.id](scope, body, params);
     } else {
       out = await READS[ability.id](scope);
     }
