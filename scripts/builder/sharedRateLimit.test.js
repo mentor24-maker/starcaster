@@ -68,6 +68,8 @@ function loadRoute({ counterDown = false, unknownForms = false } = {}) {
     'lib/publicSiteHostBinding.js': {
       resolvePublicProjectForRequest: async () => ({ ok: true, projectId: PROJECT_ID }),
     },
+    // Ownership is tested in crmConfigWriteScope.test.js.
+    'lib/crmConfigStore.js': { getConfig: async (id, scope) => ({ id, projectId: scope?.projectId || '' }), listConfigs: async () => [] },
     'lib/crmContactsStore.js': {
       createContact: async (row) => {
         contacts.push(row);

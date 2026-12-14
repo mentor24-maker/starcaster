@@ -4,7 +4,30 @@ const { sendOk, sendErr, parseJsonBody } = require('./http');
 const { listPolls, listWyrQuestionPolls, createPoll, updatePoll, deletePoll, importPollRows } = require('../lib/pollsStore');
 const { mapImportRow, validateAdvancedHeaders } = require('../lib/pollsCsvImport');
 
+/**
+ * Polls are ONE shared question bank that every site reads (SC-1021, Dane
+ * chose "A" on 2026-12-14), so changing it is for StarCaster's own admins
+ * only. A tenant site's admin session arrives with a role (often "admin") but
+ * is marked `isProjectAdmin`; it runs one client's site, not the shared bank,
+ * so it is refused here, as is any platform user who is not an owner or admin.
+ */
+function canEditPolls(req) {
+  const user = req && req.authUser;
+  if (!user || user.isProjectAdmin) return false;
+  const role = String(user.role || '').trim().toLowerCase();
+  return role === 'owner' || role === 'admin';
+}
+
+const WRITE_PATH = /^\/api\/polls(\/.*)?$/;
+
 async function handle(req, res, pathname, method) {
+  // Every write needs a StarCaster admin; reads stay open (sites show polls).
+  if (WRITE_PATH.test(pathname) && method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+    if (!canEditPolls(req)) {
+      return sendErr(res, 403, 'Only StarCaster admins can change the shared polls', { code: 'FORBIDDEN' }), true;
+    }
+  }
+
   // GET /api/polls/wyr-questions
   if (pathname === '/api/polls/wyr-questions' && method === 'GET') {
     try {
@@ -130,6 +153,7 @@ async function handle(req, res, pathname, method) {
 
 module.exports = {
   handle,
+  canEditPolls,
   manifest: {
     id: 'polls',
     label: 'Polls Management',
