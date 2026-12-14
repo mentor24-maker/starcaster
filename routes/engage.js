@@ -16,7 +16,7 @@ const socialStore = require('../lib/promoteSocialStore');
 const { requestProjectScope } = require('../lib/requestProjectScope');
 const { wallLocalToUtcIso } = require('../lib/wallTimeUtc');
 const { getProjectTimezoneForUser, getPublicProjectById } = require('../lib/projectsStore');
-const { planScheduledCredentials } = require('../lib/scheduledPostCredentials');
+const { planScheduledCredentials, shouldRetryScheduled } = require('../lib/scheduledPostCredentials');
 const connectionCredentials = require('../lib/connections/resolveCredentials');
 const xClient = require('../lib/xClient');
 const telegramClient = require('../lib/telegramClient');
@@ -1185,9 +1185,10 @@ async function publishStoredPost(post, req) {
       getProjectName: async (id) => (await getPublicProjectById(id))?.data?.name,
     });
     if (!scheduledPlan.ok) {
-      // 503 = the lookup could not answer right now (retryable): leave the post
-      // scheduled so the next 5-minute pass tries again. Anything else is final.
-      const retryable = scheduledPlan.status === 503;
+      // A lookup that could not answer, or a connection that lapsed, stays
+      // scheduled for the next 5-minute pass, but only for an hour past its time
+      // (shouldRetryScheduled); anything else, or later, is failed with its reason.
+      const retryable = shouldRetryScheduled(scheduledPlan, post);
       const refused = await socialStore.updatePost(post.id, {
         status: retryable ? 'scheduled' : 'failed',
         error: scheduledPlan.error,

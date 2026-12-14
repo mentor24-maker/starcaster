@@ -15,17 +15,17 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { planScheduledCredentials } = require('../../lib/scheduledPostCredentials.js');
+const { planScheduledCredentials, shouldRetryScheduled, RETRY_WINDOW_MS } = require('../../lib/scheduledPostCredentials.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 
-function deps({ source = 'connection', ok = true, status = 200, error = '' } = {}) {
+function deps({ source = 'connection', ok = true, status = 200, error = '', code = '' } = {}) {
   const calls = [];
   return {
     calls,
     resolveCredentials: async (provider, projectId, opts) => {
       calls.push({ provider, projectId, opts });
-      if (!ok) return { ok: false, status, error };
+      if (!ok) return { ok: false, status, error, code };
       return { ok: true, status: 200, data: { source, values: {} } };
     },
     getProjectName: async () => 'Dane of Earth',
@@ -75,6 +75,40 @@ test('a lookup that could not answer refuses (503) rather than falling back', as
   assert.match(plan.error, /lookup down/);
 });
 
+const DUE = '2026-12-21T12:00:00.000Z';
+const dueMs = new Date(DUE).getTime();
+
+test('a lookup that failed with ANY status (502, 500, 503) is retried, decided by code not number', async () => {
+  for (const status of [502, 500, 503]) {
+    const plan = await planScheduledCredentials({ channel: 'x', projectId: 'p1' },
+      deps({ ok: false, status, error: 'down', code: 'CONNECTION_LOOKUP_FAILED' }));
+    assert.equal(plan.code, 'CONNECTION_LOOKUP_FAILED');
+    assert.equal(shouldRetryScheduled(plan, { scheduledFor: DUE }, dueMs + 60000), true, String(status));
+  }
+});
+
+test('a 503 that is NOT a lookup failure or lapse is not retried', async () => {
+  const plan = await planScheduledCredentials({ channel: 'x', projectId: 'p1' },
+    deps({ ok: false, status: 503, error: 'half a credential', code: 'CONNECTION_INCOMPLETE' }));
+  assert.equal(shouldRetryScheduled(plan, { scheduledFor: DUE }, dueMs + 60000), false);
+});
+
+test('a revoked/unusable connection is retried only inside the window, then failed for good', async () => {
+  const plan = await planScheduledCredentials({ channel: 'x', projectId: 'p1' },
+    deps({ ok: false, status: 503, error: 'revoked', code: 'CONNECTION_UNUSABLE' }));
+  const post = { scheduledFor: DUE };
+  assert.equal(shouldRetryScheduled(plan, post, dueMs + RETRY_WINDOW_MS - 1), true);
+  assert.equal(shouldRetryScheduled(plan, post, dueMs + RETRY_WINDOW_MS + 1), false, 'a week late is never sent');
+  assert.equal(shouldRetryScheduled(plan, post, dueMs + 7 * 24 * 3600 * 1000), false);
+});
+
+test('a no-connection refusal and a post with no due time are never retried', async () => {
+  const none = await planScheduledCredentials({ channel: 'x', projectId: 'p1' }, deps({ source: 'environment' }));
+  assert.equal(shouldRetryScheduled(none, { scheduledFor: DUE }, dueMs + 1000), false);
+  const lapse = { ok: false, code: 'CONNECTION_UNUSABLE' };
+  assert.equal(shouldRetryScheduled(lapse, { scheduledFor: '' }, dueMs), false);
+});
+
 test('a post with no project uses the shared keys, exactly as today, without looking anything up', async () => {
   const d = deps();
   const plan = await planScheduledCredentials({ channel: 'x', projectId: '' }, d);
@@ -103,5 +137,6 @@ test('the sender reads due posts across every project, not one', () => {
 test('the route sends scheduled project posts through the plan, and fails them when refused', () => {
   const route = fs.readFileSync(path.join(ROOT, 'routes', 'engage.js'), 'utf8');
   assert.match(route, /planScheduledCredentials\(post/);
+  assert.match(route, /shouldRetryScheduled\(scheduledPlan, post\)/);
   assert.doesNotMatch(route, /req\?\.cronPublish\s*\n\s*\? \{ envOnly: true \}/);
 });
