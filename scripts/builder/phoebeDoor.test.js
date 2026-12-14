@@ -517,7 +517,7 @@ function withSched(env, over, fn) {
     const saved = { ...route.deps };
     ctx.moved = [];
     const base = route.deps.projects();
-    route.deps.projects = () => ({ ...base, getProjectTimezoneForUser: async () => ctx.tz || 'America/Denver' });
+    route.deps.projects = () => ({ ...base, listProjectsForUser: async () => (ctx.failSecond && (ctx.reads = (ctx.reads || 0) + 1) > 1 ? ctx.listResult : null) || ctx.listResult2 || { ok: true, data: [{ id: 'p1', name: 'Strands Movie', timezone: ctx.tz === undefined ? 'America/Denver' : ctx.tz }] } });
     const posts = {
       p_a: { id: 'p_a', channel: 'x', status: 'draft', campaignId: 'c1', scheduledFor: '' },
       p_b: { id: 'p_b', channel: 'x', status: 'draft', campaignId: 'c1', scheduledFor: '' },
@@ -547,8 +547,8 @@ test('a 9:00 AM Mountain time is stored as 16:00 UTC and answered both ways', wi
   const { res } = await sched({ posts: [{ id: 'p_a', at: '2099-12-21 09:00' }, { id: 'p_b', at: '2099-12-22T09:00' }] });
   assert.equal(res.status, 200);
   assert.deepEqual(moved.map((m) => m[1]), [
-    { status: 'scheduled', scheduledFor: '2099-12-21T16:00:00.000Z' },
-    { status: 'scheduled', scheduledFor: '2099-12-22T16:00:00.000Z' },
+    { status: 'scheduled', scheduledFor: '2099-12-21T16:00:00.000Z', error: '' },
+    { status: 'scheduled', scheduledFor: '2099-12-22T16:00:00.000Z', error: '' },
   ]);
   assert.deepEqual(res.body.data[0], { id: 'p_a', channel: 'x', status: 'scheduled', scheduledFor: '2099-12-21T16:00:00.000Z', at: '2099-12-21 09:00', timezone: 'America/Denver' });
   assert.equal(logged.at(-1).actor, 'phoebe');
@@ -570,7 +570,7 @@ test('a past time or a daylight-saving-gap time is refused by post id, and NOTHI
 test('at: null takes a scheduled post back to a draft with no time', withSched(SCHED_ON, {}, async ({ moved }) => {
   const { res } = await sched({ posts: [{ id: 'p_sched', at: null }] });
   assert.equal(res.status, 200);
-  assert.deepEqual(moved[0][1], { status: 'draft', scheduledFor: '' });
+  assert.deepEqual(moved[0][1], { status: 'draft', scheduledFor: '', error: '' });
   assert.equal(res.body.data[0].status, 'draft');
   assert.equal(res.body.data[0].scheduledFor, '');
 }));
@@ -598,4 +598,24 @@ test('schedule: bad body, repeated post and unknown campaign are refused', withS
 test('schedule: an unconfirmed read-back is an error, not success', withSched(SCHED_ON, { posts: () => ({ getPost: async () => ({ id: 'p_a', status: 'draft', campaignId: 'c1' }), updatePost: async () => ({ id: 'p_a', status: 'draft', campaignId: 'c1', scheduledFor: '' }) }) }, async () => {
   const { res } = await sched({ posts: [{ id: 'p_a', at: '2099-12-21 09:00' }] });
   assert.equal(res.status, 502);
+}));
+
+test('schedule: a timezone that cannot be read refuses and changes nothing', withSched(SCHED_ON, {}, async (ctx) => {
+  const body = { posts: [{ id: 'p_a', at: '2099-12-21 09:00' }] };
+  ctx.failSecond = true; ctx.listResult = { ok: false, status: 500, error: 'db down' };
+  assert.equal((await sched(body)).res.status, 502);
+  ctx.failSecond = false; ctx.listResult = null; ctx.tz = '';
+  const blank = await sched(body);
+  assert.equal(blank.res.status, 502);
+  assert.match(blank.res.body.error.message, /timezone could not be read/);
+  ctx.tz = 'Mars/Olympus';
+  const bad = await sched(body);
+  assert.equal(bad.res.status, 502);
+  assert.match(bad.res.body.error.message, /Mars\/Olympus/);
+  assert.deepEqual(ctx.moved, []);
+}));
+
+test('schedule: a rescheduled post has its old error cleared', withSched(SCHED_ON, {}, async ({ moved }) => {
+  await sched({ posts: [{ id: 'p_a', at: '2099-12-21 09:00' }] });
+  assert.equal(moved[0][1].error, '');
 }));

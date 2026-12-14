@@ -34,7 +34,7 @@ const door = require('../lib/phoebeDoor');
 const rules = require('../lib/socialPostRules');
 const campaignRules = require('../lib/campaignRules');
 const { validate } = require('../lib/validate');
-const { wallLocalToUtcIso, partsInTimeZone } = require('../lib/wallTimeUtc');
+const { wallLocalToUtcIso, partsInTimeZone, isValidIanaTimeZone } = require('../lib/wallTimeUtc');
 
 const manifest = { id: 'phoebeDoor', label: 'Phoebe\'s door', prefixes: ['/api/phoebe'] };
 
@@ -214,9 +214,10 @@ const WRITES = {
     }
     return { ok: true, status: 200, data: saved, why: `${saved.length} post(s) into campaign ${campaignId}` };
   },
-  // The step that makes a post fire. All-or-nothing: every entry is checked
-  // (time, campaign, status) before any post is changed, the first problem is
-  // named by post id, and each change is read back.
+  // The step that makes a post fire. Every entry is checked (time, campaign,
+  // status) before any post is changed, and the first problem is named by post
+  // id, so a bad request changes nothing. Each change is then read back; if a
+  // write fails part-way, the answer names the posts already changed.
   async 'project.campaign.schedule'(scope, body, params) {
     const campaignId = params[1];
     const bad = (status, message, code) => ({ ok: false, status, message, code });
@@ -231,7 +232,14 @@ const WRITES = {
     if (!(Array.isArray(camps.data) ? camps.data : []).some((r) => r && String(r.id) === String(campaignId))) {
       return bad(404, 'no such campaign in this project', 'NO_SUCH_CAMPAIGN');
     }
-    const tz = await deps.projects().getProjectTimezoneForUser(scope.projectId, scope.userId);
+    // The project's own timezone, or a refusal. Never a quiet 'UTC': a "09:00"
+    // that meant Mountain would be saved as 2 AM Mountain and answered 200.
+    const mineRes = await deps.projects().listProjectsForUser(scope.userId);
+    if (!mineRes.ok) return bad(502, "the project's timezone could not be read, nothing was changed", 'TIMEZONE_UNREADABLE');
+    const row = (Array.isArray(mineRes.data) ? mineRes.data : []).find((r) => r && String(r.id) === String(scope.projectId));
+    const tz = String(row?.timezone || '').trim();
+    if (!tz) return bad(502, "the project's timezone could not be read (it has none set), nothing was changed", 'TIMEZONE_UNREADABLE');
+    if (!isValidIanaTimeZone(tz)) return bad(502, `the project's timezone "${tz}" is not a timezone name StarCaster knows, so nothing was changed`, 'TIMEZONE_INVALID');
     const store = deps.posts();
     const now = Date.now();
     const plan = [];
@@ -242,7 +250,7 @@ const WRITES = {
       if (String(post.campaignId || '') !== String(campaignId)) return bad(409, `Post ${id} is not in this campaign, so it was left alone and nothing was changed`, 'POST_NOT_IN_CAMPAIGN');
       if (post.status !== 'draft' && post.status !== 'scheduled') return bad(409, `Post ${id} is ${post.status}, so it was left alone and nothing was changed`, 'POST_NOT_SCHEDULABLE');
       if (e.at === null) {
-        plan.push({ id, patch: { status: 'draft', scheduledFor: '' } });
+        plan.push({ id, patch: { status: 'draft', scheduledFor: '', error: '' } });
         continue;
       }
       const wall = String(e.at ?? '').trim().replace(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/, '$1T$2');
@@ -252,7 +260,7 @@ const WRITES = {
       const iso = wallLocalToUtcIso(wall, tz);
       if (!iso) return bad(400, `Post ${id}: ${wall.replace('T', ' ')} does not exist in the project's timezone (${tz}), for example the hour skipped when clocks go forward. Nothing was changed`, 'TIME_INVALID');
       if (new Date(iso).getTime() <= now) return bad(400, `Post ${id}: ${wall.replace('T', ' ')} (${tz}) is in the past, so it was left a draft and nothing was changed`, 'TIME_IN_PAST');
-      plan.push({ id, patch: { status: 'scheduled', scheduledFor: iso } });
+      plan.push({ id, patch: { status: 'scheduled', scheduledFor: iso, error: '' } });
     }
     const saved = [];
     for (const { id, patch } of plan) {
