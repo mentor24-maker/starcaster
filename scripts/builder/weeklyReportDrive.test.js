@@ -813,3 +813,115 @@ test('a Doc that was ALREADY there is never trashed when its rewrite cannot be p
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+// ── SC-1014: the build lane's door onto an edition ────────────────────────
+
+
+/** A Drive already holding the 2026-12-13 edition, as the Monday run leaves it. */
+function driveWithEdition(overrides = {}) {
+  const d = fakeDrive({
+    async downloadFileBytes(token, id) {
+      const f = d.state.files.get(id);
+      if (!f) return { ok: false, error: `no such file ${id}` };
+      return { ok: true, data: { buffer: Buffer.from(f.text, 'utf8') } };
+    },
+    ...overrides,
+  });
+  d.state.folders.set('WR', { name: 'Weekly Reports', parent: 'PARENT' });
+  d.state.files.set('page-1', { name: '2026-12-13.html', parent: 'WR', bytes: 4, mimeType: 'text/html', text: 'page' });
+  d.state.files.set('data-1', { name: '2026-12-13.data.json', parent: 'WR', bytes: 2, mimeType: 'application/json', text: '{}' });
+  d.state.files.set('doc-1', { name: '2026-12-13', parent: 'WR', bytes: 4, mimeType: DOC, text: 'doc text' });
+  return d;
+}
+
+const FINISHED = '<html><body><h1>Report</h1><p>The ranked five were remarkable this week</p></body></html>';
+
+test('fetchEdition saves the data, the page and the Doc as text, each read from Drive', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ed-fetch-'));
+  const res = await drive.fetchEdition({ date: '2026-12-13', dir: tmp, env: ENV }, driveWithEdition());
+  assert.equal(res.ok, true, res.error);
+  assert.deepEqual(res.saved.map((s) => s.name), ['2026-12-13.data.json', '2026-12-13.html', '2026-12-13.doc.txt']);
+  assert.equal(fs.readFileSync(path.join(tmp, '2026-12-13.html'), 'utf8'), 'page');
+  assert.equal(fs.readFileSync(path.join(tmp, '2026-12-13.doc.txt'), 'utf8'), 'doc text');
+});
+
+test('fetchEdition names the date and the folder when the edition is not in Drive, and creates nothing', async () => {
+  const d = driveWithEdition();
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ed-fetch-'));
+  const res = await drive.fetchEdition({ date: '1999-01-01', dir: tmp, env: ENV }, d);
+  assert.equal(res.ok, false);
+  assert.match(res.error, /1999-01-01/);
+  assert.match(res.error, /Weekly Reports/);
+  assert.deepEqual(fs.readdirSync(tmp), []);
+  assert.ok(!d.state.calls.some((c) => c.startsWith('upload:') || c.startsWith('createFolder')));
+});
+
+test('replaceEditionPage updates the existing page and Doc IN PLACE and never creates a file', async () => {
+  const d = driveWithEdition();
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ed-put-'));
+  const page = path.join(tmp, '2026-12-13.html');
+  fs.writeFileSync(page, FINISHED);
+  const before = [...d.state.files.keys()].sort();
+  const res = await drive.replaceEditionPage({ date: '2026-12-13', pagePath: page, env: ENV }, d);
+  assert.equal(res.ok, true, res.error);
+  assert.deepEqual([...d.state.files.keys()].sort(), before, 'no file added or removed');
+  assert.ok(d.state.calls.includes('update:page-1') && d.state.calls.includes('update:doc-1'), 'given the EXISTING ids');
+  assert.ok(!d.state.calls.some((c) => c.startsWith('upload:')), 'never an upload');
+  assert.equal(res.doc.id, 'doc-1');
+  assert.equal(res.page.id, 'page-1');
+});
+
+test('replaceEditionPage fails when the Doc read-back does not show the new text', async () => {
+  const d = driveWithEdition({
+    async updateFileMedia({ fileId, fileBuffer }) {
+      // Drive "accepts" the Doc update but keeps showing the old version.
+      if (fileId === 'doc-1') return { ok: true, data: { id: fileId } };
+      const f = d.state.files.get(fileId); f.bytes = fileBuffer.length; f.text = fileBuffer.toString('utf8');
+      return { ok: true, data: { id: fileId } };
+    },
+  });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ed-put-'));
+  const page = path.join(tmp, 'p.html');
+  fs.writeFileSync(page, FINISHED);
+  const res = await drive.replaceEditionPage({ date: '2026-12-13', pagePath: page, env: ENV }, d);
+  assert.equal(res.ok, false);
+  assert.match(res.error, /older version|does not show/);
+});
+
+test('replaceEditionPage fails when the page read-back size differs', async () => {
+  const d = driveWithEdition({
+    async updateFileMedia({ fileId }) { return { ok: true, data: { id: fileId } }; }, // nothing stored
+  });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ed-put-'));
+  const page = path.join(tmp, 'p.html');
+  fs.writeFileSync(page, FINISHED);
+  const res = await drive.replaceEditionPage({ date: '2026-12-13', pagePath: page, env: ENV }, d);
+  assert.equal(res.ok, false);
+  assert.match(res.error, /did not land whole/);
+});
+
+test('replaceEditionPage refuses an empty page and the empty narrative slot, writing nothing', async () => {
+  const d = driveWithEdition();
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ed-put-'));
+  const empty = path.join(tmp, 'empty.html');
+  fs.writeFileSync(empty, '  <html><body> </body></html> ');
+  const slot = path.join(tmp, 'slot.html');
+  fs.writeFileSync(slot, `<p>${drive.EMPTY_NARRATIVE_MARKER}. More text.</p>`);
+  for (const pagePath of [empty, slot]) {
+    const res = await drive.replaceEditionPage({ date: '2026-12-13', pagePath, env: ENV }, d);
+    assert.equal(res.ok, false);
+    assert.equal(res.refused, true);
+  }
+  assert.ok(!d.state.calls.length, 'Drive was never touched');
+});
+
+test('replaceEditionPage on a missing edition errors naming the date and creates nothing', async () => {
+  const d = driveWithEdition();
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ed-put-'));
+  const page = path.join(tmp, 'p.html');
+  fs.writeFileSync(page, FINISHED);
+  const res = await drive.replaceEditionPage({ date: '1999-01-01', pagePath: page, env: ENV }, d);
+  assert.equal(res.ok, false);
+  assert.match(res.error, /1999-01-01/);
+  assert.ok(!d.state.calls.some((c) => c.startsWith('upload:') || c.startsWith('update:')));
+});

@@ -1134,3 +1134,19 @@ test('the index links to Drive, because Drive is the only place this page is ope
   const local = R.renderIndexHtml([{ date: '2026-09-14', file: '2026-09-14.html' }]);
   assert.match(local, /href="2026-09-14\.html"/, 'no link means the filename, not an empty href');
 });
+
+// SC-1014. The narrative ticket tells a build pass how to do the job through
+// the door, and that a Drive failure is not Dane's to decide.
+test('the narrative ticket names both report:edition commands and says a Drive failure stays in Rework', () => {
+  const code = fs.readFileSync(path.resolve(__dirname, '..', 'weekly_report.mjs'), 'utf8');
+  assert.match(code, /report:edition -- fetch --date/);
+  assert.match(code, /report:edition -- put --date/);
+  assert.match(code, /Leave the\s+ticket in Rework[\s\S]*never move it to Needs your input/);
+});
+
+test('report:edition is an npm script wrapped for secrets exactly like report:weekly', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', '..', 'package.json'), 'utf8'));
+  const wrapper = (cmd) => cmd.replace(/node scripts\/\S+$/, '');
+  assert.equal(wrapper(pkg.scripts['report:edition']), wrapper(pkg.scripts['report:weekly']));
+  assert.match(pkg.scripts['report:edition'], /node scripts\/weekly_report_edition\.mjs$/);
+});
