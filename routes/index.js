@@ -370,9 +370,11 @@ async function handleRequest(req, res) {
   // '/api/builder/devAgent/worker' no longer gets an unauthenticated exemption,
   // because the route serving it is gone. (It was already a path nothing
   // answered: routes/devAgent.js declared the prefix '/api/develop/devAgent',
-  // not '/api/builder/'.) '/api/tasks' keeps its exemption; routes/tasks.js
-  // stays.
-  const isWebhookRoute = pathname.startsWith('/api/tasks');
+  // not '/api/builder/'.) '/api/tasks' LOST its exemption too (SC-1019): it
+  // was waved through as a "webhook route", but routes/tasks.js verifies no
+  // secret and nothing calls it (its caller, the Dev Agent / Roger worker,
+  // was retired 2026-08-17), so it let anyone write dev_tasks rows. It now
+  // needs a sign-in like every other /api/ path.
   // These four predicates are shared with the client-domain fence
   // (lib/clientDomainApiFence.js), so its allowlist cannot drift from them.
   const isPublicContactSubmit = clientDomainApiFence.isPublicContactSubmit(pathname, method);
@@ -523,7 +525,6 @@ async function handleRequest(req, res) {
   if (
     !isAuthRoute
     && !isAdminAuthRoute
-    && !isWebhookRoute
     && !isCronAuthorized
     && !isOAuthCallback
     && !isPublicContactSubmit
@@ -560,7 +561,6 @@ async function handleRequest(req, res) {
     && !isAuthRoute
     && !isAdminRoute
     && !isDebugRoute
-    && !isWebhookRoute
     && !isResendInboundRoute
     && !isAnthropicCostRead
     && !isPhoebeDoor
