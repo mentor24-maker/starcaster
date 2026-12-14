@@ -43,6 +43,7 @@ function withDoor(env, fn) {
     Object.assign(process.env, env);
     route.deps.logActivity = async (e) => { logged.push(e); };
     route.deps.projects = () => ({
+      normalizeDomain: require('../../lib/projectsStore').normalizeDomain,
       listProjectsForUser: async (u) => {
         calls.push(['list', u]);
         return { ok: true, data: [
@@ -149,19 +150,33 @@ test('a bad hostname is 400, a domain another project holds is 409 naming it, bo
 }));
 
 test('an empty or blank domain is refused: setting never clears', withDoor(ALL, async ({ calls, logged }) => {
-  for (const domain of ['', '   ']) {
+  for (const domain of ['', '   ', 'https://', 'www.', '/x', ':443', 'https://www./x']) {
     const { res } = await call('Bearer k-secret', 'POST', '/api/phoebe/projects/p1/domain', { domain });
     assert.equal(res.status, 400);
     assert.match(res.body.error.message, /cannot clear/);
   }
   assert.deepEqual(calls, []);
-  assert.equal(logged.length, 2);
+  assert.equal(logged.length, 7);
 }));
 
 test('a database failure never reaches Phoebe as raw text', withDoor(ALL, async () => {
   const { res } = await call('Bearer k-secret', 'POST', '/api/phoebe/projects/p1/domain', { domain: 'boom.com' });
   assert.equal(res.status, 500);
   assert.doesNotMatch(JSON.stringify(res.body), /PostgREST|secret detail/);
+}));
+
+test('a store 400 with raw database text never reaches Phoebe, and the list read says nothing raw', withDoor(ALL, async () => {
+  const r = route.deps.projects();
+  route.deps.projects = () => ({ ...r, listProjectsForUser: async () => ({ ok: false, status: 400, error: 'column app_projects.secret does not exist' }) });
+  const { res } = await call('Bearer k-secret', 'GET', '/api/phoebe/projects');
+  assert.equal(res.status, 400);
+  assert.doesNotMatch(JSON.stringify(res.body), /secret|column/);
+}));
+
+test('calls refused before the key is proven are recorded as unknown, not Phoebe', withDoor(ALL, async ({ logged }) => {
+  await call('Bearer nope', 'GET', '/api/phoebe/projects');
+  await call(undefined, 'GET', '/api/phoebe/projects');
+  assert.ok(logged.length === 2 && logged.every((e) => e.actor === 'unknown'));
 }));
 
 test("the door's rate-limit key exists, so the limiter does not wave it through as unknown", () => {

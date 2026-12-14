@@ -22,7 +22,7 @@
 
 const crypto = require('crypto');
 const { sendOk, sendErr, parseJsonBody } = require('./http');
-const { checkEndpointLimit } = require('../lib/rateLimiter');
+const { checkLimit } = require('../lib/rateLimiter');
 const door = require('../lib/phoebeDoor');
 
 const manifest = { id: 'phoebeDoor', label: 'Phoebe\'s door', prefixes: ['/api/phoebe'] };
@@ -43,11 +43,11 @@ function hasDoorToken(req) {
   return crypto.timingSafeEqual(a, b);
 }
 
-async function record(abilityId, projectId, outcome, why, extra = {}) {
+async function record(abilityId, projectId, outcome, why, extra = {}, actor = 'phoebe') {
   try {
     await deps.logActivity({
       action: `phoebe.${abilityId || 'unlisted'}`,
-      actor: 'phoebe',
+      actor,
       entityType: projectId ? 'project' : null,
       entityId: projectId || null,
       summary: `Phoebe ${outcome === 'allowed' ? 'did' : 'was refused'}: ${abilityId || 'an unlisted call'}${why ? ` (${why})` : ''}`,
@@ -56,15 +56,20 @@ async function record(abilityId, projectId, outcome, why, extra = {}) {
   } catch { /* logging never breaks the call */ }
 }
 
-// Store messages written for people (400/403/404/409) pass through; anything
-// else (a 5xx carrying raw database text) is replaced by a fixed sentence.
+// Only the store's own sentences written for people reach Phoebe: a 403/404/409
+// or the 400 for a bad hostname. Anything else (a 5xx or a 400 carrying raw
+// PostgREST text) is replaced by a fixed sentence.
 function safeStoreMessage(result, fallback = 'The domain was not saved') {
   const status = Number(result?.status) || 502;
-  return status >= 400 && status < 500 && result?.error ? String(result.error) : fallback;
+  const text = result?.error ? String(result.error) : '';
+  const written = [403, 404, 409].includes(status) || (status === 400 && /^domain must be a valid hostname/.test(text));
+  return written && text ? text : fallback;
 }
 
-async function refuse(res, status, message, code, abilityId, projectId) {
-  await record(abilityId, projectId, 'refused', message);
+// `actor` is 'unknown' for calls refused before the key was proven: anyone on
+// the internet can make those, so the log must not say Phoebe did.
+async function refuse(res, status, message, code, abilityId, projectId, actor = 'phoebe') {
+  await record(abilityId, projectId, 'refused', message, {}, actor);
   return sendErr(res, status, message, { code }), true;
 }
 
@@ -72,12 +77,13 @@ async function handle(req, res, pathname, method) {
   if (!String(pathname || '').startsWith(door.PREFIX)) return false;
   const verb = String(method || '').toUpperCase();
 
-  if (checkEndpointLimit(req, res, 'phoebeDoor')) return true;
+  // The dispatcher already counted the global limit; only the door's own one here.
+  if (checkLimit(req, res, 'phoebeDoor')) return true;
 
   if (!String(process.env.PHOEBE_DOOR_TOKEN || '').trim()) {
-    return refuse(res, 503, 'Phoebe\'s door is closed: PHOEBE_DOOR_TOKEN is not set', 'DOOR_CLOSED', null, null);
+    return refuse(res, 503, 'Phoebe\'s door is closed: PHOEBE_DOOR_TOKEN is not set', 'DOOR_CLOSED', null, null, 'unknown');
   }
-  if (!hasDoorToken(req)) return refuse(res, 401, 'Not authenticated', 'AUTH_REQUIRED', null, null);
+  if (!hasDoorToken(req)) return refuse(res, 401, 'Not authenticated', 'AUTH_REQUIRED', null, null, 'unknown');
 
   const userId = String(process.env.PHOEBE_DOOR_USER_ID || '').trim();
   if (!userId) {
@@ -109,6 +115,11 @@ async function handle(req, res, pathname, method) {
     if (!body || typeof body !== 'object' || typeof body.domain !== 'string' || !body.domain.trim()) {
       // "set" never means "clear": an empty domain would take a live site off its address.
       return refuse(res, 400, 'Send a JSON body like { "domain": "example.com" } with a domain in it. This ability sets a domain; it cannot clear one.', 'DOMAIN_REQUIRED', ability.id, projectId);
+    }
+    // Check the CLEANED value: "https://", "www.", "/x" and ":443" all clean to
+    // "", which the store would save as a cleared domain.
+    if (!projects.normalizeDomain(body.domain)) {
+      return refuse(res, 400, 'That is not a domain: nothing is left once the scheme, "www.", path and port are removed. This ability sets a domain; it cannot clear one.', 'DOMAIN_REQUIRED', ability.id, projectId);
     }
     const result = await projects.updateProjectForUser(projectId, { domain: body.domain }, userId, { nameDomainHolder: true });
     if (!result.ok) return refuse(res, result.status || 502, safeStoreMessage(result), 'DOMAIN_NOT_SAVED', ability.id, projectId);
