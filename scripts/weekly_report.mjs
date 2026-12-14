@@ -654,6 +654,21 @@ is safe: a second run of this week's report (a Monday that failed halfway does g
 again) finds \`${AS_OF}\` and \`${AS_OF}.html\` already in Drive and leaves both exactly
 as you left them, saying so in its log; only the figures file and the index are rewritten.
 
+## How a build pass does this
+
+A build pass cannot open Google Drive itself, so it uses the door:
+
+1. \`npm run report:edition -- fetch --date ${AS_OF} --to /tmp/${AS_OF}-edition\` saves
+   \`${AS_OF}.data.json\`, \`${AS_OF}.html\` and \`${AS_OF}.doc.txt\` there.
+2. Write the narrative into the saved \`${AS_OF}.html\` (replace the "Not written yet" slot).
+3. \`npm run report:edition -- put --date ${AS_OF} --page /tmp/${AS_OF}-edition/${AS_OF}.html\`
+   replaces the HTML page and the Google Doc in place, reads both back and prints their links.
+4. Close the ticket with those two links.
+
+**If either command cannot reach Drive, it has already said so on the bus. Leave the
+ticket in Rework with that line as a comment, and never move it to Needs your input** —
+there is nothing for Dane to decide.
+
 ## What to do
 
 Write the narrative sections into the Doc — the parts a script must not invent:
