@@ -245,7 +245,7 @@ async function handle(req, res, pathname, method) {
   // with dryRun false on a schedule.
   //
   // CRON ONLY, on purpose. `req.cronPublish` is set in routes/index.js and is
-  // true only for a path in CRON_PATHS carrying Vercel's own header or the
+  // true only for a path in CRON_PATHS carrying the
   // CRON_SECRET bearer token — it is the generic "an authorised scheduler sent
   // this" flag despite the publish-era name. A session is deliberately NOT
   // enough: this deletes tenant data across every project at once, and the

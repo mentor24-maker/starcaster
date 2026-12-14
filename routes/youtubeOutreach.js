@@ -99,8 +99,8 @@ async function handle(req, res, pathname, method) {
 
   // CRON ONLY, like the bug-report sweep: it reads every project's targets at
   // once, so a session is deliberately not enough. `req.cronPublish` is set in
-  // routes/index.js only for a CRON_PATHS path carrying Vercel's cron header
-  // or the CRON_SECRET bearer token. Vercel's scheduler sends GET.
+  // routes/index.js only for a CRON_PATHS path carrying the
+  // CRON_SECRET bearer token. Vercel's scheduler sends GET.
   if (pathname === `${PREFIX}/run-due`) {
     if (method !== 'GET' && method !== 'POST') return sendErr(res, 405, 'Method not allowed'), true;
     if (!req.cronPublish) {
