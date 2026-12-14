@@ -317,6 +317,11 @@ still loaded.
 | File | Note |
 |---|---|
 | `scripts/builder/diskSpaceTicket.test.js` | tests the copied `diskSpaceTicket.js` |
+| `scripts/lib/trackerDoor.cjs` | `scripts/media_intake.mjs` (line 155, inside a function: the Zoom sign-in ticket) | `lib/loopNoticeboards.js`, `lib/diskSpaceTicket.js` callers, `scripts/disk_keeper.mjs`, `scripts/pipeline.mjs`, the loop scripts |
+| `lib/pulseDigest.js` | `scripts/media_intake.mjs` (line 156, inside a function) | `lib/loopNoticeboards.js`, `scripts/pulse_publish.mjs` |
+| `scripts/builder/pulse.js` | `lib/pulseDigest.js` | the pipeline pulse |
+| `scripts/builder/loopStatuses.js` | `scripts/builder/pulse.js` | the loop scripts and the ticket door |
+| `lib/unappliedSql.js` | `lib/diskSpaceTicket.js`, `lib/driveSigninTicket.js` (both `copy`) | `scripts/unapplied_sql_watch.mjs`, `lib/busMove.js`, `lib/loopThroughput.js`, `scripts/stale_answer.mjs` |
 | `scripts/builder/sqlSchemaFake.js` | used by many non-Reel-Spinner tests (booking, blog, acquire) |
 
 
@@ -462,7 +467,9 @@ own. "Loaded by" names a few of Reel Spinner's files (more exist where it says
 can simply `move`: each one is `copy`, or is replaced by something the new
 project writes for itself. That choice belongs to the move tickets.
 
-The walk **closed**: after the last row below, no new module appears.
+The walk **closed**: after the last row below, no new module appears. It reads every
+`require(` and `import` in each file, including ones inside a function body (a first
+pass missed those, and Zoom intake's ticket and digest loads were found on review).
 
 ### 2a. The sixteen the ticket named
 
@@ -518,12 +525,17 @@ and its neighbours added the AI door's whole family.
 | `scripts/builder/sqlSchemaFake.js` | 11 Reel Spinner tests | many tests (listed in section 1 as `copy`) |
 | `scripts/builder/fakeYoutube.js` | `studioHandEditUpload.test.js` | nobody (listed as `move`) |
 
-**Two things worth deciding early.**
+**Three things worth deciding early.**
 1. `lib/miniAiLimit.js` reaches the ticket tracker (`trackerForward` →
    `scripts/lib/clickup.cjs` → `spirality.project.json`). It posts the daily AI
    limit to the bus. A standalone Reel Spinner either keeps a copy of all of that or
    gets its own notice path.
-2. The AI door (`aiClient` and 14 neighbours) is the largest piece Reel Spinner
+2. Zoom intake (`scripts/media_intake.mjs`) also reaches the ticket tracker and the
+   pulse digest, to keep its sign-in ticket current (`trackerDoor`, `pulseDigest`,
+   `pulse`, `loopStatuses`), and the disk and sign-in tickets take their time and
+   assignee helpers from `lib/unappliedSql.js`. Same decision as point 1: a copy of
+   the tracker door, or Reel Spinner's own notice path.
+3. The AI door (`aiClient` and 14 neighbours) is the largest piece Reel Spinner
    shares. It also reads StarCaster's `ai_provider_settings` table (section 3).
 
 ---
