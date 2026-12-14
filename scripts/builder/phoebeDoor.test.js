@@ -218,8 +218,8 @@ test('a path or method not on the list is 404, recorded, even with everything on
   assert.equal(logged.length, 4);
 }));
 
-test('the list: six abilities, each with a plain sentence', () => {
-  assert.deepEqual(door.ABILITIES.map((a) => a.id), ['projects.read', 'project.domain.set', 'project.channels.read', 'project.posts.read', 'project.campaigns.read', 'project.post.add', 'project.campaign.create', 'project.campaign.posts.add']);
+test('the list: nine abilities, each with a plain sentence', () => {
+  assert.deepEqual(door.ABILITIES.map((a) => a.id), ['projects.read', 'project.domain.set', 'project.channels.read', 'project.posts.read', 'project.campaigns.read', 'project.post.add', 'project.campaign.create', 'project.campaign.posts.add', 'project.campaign.schedule']);
   assert.ok(door.ABILITIES.every((a) => a.says.length > 10));
   assert.equal(door.allowedAbilities({}).size, 0);
   assert.deepEqual([...door.allowedAbilities({ PHOEBE_DOOR_ALLOWED: ' projects.read , ' })], ['projects.read']);
@@ -509,3 +509,93 @@ test('the screen and the door share one campaign schema', () => {
   assert.match(contacts, /require\('..\/lib\/campaignRules'\)/);
   assert.doesNotMatch(contacts, /const CAMPAIGN_CREATE_SCHEMA = \{/);
 });
+
+// ---- SC-1012: give a campaign's posts their times --------------------------------
+const SCHED_ON = { ...ALL, PHOEBE_DOOR_ALLOWED: 'project.campaign.schedule' };
+function withSched(env, over, fn) {
+  return withDoor(env, async (ctx) => {
+    const saved = { ...route.deps };
+    ctx.moved = [];
+    const base = route.deps.projects();
+    route.deps.projects = () => ({ ...base, getProjectTimezoneForUser: async () => ctx.tz || 'America/Denver' });
+    const posts = {
+      p_a: { id: 'p_a', channel: 'x', status: 'draft', campaignId: 'c1', scheduledFor: '' },
+      p_b: { id: 'p_b', channel: 'x', status: 'draft', campaignId: 'c1', scheduledFor: '' },
+      p_sched: { id: 'p_sched', channel: 'x', status: 'scheduled', campaignId: 'c1', scheduledFor: '2099-01-01T16:00:00.000Z' },
+      p_sent: { id: 'p_sent', channel: 'x', status: 'published', campaignId: 'c1', scheduledFor: '' },
+      p_out: { id: 'p_out', channel: 'x', status: 'draft', campaignId: 'c2', scheduledFor: '' },
+    };
+    route.deps.campaigns = () => ({ listCampaigns: async () => ({ ok: true, status: 200, data: [{ id: 'c1' }, { id: 'c2' }] }) });
+    route.deps.posts = () => ({
+      getPost: async (id) => posts[id] || null,
+      updatePost: async (id, patch, scope) => { ctx.moved.push([id, patch, scope]); return { ...posts[id], ...patch }; },
+    });
+    Object.assign(route.deps, over);
+    try { await fn(ctx); } finally { Object.assign(route.deps, saved); }
+  });
+}
+const sched = (body, id = 'c1') => call('Bearer k-secret', 'POST', `${P}/campaigns/${id}/schedule`, body);
+
+test('campaign.schedule is 403 naming itself while off, and changes nothing', withSched({ ...ALL, PHOEBE_DOOR_ALLOWED: 'project.campaign.posts.add' }, {}, async ({ moved }) => {
+  const { res } = await sched({ posts: [{ id: 'p_a', at: '2099-12-21 09:00' }] });
+  assert.equal(res.status, 403);
+  assert.match(res.body.error.message, /project\.campaign\.schedule/);
+  assert.deepEqual(moved, []);
+}));
+
+test('a 9:00 AM Mountain time is stored as 16:00 UTC and answered both ways', withSched(SCHED_ON, {}, async ({ moved, logged }) => {
+  const { res } = await sched({ posts: [{ id: 'p_a', at: '2099-12-21 09:00' }, { id: 'p_b', at: '2099-12-22T09:00' }] });
+  assert.equal(res.status, 200);
+  assert.deepEqual(moved.map((m) => m[1]), [
+    { status: 'scheduled', scheduledFor: '2099-12-21T16:00:00.000Z' },
+    { status: 'scheduled', scheduledFor: '2099-12-22T16:00:00.000Z' },
+  ]);
+  assert.deepEqual(res.body.data[0], { id: 'p_a', channel: 'x', status: 'scheduled', scheduledFor: '2099-12-21T16:00:00.000Z', at: '2099-12-21 09:00', timezone: 'America/Denver' });
+  assert.equal(logged.at(-1).actor, 'phoebe');
+  assert.equal(logged.at(-1).meta.outcome, 'allowed');
+}));
+
+test('a past time or a daylight-saving-gap time is refused by post id, and NOTHING changes', withSched(SCHED_ON, {}, async ({ moved }) => {
+  let { res } = await sched({ posts: [{ id: 'p_a', at: '2099-12-21 09:00' }, { id: 'p_b', at: '2020-01-01 09:00' }] });
+  assert.equal(res.status, 400);
+  assert.match(res.body.error.message, /Post p_b.*in the past/);
+  ({ res } = await sched({ posts: [{ id: 'p_a', at: '2099-03-08 02:30' }] }));
+  assert.equal(res.status, 400);
+  assert.match(res.body.error.message, /Post p_a.*does not exist/);
+  ({ res } = await sched({ posts: [{ id: 'p_a', at: 'tomorrow morning' }] }));
+  assert.equal(res.status, 400);
+  assert.deepEqual(moved, []);
+}));
+
+test('at: null takes a scheduled post back to a draft with no time', withSched(SCHED_ON, {}, async ({ moved }) => {
+  const { res } = await sched({ posts: [{ id: 'p_sched', at: null }] });
+  assert.equal(res.status, 200);
+  assert.deepEqual(moved[0][1], { status: 'draft', scheduledFor: '' });
+  assert.equal(res.body.data[0].status, 'draft');
+  assert.equal(res.body.data[0].scheduledFor, '');
+}));
+
+test('a post outside the campaign, in another project, or already sent is refused and nothing changes', withSched(SCHED_ON, {}, async ({ moved }) => {
+  let { res } = await sched({ posts: [{ id: 'p_a', at: '2099-12-21 09:00' }, { id: 'p_out', at: '2099-12-21 09:00' }] });
+  assert.equal(res.status, 409);
+  assert.match(res.body.error.message, /p_out is not in this campaign/);
+  ({ res } = await sched({ posts: [{ id: 'p_a', at: '2099-12-21 09:00' }, { id: 'p_sent', at: '2099-12-21 09:00' }] }));
+  assert.equal(res.status, 409);
+  assert.match(res.body.error.message, /p_sent is published/);
+  ({ res } = await sched({ posts: [{ id: 'p_zzz', at: '2099-12-21 09:00' }] }));
+  assert.equal(res.status, 404);
+  assert.deepEqual(moved, []);
+}));
+
+test('schedule: bad body, repeated post and unknown campaign are refused', withSched(SCHED_ON, {}, async ({ moved }) => {
+  assert.equal((await sched({})).res.status, 400);
+  assert.equal((await sched({ posts: [{ at: '2099-12-21 09:00' }] })).res.status, 400);
+  assert.equal((await sched({ posts: [{ id: 'p_a', at: '2099-12-21 09:00' }, { id: 'p_a', at: '2099-12-22 09:00' }] })).res.status, 400);
+  assert.equal((await sched({ posts: [{ id: 'p_a', at: '2099-12-21 09:00' }] }, 'c9')).res.status, 404);
+  assert.deepEqual(moved, []);
+}));
+
+test('schedule: an unconfirmed read-back is an error, not success', withSched(SCHED_ON, { posts: () => ({ getPost: async () => ({ id: 'p_a', status: 'draft', campaignId: 'c1' }), updatePost: async () => ({ id: 'p_a', status: 'draft', campaignId: 'c1', scheduledFor: '' }) }) }, async () => {
+  const { res } = await sched({ posts: [{ id: 'p_a', at: '2099-12-21 09:00' }] });
+  assert.equal(res.status, 502);
+}));
