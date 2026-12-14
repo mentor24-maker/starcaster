@@ -101,6 +101,7 @@ const publicSite  = require('./publicSite');
 const spirality   = require('./spirality');
 const inboundEmail = require('./inboundEmail');
 const anthropicCost = require('./anthropicCost');
+const phoebeDoor = require('./phoebeDoor');
 
 // Route modules are tried in order — first match wins.
 // Put more specific / higher-traffic modules first.
@@ -108,6 +109,8 @@ const ROUTE_MODULES = [
   // One exact path, '/api/webhooks/resend/inbound', that no other module claims.
   inboundEmail,
   anthropicCost,
+  // Phoebe's one door (SC-1007): only paths under /api/phoebe/.
+  phoebeDoor,
   admin,
   auth,
   projectAdmin,
@@ -403,6 +406,13 @@ async function handleRequest(req, res) {
   // everything (503) while that token is unset. It opens one read of billing
   // summaries; the Admin key is never in an answer.
   const isAnthropicCostRead = pathname === anthropicCost.DAILY_PATH && String(method || '').toUpperCase() === 'GET';
+  // SECURITY EXEMPTION (SC-1007): Phoebe's door, the PREFIX /api/phoebe/ and
+  // nothing else. Phoebe has no StarCaster login. It grants nothing by itself:
+  // routes/phoebeDoor.js refuses everything (503) while PHOEBE_DOOR_TOKEN is
+  // unset, refuses (401) any call without that bearer token, 404s any path not
+  // on lib/phoebeDoor.js's list, and 403s any listed ability not turned on in
+  // PHOEBE_DOOR_ALLOWED. The key is never in an answer.
+  const isPhoebeDoor = String(pathname || '').startsWith('/api/phoebe/');
   /**
    * The OAuth callbacks a provider redirects a browser back to.
    *
@@ -524,6 +534,7 @@ async function handleRequest(req, res) {
     && !isResendInboundRoute
     && !hasPublicTenantReadAccess
     && !isAnthropicCostRead
+    && !isPhoebeDoor
     && !authUser
   ) {
 
@@ -552,6 +563,7 @@ async function handleRequest(req, res) {
     && !isWebhookRoute
     && !isResendInboundRoute
     && !isAnthropicCostRead
+    && !isPhoebeDoor
     && !isCronAuthorized
     && !isOAuthCallback
   ) {
