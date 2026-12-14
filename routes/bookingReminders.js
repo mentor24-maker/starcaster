@@ -15,8 +15,8 @@
  * The settings endpoints are the operator's, scoped to the active project like
  * the rest of /api/booking. run-due is CRON ONLY: it reads every project's
  * meetings at once, so a session is deliberately not enough. `req.cronPublish`
- * is set in routes/index.js only for a CRON_PATHS path carrying Vercel's cron
- * header or the CRON_SECRET bearer token. Vercel's scheduler sends GET.
+ * is set in routes/index.js only for a CRON_PATHS path carrying the
+ * CRON_SECRET bearer token. Vercel's scheduler sends GET.
  */
 
 const { sendOk, sendErr, parseJsonBody } = require('./http');

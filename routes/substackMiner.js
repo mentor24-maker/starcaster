@@ -205,8 +205,8 @@ async function handle(req, res, pathname, method) {
 
   // CRON ONLY, like Substack Notes' run-due: it reads every project's approved
   // writers at once, so a session is deliberately not enough. `req.cronPublish`
-  // is set in routes/index.js only for a CRON_PATHS path carrying Vercel's cron
-  // header or the CRON_SECRET bearer token. Vercel's scheduler sends GET.
+  // is set in routes/index.js only for a CRON_PATHS path carrying the
+  // CRON_SECRET bearer token. Vercel's scheduler sends GET.
   // Outreach wizard 14/19 (lib/acquire/SubstackNotesReadDue.js).
   if (pathname === `${PREFIX}/read-notes-due`) {
     if (method !== 'GET' && method !== 'POST') return sendErr(res, 405, 'Method not allowed'), true;
