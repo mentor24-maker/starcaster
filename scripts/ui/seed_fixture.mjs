@@ -53,6 +53,7 @@ const assetsStore = require(path.join(ROOT, 'lib/assetsStore.js'));
 const bookingStore = require(path.join(ROOT, 'lib/bookingStore.js'));
 const inboundEmailStore = require(path.join(ROOT, 'lib/inboundEmailStore.js'));
 const substackContactCapture = require(path.join(ROOT, 'lib/acquire/SubstackContactCapture.js'));
+const blogPostsStore = require(path.join(ROOT, 'lib/blogPostsStore.js'));
 const youtubeOutreachCommentsStore = require(path.join(ROOT, 'lib/youtubeOutreachCommentsStore.js'));
 
 const CLEAN = process.argv.includes('--clean');
@@ -108,7 +109,7 @@ const LONG = 'Delray Beach Tennis Center — Junior High Performance Academy, Ad
 
 /**
  * `ids` carries the database rows the fixture had to create before the page
- * could reference them: `{ crmConfigId, crmFormId }`. A module whose panel
+ * could reference them: `{ crmConfigId, crmFormId, relatedPostId }`. A module whose panel
  * gates on one of these gets it from here rather than from a hard-coded
  * string, because the ids are generated per machine.
  */
@@ -487,18 +488,11 @@ const buildTuned = (ids) => ({
       showFeaturedImage: 'true', showExcerpt: 'true', showAuthor: 'true',
       showDate: 'true', showCategories: 'true',
       imageAspectRatio: '16:9', cardStyle: 'shadow',
+      // One picked row (saved by post id, SC-1035) and one typed row from
+      // before it, so the panel is measured with both shapes on screen.
       manualPosts: JSON.stringify([
-        {
-          id: 'rel-1', title: LONG,
-          imageUrl: '/images/Gemini_Generated_starcaster_banner.png',
-          url: '/delray-champions-junior-tennis-high-performance',
-          date: 'Jun 20, 2026', categories: 'Juniors, High Performance',
-        },
-        {
-          id: 'rel-2', title: 'Sunday Morning Mixer',
-          imageUrl: '/images/background_galaxy_1920x1080.jpg',
-          url: '/sunday-mixer', date: 'Jul 4, 2026', categories: 'Adults',
-        },
+        { id: 'rel-1', postId: ids.relatedPostId },
+        { id: 'rel-2', title: 'Sunday Morning Mixer', url: '/sunday-mixer' },
       ]),
     },
   },
@@ -1655,7 +1649,28 @@ async function ensureCrm(projectId, userId) {
   return { crmConfigId: config.id, crmFormId: form.id };
 }
 
-const ids = CLEAN ? { crmConfigId: '', crmFormId: '' } : await ensureCrm(project.id, userId);
+/**
+ * A published post for the Related Posts picker row to point at (SC-1035).
+ * Without one the picked row resolves "unavailable" and the sweep never sees a
+ * resolved card. Looked up by title first so a re-run does not add another.
+ */
+async function ensureRelatedPost(projectId, userId) {
+  const scope = { projectId, userId };
+  const TITLE = 'UI Harness Related Post';
+  const listed = await blogPostsStore.listPosts({ status: 'published', limit: 100 }, scope);
+  const rows = Array.isArray(listed) ? listed : listed?.posts || listed?.data || [];
+  let post = rows.find((p) => p.title === TITLE) || null;
+  if (!post) {
+    post = await blogPostsStore.createPost({ title: TITLE, status: 'published', body: '<p>Seeded for the layout checks.</p>' }, scope);
+    post = post?.post || post?.data || post;
+  }
+  if (!post?.id) console.error('  could not create the fixture blog post — the Related Posts picker row will seed as unavailable.');
+  return post?.id || '';
+}
+
+const ids = CLEAN
+  ? { crmConfigId: '', crmFormId: '', relatedPostId: '' }
+  : { ...(await ensureCrm(project.id, userId)), relatedPostId: await ensureRelatedPost(project.id, userId) };
 if (!CLEAN) console.log(`CRM fixture: config ${ids.crmConfigId || '(none)'}, form ${ids.crmFormId || '(none)'}`);
 
 const pagesTable = tableConfig().builderPages;
