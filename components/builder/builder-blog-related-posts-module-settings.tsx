@@ -1,35 +1,93 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, useEffect, useState } from "react";
+import { starcasterScopedHeaders } from "@/lib/adapters/starcaster-app";
+import { readAllPages } from "./blog-feed-paging";
+import { isTypedRow, type RelatedPostRow, parseRelatedPosts, pickedRow } from "./related-posts-manual";
 import type { BuilderTemplateModule } from "@/lib/builder-template";
-import { BuilderImagePickerField } from "./builder-image-picker-field";
 import { BuilderModuleField } from "./builder-module-field";
 import {
   BuilderSchemaModuleSettings,
   type BuilderSettingsSchema
 } from "./builder-settings-schema";
 
-export type RelatedPost = {
-  id: string;
-  title: string;
-  imageUrl: string;
-  url: string;
-  date: string;
-  categories: string;
-};
+export { parseRelatedPosts } from "./related-posts-manual";
+export type RelatedPost = RelatedPostRow;
 
-export function parseRelatedPosts(settings: Record<string, string>): RelatedPost[] {
-  try {
-    const parsed = JSON.parse(settings.manualPosts || "[]");
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((x): x is RelatedPost => x && typeof x.title === "string");
-  } catch {
-    return [];
-  }
+function serializeRelatedPosts(posts: RelatedPostRow[]): string {
+  return JSON.stringify(posts);
 }
 
-function serializeRelatedPosts(posts: RelatedPost[]): string {
-  return JSON.stringify(posts);
+type PostChoice = { id: string; title: string };
+
+// One read of the project's published posts per session, for every picker row.
+let postChoicesCache: Promise<PostChoice[]> | null = null;
+
+function loadPostChoices(): Promise<PostChoice[]> {
+  if (!postChoicesCache) {
+    const promise = readAllPages<{ id: string; title?: string; slug?: string }>(async (page, limit) => {
+      const r = await fetch(`/api/blog/posts?status=published&limit=${limit}&page=${page}`, {
+        credentials: "include",
+        headers: starcasterScopedHeaders()
+      });
+      if (!r.ok) throw new Error(`blog posts page ${page}: ${r.status}`);
+      const d = await r.json();
+      return Array.isArray(d?.posts) ? d.posts : [];
+    }).then(({ items }) => items.map((p) => ({ id: String(p.id), title: String(p.title || p.slug || "Untitled post") })));
+    postChoicesCache = promise;
+    // A failed read must not poison the session.
+    promise.catch(() => {
+      postChoicesCache = null;
+    });
+  }
+  return postChoicesCache;
+}
+
+/**
+ * The post list for a row's picker. Picking writes the post's ID and nothing
+ * copied from it (landmine 19).
+ */
+function RelatedPostPicker({
+  value,
+  ariaLabel,
+  onPick
+}: {
+  value: string;
+  ariaLabel: string;
+  onPick: (postId: string) => void;
+}) {
+  const [choices, setChoices] = useState<PostChoice[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    loadPostChoices()
+      .then((loaded) => alive && setChoices(loaded))
+      .catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (failed) return <span role="note">The post list could not be loaded. Reload the editor to try again.</span>;
+  if (choices === null) {
+    return (
+      <select disabled aria-label={ariaLabel}>
+        <option>Loading…</option>
+      </select>
+    );
+  }
+  const known = !value || choices.some((c) => c.id === value);
+  return (
+    <select aria-label={ariaLabel} value={value} onChange={(e) => e.target.value && onPick(e.target.value)}>
+      {!value ? <option value="">Choose a post…</option> : null}
+      {!known ? <option value={value}>A draft or removed post</option> : null}
+      {choices.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.title}
+        </option>
+      ))}
+    </select>
+  );
 }
 
 type Props = {
@@ -40,15 +98,16 @@ type Props = {
 export function BuilderBlogRelatedPostsModuleSettings({ module, onUpdateModule }: Props) {
   const posts = parseRelatedPosts(module.settings);
 
-  function persistPosts(next: RelatedPost[]) {
+  function persistPosts(next: RelatedPostRow[]) {
     onUpdateModule((current) => ({
       ...current,
       settings: { ...current.settings, manualPosts: serializeRelatedPosts(next) }
     }));
   }
 
-  function updatePost(id: string, field: keyof RelatedPost, value: string) {
-    persistPosts(posts.map((p) => (p.id === id ? { ...p, [field]: value } : p)));
+  function pickPost(rowId: string, postId: string) {
+    // Picking replaces the whole row, so a typed copy cannot survive it.
+    persistPosts(posts.map((p) => (p.id === rowId ? pickedRow(p.id, postId) : p)));
   }
 
   function movePost(id: string, direction: -1 | 1) {
@@ -68,7 +127,7 @@ export function BuilderBlogRelatedPostsModuleSettings({ module, onUpdateModule }
   function addPost() {
     persistPosts([
       ...posts,
-      { id: `related-${Date.now()}`, title: "", imageUrl: "", url: "", date: "", categories: "" }
+      { id: `related-${Date.now()}` }
     ]);
   }
 
@@ -141,8 +200,8 @@ export function BuilderBlogRelatedPostsModuleSettings({ module, onUpdateModule }
                 { value: "both", label: "Categories + Tags" },
                 // Reads the links made in the Blog Links Manager module
                 // (admin-blog-links) with its Relate Checked button. Unlike
-                // "Manual selection" below, which is titles and URLs typed
-                // into THIS panel, hand-picked links live in the database and
+                // "Manual selection" below, which is posts chosen
+                // in THIS panel (saved by id), hand-picked links live in the database and
                 // one linking serves every page this module sits on.
                 { value: "picked", label: "Hand-picked (Blog Links Manager)" },
                 { value: "manual", label: "Manual selection" }
@@ -278,53 +337,15 @@ export function BuilderBlogRelatedPostsModuleSettings({ module, onUpdateModule }
                           </div>
                         </div>
 
-                        <BuilderModuleField label="Title" width="text-md" className="builder-card-field--a">
-                          <input
-                            type="text"
-                            value={post.title}
-                            onChange={(e) => updatePost(post.id, "title", e.target.value)}
-                            placeholder="Post title"
-                            aria-label={`Post ${index + 1} title`}
+                        <BuilderModuleField label="Post" width="text-md" className="builder-card-field--a">
+                          <RelatedPostPicker
+                            value={post.postId ?? ""}
+                            ariaLabel={`Post ${index + 1} post`}
+                            onPick={(postId) => pickPost(post.id, postId)}
                           />
-                        </BuilderModuleField>
-                        <BuilderModuleField label="URL" width="text-md" className="builder-card-field--b">
-                          <input
-                            type="text"
-                            value={post.url}
-                            onChange={(e) => updatePost(post.id, "url", e.target.value)}
-                            placeholder="/blog/post-slug"
-                            aria-label={`Post ${index + 1} URL`}
-                          />
-                        </BuilderModuleField>
-                        <BuilderModuleField label="Date" width="text-md" className="builder-card-field--a">
-                          <input
-                            type="text"
-                            value={post.date}
-                            onChange={(e) => updatePost(post.id, "date", e.target.value)}
-                            placeholder="Jun 20, 2026"
-                            aria-label={`Post ${index + 1} date`}
-                          />
-                        </BuilderModuleField>
-                        <BuilderModuleField label="Categories" width="text-md" className="builder-card-field--b">
-                          <input
-                            type="text"
-                            value={post.categories}
-                            onChange={(e) => updatePost(post.id, "categories", e.target.value)}
-                            placeholder="Tech, Design"
-                            aria-label={`Post ${index + 1} categories`}
-                          />
-                        </BuilderModuleField>
-
-                        {/* Too wide for half a row, so it spans to the block's
-                            right edge (L8). `--picker` is what pushes the
-                            Choose Image button onto that edge instead of
-                            leaving it wherever the input ran out. */}
-                        <BuilderModuleField
-                          label="Image"
-                          width="full"
-                          className="builder-card-field--wide builder-card-field--picker"
-                        >
-                          <BuilderImagePickerField value={post.imageUrl} onChange={(url) => updatePost(post.id, "imageUrl", url)} />
+                          {isTypedRow(post) && post.title ? (
+                            <span role="note">Typed by hand: pick the post so it stays up to date.</span>
+                          ) : null}
                         </BuilderModuleField>
                       </Fragment>
                     ))}

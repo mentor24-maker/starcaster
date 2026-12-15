@@ -487,18 +487,11 @@ const buildTuned = (ids) => ({
       showFeaturedImage: 'true', showExcerpt: 'true', showAuthor: 'true',
       showDate: 'true', showCategories: 'true',
       imageAspectRatio: '16:9', cardStyle: 'shadow',
+      // One picked row (saved by post id, SC-1035) and one typed row from
+      // before it, so the panel is measured with both shapes on screen.
       manualPosts: JSON.stringify([
-        {
-          id: 'rel-1', title: LONG,
-          imageUrl: '/images/Gemini_Generated_starcaster_banner.png',
-          url: '/delray-champions-junior-tennis-high-performance',
-          date: 'Jun 20, 2026', categories: 'Juniors, High Performance',
-        },
-        {
-          id: 'rel-2', title: 'Sunday Morning Mixer',
-          imageUrl: '/images/background_galaxy_1920x1080.jpg',
-          url: '/sunday-mixer', date: 'Jul 4, 2026', categories: 'Adults',
-        },
+        { id: 'rel-1', postId: 'seed-post-1' },
+        { id: 'rel-2', title: 'Sunday Morning Mixer', url: '/sunday-mixer' },
       ]),
     },
   },
