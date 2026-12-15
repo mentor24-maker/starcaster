@@ -64,6 +64,22 @@ test('a refused insert (even "schema cache") throws CONTACT_NOT_SAVED and writes
   } finally { restore(); }
 });
 
+test('a contacts table the probe cannot reach is a failure, not the local file (SC-1023 rework)', async () => {
+  const before = fileState();
+  const s = swapper();
+  s.swap('lib/supabase.js', {
+    isConfigured: () => true,
+    tableConfig: () => ({ crmContacts: 'crm_contacts_does_not_exist' }),
+    sbQuery: async () => ({ ok: false, status: 404, error: 'relation "crm_contacts_does_not_exist" does not exist' }),
+  });
+  s.forget('lib/crmContactsStore.js');
+  try {
+    const store = require('../../lib/crmContactsStore.js');
+    await assert.rejects(store.createContact(NEW, { projectId: PROJECT_ID }), (e) => e.code === 'CONTACT_NOT_SAVED' && /could not be reached/.test(e.reason));
+    assert.equal(fileState(), before, 'the local file must not be written');
+  } finally { s.restore(); }
+});
+
 test('an insert answering OK with no row is a failure', async () => {
   const before = fileState();
   const { store, restore } = loadStore(async () => ({ ok: true, status: 201, data: [] }));
