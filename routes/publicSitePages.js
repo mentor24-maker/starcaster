@@ -335,11 +335,12 @@ function createPublicSitePageHandlers({
       // still never reaches this handler on a client domain.
       if (isCrawlFilePath(safePath)) {
         res.setHeader('X-Site-Handler', 'crawl-file');
-        const { listPublishedPagesForProject } = require('../lib/builderPagesStore');
+        // Addresses and dates only: the sitemap never shows a page (SC-1044).
+        const { listPublicPageAddressesForProject } = require('../lib/builderPagesStore');
         const { listPublishedPostsForProject } = require('../lib/blogPostsStore');
         const { listPublishedEventsForProject } = require('../lib/eventsStore');
         await serveCrawlFile(res, safePath, result.data, {
-          listPages: listPublishedPagesForProject,
+          listPages: listPublicPageAddressesForProject,
           listPosts: listPublishedPostsForProject,
           listEvents: listPublishedEventsForProject,
           requestHost: rawRequestHost(req),

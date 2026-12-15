@@ -189,7 +189,7 @@ test('on a client domain the page handler answers the sitemap and robots.txt', a
         : { ok: false, status: 404 }),
     },
     'lib/builderPagesStore.js': {
-      listPublishedPagesForProject: async () => ({ ok: true, status: 200, data: [{ slug: '' }, { slug: 'surf' }] }),
+      listPublicPageAddressesForProject: async () => ({ ok: true, status: 200, data: [{ slug: '' }, { slug: 'surf' }] }),
     },
     'lib/blogPostsStore.js': { listPublishedPostsForProject: NO_ROWS },
     'lib/eventsStore.js': { listPublishedEventsForProject: NO_ROWS },
@@ -263,7 +263,7 @@ test('a failed site lookup answers 503 on the crawl files, and keeps the 404 els
   ]) {
     await withStubs({
       'lib/projectsStore.js': { findProjectByDomain },
-      'lib/builderPagesStore.js': { listPublishedPagesForProject: async () => ({ ok: true, data: [] }) },
+      'lib/builderPagesStore.js': { listPublicPageAddressesForProject: async () => ({ ok: true, data: [] }) },
     }, async () => {
       const { createPublicSitePageHandlers } = require('../../routes/publicSitePages');
       const { handlePageRequest } = createPublicSitePageHandlers({ isRegisteredApiPath: () => false });
@@ -452,7 +452,7 @@ test('the handler reads posts and events for THIS project only, and lists them',
       findProjectByDomain: async (d) => (d === 'wavecenter.com' ? { ok: true, status: 200, data: WAVE } : { ok: false, status: 404 }),
     },
     'lib/builderPagesStore.js': {
-      listPublishedPagesForProject: async () => ({ ok: true, status: 200, data: [{ slug: '' }, { slug: 'blog-post-view' }, EVENT_PAGE] }),
+      listPublicPageAddressesForProject: async () => ({ ok: true, status: 200, data: [{ slug: '' }, { slug: 'blog-post-view' }, EVENT_PAGE] }),
     },
     'lib/blogPostsStore.js': {
       listPublishedPostsForProject: async (id) => { asked.push(['posts', id]); return { ok: true, status: 200, data: posts[id] || [] }; },
