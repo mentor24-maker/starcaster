@@ -244,7 +244,7 @@ test('the summary counts OpenClaw calls per job, today and this week, and keeps 
     OPENCLAW_ROW('starcaster:openclaw-smoke', '2026-10-10T11:00:00Z'),
     OPENCLAW_ROW('starcaster:reddit-watch', '2026-10-30T10:00:00Z', { tokens_known: false, prompt_tokens: 0, completion_tokens: 0, cached_tokens: 0 }),
   ]);
-  const res = await getAiSpendSummary(100, null, '2026-09-30T12:00:00Z', { now });
+  const res = await getAiSpendSummary(100, { projectId: 'proj_test' }, '2026-09-30T12:00:00Z', { now });
   assert.equal(res.ok, true);
   assert.deepEqual(res.data.byFeature, [], 'Mini jobs are not website features');
 

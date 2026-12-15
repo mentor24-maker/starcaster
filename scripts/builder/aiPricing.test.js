@@ -157,7 +157,7 @@ const UNPRICED_ROW = {
 
 test('totals spend by feature and reports the window as complete', async () => {
   const { getAiSpendSummary } = loadStoreWithRows([PRICED_ROW]);
-  const res = await getAiSpendSummary(100, null, '2026-08-01T00:00:00Z');
+  const res = await getAiSpendSummary(100, { projectId: 'proj_test' }, '2026-08-01T00:00:00Z');
 
   assert.equal(res.ok, true);
   assert.equal(res.data.complete, true);
@@ -170,7 +170,7 @@ test('totals spend by feature and reports the window as complete', async () => {
 
 test('marks the window incomplete when any call could not be priced', async () => {
   const { getAiSpendSummary } = loadStoreWithRows([PRICED_ROW, UNPRICED_ROW]);
-  const res = await getAiSpendSummary(100, null, '2026-08-01T00:00:00Z');
+  const res = await getAiSpendSummary(100, { projectId: 'proj_test' }, '2026-08-01T00:00:00Z');
 
   // The whole point of the slice: a partial total must announce itself. A
   // dollar figure that silently drops a provider reads as complete and is the
@@ -188,7 +188,7 @@ test('marks the window incomplete when any call could not be priced', async () =
 
 test('flags a truncated read instead of presenting a floor as a total', async () => {
   const { getAiSpendSummary } = loadStoreWithRows([PRICED_ROW, PRICED_ROW]);
-  const res = await getAiSpendSummary(2, null, '2026-08-01T00:00:00Z');
+  const res = await getAiSpendSummary(2, { projectId: 'proj_test' }, '2026-08-01T00:00:00Z');
   assert.equal(res.data.truncated, true);
 });
 
@@ -196,7 +196,7 @@ test('ignores rows that are not token rows', async () => {
   // The store filters server-side, but a stubbed/mistaken query must not let
   // api_request rows be priced as if they were tokens.
   const { getAiSpendSummary } = loadStoreWithRows([PRICED_ROW]);
-  const res = await getAiSpendSummary(100, null, '2026-08-01T00:00:00Z');
+  const res = await getAiSpendSummary(100, { projectId: 'proj_test' }, '2026-08-01T00:00:00Z');
   assert.equal(res.data.pricedCalls, 1);
 });
 
@@ -208,7 +208,7 @@ test('breaks spend down by model, folding a provider-prefixed name into the plai
   const { getAiSpendSummary } = loadStoreWithRows([
     sonnet('claude-sonnet-5-5'), sonnet('anthropic/claude-sonnet-5-5'), UNPRICED_ROW,
   ]);
-  const res = await getAiSpendSummary(100, null, '2026-08-01T00:00:00Z');
+  const res = await getAiSpendSummary(100, { projectId: 'proj_test' }, '2026-08-01T00:00:00Z');
   const row = res.data.byModel.find((m) => m.model === 'claude-sonnet-5-5');
   assert.equal(row.calls, 2, 'one model must be one row however it was spelled');
   assert.equal(row.fullyPriced, true, 'Sonnet 5.5 must be priced, not "incomplete"');
@@ -224,7 +224,7 @@ test('totals the last 24 hours and 7 days out of the same read', async () => {
     at('2026-10-10T12:00:00Z'), // 20 days ago
     { ...UNPRICED_ROW, created_at: '2026-10-30T10:00:00Z' },
   ]);
-  const res = await getAiSpendSummary(100, null, '2026-09-30T12:00:00Z', { now });
+  const res = await getAiSpendSummary(100, { projectId: 'proj_test' }, '2026-09-30T12:00:00Z', { now });
   const one = 0.005 + 0.0125;
   assert.equal(res.data.recent.last24h.calls, 2);
   assert.equal(res.data.recent.last24h.unpricedCalls, 1);
@@ -234,7 +234,7 @@ test('totals the last 24 hours and 7 days out of the same read', async () => {
   assert.equal(res.data.recent.last7d.covered, true);
 
   // A read that starts yesterday cannot vouch for a 7-day total.
-  const short = await getAiSpendSummary(100, null, '2026-10-29T06:00:00Z', { now });
+  const short = await getAiSpendSummary(100, { projectId: 'proj_test' }, '2026-10-29T06:00:00Z', { now });
   assert.equal(short.data.recent.last7d.covered, false);
   assert.equal(short.data.recent.last24h.covered, true);
 });
