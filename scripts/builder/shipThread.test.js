@@ -46,7 +46,80 @@ test('it catches up by merging, not rebasing — that is what removes the force-
 });
 
 test('it never amends, which would rewrite pushed history into a force-push', () => {
-  assert.doesNotMatch(code, /'--amend'/, 'the asset re-pin must be a new commit, not an amend');
+  assert.doesNotMatch(code, /'--amend'/, 'ship must never amend a commit');
+});
+
+// SC-1045. Ship used to `git add -A` after its checks and commit the lot as
+// "Re-pin asset hashes". On 2026-12-15 that put a test's leftover file on main.
+test('it never sweeps the folder into a commit', () => {
+  assert.doesNotMatch(code, /'add',\s*'-A'/, 'no `git add -A`');
+  assert.doesNotMatch(code, /'add',\s*'--all'/, 'no `git add --all`');
+  assert.doesNotMatch(code, /'add',\s*'\.'/, 'no `git add .`');
+  assert.doesNotMatch(code, /'commit',[^\n]*'-a'/, 'no `git commit -a`');
+});
+
+test('files the checks leave behind stop the ship, by name, before anything is pushed', () => {
+  const { describeLeftovers } = require('./shipLeftovers');
+  assert.equal(describeLeftovers([]), '', 'a clean folder says nothing');
+
+  const message = describeLeftovers([{ code: ' M', path: 'lib/thing.js' }, { code: '??', path: 'data/blog_posts.json' }]);
+  assert.match(message, /changed\s+lib\/thing\.js/);
+  assert.match(message, /new\s+data\/blog_posts\.json/);
+  assert.match(message, /these 2 files/);
+  assert.match(message, /Nothing has been pushed/);
+
+  // And ship consults it AFTER the checks and BEFORE the push.
+  const checks = code.indexOf("for (const [cmd, argv, label] of CHECKS)");
+  const stop = code.indexOf('if (leftovers) fail(leftovers)');
+  const push = code.indexOf("heading('Sending it to GitHub')");
+  assert.ok(checks > 0 && stop > 0 && push > 0, 'the checks, the stop and the push are all present');
+  assert.ok(checks < stop && stop < push, 'the stop sits between the checks and the push');
+});
+
+// The review of #1218 reproduced this: ship's `git()` helper trims its output,
+// a changed tracked file's status line starts with a space, and the first name
+// in the message lost its first letter ("changed  ib/projectScope.js"). The
+// unit test above could not see it: it was handed text that began with "??".
+// So this one asks a REAL git folder, with a changed tracked file sorting first.
+test('a changed file is named exactly, first letter included, when it is the first line git prints', () => {
+  const { execFileSync } = require('node:child_process');
+  const os = require('node:os');
+  const { readLeftovers, parseStatusZ, describeLeftovers } = require('./shipLeftovers');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ship-leftovers-'));
+  const g = (...argv) => execFileSync('git', argv, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    g('init', '-q');
+    g('config', 'user.email', 'test@example.test');
+    g('config', 'user.name', 'test');
+    fs.mkdirSync(path.join(dir, 'lib'));
+    fs.writeFileSync(path.join(dir, 'lib', 'projectScope.js'), 'one\n');
+    fs.writeFileSync(path.join(dir, 'old name.txt'), 'x\n');
+    g('add', '-A');
+    g('commit', '-q', '-m', 'start');
+
+    fs.writeFileSync(path.join(dir, 'lib', 'projectScope.js'), 'two\n'); // changed, tracked: " M"
+    fs.mkdirSync(path.join(dir, 'data'));
+    fs.writeFileSync(path.join(dir, 'data', 'left behind.json'), '{}'); // new, with a space in its name
+    g('mv', 'old name.txt', 'new name.txt'); // a rename carries a second, old-name entry
+
+    assert.match(g('status', '--porcelain'), /^ M lib\/projectScope\.js/, 'the changed file must be the first line, or this test proves nothing');
+    const files = readLeftovers(dir);
+    assert.deepEqual(files.map((f) => f.path).sort(), ['data/', 'lib/projectScope.js', 'new name.txt'].sort());
+    assert.match(describeLeftovers(files), /changed\s+lib\/projectScope\.js/);
+    assert.doesNotMatch(describeLeftovers(files), /\sib\/projectScope\.js/, 'the first letter must survive');
+
+    // The parser itself, on trimmed input, is where the letter was lost: it is
+    // documented as needing untrimmed output, and this is what happens without.
+    assert.equal(parseStatusZ(' M lib/x.js\0')[0].path, 'lib/x.js');
+    assert.notEqual(parseStatusZ(' M lib/x.js\0'.trim())[0].path, 'lib/x.js');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('ship reads the leftovers through the untrimmed reader, never through its trimming git() helper', () => {
+  assert.match(code, /describeLeftovers\(readLeftovers\(root\)\)/);
+  assert.doesNotMatch(code, /describeLeftovers\(git\(/);
 });
 
 test('main and master are refused as a branch to ship', () => {

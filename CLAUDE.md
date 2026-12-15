@@ -886,6 +886,14 @@ closed — only a clean, confirmed read authorizes a delete.
 each one. Run it again if `main` moves while it runs — it picks up where it
 got to. `--dry-run` says what it would do; `--no-merge` stops before merging.
 
+**It commits nothing of its own any more, and stops if its checks leave files
+behind** (SC-1045, 2026-12-15). It used to commit whatever was lying in the
+folder after the checks as "Re-pin asset hashes from a clean build" — a step
+from when pins were committed. That day it swept `data/blog_posts.json`, an
+empty file a test creates, onto `main` inside #1215, after it had been removed
+from two pull requests by hand. Now it names the files and pushes nothing:
+commit what belongs in the change, remove what does not, run it again.
+
 **It never force-pushes.** It catches up by merging `origin/main` in rather
 than rebasing, so the branch only ever gains commits and an ordinary push
 always works. That is deliberate: a force-push inside a script is invisible to
