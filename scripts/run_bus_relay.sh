@@ -241,7 +241,9 @@ npm run --silent site-import-watch -- --check || true
 # compares production with a snapshot of production, and an unapplied file
 # changes neither. This compares production with what docs/SQL declares.
 # Posts only from the relay's owner, once a day per file until production has
-# it, one all-clear when it does. Never allowed to fail the wake: 1 is
+# it, one all-clear when it does. It READS production at most once an hour, or
+# at once when docs/SQL changed (SC-1042): every wake used to read the structure
+# of every table, 2,593 times in three weeks, on a database short of memory. Never allowed to fail the wake: 1 is
 # UNAPPLIED and 2 is CANNOT TELL, both readings, not failures.
 npm run --silent sql:unapplied -- --check || true
 # THE ELEVENTH — do GitHub's checks test against the Spirality release the
@@ -264,7 +266,8 @@ npm run --silent spirality:pin -- --check || true
 # Links store the page itself now, so renaming a page cannot break one —
 # deleting it still can. The Pages screen warns at the moment of deleting; this
 # is the backstop across every project. ONCE A WEEK (it stamps itself, so all
-# but one wake a week exit 0 having done nothing), read-only, and it reports on
+# but one wake a week exit 0 having done nothing; until SC-1042 its heartbeat
+# overwrote that stamp and it ran on every wake), read-only, and it reports on
 # ONE ClickUp ticket, "Broken links on client sites", rewritten in place, with
 # Dane assigned only while it lists something — never on the bus, by his
 # decision. Runs only on the machine owning `broken-links-check` (it decides

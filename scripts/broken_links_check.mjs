@@ -61,7 +61,14 @@ const FORCE = argv.includes('--force');
 const LOCAL = argv.includes('--local');
 const ONLY = argv.includes('--project') ? String(argv[argv.indexOf('--project') + 1] || '') : '';
 
-const STAMP = path.join(heartbeat.heartbeatDir(), 'broken-links-check.json');
+// NOT `broken-links-check.json`. A heartbeat is saved in this same folder under
+// its ROLE's name (lib/nodeHeartbeat.js beatFile), and this script's role is
+// `broken-links-check`, so that name is the beat's. Until 2026-12-15 (SC-1042)
+// the two shared it: the state was written, the beat a few lines later
+// overwrote it, the next wake found no `checkedAt`, and "once a week" ran every
+// ten minutes: 26,187 full reads of client pages from production in three
+// weeks. scripts/builder/heartbeatStateFileNames.test.js holds the whole class.
+const STAMP = path.join(heartbeat.heartbeatDir(), 'broken-links-state.json');
 
 function readState() {
   try { return JSON.parse(fs.readFileSync(STAMP, 'utf8')); } catch { return {}; }
