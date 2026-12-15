@@ -227,10 +227,12 @@ settle it in two minutes:
 
 ### What the read-only login can and cannot see
 
-It **cannot** read `pg_stat_statements` (the query in section 4): *permission
-denied for schema extensions*. `docs/SQL/starcaster_readonly_query_stats.sql`
-grants it, and is optional. Until that has been run, these need no special
-permission and answer most of the question:
+Until 2026-12-15 it could not read `pg_stat_statements` (the query in section
+4): *permission denied for schema extensions*.
+`docs/SQL/starcaster_readonly_query_stats.sql` grants it and has been run on
+production; a new database needs it run again. The view lives in the
+`extensions` schema, so ask for `extensions.pg_stat_statements`. These need no
+special permission and say who did the disk IO and to which table:
 
 ```sql
 -- who did the disk IO: queries, background clean-up, or checkpoints
@@ -286,6 +288,30 @@ The third is the one that cannot be fooled by a deleted file.
   0.8% of disk reads. Moving them to their own database (SC-1006) is right for
   other reasons and will not change this warning.
 
+### What the per-query statistics said, once they could be read
+
+Dane ran `docs/SQL/starcaster_readonly_query_stats.sql` on 2026-12-15 and the
+read-only login could read `extensions.pg_stat_statements`. Same 21 days. The
+database spent 20,070 seconds working in total, about 40 seconds an hour, so
+none of this is a CPU problem. Ranked by time:
+
+| Share of all database time | What | Where it comes from |
+|---|---|---|
+| 34% | Every published page a client has, in full (about 6 MB), 62 times an hour | `listPublishedPagesForProject`, `lib/builderPagesStore.js`. Serving ONE page calls it. Ticket SC-1043. |
+| 11% | Every page of every client, read by the broken-links check | A weekly check that ran every ten minutes: its heartbeat overwrote its own "last checked" file. Fixed in SC-1042. |
+| 8% | Published-page snapshots by project | `builder_published_pages`, the normal fast path for a page view |
+| 5% | AI-spend rows since a date, hourly, 2 seconds a time | The hourly spending alarm. The reclaim and the index above are the fix. |
+| 3% | The structure of every table, every ten minutes | `npm run sql:unapplied`. Hourly since SC-1042. |
+
+Two lessons the table carries. **The read-only login was itself 14% of the
+load**: scheduled checks reading production through it, far more often than
+anybody intended, each logging a clean success. And **the per-table counters
+could not have found either one** — they showed `builder_landing_page` being
+read from memory, which was true and was not the question.
+
+When ranking, use `total_exec_time` for "what keeps the server busy" and
+`shared_blks_read` for "what touches the disk". They are different lists.
+
 ## Known, still open
 
 - **The server size is Dane's decision, and it may cost nothing.** Supabase's
@@ -304,10 +330,9 @@ The third is the one that cannot be fooled by a deleted file.
   rewrites it at its real size, once.
   `docs/SQL/observe_usage_logs_ai_spend_index.sql` lets the AI-spend readers go
   straight to their rows, which are 1% of the table.
-- **Something sorts more than fits in memory about three times a day** (62
-  spill files, 989 MB, in 21 days). The query could not be named without
-  `pg_stat_statements`. With that permission granted, it is the row with the
-  largest `temp_blks_written`.
+- **The spill files are Supabase's own dashboard.** 65 runs of the query the
+  dashboard uses to list database functions wrote all 1.1 GB of them
+  (`temp_blks_written`, login `postgres`). Nothing of ours sorts to disk.
 - **`observe_usage_logs` retention — fixed 2026-11-04 (task 86bcy80hd).**
   `routes/index.js` writes one `vercel` / `api_request` row per API request,
   and nothing removed them: 652,161 rows and 128 MB by 2026-11-04, the
