@@ -303,8 +303,18 @@ async function handle(req, res, pathname, method) {
         tags: [],
       }, { projectId: scopedProjectId, userId: '' });
       contactId = String(created?.id || '');
+      if (!contactId) {
+        const noRow = new Error('The contact could not be saved.');
+        noRow.reason = 'no contact id came back';
+        throw noRow;
+      }
     } catch (err) {
-      if (err.code !== 'DUPLICATE_EMAIL') throw err;
+      if (err.code !== 'DUPLICATE_EMAIL') {
+        // Not saved: say so BEFORE the submission row, the emails and the
+        // success answer, so none of them claims a save that did not happen.
+        console.error(`[crm form] contact NOT saved (project ${scopedProjectId}, form ${form?.id || 'none'}, config ${crmConfigId}): ${err.reason || err.message}`);
+        return sendErr(res, 503, 'Your message could not be sent. Please try again in a moment.', { code: 'CONTACT_NOT_SAVED' }), true;
+      }
       stored = false;
       const existing = await findContactByEmail(crmConfigId, submittedEmail, { projectId: scopedProjectId }).catch(() => null);
       contactId = String(existing?.id || '');
