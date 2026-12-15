@@ -64,7 +64,8 @@ const CI_TIMEOUT_MIN = 20;
 // the ceiling is the one already measured for that, not a second guess beside
 // it. If CI gets slower, both move together.
 const MERGE_TIMEOUT_MIN = CI_TIMEOUT_MIN;
-const { pickPullRequestCommit, REPIN_SUBJECT, NUDGE_SUBJECT } = require('./builder/pullRequestCommit');
+const { pickPullRequestCommit, NUDGE_SUBJECT } = require('./builder/pullRequestCommit');
+const { describeLeftovers } = require('./builder/shipLeftovers');
 const { waitForChecks, classifyMergeable } = require('./builder/waitForChecks');
 const { checklessMessage, classifyLocalMerge } = require('./builder/checklessMessage');
 const {
@@ -442,15 +443,14 @@ if (DRY) {
   }
 }
 
-// The rebuild can re-stamp the asset pins, and those belong in the branch.
-// A NEW commit, never an amend: amending rewrites the last commit, and if the
-// branch is already on GitHub that turns the next push into a force-push —
-// reintroducing exactly what this script refuses to do. An extra commit costs
-// nothing, since the PR is squash-merged.
-if (!DRY && git(['status', '--porcelain'])) {
-  say('    Rebuild re-stamped the asset pins — committing them.');
-  git(['add', '-A']);
-  run('git', ['commit', '--no-verify', '-m', REPIN_SUBJECT]);
+// THE CHECKS MUST LEAVE THE FOLDER AS THEY FOUND IT (SC-1045). This step used
+// to commit whatever was lying here under "Re-pin asset hashes from a clean
+// build". No committed file carries a pin any more, so anything changed or new
+// at this point came from a test or a build step, and on 2026-12-15 that swept
+// a test's leftover file onto main. Ship stops and names the files instead.
+if (!DRY) {
+  const leftovers = describeLeftovers(git(['status', '--porcelain']));
+  if (leftovers) fail(leftovers);
 }
 
 /* ---------------------------------------------------------------- 4. push */

@@ -14,6 +14,9 @@ data/auth_users.json
 data/auth_sessions.json
 # Local fallback store for the Event Calendar (Supabase is the real home).
 data/events.json
+# Local fallback store for blog posts. Tests create it; it reached main once
+# by accident (SC-1045).
+data/blog_posts.json
 
 # Local-only files
 docs/archives/

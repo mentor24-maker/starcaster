@@ -230,6 +230,7 @@ const GOVERNANCE_STEMS = [
   'mergeWindowLease', // who may be in the catch-up window, i.e. who merges next
   'mergeWindowLeaseFile', // that lease's store; a fail-safe is only as good as its disk
   'shipAlreadyLive', // ship's "is this already merged?" — the decision before a merge
+  'shipLeftovers', // ship's stop when its checks leave files behind — what may reach a push (SC-1045)
   'shipThread', // `npm run ship` IS a merge step
   'ship_thread', // ...and this is the runner that performs it
   'conflictWork', // what counts as a conflict, which is what stops a merge

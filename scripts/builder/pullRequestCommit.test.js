@@ -135,7 +135,7 @@ test('the PR section still declares what it reads', () => {
   );
 });
 
-test('ship asks the picker for the title and writes the re-pin under the shared subject', () => {
+test('ship asks the picker for the title, and no longer writes a re-pin commit at all', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'ship_thread.cjs'), 'utf8');
   assert.match(source, /pickPullRequestCommit\(git\)/, 'ship must use the picker');
   assert.doesNotMatch(
@@ -143,7 +143,11 @@ test('ship asks the picker for the title and writes the re-pin under the shared 
     /--title',\s*git\(\['log', '-1'/,
     'the title must not come straight from the newest commit again'
   );
-  assert.match(source, /'-m', REPIN_SUBJECT/, 'the re-pin commit must use the shared subject the picker filters on');
+  // SC-1045: ship used to commit whatever its checks left behind under
+  // REPIN_SUBJECT, and that swept a test's leftover file onto main. It stops
+  // and names the files now. The picker still filters the subject, because
+  // branches shipped before the change carry such commits.
+  assert.doesNotMatch(source, /REPIN_SUBJECT/, 'ship must not write a re-pin commit');
 });
 
 test('the CI nudge commit can never become the pull request title', () => {
