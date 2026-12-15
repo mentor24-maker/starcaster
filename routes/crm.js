@@ -241,8 +241,11 @@ async function handle(req, res, pathname, method) {
   // POST /api/crm/contact-submit — public form submission, no auth required
   if (pathname === '/api/crm/contact-submit' && method === 'POST') {
     const body = await parseJsonBody(req);
-    const crmConfigId = String(body.crmConfigId || '').trim();
-    if (!crmConfigId) return sendErr(res, 400, 'crmConfigId is required'), true;
+    let crmConfigId = String(body.crmConfigId || '').trim();
+    const submittedFormId = String(body.crm_form_id || body.crmFormId || '').trim();
+    // A published form names only its form; the list is worked out from it below
+    // (SC-1025). Old embeds still send the list id and no form.
+    if (!crmConfigId && !submittedFormId) return sendErr(res, 400, 'crmConfigId is required'), true;
     // Honeypot first: a bot that fills the hidden field gets the same cheerful
     // answer as a person, and costs no database work on the way there.
     if (String(body._trap || '').trim()) {
@@ -277,8 +280,18 @@ async function handle(req, res, pathname, method) {
     const bind = await resolvePublicProjectForRequest(req, body.projectId);
     if (!bind.ok) return sendErr(res, bind.status || 403, bind.error, { code: bind.code }), true;
     const scopedProjectId = bind.projectId;
-    // The list id comes from the sender: it must be this site's own (SC-1018).
-    // Nothing is saved or emailed otherwise.
+    // No list id sent: take it from the form, looked up within this project. A
+    // form from another project, or one with no list, saves nothing (SC-1025).
+    let form = null;
+    if (!crmConfigId) {
+      form = await formForSubmission(submittedFormId, '', scopedProjectId);
+      crmConfigId = String(form?.crmConfigId || '').trim();
+      if (!crmConfigId) {
+        return sendErr(res, 404, 'This form is not set up on this site', { code: 'NOT_FOUND' }), true;
+      }
+    }
+    // The list id must be this site's own (SC-1018), whether the sender named it
+    // or the form did. Nothing is saved or emailed otherwise.
     if (!(await configBelongsToProject(crmConfigId, scopedProjectId))) {
       return sendErr(res, 404, 'This form is not set up on this site', { code: 'NOT_FOUND' }), true;
     }
@@ -286,7 +299,7 @@ async function handle(req, res, pathname, method) {
     // A "Choose several" answer arrives as a list; store it as readable text.
     const submittedData = flattenSubmittedAnswers((body.data && typeof body.data === 'object') ? body.data : {});
     // Looked up first so the contact's source can name it (task 86bcx1858).
-    const form = await formForSubmission(body.crm_form_id || body.crmFormId, crmConfigId, scopedProjectId);
+    if (!form) form = await formForSubmission(submittedFormId, crmConfigId, scopedProjectId);
     // Over the form's hourly cap the message is still SAVED, only no email goes
     // out: the cap counts every address together, so a bot can fill it, and a
     // real customer arriving then must not be lost. A submit naming no real
@@ -511,9 +524,12 @@ async function handle(req, res, pathname, method) {
     // "Go to a page" is resolved to the page's current address here too, and
     // the editor is told when that page has been deleted (task 86bcxmq23).
     const target = await findFormRedirectPage(found, found.projectId);
+    // The list's id is internal too: a visitor's submit names the form and the
+    // server works the list out from it (SC-1025).
+    const { crmConfigId: _listId, ...publicFound } = found;
     const form = req.authUser
       ? { ...found, redirectPageMissing: target.missing }
-      : { ...found, handling: publicFormHandling(found.handling, target.page) };
+      : { ...publicFound, handling: publicFormHandling(found.handling, target.page) };
     return sendOk(res, 200, form, { form }), true;
   }
 

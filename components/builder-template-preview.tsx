@@ -987,7 +987,6 @@ function CrmFormPreview({
             data: Object.fromEntries(
               Object.entries(values).filter(([k]) => k !== "email").map(([k, v]) => [k, crmAnswerText(v)])
             ),
-            crmConfigId: form?.crmConfigId ?? "",
             crm_form_id: crmFormId,
             projectId,
             pageUrl: typeof window !== "undefined" ? window.location.pathname + window.location.search : "",
