@@ -102,8 +102,10 @@ test('BOTH readers pick with this exact function — no second copy of the rule'
 
   const draftFn = store.slice(store.indexOf('async function getPublishedPageForProject'));
   const draftBody = draftFn.slice(0, draftFn.indexOf('\n}\n'));
-  assert.match(draftBody, /pickPageForAddress\(/, 'the draft path must call the shared picker');
-  assert.match(draftBody, /listPublishedPagesForProject/, 'must reuse the list path, not re-query');
+  assert.match(draftBody, /resolvePublicPageIdForSlug\(/, 'the one-page path asks the address resolver which page');
+  assert.doesNotMatch(draftBody, /listPublishedPagesForProject/, 'and must NOT read the whole site (SC-1043)');
+  assert.match(draftBody, /buildPublicPagesFromRows\(/, 'and builds the page with the same helper the list uses');
+  assert.match(store.slice(store.indexOf('async function listPublishedPagesForProject')), /buildPublicPagesFromRows\(/, 'the list uses that helper too');
   assert.doesNotMatch(draftBody, /wanted === ''/, 'must not keep its own copy of the address rule');
 
   const resolveFn = store.slice(store.indexOf('async function resolvePublicPageIdForSlug'));
