@@ -6,6 +6,7 @@ import {
   type BuilderSettingsSchema
 } from "./builder-settings-schema";
 import { type BuilderThemePalette } from "./builder-theme-color-field";
+import { BuilderProjectDataPicker } from "./builder-project-data-picker";
 import {
   PROXIMITY_EFFECT_OPTIONS,
   PROXIMITY_PLACEMENT_OPTIONS,
@@ -104,11 +105,17 @@ export function BuilderTractorNavModuleSettings({
               control: "custom",
               rendersVia: "BuilderTractorNavModule",
               render: ({ settings, set }) => (
-                <input
-                  type="url"
-                  placeholder="https://…"
+                // A page is stored by reference (page:<id>|/slug) so a rename
+                // follows it; a typed https://… address still works.
+                <BuilderProjectDataPicker
+                  source="pages"
+                  valueKind="path"
+                  allowSections
                   value={settings.dotUrl || ""}
-                  onChange={(event) => set("dotUrl", event.target.value)}
+                  onChange={(next) => set("dotUrl", next)}
+                  noneLabel="— No link —"
+                  placeholder="https://…"
+                  ariaLabel="Dot link"
                 />
               )
             },
