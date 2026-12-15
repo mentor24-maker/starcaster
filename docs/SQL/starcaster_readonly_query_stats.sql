@@ -1,0 +1,49 @@
+-- FEATURE: OPTIONAL. Nothing breaks without it; with it an agent session can read which QUERIES cost the live database the most, instead of only which tables
+--
+-- starcaster_readonly_query_stats.sql
+-- SC-1041, 2026-12-15. Two permissions for the existing read-only login
+-- (docs/SQL/starcaster_readonly_role.sql). It adds no table and no column and
+-- changes no rows. The login still cannot write anything.
+--
+-- THIS WIDENS WHAT AN AGENT'S LOGIN CAN SEE, so it is a separate file you can
+-- simply not run. It is kept out of starcaster_readonly_role.sql on purpose:
+-- that file gets re-run whenever tables are added, and a new permission
+-- should never ride along with a routine re-run.
+--
+-- WHY
+-- Postgres keeps a running tally of every kind of query it has been sent and
+-- what each one cost: disk blocks read, blocks written, spill files, time.
+-- That tally (pg_stat_statements) is the direct answer to "what is spending
+-- the disk budget". On 2026-12-15 the read-only login was refused it:
+--
+--   ERROR:  permission denied for schema extensions
+--
+-- so that investigation worked from per-table counters, which can say WHICH
+-- table was read and never WHICH query read it. It could not, for instance,
+-- name the query behind 989 MB of spill files.
+--
+-- WHAT EACH LINE ALLOWS
+--   1. usage on schema extensions   lets the login look inside the schema
+--      where Supabase keeps the tally. Without it nothing below is reachable.
+--   2. pg_read_all_stats            lets it see the TEXT of queries sent by
+--      other logins. Without this line the numbers are visible and every
+--      query reads "<insufficient privilege>", which cannot be traced to
+--      code. The tally stores query shapes with the values replaced by $1,
+--      $2, so no customer data is in it. This line also lets the login see
+--      the text of queries running at that moment, which do carry values.
+--
+-- If Supabase refuses line 2, line 1 alone is harmless and not useful.
+--
+-- HOW TO CHECK IT WORKED
+--   npm run context -- dump --project <slug>     still works (nothing lost)
+-- and an agent session reading extensions.pg_stat_statements no longer gets
+-- the error above.
+--
+-- TO UNDO
+--   revoke pg_read_all_stats from starcaster_readonly;
+--   revoke usage on schema extensions from starcaster_readonly;
+--
+-- SAFE TO RUN AGAIN. Granting a permission twice changes nothing.
+
+grant usage on schema extensions to starcaster_readonly;
+grant pg_read_all_stats to starcaster_readonly;
