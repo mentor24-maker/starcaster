@@ -36,7 +36,12 @@ export function loadPostChoices(): Promise<PostChoice[]> {
       if (!r.ok) throw new Error(`blog posts page ${page}: ${r.status}`);
       const d = await r.json();
       return Array.isArray(d?.posts) ? d.posts : [];
-    }).then(({ items }) => items.map((p) => ({ id: String(p.id), title: String(p.title || p.slug || "Untitled post") })));
+    }).then(({ items, complete }) => {
+      // A partial read is shown but never remembered: a real post it missed
+      // would otherwise read as "a draft or removed post" for the whole session.
+      if (!complete) postChoicesCache.delete(projectKey);
+      return items.map((p) => ({ id: String(p.id), title: String(p.title || p.slug || "Untitled post") }));
+    });
     postChoicesCache.set(projectKey, promise);
     // A failed read must not poison the session.
     promise.catch(() => {

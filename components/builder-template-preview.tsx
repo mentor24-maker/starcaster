@@ -3723,6 +3723,7 @@ type BlogPostRecord = {
   featuredImageUrl?: string;    // API returns camelCase from sanitize()
   featured_image_url?: string;  // keep for any legacy / direct-DB paths
   published_at?: string;
+  publishedAt?: string;       // what sanitize() in lib/blogPostsStore.js really returns
   categoryIds?: string[];
   tags?: string[];
 };
@@ -10972,6 +10973,9 @@ function BlogRelatedPostsPreview({
   const [categories, setCategories] = useState<BlogCategory[]>([]);
   const manualRows = useMemo(() => (isManual ? parseManualRelatedRows(settings) : []), [isManual, settings.manualPosts]);
   const needsPostLookup = isManual && manualRows.some((r) => !!r.postId);
+  // The effect re-reads every post, so it must run when the SET of chosen posts
+  // changes, not on every reorder (manualRows is rebuilt on each edit).
+  const pickedIdsKey = manualRows.map((r) => r.postId || "").filter(Boolean).sort().join(",");
   const [manualPublished, setManualPublished] = useState<BlogPostRecord[]>([]);
   const [missingNotes, setMissingNotes] = useState<Record<string, string>>({});
   const [manualLoadFailed, setManualLoadFailed] = useState(false);
@@ -10999,6 +11003,9 @@ function BlogRelatedPostsPreview({
       // picture from the posts themselves (SC-1035).
       if (!needsPostLookup) {
         setLoading(false);
+        setManualLoadFailed(false);
+        setMissingNotes({});
+        setManualPublished([]);
         return;
       }
       let alive = true;
@@ -11161,7 +11168,7 @@ function BlogRelatedPostsPreview({
         setEmptyReason("The related posts could not be loaded.");
       })
       .finally(() => setLoading(false));
-  }, [postSlug, isManual, isPicked, matchBy, count, showCategories, needsPostLookup, manualRows, liveSite]);
+  }, [postSlug, isManual, isPicked, matchBy, count, showCategories, needsPostLookup, pickedIdsKey, liveSite]);
 
   /*
    * Every chosen post, in the saved order, with no cut to `count`: that setting
@@ -11191,6 +11198,9 @@ function BlogRelatedPostsPreview({
   ) : null;
 
   if (loading) {
+    // A visitor gets nothing while the chosen posts load (a heading over
+    // "Loading…" that then vanishes is the "flashes and disappears" defect).
+    if (isManual && liveSite) return null;
     return (
       <div>
         {sectionTitle}
@@ -11242,8 +11252,8 @@ function BlogRelatedPostsPreview({
         title: post.title,
         imageUrl: post.featuredImageUrl || post.featured_image_url || "",
         url: `${postPageUrl}${sep}post=${encodeURIComponent(post.slug)}`,
-        date: post.published_at
-          ? new Date(post.published_at).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+        date: (post.publishedAt || post.published_at)
+          ? new Date((post.publishedAt || post.published_at) as string).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
           : "",
         categories: categories.filter((c) => post.categoryIds?.includes(c.id)).map((c) => c.name).join(", ")
       };

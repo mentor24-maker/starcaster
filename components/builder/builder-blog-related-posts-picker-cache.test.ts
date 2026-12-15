@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { BLOG_FEED_PAGE_SIZE } from "./blog-feed-paging";
 import { loadPostChoices } from "./builder-blog-related-posts-module-settings";
 
 afterEach(() => {
@@ -32,5 +33,21 @@ describe("Related Posts picker list is per project (SC-1035)", () => {
     useProject("proj-B");
     expect(await loadPostChoices()).toEqual([{ id: "proj-B-post", title: "Post of proj-B" }]);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not remember a partial read, so the next picker row asks again", async () => {
+    let calls = 0;
+    const fetchMock = vi.fn(async (url: string) => {
+      calls += 1;
+      if (String(url).includes("page=2")) return { ok: false, status: 500, json: async () => ({}) };
+      const posts = Array.from({ length: BLOG_FEED_PAGE_SIZE }, (_, i) => ({ id: `c${i}`, title: `P${i}` }));
+      return { ok: true, json: async () => ({ posts }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    useProject("proj-partial");
+    await loadPostChoices();
+    const first = calls;
+    await loadPostChoices();
+    expect(calls).toBeGreaterThan(first);
   });
 });

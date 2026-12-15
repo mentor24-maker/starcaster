@@ -108,4 +108,4 @@ export function unavailableNote(found: { title: string; status: string } | null)
 }
 
 /** Shown in the editor when the published-post list could not be read at all, so no row is wrongly called a draft. */
-export const MANUAL_POSTS_LOAD_FAILED_NOTE = "The chosen posts could not be loaded, so none of them can be shown right now. Reload to try again.";
+export const MANUAL_POSTS_LOAD_FAILED_NOTE = "The chosen posts could not be fully checked right now, so some may be hidden. Reload to try again.";
