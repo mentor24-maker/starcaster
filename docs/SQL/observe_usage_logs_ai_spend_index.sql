@@ -1,0 +1,40 @@
+-- FEATURE: nothing breaks without it; with it the AI-spend screens, the hourly spending alarm and Reel Spinner's daily-limit check read only the spend rows instead of walking every request row to find them
+--
+-- observe_usage_logs_ai_spend_index.sql
+-- SC-1041, 2026-12-15. One index. It adds no table and no column and changes
+-- no rows.
+--
+-- WHY
+-- observe_usage_logs holds two unrelated kinds of row. Measured on a 2% sample
+-- of production on 2026-12-15:
+--
+--   api_request   about 99%   one per API request, kept 30 days
+--   llm_tokens    about  1%   one per AI call, kept forever (the spend meter)
+--
+-- Every reader of the spend meter asks for "llm_tokens rows since <time>"
+-- (lib/observeStore.js getAiSpendSummary, getMeteredAnthropicSpend,
+-- getMeteredSpendByDay, getOpenClawCallsSince; lib/aiGroupLastCalls.js;
+-- lib/videoStudioDailyLimitStore.js). The only index that helps today is on
+-- created_at alone, so each of those reads walks every request row in the
+-- time window and throws 99 of every 100 away. Between Nov 24 and Dec 15 that
+-- index handed back 19.1 million entries to deliver 3.5 million rows.
+--
+-- This index is ordered by kind first and time second, so the same reads go
+-- straight to the spend rows.
+--
+-- WHAT THIS DOES NOT DO
+-- It does not reduce disk use. Those reads are already served from memory.
+-- It reduces the work the smallest-size database server does on every AI
+-- call and every hourly alarm check, which is worth having and is not the
+-- fix for Supabase's disk warning. docs/runbook-supabase-capacity.md says
+-- what is.
+--
+-- Building it takes a second or two on a table this size. New rows wait for
+-- that long; nothing is read-blocked. Either order with
+-- observe_usage_logs_reclaim_space.sql works. Running that one first means
+-- this index is built once on the small table instead of being rebuilt.
+--
+-- SAFE TO RUN AGAIN. It creates the index only if it is missing.
+
+create index if not exists idx_observe_usage_logs_type_created
+  on public.observe_usage_logs (usage_type, created_at desc);

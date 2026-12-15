@@ -320,7 +320,9 @@ with a snapshot of production, so a merged docs/SQL file nobody ever ran
 passes it perfectly — on 2026-10-28 sixteen such files broke Outreach and the
 sign-in window on the live site, unnoticed for two weeks. `sql:unapplied`
 runs on the relay's wake and posts each unapplied file to the bus once a day
-until production has it (task 86bcu8ftx). A gap that is deliberate goes in
+until production has it (task 86bcu8ftx). The scheduled pass reads production
+at most once an hour, or at once when docs/SQL changed; `--force` reads now
+(SC-1042). A gap that is deliberate goes in
 `EXPLAINED` in `lib/unappliedSql.js` with its reason.
 The same wake rewrites the tracker ticket **SQL waiting for you** (SC-823 today,
 in the StarCaster project beside the bus's *Team chat*) and assigns Dane while

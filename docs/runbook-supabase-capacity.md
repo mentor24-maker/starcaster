@@ -180,8 +180,159 @@ branch, which was still unmerged when this runbook was written — so on `main`
 that path does not exist yet. Its exclusion list and the reasoning behind it are
 in `docs/LOCAL_DEVELOPMENT.md` on that branch.
 
+## The second warning, 2026-12-13: it was not the queries
+
+Supabase emailed on 2026-12-13 that the project was depleting its Disk IO
+budget again. Nothing went down. Ticket SC-1041 investigated on 2026-12-15
+through the read-only login, without writing anything, and the answer was the
+opposite of August's.
+
+**Everything Postgres itself did to the disk was too small to be the cause.**
+The counters cover 2026-11-24 11:50am MT (the last restart, which reset them)
+to 2026-12-15, 21 days:
+
+| What | Amount in 21 days |
+|---|---|
+| Read from disk by background clean-up (autovacuum) | 576 MB |
+| Read from disk by queries reading a whole table | 217 MB |
+| Read from disk by all other queries | 96 MB |
+| Written to disk at checkpoints | 860 MB |
+| Spill files (a sort too big for memory) | 989 MB in 62 files |
+| Served from memory instead of disk | 99.97% of reads |
+
+That is about 3 GB in three weeks. The smallest server size is allowed 5 MB a
+second, every second, before it touches its burst budget at all — about 430 GB
+a day. A three-minute sample on 2026-12-15 with every scheduled job running
+showed **zero** blocks read from disk and zero written.
+
+So the budget is being spent by something those counters cannot see, and the
+candidate is the one this runbook already met on 2026-11-06: **memory.** The
+server's settings (`shared_buffers` 224 MB, `effective_cache_size` 384 MB,
+60 connections) match Supabase's smallest size, Nano, with 0.5 GB of memory.
+When memory is full the machine moves pieces of it out to a swap file on the
+same disk and back, and that traffic is disk IO. Supabase lists "High Memory
+Usage" first among the causes of this exact warning. **This was not confirmed
+from SQL and cannot be** — swap is only visible in the dashboard.
+
+### Read the dashboard before reading a single query
+
+Supabase → the StarCaster project → **Observability → Database**. Three charts
+settle it in two minutes:
+
+| Chart | What it tells you |
+|---|---|
+| Swap usage | Above about 70% of its 1 GB, and climbing between restarts: the server is too small. This is the memory cause. |
+| Disk IO Balance | Dips that do not line up with a dump or a background clean-up pass are swap, not queries. |
+| IOPS | Short tall spikes are bursts (a clean-up pass, a dump). A raised floor all day is swap. |
+
+### What the read-only login can and cannot see
+
+Until 2026-12-15 it could not read `pg_stat_statements` (the query in section
+4): *permission denied for schema extensions*.
+`docs/SQL/starcaster_readonly_query_stats.sql` grants it and has been run on
+production; a new database needs it run again. The view lives in the
+`extensions` schema, so ask for `extensions.pg_stat_statements`. These need no
+special permission and say who did the disk IO and to which table:
+
+```sql
+-- who did the disk IO: queries, background clean-up, or checkpoints
+select backend_type, context, reads, writes, pg_size_pretty(reads * op_bytes) as read_size
+from pg_stat_io where coalesce(reads, 0) + coalesce(writes, 0) > 0
+order by coalesce(reads, 0) + coalesce(writes, 0) desc;
+
+-- which table was read from disk
+select relname,
+       pg_size_pretty((heap_blks_read + coalesce(idx_blks_read, 0)
+                       + coalesce(toast_blks_read, 0)) * 8192) as read_from_disk
+from pg_statio_user_tables
+order by heap_blks_read + coalesce(idx_blks_read, 0) + coalesce(toast_blks_read, 0) desc
+limit 10;
+
+-- since when the counters have been counting
+select pg_postmaster_start_time();
+```
+
+**Never count or sum a big table on production to find out what is in it.**
+`select ... from <table> tablesample system (2)` reads 2% of its pages and
+answers the same question.
+
+### `db:refresh` keeps no history, so counting its runs takes three readings
+
+It records only its latest run, in `.local-db-refreshed` in the folder it ran
+in, and that file goes when the worktree is tidied. On 2026-12-15 the count
+since Dec 1 was zero (the last run was 2026-11-05), established by:
+
+1. the only stamp on the MacBook's disk being dated Nov 5;
+2. no agent session transcript since Dec 1 having run it
+   (`grep -l 'npm run db:refresh' ~/.claude/projects/*/*.jsonl`);
+3. production itself: a dump reads every table once, and 65 tables it would
+   have read showed no whole-table read at all since Nov 24.
+
+The third is the one that cannot be fooled by a deleted file.
+
+### What was measured and deliberately left alone
+
+- **About 6 GB a day of write-ahead log.** Supabase closes a log file every two
+  minutes for its backups (`archive_timeout` 120) and Postgres fills the rest
+  of each 16 MB file with blanks. It shows up as `wal_buffers_full` in
+  `pg_stat_wal` climbing by about 1,500 every two or three minutes while almost
+  nothing is being written. It is Supabase's setting, it is the same on every
+  project, and it is about 3% of the steady allowance. Do not chase it.
+- **325 indexes nothing has used since Nov 24.** Together they are 7 MB.
+  Dropping them would save nothing worth the risk.
+- **The 30-second polls from the Mini** (the Reel Spinner worker, and the
+  outreach worker checking three settings rows for a "Check now" press, about
+  360 reads an hour). Every one is answered from memory. They are not a disk
+  cost.
+- **Reel Spinner's sixteen tables** are 9.5% of table reads, 0.6% of writes and
+  0.8% of disk reads. Moving them to their own database (SC-1006) is right for
+  other reasons and will not change this warning.
+
+### What the per-query statistics said, once they could be read
+
+Dane ran `docs/SQL/starcaster_readonly_query_stats.sql` on 2026-12-15 and the
+read-only login could read `extensions.pg_stat_statements`. Same 21 days. The
+database spent 20,070 seconds working in total, about 40 seconds an hour, so
+none of this is a CPU problem. Ranked by time:
+
+| Share of all database time | What | Where it comes from |
+|---|---|---|
+| 34% | Every published page a client has, in full (about 6 MB), 62 times an hour | `listPublishedPagesForProject`, `lib/builderPagesStore.js`. Serving ONE page calls it. Ticket SC-1043. |
+| 11% | Every page of every client, read by the broken-links check | A weekly check that ran every ten minutes: its heartbeat overwrote its own "last checked" file. Fixed in SC-1042. |
+| 8% | Published-page snapshots by project | `builder_published_pages`, the normal fast path for a page view |
+| 5% | AI-spend rows since a date, hourly, 2 seconds a time | The hourly spending alarm. The reclaim and the index above are the fix. |
+| 3% | The structure of every table, every ten minutes | `npm run sql:unapplied`. Hourly since SC-1042. |
+
+Two lessons the table carries. **The read-only login was itself 14% of the
+load**: scheduled checks reading production through it, far more often than
+anybody intended, each logging a clean success. And **the per-table counters
+could not have found either one** — they showed `builder_landing_page` being
+read from memory, which was true and was not the question.
+
+When ranking, use `total_exec_time` for "what keeps the server busy" and
+`shared_blks_read` for "what touches the disk". They are different lists.
+
 ## Known, still open
 
+- **The server size is Dane's decision, and it may cost nothing.** Supabase's
+  pricing page says: *"In paid organizations, Nano Compute is billed at the
+  same price as Micro Compute."* Micro has twice the memory (1 GB) and twice
+  the steady disk allowance (500 operations a second, 11 MB a second) of Nano.
+  If the project is still on Nano, moving to Micro should not change the bill.
+  Check the price on the screen before pressing anything; it restarts the
+  database, so expect a couple of minutes of client sites not answering. Small
+  (2 GB, about $15 a month) is the next step if swap is still high on Micro.
+- **`observe_usage_logs` is 130 MB on disk for about 12 MB of rows**
+  (2026-12-15). The November clean-up removed 590,000 rows and Postgres never
+  hands that space back, so the rows that remain sit about five to a page that
+  holds sixty. It was 95% of the disk reads in the table above, because every
+  background clean-up pass walks all of it. `docs/SQL/observe_usage_logs_reclaim_space.sql`
+  rewrites it at its real size, once.
+  `docs/SQL/observe_usage_logs_ai_spend_index.sql` lets the AI-spend readers go
+  straight to their rows, which are 1% of the table.
+- **The spill files are Supabase's own dashboard.** 65 runs of the query the
+  dashboard uses to list database functions wrote all 1.1 GB of them
+  (`temp_blks_written`, login `postgres`). Nothing of ours sorts to disk.
 - **`observe_usage_logs` retention — fixed 2026-11-04 (task 86bcy80hd).**
   `routes/index.js` writes one `vercel` / `api_request` row per API request,
   and nothing removed them: 652,161 rows and 128 MB by 2026-11-04, the
@@ -192,10 +343,9 @@ in `docs/LOCAL_DEVELOPMENT.md` on that branch.
   disk budget doing it. **The AI-spend rows (`llm_tokens`) in the same table
   are never touched.** Each run logs one `[observe.usage-logs] prune` line in
   the Vercel logs; `complete=false stopped=batch-limit` is normal while the
-  backlog lasts. The table keeps its disk space until Postgres reuses it, so
-  the size figure falls only slowly — the row count is the number to watch.
-  The agent's read-only login cannot read `pg_stat_statements`; the
-  per-table reading (`pg_statio_user_tables`) is what it can see.
+  backlog lasts. The backlog was gone by 2026-12-15: about 60,000 rows, with
+  roughly 1,900 arriving and leaving each day. **The file on disk did not
+  shrink with it and never will on its own** — see the entry above.
 - **Compute is the whole variable bill.** Derived from the 2026-08-16 meters:
   about $0.0134 per instance-hour, roughly three instances running around the
   clock, so about $7 a week. Egress was at 27% of 250 GB and everything else was

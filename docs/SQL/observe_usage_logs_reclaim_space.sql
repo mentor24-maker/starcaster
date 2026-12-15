@@ -1,0 +1,52 @@
+-- FEATURE: nothing breaks without it; until it runs the usage log stays 130 MB on disk for about 12 MB of real rows, and every background clean-up pass reads all 130 MB from the live database's disk
+--
+-- observe_usage_logs_reclaim_space.sql
+-- SC-1041, 2026-12-15. A ONE-TIME clean-up, not a structure change: it adds
+-- no table and no column, and it deletes no rows.
+--
+-- WHY
+-- The hourly clean-up (lib/usageLogRetention.js, since 2026-11-04) deleted
+-- about 590,000 old request rows. Postgres marks that space as reusable but
+-- never hands it back to the disk, so the 60,000 rows that remain are spread
+-- thinly across the whole old file: about five rows on a page that holds
+-- sixty. Measured 2026-12-15 through the read-only login:
+--
+--   on disk          130 MB  (90 MB of rows, 39 MB of indexes)
+--   real content     about 12 MB
+--   disk reads       843 MB of the 890 MB the whole database read from disk
+--                    between Nov 24 and Dec 15 (95%), nearly all of it
+--                    Postgres's own background clean-up walking the empty
+--                    pages, four times
+--
+-- WHAT IT DOES
+-- Writes a fresh, tightly packed copy of this one table and its indexes and
+-- drops the old one. Row for row the content is identical.
+--
+-- WHAT YOU WILL NOTICE WHILE IT RUNS
+-- The table is locked for the length of the rewrite. Expect well under a
+-- minute. During it the AI-spend screens (Settings > AI Quota) wait, and
+-- Reel Spinner may refuse one paid step and try again on its next pass,
+-- because it treats "could not read today's spend" as "over the limit".
+-- Visitors to client sites should not notice: no public page waits on this
+-- table (the one row written per request is sent without waiting for an
+-- answer, routes/index.js). Pick a quiet moment anyway.
+--
+-- It costs one burst of disk itself, about 90 MB read and 15 MB written.
+-- That is less than ONE of the background passes it replaces.
+--
+-- HOW TO RUN IT
+-- Supabase > the STARCASTER project > SQL Editor. Paste the ONE statement
+-- below, alone, and press Run. It refuses to run alongside other statements
+-- ("VACUUM cannot run inside a transaction block"), which is why this file
+-- holds nothing else.
+--
+-- HOW TO CHECK IT WORKED
+-- Run this afterwards. It should say about 12 MB, down from 130 MB:
+--
+--   select pg_size_pretty(pg_total_relation_size('public.observe_usage_logs'));
+--
+-- SAFE TO RUN AGAIN. A second run rewrites an already tidy table and changes
+-- nothing. It should not be needed again: the hourly clean-up now removes
+-- about as many rows as arrive, and new rows reuse the space old ones leave.
+
+vacuum (full, analyze) public.observe_usage_logs;

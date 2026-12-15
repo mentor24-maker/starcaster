@@ -13,6 +13,10 @@
  *                                               a file that STARTS waiting also posts "ALARM:", once,
  *                                               which the tracker texts to Dane, SC-960)
  *   npm run sql:unapplied -- --check --dry-run  say what it WOULD post and write, send nothing, stamp nothing
+ *   npm run sql:unapplied -- --check --force    read production now, ignoring the hourly read throttle
+ *
+ * --check reads production AT MOST ONCE AN HOUR, or at once when docs/SQL has
+ * changed (SC-1042). The wakes in between say so in one line and exit 0.
  *
  * --check also rewrites the tracker ticket "SQL waiting for you" (bus project) in place
  * (task 86bcwam1k): the bus reaches agent sessions, the ticket reaches Dane,
@@ -59,11 +63,28 @@ const ROLE = 'bus-relay';
 const argv = process.argv.slice(2);
 const CHECK = argv.includes('--check');
 const DRY = argv.includes('--dry-run');
+const FORCE = argv.includes('--force');
 
 const STAMP = path.join(heartbeat.heartbeatDir(), 'unapplied-sql-watch.json');
 
 function readState() {
   try { return JSON.parse(fs.readFileSync(STAMP, 'utf8')); } catch { return {}; }
+}
+
+function writeState(next) {
+  fs.mkdirSync(heartbeat.heartbeatDir(), { recursive: true });
+  fs.writeFileSync(STAMP, `${JSON.stringify(next, null, 2)}\n`);
+}
+
+/**
+ * Forget when production was last read, so the NEXT wake reads again instead of
+ * waiting out the hour. For a wake that could not deliver what it found: a
+ * failed post or ticket write used to be retried ten minutes later, and the
+ * read throttle must not turn that into an hour of silence.
+ */
+function forgetReading() {
+  const { readAt, readKey, ...rest } = readState();
+  writeState(rest);
 }
 
 function connectionEnv(url) {
@@ -109,7 +130,25 @@ const files = fs.readdirSync(SQL_DIR)
   .filter((name) => name.endsWith('.sql'))
   .map((file) => ({ file, sql: fs.readFileSync(path.join(SQL_DIR, file), 'utf8') }));
 const { expected, superseded } = unapplied.expectedObjects(files);
+
+// THE SCHEDULED PASS READS PRODUCTION AT MOST ONCE AN HOUR (SC-1042), or at
+// once when docs/SQL changed. Decided before the read, and stamped after it
+// whether or not it succeeded: a failed read costs the same hour a good one
+// does, or a refused connection is retried every ten minutes against a
+// database that is already struggling. By hand (no --check), with --dry-run or
+// with --force it always reads.
+const READ_KEY = unapplied.filesKey(files);
+const THROTTLED = CHECK && !DRY && !FORCE;
+if (THROTTLED) {
+  const state = readState();
+  if (!unapplied.readDue({ state, key: READ_KEY })) {
+    console.log(`sql:unapplied: production was read at ${unapplied.mountainTime(state.readAt)} and docs/SQL has not changed since; `
+      + 'the next read is not due yet (--force reads now).');
+    process.exit(0);
+  }
+}
 const reading = readProduction();
+if (CHECK && !DRY) writeState({ ...readState(), readAt: new Date().toISOString(), readKey: READ_KEY });
 const judged = unapplied.judge({ expected, ...reading, present: files.map((f) => f.file) });
 
 console.log(`sql:unapplied: ${judged.verdict} — ${judged.reason}`);
@@ -157,10 +196,11 @@ if (CHECK) {
         console.error(`sql:unapplied: could NOT post to the bus (${String(err?.message || err).slice(0, 300)}); not stamping it as sent.`);
       }
       if (stamp) {
-        fs.mkdirSync(heartbeat.heartbeatDir(), { recursive: true });
-        fs.writeFileSync(STAMP, `${JSON.stringify({ ...stamp, ticket: previous.ticket }, null, 2)}\n`);
+        writeState({ ...stamp, ticket: previous.ticket, readAt: previous.readAt, readKey: previous.readKey });
         if (all.length && !errors.length) console.log('sql:unapplied: posted to the bus.');
       }
+      // An undelivered post is retried on the next wake, as it always was.
+      if (errors.length) forgetReading();
     }
   }
 }
@@ -247,11 +287,11 @@ if (CHECK && TICKET_OWNED) {
         assign: rendered.assign,
         lastGood: rendered.lastGood,
       };
-      fs.mkdirSync(heartbeat.heartbeatDir(), { recursive: true });
-      fs.writeFileSync(STAMP, `${JSON.stringify(next, null, 2)}\n`);
+      writeState(next);
     } else {
       // Not stamped, so the next wake tries again. The bus post still stands.
       console.error(`sql:unapplied: could NOT rewrite the "${unapplied.SQL_TASK_NAME}" ticket — ${wrote.why}`);
+      forgetReading();
     }
   }
 }
