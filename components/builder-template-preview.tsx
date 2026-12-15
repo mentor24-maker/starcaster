@@ -108,6 +108,13 @@ import { SpiralityTasksModule } from "./builder/builder-spirality-tasks-module";
 import { BookingManagerModule } from "./builder/builder-booking-manager-module";
 import { BookingCalendarModule } from "./builder/builder-booking-calendar-module";
 import { BuilderOnlyNote } from "./builder/builder-only-note";
+import {
+  parseRelatedPosts as parseManualRelatedRows,
+  resolveManualEntries,
+  unavailableNote,
+  MANUAL_POSTS_LOAD_FAILED_NOTE,
+  type ManualEntry
+} from "./builder/related-posts-manual";
 import { parseBreadcrumbItems } from "./builder/builder-breadcrumb-module-settings";
 import {
   ADMIN_LOGIN_PATH,
@@ -3716,6 +3723,7 @@ type BlogPostRecord = {
   featuredImageUrl?: string;    // API returns camelCase from sanitize()
   featured_image_url?: string;  // keep for any legacy / direct-DB paths
   published_at?: string;
+  publishedAt?: string;       // what sanitize() in lib/blogPostsStore.js really returns
   categoryIds?: string[];
   tags?: string[];
 };
@@ -10963,7 +10971,15 @@ function BlogRelatedPostsPreview({
   );
   const [relatedPosts, setRelatedPosts] = useState<BlogPostRecord[]>([]);
   const [categories, setCategories] = useState<BlogCategory[]>([]);
-  const [loading, setLoading] = useState(!isManual);
+  const manualRows = useMemo(() => (isManual ? parseManualRelatedRows(settings) : []), [isManual, settings.manualPosts]);
+  const needsPostLookup = isManual && manualRows.some((r) => !!r.postId);
+  // The effect re-reads every post, so it must run when the SET of chosen posts
+  // changes, not on every reorder (manualRows is rebuilt on each edit).
+  const pickedIdsKey = manualRows.map((r) => r.postId || "").filter(Boolean).sort().join(",");
+  const [manualPublished, setManualPublished] = useState<BlogPostRecord[]>([]);
+  const [missingNotes, setMissingNotes] = useState<Record<string, string>>({});
+  const [manualLoadFailed, setManualLoadFailed] = useState(false);
+  const [loading, setLoading] = useState(!isManual || needsPostLookup);
   /**
    * WHY the result is empty, in the words the person building the page needs.
    * Set wherever the emptiness is decided, because that is the only place that
@@ -10983,8 +10999,61 @@ function BlogRelatedPostsPreview({
 
   useEffect(() => {
     if (isManual) {
-      setLoading(false);
-      return;
+      // Chosen posts are saved by id; read their current title, address and
+      // picture from the posts themselves (SC-1035).
+      if (!needsPostLookup) {
+        setLoading(false);
+        setManualLoadFailed(false);
+        setMissingNotes({});
+        setManualPublished([]);
+        return;
+      }
+      let alive = true;
+      const headers = getCrmProjectHeaders();
+      setLoading(true);
+      Promise.all([
+        readAllPages<BlogPostRecord>(async (page, limit) => {
+          const r = await fetch(`/api/blog/posts?status=published&limit=${limit}&page=${page}`, {
+            credentials: "include",
+            headers
+          });
+          if (!r.ok) throw new Error(`blog posts page ${page}: ${r.status}`);
+          const d = await r.json();
+          return Array.isArray(d?.posts) ? (d.posts as BlogPostRecord[]) : [];
+        }).catch(() => null),
+        showCategories
+          ? fetch("/api/blog/categories", { credentials: "include", headers })
+              .then((r) => (r.ok ? r.json() : null))
+              .catch(() => null)
+          : Promise.resolve(null)
+      ]).then(async ([allData, catData]) => {
+        if (!alive) return;
+        const published: BlogPostRecord[] = allData ? allData.items : [];
+        // A failed or partial read says nothing about which posts are published.
+        setManualLoadFailed(!allData || !allData.complete);
+        setManualPublished(published);
+        if (Array.isArray(catData?.categories)) setCategories(catData.categories as BlogCategory[]);
+        // Builder only: say WHY a chosen post is missing. A visitor sees nothing.
+        if (!liveSite && allData && allData.complete) {
+          const have = new Set(published.map((p) => p.id));
+          const notes: Record<string, string> = {};
+          for (const row of manualRows) {
+            if (!row.postId || have.has(row.postId)) continue;
+            const found = await fetch(`/api/blog/posts/${encodeURIComponent(row.postId)}`, { credentials: "include", headers })
+              .then((r) => (r.ok ? r.json() : null))
+              .catch(() => null);
+            const post = found?.data ?? found?.post ?? null;
+            notes[row.postId] = unavailableNote(
+              post ? { title: String(post.title || ""), status: String(post.status || "draft") } : null
+            );
+          }
+          if (alive) setMissingNotes(notes);
+        }
+        if (alive) setLoading(false);
+      });
+      return () => {
+        alive = false;
+      };
     }
     if (!postSlug) {
       setRelatedPosts([]);
@@ -11099,24 +11168,18 @@ function BlogRelatedPostsPreview({
         setEmptyReason("The related posts could not be loaded.");
       })
       .finally(() => setLoading(false));
-  }, [postSlug, isManual, isPicked, matchBy, count, showCategories]);
+  }, [postSlug, isManual, isPicked, matchBy, count, showCategories, needsPostLookup, pickedIdsKey, liveSite]);
 
-  const manualPosts = useMemo((): Array<{
-    id: string;
-    title: string;
-    imageUrl: string;
-    url: string;
-    date: string;
-    categories: string;
-  }> => {
-    if (!isManual) return [];
-    try {
-      const parsed = JSON.parse(settings.manualPosts || "[]") as unknown;
-      return Array.isArray(parsed) ? (parsed as typeof manualPosts).slice(0, count) : [];
-    } catch {
-      return [];
-    }
-  }, [isManual, settings.manualPosts, count]);
+  /*
+   * Every chosen post, in the saved order, with no cut to `count`: that setting
+   * is hidden in manual mode, so honouring it quietly dropped posts the person
+   * had picked. A post that is a draft or deleted is left off the live site.
+   */
+  const manualEntries = useMemo(
+    (): ManualEntry[] => resolveManualEntries(manualRows, manualPublished as never),
+    [manualRows, manualPublished]
+  );
+  const manualShown = manualEntries.filter((e) => e.kind === "post" || e.kind === "typed");
 
   const cardBorderStyle: CSSProperties =
     cardStyle === "shadow"
@@ -11135,6 +11198,9 @@ function BlogRelatedPostsPreview({
   ) : null;
 
   if (loading) {
+    // A visitor gets nothing while the chosen posts load (a heading over
+    // "Loading…" that then vanishes is the "flashes and disappears" defect).
+    if (isManual && liveSite) return null;
     return (
       <div>
         {sectionTitle}
@@ -11144,7 +11210,7 @@ function BlogRelatedPostsPreview({
   }
 
   if (isManual) {
-    if (manualPosts.length === 0) {
+    if (manualShown.length === 0 && !manualEntries.some((e) => e.kind === "unavailable")) {
       // Nothing at all for a visitor — heading included. Rendering the title
       // over an empty space is what "flashes and disappears" looks like.
       if (liveSite) return null;
@@ -11167,11 +11233,55 @@ function BlogRelatedPostsPreview({
         </div>
       );
     }
+    const manualCards = manualShown.map((entry) => {
+      if (entry.kind === "typed") {
+        const r = entry.row;
+        return {
+          id: entry.rowId,
+          title: r.title ?? "",
+          imageUrl: r.imageUrl ?? "",
+          url: r.url ?? "",
+          date: r.date ?? "",
+          categories: r.categories ?? ""
+        };
+      }
+      const post = (entry as Extract<ManualEntry, { kind: "post" }>).post as unknown as BlogPostRecord;
+      const sep = postPageUrl.includes("?") ? "&" : "?";
+      return {
+        id: entry.rowId,
+        title: post.title,
+        imageUrl: post.featuredImageUrl || post.featured_image_url || "",
+        url: `${postPageUrl}${sep}post=${encodeURIComponent(post.slug)}`,
+        date: (post.publishedAt || post.published_at)
+          ? new Date((post.publishedAt || post.published_at) as string).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })
+          : "",
+        categories: categories.filter((c) => post.categoryIds?.includes(c.id)).map((c) => c.name).join(", ")
+      };
+    });
+    const hiddenNotes: { key: string; text: string }[] = manualLoadFailed
+      ? [{ key: "load-failed", text: MANUAL_POSTS_LOAD_FAILED_NOTE }]
+      : manualEntries.flatMap((e) =>
+          e.kind === "unavailable"
+            ? [{ key: e.rowId, text: missingNotes[e.postId] || "A chosen post is not published, so it is hidden from visitors." }]
+            : []
+        );
+    if (manualCards.length === 0) {
+      // Everything chosen is a draft or gone: nothing for a visitor, a reason for the builder.
+      if (liveSite) return null;
+      return (
+        <div className="builder-related-posts-empty">
+          {sectionTitle}
+          <BuilderOnlyNote liveSite={liveSite} style={{ padding: "1rem", border: "1px dashed #d1d5db", borderRadius: 8, color: "#6b7280", fontSize: "0.8125rem" }}>
+            {hiddenNotes.map((n) => n.text).join(" ")}
+          </BuilderOnlyNote>
+        </div>
+      );
+    }
     return (
       <div>
         {sectionTitle}
         <div style={gridStyle}>
-          {manualPosts.map((p) => (
+          {manualCards.map((p) => (
             <article
               key={p.id}
               style={{ ...cardBase, display: "flex", flexDirection: layout === "list" ? "row" : "column" }}
@@ -11222,6 +11332,11 @@ function BlogRelatedPostsPreview({
             </article>
           ))}
         </div>
+        {hiddenNotes.map((note) => (
+          <BuilderOnlyNote key={note.key} liveSite={liveSite} style={{ marginTop: 8, fontSize: "0.8125rem", color: "#6b7280" }}>
+            {note.text}
+          </BuilderOnlyNote>
+        ))}
       </div>
     );
   }

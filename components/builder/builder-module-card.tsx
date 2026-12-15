@@ -1607,9 +1607,12 @@ function renderModulePreview(module: BuilderTemplateModule) {
           }}>
             {Array.from({ length: previewCount }).map((_, i) => {
               const post = isManual ? manualPosts[i] : null;
-              const postTitle = post?.title || `Related Post ${i + 1}`;
-              const postDate = post?.date || "Jun 20, 2026";
-              const postCats = post?.categories ? post.categories.split(",").map((c) => c.trim()).filter(Boolean) : ["Category"];
+              // A picked row stores only the post's id (SC-1035), so this small preview
+              // cannot show its real title or date: say so rather than invent a date.
+              const isPicked = !!post?.postId;
+              const postTitle = post?.title || (isManual ? (isPicked ? "Chosen post" : "Choose a post…") : `Related Post ${i + 1}`);
+              const postDate = isManual ? post?.date || "" : "Jun 20, 2026";
+              const postCats = post?.categories ? post.categories.split(",").map((c) => c.trim()).filter(Boolean) : isManual ? [] : ["Category"];
 
               return (
                 <div key={i} style={{ border: cardBorder, borderRadius: radius, boxShadow: cardShadow, overflow: "hidden", background: "#fff" }}>
@@ -1631,7 +1634,7 @@ function renderModulePreview(module: BuilderTemplateModule) {
                       </div>
                     ) : null}
                     <div style={{ fontWeight: 700, fontSize: 13, color: "#18324a", lineHeight: 1.3, marginBottom: 4 }}>{postTitle}</div>
-                    {showDate ? <div style={{ color: "#8ba9be", fontSize: 11 }}>{postDate}</div> : null}
+                    {showDate && postDate ? <div style={{ color: "#8ba9be", fontSize: 11 }}>{postDate}</div> : null}
                   </div>
                 </div>
               );

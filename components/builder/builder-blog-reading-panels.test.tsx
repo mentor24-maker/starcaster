@@ -35,7 +35,8 @@ import {
  */
 
 const RELATED_POSTS = JSON.stringify([
-  { id: "rel-1", title: "Junior academy", imageUrl: "/a.png", url: "/junior", date: "Jun 20, 2026", categories: "Juniors" },
+  { id: "rel-1", postId: "post-junior" },
+  // Saved before SC-1035: typed words, no post behind it.
   { id: "rel-2", title: "Sunday mixer", imageUrl: "/b.jpg", url: "/sunday", date: "Jul 4, 2026", categories: "Adults" }
 ]);
 
@@ -324,5 +325,37 @@ describe("Blog Post settings panel", () => {
       expect(src).not.toMatch(/role="tablist"/);
       expect(src).not.toMatch(/aria-selected/);
     }
+  });
+});
+
+
+describe("Related Posts manual selection saves ids (SC-1035)", () => {
+  it("offers a post picker and no typed title/url/date/categories/image boxes", () => {
+    const m = html("blog-related-posts", BuilderBlogRelatedPostsModuleSettings as never, {
+      matchBy: "manual",
+      manualPosts: RELATED_POSTS
+    });
+    expect(m).toContain('aria-label="Post 1 post"');
+    expect(m).not.toContain("post 1 title");
+    expect(m).not.toContain("post 1 URL");
+    expect(m).not.toContain("Choose Image");
+  });
+
+  it("marks a typed row and leaves a picked row unmarked", () => {
+    const m = html("blog-related-posts", BuilderBlogRelatedPostsModuleSettings as never, {
+      matchBy: "manual",
+      manualPosts: RELATED_POSTS
+    });
+    expect(m.match(/Typed by hand: pick the post so it stays up to date\./g)).toHaveLength(1);
+  });
+
+  it("shows a picker for a row that Add Post just saved with nothing chosen yet", () => {
+    // Add Post saves exactly this: a row key and no post. It used to be thrown away on the next render.
+    const m = html("blog-related-posts", BuilderBlogRelatedPostsModuleSettings as never, {
+      matchBy: "manual",
+      manualPosts: JSON.stringify([{ id: "related-1" }])
+    });
+    expect(m).toContain('aria-label="Post 1 post"');
+    expect(m).not.toContain("Typed by hand");
   });
 });
