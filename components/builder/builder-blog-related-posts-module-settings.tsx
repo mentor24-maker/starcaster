@@ -118,6 +118,19 @@ export function BuilderBlogRelatedPostsModuleSettings({ module, onUpdateModule }
           ],
           [
             {
+              key: "postSlug",
+              label: "Post Page",
+              width: "text-md",
+              control: "picker",
+              source: "pages",
+              valueKind: "slug",
+              noneLabel: "Default (this site's post page)",
+              placeholder: "this site's post page",
+              rendersVia: "BlogRelatedPostsPreview postPageUrl resolution"
+            }
+          ],
+          [
+            {
               key: "matchBy",
               label: "Match By",
               width: "auto",
