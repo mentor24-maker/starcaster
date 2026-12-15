@@ -65,7 +65,7 @@ const CI_TIMEOUT_MIN = 20;
 // it. If CI gets slower, both move together.
 const MERGE_TIMEOUT_MIN = CI_TIMEOUT_MIN;
 const { pickPullRequestCommit, NUDGE_SUBJECT } = require('./builder/pullRequestCommit');
-const { describeLeftovers } = require('./builder/shipLeftovers');
+const { describeLeftovers, readLeftovers } = require('./builder/shipLeftovers');
 const { waitForChecks, classifyMergeable } = require('./builder/waitForChecks');
 const { checklessMessage, classifyLocalMerge } = require('./builder/checklessMessage');
 const {
@@ -449,7 +449,7 @@ if (DRY) {
 // at this point came from a test or a build step, and on 2026-12-15 that swept
 // a test's leftover file onto main. Ship stops and names the files instead.
 if (!DRY) {
-  const leftovers = describeLeftovers(git(['status', '--porcelain']));
+  const leftovers = describeLeftovers(readLeftovers(root));
   if (leftovers) fail(leftovers);
 }
 
