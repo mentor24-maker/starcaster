@@ -20,11 +20,14 @@ function serializeRelatedPosts(posts: RelatedPostRow[]): string {
 
 type PostChoice = { id: string; title: string };
 
-// One read of the project's published posts per session, for every picker row.
-let postChoicesCache: Promise<PostChoice[]> | null = null;
+// One read of the project's published posts per project, shared by every picker
+// row. Keyed by project: switching projects does not reload the admin page, so
+// an unkeyed cache kept offering the previous project's posts.
+const postChoicesCache = new Map<string, Promise<PostChoice[]>>();
 
-function loadPostChoices(): Promise<PostChoice[]> {
-  if (!postChoicesCache) {
+export function loadPostChoices(): Promise<PostChoice[]> {
+  const projectKey = starcasterScopedHeaders()["X-Project-ID"] ?? "";
+  if (!postChoicesCache.has(projectKey)) {
     const promise = readAllPages<{ id: string; title?: string; slug?: string }>(async (page, limit) => {
       const r = await fetch(`/api/blog/posts?status=published&limit=${limit}&page=${page}`, {
         credentials: "include",
@@ -34,13 +37,13 @@ function loadPostChoices(): Promise<PostChoice[]> {
       const d = await r.json();
       return Array.isArray(d?.posts) ? d.posts : [];
     }).then(({ items }) => items.map((p) => ({ id: String(p.id), title: String(p.title || p.slug || "Untitled post") })));
-    postChoicesCache = promise;
+    postChoicesCache.set(projectKey, promise);
     // A failed read must not poison the session.
     promise.catch(() => {
-      postChoicesCache = null;
+      postChoicesCache.delete(projectKey);
     });
   }
-  return postChoicesCache;
+  return postChoicesCache.get(projectKey) as Promise<PostChoice[]>;
 }
 
 /**

@@ -112,6 +112,7 @@ import {
   parseRelatedPosts as parseManualRelatedRows,
   resolveManualEntries,
   unavailableNote,
+  MANUAL_POSTS_LOAD_FAILED_NOTE,
   type ManualEntry
 } from "./builder/related-posts-manual";
 import { parseBreadcrumbItems } from "./builder/builder-breadcrumb-module-settings";
@@ -10973,6 +10974,7 @@ function BlogRelatedPostsPreview({
   const needsPostLookup = isManual && manualRows.some((r) => !!r.postId);
   const [manualPublished, setManualPublished] = useState<BlogPostRecord[]>([]);
   const [missingNotes, setMissingNotes] = useState<Record<string, string>>({});
+  const [manualLoadFailed, setManualLoadFailed] = useState(false);
   const [loading, setLoading] = useState(!isManual || needsPostLookup);
   /**
    * WHY the result is empty, in the words the person building the page needs.
@@ -11020,10 +11022,12 @@ function BlogRelatedPostsPreview({
       ]).then(async ([allData, catData]) => {
         if (!alive) return;
         const published: BlogPostRecord[] = allData ? allData.items : [];
+        // A failed or partial read says nothing about which posts are published.
+        setManualLoadFailed(!allData || !allData.complete);
         setManualPublished(published);
         if (Array.isArray(catData?.categories)) setCategories(catData.categories as BlogCategory[]);
         // Builder only: say WHY a chosen post is missing. A visitor sees nothing.
-        if (!liveSite && allData) {
+        if (!liveSite && allData && allData.complete) {
           const have = new Set(published.map((p) => p.id));
           const notes: Record<string, string> = {};
           for (const row of manualRows) {
@@ -11244,9 +11248,13 @@ function BlogRelatedPostsPreview({
         categories: categories.filter((c) => post.categoryIds?.includes(c.id)).map((c) => c.name).join(", ")
       };
     });
-    const hiddenNotes = manualEntries.flatMap((e) =>
-      e.kind === "unavailable" ? [missingNotes[e.postId] || "A chosen post is not published, so it is hidden from visitors."] : []
-    );
+    const hiddenNotes: { key: string; text: string }[] = manualLoadFailed
+      ? [{ key: "load-failed", text: MANUAL_POSTS_LOAD_FAILED_NOTE }]
+      : manualEntries.flatMap((e) =>
+          e.kind === "unavailable"
+            ? [{ key: e.rowId, text: missingNotes[e.postId] || "A chosen post is not published, so it is hidden from visitors." }]
+            : []
+        );
     if (manualCards.length === 0) {
       // Everything chosen is a draft or gone: nothing for a visitor, a reason for the builder.
       if (liveSite) return null;
@@ -11254,7 +11262,7 @@ function BlogRelatedPostsPreview({
         <div className="builder-related-posts-empty">
           {sectionTitle}
           <BuilderOnlyNote liveSite={liveSite} style={{ padding: "1rem", border: "1px dashed #d1d5db", borderRadius: 8, color: "#6b7280", fontSize: "0.8125rem" }}>
-            {hiddenNotes.join(" ")}
+            {hiddenNotes.map((n) => n.text).join(" ")}
           </BuilderOnlyNote>
         </div>
       );
@@ -11315,8 +11323,8 @@ function BlogRelatedPostsPreview({
           ))}
         </div>
         {hiddenNotes.map((note) => (
-          <BuilderOnlyNote key={note} liveSite={liveSite} style={{ marginTop: 8, fontSize: "0.8125rem", color: "#6b7280" }}>
-            {note}
+          <BuilderOnlyNote key={note.key} liveSite={liveSite} style={{ marginTop: 8, fontSize: "0.8125rem", color: "#6b7280" }}>
+            {note.text}
           </BuilderOnlyNote>
         ))}
       </div>

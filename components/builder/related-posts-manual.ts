@@ -102,5 +102,10 @@ export function resolveManualEntries(rows: RelatedPostRow[], published: RelatedP
 /** The editor note for a chosen post that is not live. `found` is what the id reads as now. */
 export function unavailableNote(found: { title: string; status: string } | null): string {
   if (!found) return "A chosen post no longer exists, so it is hidden from visitors.";
-  return `'${found.title || "Untitled post"}' is ${found.status === "published" ? "not published" : "a draft"}, so it is hidden from visitors.`;
+  const state =
+    found.status === "scheduled" ? "scheduled, not published yet" : found.status === "archived" ? "archived" : found.status === "published" ? "not published" : "a draft";
+  return `'${found.title || "Untitled post"}' is ${state}, so it is hidden from visitors.`;
 }
+
+/** Shown in the editor when the published-post list could not be read at all, so no row is wrongly called a draft. */
+export const MANUAL_POSTS_LOAD_FAILED_NOTE = "The chosen posts could not be loaded, so none of them can be shown right now. Reload to try again.";
