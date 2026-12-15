@@ -171,6 +171,33 @@ test('a Related Posts module\'s Post Page (postSlug) is found as a link to that 
   assert.equal(scan.linksToPages(links, p.pages, ['7'])['7'].length, 1);
 });
 
+test('SC-1034: a Tag List Page URL and a Tractor Nav Dot Link are found, named, and judged when typed', () => {
+  const p = {
+    pages: [
+      { id: '1', name: 'Home', slug: '', layoutSections: [{ title: 'A', modules: [
+        { type: 'messaging-tag-list', settings: { targetPageUrl: 'page:7|/seven' } },
+        { type: 'tractor-nav', settings: { dotUrl: 'page:7|/seven' } },
+        { type: 'messaging-tag-list', settings: { targetPageUrl: '/gone' } },
+        { type: 'tractor-nav', settings: { dotUrl: '/gone-too' } },
+        { type: 'tractor-nav', settings: { dotUrl: 'https://example.org/x' } },
+      ] }] },
+      { id: '7', name: 'Seven', slug: 'seven', layoutSections: [] },
+    ],
+  };
+  const links = scan.collectProjectLinks(p);
+  assert.deepEqual(scan.linksToPages(links, p.pages, ['7'])['7'].map(scan.describeLink), [
+    'Home page › A › Tag List › Page URL',
+    'Home page › A › Tractor Nav › Dot Link',
+  ]);
+  assert.deepEqual(scan.brokenLinks(links, p.pages).map(scan.describeLink), [
+    'Home page › A › Tag List › Page URL',
+    'Home page › A › Tractor Nav › Dot Link',
+  ]);
+  // The tag filter is added on top of the Tag List address; the Dot Link is an ordinary link.
+  assert.equal(scan.offersSectionLink('messaging-tag-list', 'targetPageUrl'), false);
+  assert.equal(scan.offersSectionLink('tractor-nav', 'dotUrl'), true);
+});
+
 // SC-812's third send-back: one name per setting key could not match every
 // panel using that key ("targetPageUrl" is "Results Page" on Site Search and
 // "Target Page" on Blog Post Tags). This reads each module's own settings
