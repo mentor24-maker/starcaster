@@ -97,7 +97,10 @@ export function BuilderMessagingTagListModuleSettings({
               key: "targetPageUrl",
               label: "Page URL",
               width: "text-md",
-              control: "text",
+              control: "picker",
+              source: "pages",
+              valueKind: "path",
+              noneLabel: "None",
               placeholder: DESTINATION_DEFAULTS[destinationType] ?? "/blog-search-results",
               visibleWhen: (settings) => resolveDestinationType(settings) !== "none",
               rendersVia: "builder-template-preview messaging-tag-list"
