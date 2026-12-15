@@ -25,14 +25,21 @@
 -- WHAT EACH LINE ALLOWS
 --   1. usage on schema extensions   lets the login look inside the schema
 --      where Supabase keeps the tally. Without it nothing below is reachable.
---   2. pg_read_all_stats            lets it see the TEXT of queries sent by
---      other logins. Without this line the numbers are visible and every
---      query reads "<insufficient privilege>", which cannot be traced to
---      code. The tally stores query shapes with the values replaced by $1,
---      $2, so no customer data is in it. This line also lets the login see
---      the text of queries running at that moment, which do carry values.
+--   2. pg_monitor                   Postgres's built-in "may read monitoring
+--      data" group. It lets the login see the TEXT of queries sent by other
+--      logins. Without this line the numbers are visible and every query
+--      reads "<insufficient privilege>", which cannot be traced to code. The
+--      tally stores query shapes with the values replaced by $1, $2, so no
+--      customer data is in it. This line also lets the login see the text of
+--      queries running at that moment, which do carry values, and read the
+--      server's settings.
 --
--- If Supabase refuses line 2, line 1 alone is harmless and not useful.
+-- WHY pg_monitor AND NOT pg_read_all_stats
+-- The first version of this file granted pg_read_all_stats, the narrower
+-- group, and Supabase refused it on 2026-12-15: the SQL Editor's login may
+-- hand out pg_monitor and nothing narrower. Because both lines were sent
+-- together, the refusal undid line 1 as well and nothing changed.
+-- pg_monitor contains pg_read_all_stats. It is still read-only.
 --
 -- HOW TO CHECK IT WORKED
 --   npm run context -- dump --project <slug>     still works (nothing lost)
@@ -40,10 +47,10 @@
 -- the error above.
 --
 -- TO UNDO
---   revoke pg_read_all_stats from starcaster_readonly;
+--   revoke pg_monitor from starcaster_readonly;
 --   revoke usage on schema extensions from starcaster_readonly;
 --
 -- SAFE TO RUN AGAIN. Granting a permission twice changes nothing.
 
 grant usage on schema extensions to starcaster_readonly;
-grant pg_read_all_stats to starcaster_readonly;
+grant pg_monitor to starcaster_readonly;
