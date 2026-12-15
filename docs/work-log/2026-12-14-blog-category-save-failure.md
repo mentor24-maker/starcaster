@@ -1,0 +1,3 @@
+## 2026-12-14 — Make blog category saves report failure and stop echoing the caller's input
+
+When an editor saved a blog post's categories and the database refused, the post said "saved" anyway. On an edit it could also quietly wipe the post's existing categories, because the old ones were deleted before the new ones were written and nobody checked the second step. Now a refused category save shows an error. On an edit, the old categories are put back, and the message says whether that worked. On a new post, the message says the post itself was created but its categories were not, so the editor does not save a second copy. The categories shown after a save are read back from the database instead of copied from what was sent. Covered by a new test that needs no database.
