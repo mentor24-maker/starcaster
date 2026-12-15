@@ -46,7 +46,36 @@ test('it catches up by merging, not rebasing — that is what removes the force-
 });
 
 test('it never amends, which would rewrite pushed history into a force-push', () => {
-  assert.doesNotMatch(code, /'--amend'/, 'the asset re-pin must be a new commit, not an amend');
+  assert.doesNotMatch(code, /'--amend'/, 'ship must never amend a commit');
+});
+
+// SC-1045. Ship used to `git add -A` after its checks and commit the lot as
+// "Re-pin asset hashes". On 2026-12-15 that put a test's leftover file on main.
+test('it never sweeps the folder into a commit', () => {
+  assert.doesNotMatch(code, /'add',\s*'-A'/, 'no `git add -A`');
+  assert.doesNotMatch(code, /'add',\s*'--all'/, 'no `git add --all`');
+  assert.doesNotMatch(code, /'add',\s*'\.'/, 'no `git add .`');
+  assert.doesNotMatch(code, /'commit',[^\n]*'-a'/, 'no `git commit -a`');
+});
+
+test('files the checks leave behind stop the ship, by name, before anything is pushed', () => {
+  const { describeLeftovers, parsePorcelain } = require('./shipLeftovers');
+  assert.equal(describeLeftovers(''), '', 'a clean folder says nothing');
+  assert.equal(describeLeftovers('\n'), '');
+
+  const message = describeLeftovers('?? data/blog_posts.json\n M lib/thing.js\n');
+  assert.match(message, /new\s+data\/blog_posts\.json/);
+  assert.match(message, /changed\s+lib\/thing\.js/);
+  assert.match(message, /these 2 files/);
+  assert.match(message, /Nothing has been pushed/);
+  assert.deepEqual(parsePorcelain(' M a.js\n?? b c.json\n').map((f) => f.path), ['a.js', 'b c.json']);
+
+  // And ship consults it AFTER the checks and BEFORE the push.
+  const checks = code.indexOf("for (const [cmd, argv, label] of CHECKS)");
+  const stop = code.indexOf('if (leftovers) fail(leftovers)');
+  const push = code.indexOf("heading('Sending it to GitHub')");
+  assert.ok(checks > 0 && stop > 0 && push > 0, 'the checks, the stop and the push are all present');
+  assert.ok(checks < stop && stop < push, 'the stop sits between the checks and the push');
 });
 
 test('main and master are refused as a branch to ship', () => {
