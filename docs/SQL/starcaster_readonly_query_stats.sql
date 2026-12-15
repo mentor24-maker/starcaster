@@ -36,9 +36,10 @@
 --
 -- WHY pg_monitor AND NOT pg_read_all_stats
 -- The first version of this file granted pg_read_all_stats, the narrower
--- group, and Supabase refused it on 2026-12-15: the SQL Editor's login may
--- hand out pg_monitor and nothing narrower. Because both lines were sent
--- together, the refusal undid line 1 as well and nothing changed.
+-- group. It was run on 2026-12-15 and neither permission was there
+-- afterwards. Production's own records (pg_auth_members) show why: the SQL
+-- Editor's login may hand out pg_monitor and nothing narrower, and two lines
+-- sent together succeed or fail together, so a refused line 2 undoes line 1.
 -- pg_monitor contains pg_read_all_stats. It is still read-only.
 --
 -- HOW TO CHECK IT WORKED
