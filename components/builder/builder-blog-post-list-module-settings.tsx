@@ -65,8 +65,8 @@ export function BuilderBlogPostListModuleSettings({ module, onUpdateModule }: Pr
           control: "picker",
           source: "pages",
           valueKind: "slug",
-          noneLabel: "Default (blog-post-view)",
-          placeholder: "blog-post-view",
+          noneLabel: "Default (this site's post page)",
+          placeholder: "this site's post page",
           rendersVia: "BlogPostListPreview postPageUrl resolution"
         }
       ]

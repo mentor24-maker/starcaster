@@ -3877,8 +3877,11 @@ function BlogPostListPreview({
   // replaces the page-URL field). Legacy postPageUrl still wins when set
   // so no saved page changes behavior.
   const postSlug = (settings.postSlug || "").trim().replace(/^\/+/, "");
+  // Saved postPageUrl, then postSlug, then the post page this site really has
+  // (Delray has /blog-post, not the platform default).
+  const lookedUpPostPageUrl = usePostPageUrl(settings);
   const postPageUrl =
-    (settings.postPageUrl || "").trim() || (postSlug ? `/${postSlug}` : defaultBlogPostViewPath());
+    (settings.postPageUrl || "").trim() || (postSlug ? `/${postSlug}` : lookedUpPostPageUrl);
   const listTitle = (settings.postTitle || "").trim();
 
   // Card template — migrate from API (supports both old elements[] and new rows[] format)
@@ -10939,7 +10942,12 @@ function BlogRelatedPostsPreview({
   const showCategories = (settings.showCategories ?? "true") !== "false";
   const showTitle = (settings.showTitle ?? "true") !== "false";
   const titleText = settings.title || "You Might Also Like";
-  const postPageUrl = (settings.postPageUrl || "").trim() || defaultBlogPostViewPath();
+  // Saved postPageUrl, then the Post Page picker (postSlug), then the post
+  // page this site really has (Delray has /blog-post, not the platform default).
+  const lookedUpPostPageUrl = usePostPageUrl(settings);
+  const relatedPostSlug = (settings.postSlug || "").trim().replace(/^\/+/, "");
+  const postPageUrl =
+    (settings.postPageUrl || "").trim() || (relatedPostSlug ? `/${relatedPostSlug}` : lookedUpPostPageUrl);
   const imgAspectRatioMap: Record<string, string> = {
     "16:9": "16/9",
     "4:3": "4/3",

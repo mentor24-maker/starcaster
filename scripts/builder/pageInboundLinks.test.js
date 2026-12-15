@@ -158,6 +158,19 @@ test('the five settings 86bcxu518 made pickers are scanned, references and typed
   ]);
 });
 
+test('a Related Posts module\'s Post Page (postSlug) is found as a link to that page', () => {
+  const p = {
+    pages: [
+      { id: '1', name: 'Home', slug: '', layoutSections: [{ title: 'A', modules: [
+        { type: 'blog-related-posts', settings: { postSlug: 'seven' } },
+      ] }] },
+      { id: '7', name: 'Seven', slug: 'seven', layoutSections: [] },
+    ],
+  };
+  const links = scan.collectProjectLinks(p);
+  assert.equal(scan.linksToPages(links, p.pages, ['7'])['7'].length, 1);
+});
+
 // SC-812's third send-back: one name per setting key could not match every
 // panel using that key ("targetPageUrl" is "Results Page" on Site Search and
 // "Target Page" on Blog Post Tags). This reads each module's own settings
