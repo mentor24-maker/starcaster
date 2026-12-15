@@ -348,4 +348,14 @@ describe("Related Posts manual selection saves ids (SC-1035)", () => {
     });
     expect(m.match(/Typed by hand: pick the post so it stays up to date\./g)).toHaveLength(1);
   });
+
+  it("shows a picker for a row that Add Post just saved with nothing chosen yet", () => {
+    // Add Post saves exactly this: a row key and no post. It used to be thrown away on the next render.
+    const m = html("blog-related-posts", BuilderBlogRelatedPostsModuleSettings as never, {
+      matchBy: "manual",
+      manualPosts: JSON.stringify([{ id: "related-1" }])
+    });
+    expect(m).toContain('aria-label="Post 1 post"');
+    expect(m).not.toContain("Typed by hand");
+  });
 });

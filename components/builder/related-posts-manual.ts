@@ -45,7 +45,12 @@ export function isPickedRow(row: RelatedPostRow): boolean {
 
 /** A row from before SC-1035: typed words, no post behind it. */
 export function isTypedRow(row: RelatedPostRow): boolean {
-  return !isPickedRow(row);
+  return !isPickedRow(row) && typeof row.title === "string";
+}
+
+/** "Add Post" was pressed and nothing is chosen yet. Kept in the editor, never shown to visitors. */
+export function isEmptyRow(row: RelatedPostRow): boolean {
+  return !isPickedRow(row) && !isTypedRow(row);
 }
 
 export function parseRelatedPosts(settings: Record<string, string>): RelatedPostRow[] {
@@ -54,7 +59,8 @@ export function parseRelatedPosts(settings: Record<string, string>): RelatedPost
     if (!Array.isArray(parsed)) return [];
     return parsed.filter(
       (x): x is RelatedPostRow =>
-        !!x && typeof x === "object" && (typeof x.postId === "string" || typeof x.title === "string")
+        // A row with only a key is kept: it is "Add Post" waiting for a pick.
+        !!x && typeof x === "object" && ((typeof x.id === "string" && x.id !== "") || typeof x.postId === "string" || typeof x.title === "string")
     );
   } catch {
     return [];
@@ -69,6 +75,8 @@ export function pickedRow(rowId: string, postId: string): RelatedPostRow {
 export type ManualEntry =
   | { kind: "post"; rowId: string; post: RelatedPostRecord }
   | { kind: "typed"; rowId: string; row: RelatedPostRow }
+  /** A row nobody has picked a post for yet: editor only, never on the live site. */
+  | { kind: "empty"; rowId: string }
   /** A chosen post that is not among the published ones: a draft, or deleted. */
   | { kind: "unavailable"; rowId: string; postId: string };
 
@@ -82,6 +90,7 @@ export type ManualEntry =
 export function resolveManualEntries(rows: RelatedPostRow[], published: RelatedPostRecord[]): ManualEntry[] {
   const byId = new Map(published.map((p) => [p.id, p]));
   return rows.map((row): ManualEntry => {
+    if (isEmptyRow(row)) return { kind: "empty", rowId: row.id };
     if (isTypedRow(row)) return { kind: "typed", rowId: row.id, row };
     const post = byId.get(row.postId as string);
     return post

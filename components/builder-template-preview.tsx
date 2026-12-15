@@ -11168,7 +11168,7 @@ function BlogRelatedPostsPreview({
     (): ManualEntry[] => resolveManualEntries(manualRows, manualPublished as never),
     [manualRows, manualPublished]
   );
-  const manualShown = manualEntries.filter((e) => e.kind !== "unavailable");
+  const manualShown = manualEntries.filter((e) => e.kind === "post" || e.kind === "typed");
 
   const cardBorderStyle: CSSProperties =
     cardStyle === "shadow"
@@ -11196,7 +11196,7 @@ function BlogRelatedPostsPreview({
   }
 
   if (isManual) {
-    if (manualShown.length === 0 && manualEntries.length === 0) {
+    if (manualShown.length === 0 && !manualEntries.some((e) => e.kind === "unavailable")) {
       // Nothing at all for a visitor — heading included. Rendering the title
       // over an empty space is what "flashes and disappears" looks like.
       if (liveSite) return null;
