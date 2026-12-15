@@ -275,7 +275,7 @@ The third is the one that cannot be fooled by a deleted file.
   of each 16 MB file with blanks. It shows up as `wal_buffers_full` in
   `pg_stat_wal` climbing by about 1,500 every two or three minutes while almost
   nothing is being written. It is Supabase's setting, it is the same on every
-  project, and it is about 1% of the steady allowance. Do not chase it.
+  project, and it is about 3% of the steady allowance. Do not chase it.
 - **325 indexes nothing has used since Nov 24.** Together they are 7 MB.
   Dropping them would save nothing worth the risk.
 - **The 30-second polls from the Mini** (the Reel Spinner worker, and the
