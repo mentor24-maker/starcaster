@@ -1,6 +1,6 @@
 # Inbound email: receiving mail for our domains
 
-**Last updated:** 2026-11-30 · **Live since:** 2026-11-28 (admin@alphire.agency)
+**Last updated:** 2026-12-15 · **Live since:** 2026-11-28 (admin@alphire.agency)
 
 StarCaster can receive email sent to an address on one of our domains and pass
 it on to a real inbox, attachments included, with Reply going back to whoever
@@ -18,9 +18,14 @@ alphire.agency) and SC-928 (the settings screen). The table definitions are in
 1. The domain's **MX record** points at Resend. MX is the DNS record that says
    which server takes the domain's mail.
 2. Resend receives the message and calls
-   `POST https://www.starcaster.pro/api/webhooks/resend/inbound` with an
+   `POST https://app.starcaster.pro/api/webhooks/resend/inbound` with an
    `email.received` event. A webhook is a web address one service calls to tell
-   another that something happened.
+   another that something happened. **The webhook must be on a system host
+   (`app.starcaster.pro`), never `www.starcaster.pro`.** Since 2026-11-30
+   (SC-943, `lib/clientDomainApiFence.js`) every host that is not a system host
+   answers `/api/` calls with `403 CLIENT_DOMAIN_API_FENCED` before StarCaster
+   logs anything, so mail sent to a webhook on `www.starcaster.pro` is lost
+   without a trace. Do not loosen the fence; fix the webhook's address.
 3. `routes/inboundEmail.js` refuses the call unless it carries Resend's
    signature, made with `RESEND_WEBHOOK_SECRET`. `lib/resendInbound.js` then
    looks up the address's **route** (where it forwards to), fetches the body
@@ -71,7 +76,7 @@ Gmail) or a secret value. An agent session does the rest.
 signature:
 
 ```
-curl -s -X POST https://www.starcaster.pro/api/webhooks/resend/inbound \
+curl -s -X POST https://app.starcaster.pro/api/webhooks/resend/inbound \
   -H 'content-type: application/json' -d '{}'
 ```
 
@@ -79,7 +84,13 @@ curl -s -X POST https://www.starcaster.pro/api/webhooks/resend/inbound \
 |---|---|
 | `503 SECRET_MISSING` | The running build has no `RESEND_WEBHOOK_SECRET`. Either Vercel does not have it, or it was added after the build started. Every real email is refused (Resend keeps retrying, so nothing is lost yet). |
 | `503` naming missing tables | `docs/SQL/inbound_email_setup.sql` has not been run on production. |
+| `403 CLIENT_DOMAIN_API_FENCED` | You probed a host that is not a system host (for example `www.starcaster.pro`). If this is the address in Resend's webhook, the webhook points at the wrong host: change it to `app.starcaster.pro`. Resend disables a webhook after repeated refusals. |
 | `401 BAD_SIGNATURE` | **Healthy.** The secret is loaded and the route is checking signatures; it refused the probe only because the probe was unsigned. |
+
+**Check the webhook's status as well as its address.** A disabled webhook stops
+Resend sending events at all, and mail received while it is off cannot be
+replayed from StarCaster: it exists only in Resend's received mail. A healthy
+probe above proves the route, not that Resend is calling it.
 
 **The delivery log is `inbound_email_deliveries`.** It has one row per message:
 who, to whom, the subject, `outcome` and `error`, but never the body.
@@ -104,6 +115,18 @@ nothing.
 5. The delivery log should show exactly one `forwarded` row for the message.
 
 Passed for admin@alphire.agency on 2026-11-28 at 2:55 PM MT.
+
+**Outage, 2026-11-30 to 2026-12-15.** No mail to an alphire.agency address was
+forwarded. Resend's webhook still pointed at `www.starcaster.pro`, which the
+SC-943 fence refuses (see section 1). Nothing alarmed; it was found on
+2026-12-15. Dane changed the webhook to `app.starcaster.pro`, a route for
+dane@alphire.agency was added, and four dane@ events were replayed and
+forwarded on 2026-12-15, 2:16 to 2:17 PM MT.
+
+**Still waiting on Dane:** the round-trip test for admin@alphire.agency after
+the fix. It needs one message from a second account he can read; the delivery
+log should then show one `forwarded` row for it. Not recorded as passed until
+that row is seen.
 
 **First forwards from a new domain sometimes land in Gmail's Spam.** Mark one
 "Not spam" and Gmail learns.
