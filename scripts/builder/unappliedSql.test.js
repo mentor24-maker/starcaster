@@ -405,3 +405,45 @@ test('newly waiting: a failed text is retried; a sent one is remembered even if 
   assert.deepEqual(run(failing(null)).stamp, first.next);
   assert.deepEqual(sent, ['ALARM: a', 'daily'], 'the text goes before the daily post');
 });
+
+// ---- SC-1042: the scheduled pass reads production at most once an hour ------
+
+test('a production read is due the first time, after an hour, and at once when docs/SQL changes', () => {
+  const key = unapplied.filesKey([{ file: 'a.sql', sql: 'create table a (id int);' }]);
+  const at = (msAgo) => ({ readAt: new Date(NOW - msAgo).toISOString(), readKey: key });
+
+  assert.equal(unapplied.readDue({ state: {}, key, now: NOW }), true, 'never read');
+  assert.equal(unapplied.readDue({ state: at(10 * 60 * 1000), key, now: NOW }), false, 'read ten minutes ago: the next wake must not read again');
+  assert.equal(unapplied.readDue({ state: at(59 * 60 * 1000), key, now: NOW }), false, 'still inside the hour');
+  assert.equal(unapplied.readDue({ state: at(HOUR), key, now: NOW }), true, 'the hour is up');
+
+  const changed = unapplied.filesKey([{ file: 'a.sql', sql: 'create table a (id int);' }, { file: 'b.sql', sql: 'create table b (id int);' }]);
+  assert.equal(unapplied.readDue({ state: at(10 * 60 * 1000), key: changed, now: NOW }), true, 'a new file in docs/SQL is read for on the next wake');
+});
+
+test('a reading stamped in the future or unreadable never silences the check', () => {
+  const key = unapplied.filesKey([]);
+  assert.equal(unapplied.readDue({ state: { readAt: new Date(NOW + 5 * HOUR).toISOString(), readKey: key }, key, now: NOW }), true);
+  assert.equal(unapplied.readDue({ state: { readAt: 'not a date', readKey: key }, key, now: NOW }), true);
+  assert.equal(unapplied.readDue({ state: null, key, now: NOW }), true);
+});
+
+test('the docs/SQL fingerprint changes with a new file or an edit, and not with the order files are listed in', () => {
+  const a = { file: 'a.sql', sql: 'create table a (id int);' };
+  const b = { file: 'b.sql', sql: 'create table b (id int);' };
+  assert.equal(unapplied.filesKey([a, b]), unapplied.filesKey([b, a]));
+  assert.notEqual(unapplied.filesKey([a]), unapplied.filesKey([a, b]));
+  assert.notEqual(unapplied.filesKey([a]), unapplied.filesKey([{ ...a, sql: `${a.sql} -- edited` }]));
+});
+
+test('the scheduled script asks whether a read is due BEFORE it reads production, and stamps after', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'unapplied_sql_watch.mjs'), 'utf8')
+    .split('\n').filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line)).join('\n');
+  const due = src.indexOf('unapplied.readDue(');
+  const read = src.indexOf('const reading = readProduction()');
+  const stamp = src.indexOf('readAt: new Date().toISOString()');
+  assert.ok(due > 0 && read > 0 && stamp > 0, 'the throttle, the read and the stamp are all present');
+  assert.ok(due < read, 'the throttle is consulted before the read; after it, it saves nothing');
+  assert.ok(read < stamp, 'the stamp follows the read');
+  assert.match(src, /if \(errors\.length\) forgetReading\(\)/, 'an undelivered post clears the stamp so the next wake retries');
+});
