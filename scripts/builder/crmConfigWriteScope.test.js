@@ -28,6 +28,7 @@ stub('lib/crmConfigStore.js', {
   listConfigs: async (scope) => CONFIGS.filter((c) => inScope(c, scope)),
   getConfig: async (id, scope) => CONFIGS.find((c) => c.id === id && inScope(c, scope)) || null,
   createConfig: async () => null, updateConfig: async () => null, deleteConfig: async () => null,
+  getLastConfigStoreError: () => '',
 });
 stub('lib/crmContactsStore.js', {
   listContacts: async () => [], getContact: async () => null, updateContact: async () => null,
