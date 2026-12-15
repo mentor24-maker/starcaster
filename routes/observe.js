@@ -193,7 +193,7 @@ async function pingOpenclaw(req, res) {
 
 // Ensure `sendJson` is accessible since it's used inside ping handles
 const { sendJson } = require('./http');
-const { getUsageAnalytics, getAiSpendSummary, recordPageView, listPageViews } = require('../lib/observeStore');
+const { getUsageAnalytics, getAiSpendSummary, getMiniJobSpend, recordPageView, listPageViews } = require('../lib/observeStore');
 
 async function handle(req, res, pathname, method) {
   if (!pathname.startsWith('/api/observe')) return false;
@@ -238,6 +238,9 @@ async function handle(req, res, pathname, method) {
      if (pathname === '/api/observe/ai-spend') {
         const payload = await getAiSpendSummary(20000, scope, req.query?.since || null);
         if (!payload.ok) return sendErr(res, 500, payload.error), true;
+        const mini = await getMiniJobSpend(String(req?.authUser?.role || '').trim().toLowerCase() === 'owner', req.query?.since || null);
+        if (!mini.ok) return sendErr(res, 500, mini.error), true;
+        payload.data.byJob = mini.byJob;
         const { nameRecordings } = require('../lib/studioRecordingCostStore');
         // A failed name lookup costs the names, never the whole spend line.
         const byRecording = await nameRecordings(payload.data.byRecording, scope)
@@ -249,9 +252,11 @@ async function handle(req, res, pathname, method) {
         // uses AI — including the ones on the Mini no meter row describes.
         const payload = await getAiSpendSummary(20000, scope, req.query?.since || null);
         if (!payload.ok) return sendErr(res, 500, payload.error), true;
+        const mini = await getMiniJobSpend(String(req?.authUser?.role || '').trim().toLowerCase() === 'owner', req.query?.since || null);
+        if (!mini.ok) return sendErr(res, 500, mini.error), true;
         const { listAiJobs } = require('../lib/aiJobs');
         const { RATES_CHECKED } = require('../lib/aiPricing');
-        return sendOk(res, 200, { ...payload.data, jobs: listAiJobs(payload.data.byFeature, payload.data.byJob), ratesChecked: RATES_CHECKED }), true;
+        return sendOk(res, 200, { ...payload.data, byJob: mini.byJob, jobs: listAiJobs(payload.data.byFeature, mini.byJob, { miniVisible: mini.visible }), ratesChecked: RATES_CHECKED }), true;
      }
      if (pathname === '/api/observe/ai-billed') {
         // Settings › AI Quota, "What Anthropic actually billed" (AI Quota 2/5).
