@@ -1,0 +1,3 @@
+## 2026-12-16 — Serve only real pictures, video and audio as downloads from three admin addresses
+
+Three addresses on the admin app used to send back files somebody else had chosen, with whatever file type came with them. They now send only real picture, video and audio files, check that the file's first bytes match its stated type, and always attach headers that stop a browser from running the file as a page. The Drive pass-through now answers only for files that belong to the caller's own project, and a project's favicon is sent from our server instead of redirecting to an outside address. An SVG favicon falls back to the default icon.
