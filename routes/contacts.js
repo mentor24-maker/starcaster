@@ -49,6 +49,10 @@ const {
   listContactProjectInvitations,
 } = require('../lib/contactProjectInvitationsStore');
 const { sendEmail } = require('../lib/mailer');
+const { clientIp } = require('../lib/rateLimiter');
+const { allowShared } = require('../lib/sharedRateLimit');
+const { checkFormVisitStamp } = require('../lib/formVisitStamp');
+const { isValidEmail } = require('../lib/validate');
 const { getAppPublicOrigin } = require('../lib/appOrigin');
 
 // ---------------------------------------------------------------------------
@@ -471,9 +475,30 @@ async function handleContacts(req, res, pathname, method) {
       return sendOk(res, 200, {}, { message: 'Thanks. Your information has been saved.' }), true;
     }
 
+    // Page-visit stamp, same rule as POST /api/crm/contact-submit. A forged or
+    // too-fast one gets the cheerful answer and nothing is written; an expired
+    // one lets the form fetch a new stamp and resend. This form's own page
+    // always sends one, so a missing stamp is a script, not an old embed.
+    const stampVerdict = checkFormVisitStamp(body._stamp);
+    if (stampVerdict !== 'ok') {
+      console.warn(`[contact form] submission not saved, ${stampVerdict} page-visit stamp`);
+      if (stampVerdict === 'missing') {
+        return sendErr(res, 400, 'Please reload the page and try again.', { code: 'STAMP_REQUIRED' }), true;
+      }
+      const flag = stampVerdict === 'expired' ? { stampExpired: true } : {};
+      return sendOk(res, 200, flag, { message: 'Thanks. Your information has been saved.', ...flag }), true;
+    }
+    // Shared speed limit (the same one the newer form address uses).
+    if (!(await allowShared('crm.submit.ip', clientIp(req)))) {
+      return sendOk(res, 200, {}, { message: 'Thanks. Your information has been saved.' }), true;
+    }
+
     const email = normalizeEmail(body.email || '');
     if (!email) {
       return sendErr(res, 400, 'Email is required.', { code: 'VALIDATION_ERROR' }), true;
+    }
+    if (!isValidEmail(email)) {
+      return sendErr(res, 400, 'Please enter a valid email address.', { code: 'VALIDATION_ERROR' }), true;
     }
 
     const firstName = String(body.firstName || '').trim().slice(0, 100);
@@ -495,7 +520,7 @@ async function handleContacts(req, res, pathname, method) {
       phone,
       contact_type: 'lead',
       source: formMode ? `form:${formMode}` : 'form',
-    }, scope);
+    }, scope, { keepExistingPerson: true });
 
     if (!result.ok) {
       const isDupe = result.status === 409 || String(result.error).toLowerCase().includes('unique') || String(result.error).toLowerCase().includes('already');

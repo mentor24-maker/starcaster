@@ -478,6 +478,12 @@ function ContactFormPreview({
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [visitStamp] = useState(createFormVisitStamp);
+
+  // Only a real visit is stamped (SC-964); the canvas sends none.
+  useEffect(() => {
+    if (liveSite) visitStamp.prime();
+  }, [liveSite, visitStamp]);
 
   async function submitContactForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -486,22 +492,25 @@ function ContactFormPreview({
     setIsSubmitting(true);
 
     try {
-      const response = await fetch("/api/contact", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          formMode: mode,
-          firstName: values.firstName ?? "",
-          lastName: values.lastName ?? "",
-          email: values.email ?? "",
-          phone: values.phone ?? "",
-          projectId,
-          companyWebsite: honeypot
-        })
+      const { response, data } = await visitStamp.send(async (stamp) => {
+        const response = await fetch("/api/contact", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            formMode: mode,
+            firstName: values.firstName ?? "",
+            lastName: values.lastName ?? "",
+            email: values.email ?? "",
+            phone: values.phone ?? "",
+            projectId,
+            companyWebsite: honeypot,
+            _stamp: stamp
+          })
+        });
+        return { response, data: await response.json().catch(() => ({})) };
       });
-      const data = await response.json();
 
       if (!response.ok) {
         throw new Error(readApiErrorMessage(data, "Failed to submit the form."));

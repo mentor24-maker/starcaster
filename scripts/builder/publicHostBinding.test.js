@@ -1,6 +1,8 @@
 'use strict';
 
 const test = require('node:test');
+// /api/contact refuses a submission with no page-visit stamp (SC-1060).
+const oldEnoughStamp = () => require('../../lib/formVisitStamp').makeFormVisitStamp(Date.now() - 10000);
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -340,7 +342,7 @@ test('/api/contact: system host + a made-up project writes no lead', async () =>
   const { loaded, restore } = withMocks('routes/contacts.js', contactMocks(written));
   try {
     const { status, payload } = await post(loaded, '/api/contact', {
-      body: { email: 'lead@example.com', projectId: 'proj_i_made_this_up' },
+      body: { email: 'lead@example.com', projectId: 'proj_i_made_this_up', _stamp: oldEnoughStamp() },
     });
     assert.equal(status, 404);
     assert.equal(payload.error.code, 'PROJECT_NOT_FOUND');
@@ -357,7 +359,7 @@ test('/api/contact: system host + NO projectId is refused rather than stored unt
   const { loaded, restore } = withMocks('routes/contacts.js', contactMocks(written));
   try {
     const { status, payload } = await post(loaded, '/api/contact', {
-      body: { email: 'lead@example.com' },
+      body: { email: 'lead@example.com', _stamp: oldEnoughStamp() },
     });
     assert.equal(status, 400);
     assert.equal(payload.error.code, 'PROJECT_ID_REQUIRED');
@@ -373,7 +375,7 @@ test('/api/contact: tenant host + its own project still stores (unchanged)', asy
   try {
     const { status } = await post(loaded, '/api/contact', {
       host: KNOWN_PROJECT_DOMAIN,
-      body: { email: 'lead@example.com', projectId: KNOWN_PROJECT_ID },
+      body: { email: 'lead@example.com', projectId: KNOWN_PROJECT_ID, _stamp: oldEnoughStamp() },
     });
     assert.equal(status, 200);
     assert.equal(written.length, 1);
