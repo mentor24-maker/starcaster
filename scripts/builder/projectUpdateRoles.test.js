@@ -7,7 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-function loadStore(role) {
+function loadStore(role, projectRow) {
   for (const key of Object.keys(require.cache)) if (key.includes('/lib/')) delete require.cache[key];
   const supabase = require('../../lib/supabase');
   const writes = [];
@@ -18,7 +18,7 @@ function loadStore(role) {
       writes.push(body);
       return { ok: true, status: 200, data: [{ id: 'mine', name: body.name || 'Mine', slug: 'mine', domain: body.domain ?? '', description: body.description || '', timezone: body.timezone || 'UTC' }] };
     }
-    if (/select=\*&id=eq\.mine/.test(query)) return { ok: true, status: 200, data: [{ id: 'mine', name: 'Mine', slug: 'mine' }] };
+    if (/select=\*&id=eq\.mine/.test(query)) return { ok: true, status: 200, data: [projectRow || { id: 'mine', name: 'Mine', slug: 'mine' }] };
     return { ok: true, status: 200, data: [] };
   };
   return { store: require('../../lib/projectsStore'), writes };
@@ -34,7 +34,7 @@ test('a plain member cannot change the domain: refused, nothing written', async 
 });
 
 test('a plain member cannot change name, slug, logo, Default URL or modules', async () => {
-  const { store, writes } = loadStore('member');
+  const { store, writes } = loadStore('member', { id: 'mine', name: 'Mine', slug: 'mine', domain: 'mine.test' });
   for (const patch of [
     { name: 'X' }, { slug: 'x' }, { logoDataUrl: 'https://a.test/l.png' }, { faviconDataUrl: 'https://a.test/f.png' },
     { projectUrl: 'https://a.test' }, { enabledModules: { blog: false } }, { domain: '' },
@@ -73,4 +73,24 @@ test('the route passes the platform-admin verdict, and reports a refusal as 403 
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../routes/projects.js'), 'utf8');
   assert.match(src, /updateProjectForUser\(projectId, body, userId, \{ platformAdmin: isPlatformAdmin\(req\) \}\)/);
   assert.match(src, /result\.status === 403 \? 'FORBIDDEN'/);
+});
+
+test('a member who saves the whole Settings form with only the description changed: it saves, restricted fields untouched', async () => {
+  const row = { id: 'mine', name: 'Mine', slug: 'mine', domain: 'mine.test', project_url: 'https://mine.test', timezone: 'UTC', description: 'old', site_settings: { supportEmail: 'help@a.test', supportPhone: '555' } };
+  const { store, writes } = loadStore('member', row);
+  const res = await store.updateProjectForUser('mine', {
+    name: 'Mine', slug: 'mine', domain: 'Mine.test', description: 'new', projectUrl: 'https://mine.test',
+    timezone: 'UTC', supportEmail: 'HELP@a.test', supportPhone: '555',
+  }, 'u9');
+  assert.equal(res.ok, true, res.error);
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0].description, 'new');
+});
+
+test('the same full form with the domain changed is still refused for a member', async () => {
+  const row = { id: 'mine', name: 'Mine', slug: 'mine', domain: 'mine.test', project_url: 'https://mine.test' };
+  const { store, writes } = loadStore('member', row);
+  const res = await store.updateProjectForUser('mine', { name: 'Mine', slug: 'mine', domain: 'other.test', description: 'x' }, 'u9');
+  assert.equal(res.status, 403);
+  assert.deepEqual(writes, []);
 });
