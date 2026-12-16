@@ -324,6 +324,9 @@ function buildLandingPagePatch(body) {
 }
 
 const { exec } = require('child_process');
+const { isPlatformAdmin } = require('../lib/platformRole');
+const { checkPublicUrl, guardBrowserContext } = require('../lib/safeFetchUrl');
+const { checkEndpointLimit } = require('../lib/rateLimiter');
 const { listDirectAcquireRuns, getDirectAcquireRun, deleteDirectAcquireRun, purgeOldAcquireRuns } = require('../lib/directAcquire');
 const { getModel: getContentDisplayModel, listModels: listContentDisplayModels, applyBlocksToSectionsWithHandlers } = require('../lib/contentDisplayModels');
 const { listHandlers: listContentHandlers } = require('../lib/contentHandlersStore');
@@ -435,6 +438,7 @@ const { normalizeBuilderDocument, serializeBuilderDocument } = require('../lib/b
 // resolve shared sections by the same rules.
 const { resolveTemplateSections } = require('../lib/builder/template-frame');
 
+let trainingAcquireRunning = false;
 let playwrightChromium = null;
 function getChromium() {
   if (playwrightChromium) return playwrightChromium;
@@ -1120,6 +1124,11 @@ async function handle(req, res, pathname, method) {
   }
 
   if (pathname === '/api/builder/extensions/screenshot-capture' && requestMethod === 'POST') {
+    // Opens a browser on this server at a caller-named address: platform owners and admins only.
+    if (!isPlatformAdmin(req)) {
+      return sendErr(res, 403, 'Only a StarCaster owner or admin can capture screenshots', { code: 'FORBIDDEN' }), true;
+    }
+    if (checkEndpointLimit(req, res, 'builder.capture')) return true;
     if (!isAssetStorageConfigured()) {
       return sendErr(
         res,
@@ -1148,6 +1157,10 @@ async function handle(req, res, pathname, method) {
     if (!['http:', 'https:'].includes(parsed.protocol)) {
       return sendErr(res, 400, 'URL must use http or https', { code: 'VALIDATION_ERROR' }), true;
     }
+    const screenshotTarget = await checkPublicUrl(parsed.toString());
+    if (!screenshotTarget.ok) {
+      return sendErr(res, 400, screenshotTarget.error, { code: 'VALIDATION_ERROR' }), true;
+    }
 
     let screenshotBuffer;
     try {
@@ -1158,6 +1171,7 @@ async function handle(req, res, pathname, method) {
           viewport: { width: 1920, height: 1080 },
           deviceScaleFactor: 1 / 3,
         });
+        await guardBrowserContext(context);
         const page = await context.newPage();
         await page.goto(parsed.toString(), { waitUntil: 'domcontentloaded', timeout: 20000 });
         await page.waitForTimeout(1200);
@@ -1211,6 +1225,10 @@ async function handle(req, res, pathname, method) {
   }
 
   if (pathname === '/api/builder/extensions/thumbnail-capture' && requestMethod === 'POST') {
+    if (!isPlatformAdmin(req)) {
+      return sendErr(res, 403, 'Only a StarCaster owner or admin can generate thumbnails from a web address', { code: 'FORBIDDEN' }), true;
+    }
+    if (checkEndpointLimit(req, res, 'builder.capture')) return true;
     if (!isAssetStorageConfigured()) {
       return sendErr(
         res,
@@ -1240,15 +1258,21 @@ async function handle(req, res, pathname, method) {
     if (!['http:', 'https:'].includes(parsed.protocol)) {
       return sendErr(res, 400, 'URL must use http or https', { code: 'VALIDATION_ERROR' }), true;
     }
+    const thumbnailTarget = await checkPublicUrl(parsed.toString());
+    if (!thumbnailTarget.ok) {
+      return sendErr(res, 400, thumbnailTarget.error, { code: 'VALIDATION_ERROR' }), true;
+    }
 
     let thumbnailBuffer;
     try {
+      const chromium = getChromium();
       const browser = await chromium.launch({ headless: true });
       try {
         const context = await browser.newContext({
           viewport: { width: 1280, height: 720 },
           deviceScaleFactor: 1,
         });
+        await guardBrowserContext(context);
         const page = await context.newPage();
         await page.goto(`${parsed.toString()}#page=1&view=FitH`, { waitUntil: 'load', timeout: 25000 });
         await page.waitForTimeout(1200);
@@ -2322,8 +2346,18 @@ async function handle(req, res, pathname, method) {
   }
 
   if (pathname === '/api/builder/training/acquire' && requestMethod === 'POST') {
+    // Starts maintenance scripts on this server: platform owners and admins only, one run at a time.
+    if (!isPlatformAdmin(req)) {
+      return sendErr(res, 403, 'Only a StarCaster owner or admin can start training acquire', { code: 'FORBIDDEN' }), true;
+    }
+    if (checkEndpointLimit(req, res, 'builder.trainingAcquire')) return true;
+    if (trainingAcquireRunning) {
+      return sendErr(res, 409, 'Training acquire is already running', { code: 'ALREADY_RUNNING' }), true;
+    }
+    trainingAcquireRunning = true;
     // Run the extraction and acquire scripts in the background
     exec('npm run sync:dev-logs && npm run import:training-context:apply', (error, stdout, stderr) => {
+      trainingAcquireRunning = false;
       if (error) {
         console.error(`[Training Acquire] Error: ${error.message}`);
         return;
