@@ -10,6 +10,7 @@
 
 const { sendOk, sendErr, parseJsonBody } = require('./http');
 const { checkEndpointLimit } = require('../lib/rateLimiter');
+const { isPlatformAdmin } = require('../lib/platformRole');
 const {
   listApiSchemas, listApiConfigsMasked, upsertApiConfig,
   getApiConfig, deleteApiConfig, getProviderValues, revealApiProviderField,
@@ -141,7 +142,41 @@ async function annotateEnvStaleness(provider, result) {
   }
 }
 
+const CONTACT_OPTIONS_PATH = /^\/api\/settings\/contacts\/(types|statuses|sources|segment_types)(\/[^/]+)?$/;
+
+/**
+ * Routes in this file that only a platform owner or admin may use (SC-1055).
+ * Returns why, in words for the screen, or '' when any signed-in member may.
+ *
+ * Every one of them reads or changes something shared by the whole platform,
+ * not one project. Before this check existed the only test was "signed in",
+ * so an invited member of a single project could read the live secret keys.
+ * The whole Settings › APIs prefix is closed, not only the reveal route, so a
+ * route added under it later is closed by default.
+ */
+function platformAdminOnly(pathname, method) {
+  if (pathname === '/api/settings/apis' || pathname.startsWith('/api/settings/apis/') || pathname === '/api/settings/ai-keys') {
+    return 'Only a StarCaster owner or admin can see or change the API keys on Settings › APIs.';
+  }
+  if (pathname.startsWith('/api/openclaw/')) {
+    return 'Only a StarCaster owner or admin can send jobs to OpenClaw.';
+  }
+  if (pathname === '/api/settings/database/fields') {
+    return 'Only a StarCaster owner or admin can add database fields.';
+  }
+  // Reading the pick-lists stays open: every contact screen needs them.
+  if (CONTACT_OPTIONS_PATH.test(pathname) && method !== 'GET') {
+    return 'Only a StarCaster owner or admin can change these lists: they are shared by every project.';
+  }
+  return '';
+}
+
 async function handle(req, res, pathname, method) {
+  const adminOnly = platformAdminOnly(pathname, method);
+  if (adminOnly && !isPlatformAdmin(req)) {
+    return sendErr(res, 403, adminOnly, { code: 'FORBIDDEN' }), true;
+  }
+
   // GET /api/health — always allowed, no rate limit
   if (pathname === '/api/health' && method === 'GET') {
     const payload = { now: new Date().toISOString(), promoLeads: { supabaseConfigured: hasSupabaseConfig() } };
@@ -715,4 +750,4 @@ const manifest = {
   prefixes: ['/api/settings', '/api/openclaw', '/api/health']
 };
 
-module.exports = { handle, manifest };
+module.exports = { handle, manifest, platformAdminOnly };

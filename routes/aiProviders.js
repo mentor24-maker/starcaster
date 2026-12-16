@@ -20,21 +20,11 @@
  */
 
 const { sendOk, sendErr, parseJsonBody } = require('./http');
+// One shared definition of "platform owner or admin" (SC-1055).
+const { isPlatformAdmin: isAdmin } = require('../lib/platformRole');
 
 const PATH = '/api/settings/ai-providers';
 const manifest = { id: 'aiProviders', label: 'AI provider switch', prefixes: [PATH] };
-
-/**
- * A PLATFORM owner or admin. A tenant site's admin session also arrives with
- * a role (often "admin") but marked `isProjectAdmin`; it runs one client's
- * site, not the platform's AI bill, so it is refused here.
- */
-function isAdmin(req) {
-  const user = req?.authUser;
-  if (!user || user.isProjectAdmin) return false;
-  const role = String(user.role || '').trim().toLowerCase();
-  return role === 'owner' || role === 'admin';
-}
 
 /**
  * What the screen shows: every provider, built-in and added, in the saved
