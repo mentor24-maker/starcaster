@@ -54,6 +54,7 @@ const { allowShared } = require('../lib/sharedRateLimit');
 const { checkFormVisitStamp } = require('../lib/formVisitStamp');
 const { isValidEmail } = require('../lib/validate');
 const { getAppPublicOrigin } = require('../lib/appOrigin');
+const { escapeHtml, plainSubjectText } = require('../lib/inviteEmailText');
 
 // ---------------------------------------------------------------------------
 // ID generator
@@ -871,6 +872,12 @@ ${contextDump}`;
       return sendErr(res, 400, 'Contact must have an email address to receive an invitation.', { code: 'NO_EMAIL' }), true;
     }
 
+    // One account can only send so many of these an hour: each goes out from
+    // our own verified sender.
+    if (!(await allowShared('contacts.invite.user', scope.userId || clientIp(req), { memoryFallback: true }))) {
+      return sendErr(res, 429, 'You have sent a lot of invitations in the last hour. Try again later.', { code: 'RATE_LIMITED' }), true;
+    }
+
     const projectsRes = await listProjectsForUser(scope.userId);
     const project = (Array.isArray(projectsRes.data) ? projectsRes.data : []).find((p) => p.id === projectId);
     const projectName = String(project?.name || 'a Starcaster project');
@@ -888,7 +895,8 @@ ${contextDump}`;
     const appOrigin   = String(origin || '').replace(/\/+$/, '');
     const inviteUrl   = `${appOrigin}/#project-invite=${encodeURIComponent(rawToken)}`;
     const logoUrl     = `${appOrigin}/images/logo_starcaster_600x200.png`;
-    const contactName = [contact.firstName, contact.lastName].filter(Boolean).join(' ') || contact.email;
+    const contactName = escapeHtml([contact.firstName, contact.lastName].filter(Boolean).join(' ') || contact.email);
+    const safeProjectName = escapeHtml(projectName);
 
     const html = `
       <div style="background-color:#f3f4f6; padding:24px 16px;">
@@ -897,13 +905,13 @@ ${contextDump}`;
             <img src="${logoUrl}" alt="Starcaster" style="display:block; width:100%; height:auto; margin:0; padding:0;" />
           </div>
           <div style="padding:2rem 2.5rem;">
-            <h2 style="margin:0 0 1rem; text-align:center;">You're invited to ${projectName}</h2>
+            <h2 style="margin:0 0 1rem; text-align:center;">You're invited to ${safeProjectName}</h2>
             <p>Hi ${contactName},</p>
-            <p>You've been invited to access <strong>${projectName}</strong> on Starcaster.</p>
+            <p>You've been invited to access <strong>${safeProjectName}</strong> on Starcaster.</p>
             <p style="margin:2rem 0; text-align:center;">
-              <a href="${inviteUrl}" style="display:inline-block; padding:12px 32px; background:#0b3d7a; color:#fff; text-decoration:none; border-radius:6px; font-weight:600;">Accept Invitation</a>
+              <a href="${escapeHtml(inviteUrl)}" style="display:inline-block; padding:12px 32px; background:#0b3d7a; color:#fff; text-decoration:none; border-radius:6px; font-weight:600;">Accept Invitation</a>
             </p>
-            <p style="font-size:0.9rem; color:#4b5563;">Or copy this link:<br><a href="${inviteUrl}">${inviteUrl}</a></p>
+            <p style="font-size:0.9rem; color:#4b5563;">Or copy this link:<br><a href="${escapeHtml(inviteUrl)}">${escapeHtml(inviteUrl)}</a></p>
             <p style="font-size:0.85rem; color:#6b7280; margin-bottom:0;">This invitation expires in 7 days. If you did not expect this, you can ignore it.</p>
           </div>
         </div>
@@ -912,7 +920,7 @@ ${contextDump}`;
 
     const mail = await sendEmail({
       to: contact.email,
-      subject: `You're invited to ${projectName} on Starcaster`,
+      subject: `You're invited to ${plainSubjectText(projectName)} on Starcaster`,
       html,
     });
     if (!mail.ok) {
