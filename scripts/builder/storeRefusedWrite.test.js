@@ -61,10 +61,13 @@ for (const [file, save] of CASES) {
 }
 
 test('a hiccup on the probe is not remembered as "no table"', async () => {
-  const { store } = load('eventsStore.js', { probeOk: false, writeError: 'boom' });
+  const { store, calls } = load('eventsStore.js', { probeOk: false, writeError: 'boom' });
   await assert.rejects(() => store.createEvent({ title: 'a' }, SCOPE));
-  // Second call must still ask the database (and refuse), not drop to the file.
+  const probesAfterFirst = calls.filter((c) => !c.method || c.method === 'GET').length;
+  // Second call must ask the database again (a new probe), not trust a cached verdict.
   await assert.rejects(() => store.createEvent({ title: 'b' }, SCOPE), { name: 'StoreWriteError' });
+  const probesAfterSecond = calls.filter((c) => !c.method || c.method === 'GET').length;
+  assert.ok(probesAfterSecond > probesAfterFirst, 'second save never reached the database');
 });
 
 test('the build check passes on the tree and fails on a planted private matcher', () => {
@@ -75,4 +78,21 @@ test('the build check passes on the tree and fails on a planted private matcher'
   assert.ok(problemsIn('lib/x.js', "const { writeJsonAtomic } = r;\nwriteJsonAtomic(f, d);").length);
   assert.ok(problemsIn('lib/x.js', "  await sbQuery({\n    method: 'POST', table: t });").length);
   assert.equal(problemsIn('lib/x.js', "  // best-effort: log line\n  await sbQuery({\n    method: 'POST', table: t });").length, 0);
+});
+
+test('createPostResult answers an error, never throws, when the table is confirmed missing', async () => {
+  const supabasePath = require.resolve(path.join(ROOT, 'lib', 'supabase.js'));
+  const real = require(supabasePath);
+  const stub = {
+    ...real,
+    isConfigured: () => true,
+    sbQuery: async () => ({ ok: false, status: 404, error: 'Could not find the table', raw: { code: 'PGRST205' } }),
+  };
+  require.cache[supabasePath] = { id: supabasePath, filename: supabasePath, loaded: true, exports: stub };
+  const storePath = require.resolve(path.join(ROOT, 'lib', 'promoteSocialStore.js'));
+  delete require.cache[storePath];
+  const store = require(storePath);
+  const res = await store.createPostResult({ text: 'hi', channel: 'x' }, SCOPE);
+  assert.equal(res.ok, false);
+  assert.equal(res.status, 503);
 });

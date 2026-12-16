@@ -20,13 +20,15 @@ const socialStore = require('../lib/promoteSocialStore');
  * that invites a second send; it is logged and the caller says the record
  * could not be updated.
  */
-async function markPublishedAfterSend(postId, patch, scope) {
+const RECORD_NOT_SAVED_WARNING = 'The post went out, but its record could not be updated and still reads as publishing. Do not send it again.';
+
+async function markPublishedAfterSend(post, patch, scope) {
   try {
-    return await socialStore.updatePost(postId, patch, scope);
+    return await socialStore.updatePost(post.id, patch, scope);
   } catch (error) {
     if (error?.name !== 'StoreWriteError') throw error;
-    console.error(`[engage] post ${postId} went out but its record could not be updated: ${error.message}`);
-    return null;
+    console.error(`[engage] post ${post.id} went out but its record could not be updated: ${error.message}`);
+    return { ...post, ...patch, recordNotSaved: true };
   }
 }
 
@@ -1070,7 +1072,7 @@ async function approveFacebookPersonalPost(post, req) {
     return { ok: false, status: 502, error: failed?.error || 'OpenClaw did not confirm the post was published', post: failed };
   }
 
-  const published = await markPublishedAfterSend(post.id, {
+  const published = await markPublishedAfterSend(post, {
     status: 'published',
     publishedAt: new Date().toISOString(),
     remoteId,
@@ -1095,7 +1097,7 @@ async function approveFacebookPersonalPost(post, req) {
     meta: { remoteId: published?.remoteId || '', openclawJobId: jobId },
   });
 
-  return { ok: true, status: 200, data: { post: published, remote: executed } };
+  return { ok: true, status: 200, data: { post: published, remote: executed, ...(published?.recordNotSaved ? { warning: RECORD_NOT_SAVED_WARNING } : {}) } };
 }
 
 function normalizeBufferService(value) {
@@ -1527,7 +1529,7 @@ async function publishStoredPost(post, req) {
     return { ...result, post: failed };
   }
 
-  const published = await markPublishedAfterSend(post.id, {
+  const published = await markPublishedAfterSend(post, {
     status: 'published',
     publishedAt: new Date().toISOString(),
     remoteId: String(result.data?.id || result.data?.messageId || ''),
@@ -1569,7 +1571,7 @@ async function publishStoredPost(post, req) {
     meta: { remoteId: published?.remoteId || '' },
   });
 
-  return { ok: true, status: 200, data: { post: published, remote: result.data } };
+  return { ok: true, status: 200, data: { post: published, remote: result.data, ...(published?.recordNotSaved ? { warning: RECORD_NOT_SAVED_WARNING } : {}) } };
 }
 
 function sendRedirect(res, location) {
@@ -3033,13 +3035,20 @@ async function handle(req, res, pathname, method) {
     const duePosts = await socialStore.listDuePosts(scope);
     const results = [];
     for (const post of duePosts) {
-      const publishReq = enrichReqForPostPublish(req, post);
-      const result = await publishStoredPost(post, publishReq);
-      results.push({
-        id: post.id,
-        ok: !!result.ok,
-        error: result.ok ? '' : String(result.error || 'Publish failed'),
-      });
+      try {
+        const publishReq = enrichReqForPostPublish(req, post);
+        const result = await publishStoredPost(post, publishReq);
+        results.push({
+          id: post.id,
+          ok: !!result.ok,
+          error: result.ok ? '' : String(result.error || 'Publish failed'),
+          ...(result.data?.warning ? { warning: result.data.warning } : {}),
+        });
+      } catch (error) {
+        if (error?.name !== 'StoreWriteError') throw error;
+        // One refused save fails that post only; the rest of the run goes on.
+        results.push({ id: post.id, ok: false, error: String(error.message || 'The post record could not be saved') });
+      }
     }
     if (duePosts.length) {
       console.log(`[engage.social] publish-due processed ${results.length} post(s), failures=${results.filter((r) => !r.ok).length}, cron=${Boolean(req?.cronPublish)}`);

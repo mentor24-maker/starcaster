@@ -57,7 +57,7 @@ function problemsIn(rel, text) {
   if (/function\s+isMissingTable\w*\s*\(|(?:const|let)\s+isMissingTable\w*\s*=\s*(?:\(|async|function)/.test(text)) {
     found.push('defines its own missing-table matcher; use lib/missingTable.js');
   }
-  if (/writeJsonAtomic\s*\(/.test(text) && !/requireNoDatabase|isLocalJsonFsWritable/.test(text)) {
+  if (/writeJsonAtomic\s*\(/.test(text) && !/requireNoDatabase\s*\(|isLocalJsonFsWritable/.test(text)) {
     found.push('writes under data/ without the no-database gate (requireNoDatabase)');
   }
   lines.forEach((line, i) => {
