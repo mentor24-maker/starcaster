@@ -2382,10 +2382,28 @@ App.settings = (function () {
   async function refreshApiSettings() {
     if (!els.apiProviderSelect) return;
     const currentProvider = els.apiProviderSelect.value || state.apiSchemas[0]?.provider;
-    const [schemaRes, configRes] = await Promise.all([
-      api('/api/settings/apis/schema'),
-      api('/api/settings/apis')
-    ]);
+    let schemaRes;
+    let configRes;
+    try {
+      [schemaRes, configRes] = await Promise.all([
+        api('/api/settings/apis/schema'),
+        api('/api/settings/apis')
+      ]);
+    } catch (err) {
+      // An account that is not a StarCaster owner or admin is refused here
+      // (SC-1055). Say why where the keys would be, and return normally so
+      // the rest of Settings — profile, connections, the Facebook sign-in
+      // return — still loads for them.
+      state.apiSchemas = [];
+      state.apiConfigs = [];
+      renderApiProviderOptions('');
+      renderApiFieldInputs();
+      renderApiConfigsTable();
+      if (els.apiFieldsContainer) {
+        els.apiFieldsContainer.textContent = err?.message || 'The API settings could not be loaded.';
+      }
+      return;
+    }
     state.apiSchemas = schemaRes.providers || [];
     state.apiConfigs = configRes.configs   || [];
     renderApiProviderOptions(currentProvider);
