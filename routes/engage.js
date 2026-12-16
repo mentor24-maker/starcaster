@@ -71,6 +71,7 @@ const { getProjectTimezoneForUser, getPublicProjectById } = require('../lib/proj
 const { planScheduledCredentials, planCallerCredentials, platformAccountRefusal, shouldRetryScheduled } = require('../lib/scheduledPostCredentials');
 const connectionCredentials = require('../lib/connections/resolveCredentials');
 const { isPlatformAdmin } = require('../lib/platformRole');
+const { checkEndpointLimit } = require('../lib/rateLimiter');
 const xClient = require('../lib/xClient');
 const telegramClient = require('../lib/telegramClient');
 const blueskyClient = require('../lib/blueskyClient');
@@ -1907,6 +1908,7 @@ async function handle(req, res, pathname, method) {
   }
 
   if (pathname === '/api/engage/reddit/reply-candidates' && requestMethod === 'POST') {
+    if (checkEndpointLimit(req, res, 'ai.replyCandidates')) return true;
     const body = await parseJsonBody(req);
     const target = safeText(body?.target);
     if (!target) {
@@ -1948,6 +1950,7 @@ async function handle(req, res, pathname, method) {
   }
 
   if (pathname === '/api/engage/bluesky/reply-candidates' && requestMethod === 'POST') {
+    if (checkEndpointLimit(req, res, 'ai.replyCandidates')) return true;
     const body = await parseJsonBody(req);
     const target = safeText(body?.target);
     if (!target) {

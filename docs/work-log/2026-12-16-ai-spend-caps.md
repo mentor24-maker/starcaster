@@ -1,0 +1,3 @@
+## 2026-12-16 — Add limits and a daily cap to the AI and video features
+
+The AI "suggest" buttons in Messaging, the persona builder and the Reddit and Bluesky reply drafts now have their own per-minute limits. Every AI feature also stops for a project once it has made 500 AI requests in a day (the count restarts at midnight UTC); the person gets a plain sentence saying so, and the team chat hears about it once. Video generation is now for StarCaster owners and admins only, a clip can be at most 24 seconds, and video jobs now count toward the spending alarm's daily figure. The 500 can be changed with the `AI_DAILY_CALLS_PER_PROJECT` setting (`0` or `off` turns it off).
