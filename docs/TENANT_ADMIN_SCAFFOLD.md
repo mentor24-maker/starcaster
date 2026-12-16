@@ -133,8 +133,16 @@ each admin page the **Admin Header** menu lacks, in the position
   Header master pushes to all pages that wear it.
 - **After `--apply` the master is read back**; a missing link is a failure.
   The JSON record in `docs/SQL/backups/` holds the menu as it was before.
-- **COULD NOT CHECK** (exit 2): no saved section called "Admin Header", or no
-  menu in it that contains an admin page. Not the same as up to date.
+- **The menu is found by what the existing admin pages wear**, not by name
+  ("2c - Admin Header" on Delray). A link the Builder's picker wrote
+  (`page:<id>|/slug`) is recognised as the page it points at, and new links are
+  written the same way, by reference.
+- **COULD NOT CHECK** (exit 2): no admin menu to be found; the admin pages wear
+  a menu this tool cannot read; the section named "Admin Header" is not the one
+  they wear (both are named); or some admin pages wear a different menu. Not
+  the same as up to date.
+- **A failed `--apply` still writes the record** (exit 1): the master may
+  already be saved, and the record holds the menu as it was before.
 - `--only slug,slug` limits the links as well as the pages.
 
 ## What it does not do

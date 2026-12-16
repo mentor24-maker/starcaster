@@ -21,3 +21,14 @@ done. If the pages wear a menu it cannot read, it says could-not-check and names
 it. The page list now includes pages created in the same run, the output names
 any page left alone because its header copy was hand-edited, and a missing
 first menu item (Dashboard) is placed first.
+
+Review round 2: a menu link the Builder's page picker wrote (it stores the
+page's id, not its address) is now recognised as the page it points at, so the
+tool no longer adds a second "Booking Manager" or a duplicate Dashboard, and a
+menu built entirely in the picker is read instead of called unreadable. New
+links are written the same way, by the page's id, so renaming a page cannot
+strand them. The tool also now trusts the header the existing admin pages
+actually wear over one that merely has the name "Admin Header": if the two are
+different, or some admin pages wear a menu it cannot read, it says could-not-check
+and names both instead of reporting "up to date". And if saving fails part-way,
+the undo record is still written before the tool stops with an error.

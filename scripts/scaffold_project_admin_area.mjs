@@ -20,6 +20,8 @@
  * - Writes a JSON record of what it did to docs/SQL/backups/ on --apply: the
  *   pages created, and the menu links added with the Admin Header's menu as it
  *   was BEFORE (so a wrong run can be undone by hand).
+ * - A failed menu step still writes that record (before exiting 1), because
+ *   the master may already be saved and the record is the only undo note.
  * - Exits 2 when it could not check the menu (no Admin Header, or no menu it
  *   recognises). That is "could not tell", never "up to date".
  *
@@ -122,7 +124,10 @@ if (report.skipped.length) {
 
 const menu = report.menu || { status: 'could-not-check', reason: 'no menu report was produced', additions: [], affectedPages: [] };
 console.log('\nAdmin menu:');
-if (menu.status === 'could-not-check') {
+if (menu.status === 'failed') {
+  console.log(`  FAILED: ${menu.reason}`);
+  if (APPLY) console.log('  The Admin Header may already have been saved; the record below holds the menu as it was before.');
+} else if (menu.status === 'could-not-check') {
   console.log(`  COULD NOT CHECK: ${menu.reason}`);
 } else if (menu.status === 'up-to-date') {
   console.log(`  up to date — nothing to add (Admin Header ${menu.savedSectionId})`);
@@ -142,7 +147,7 @@ if (menu.status === 'could-not-check') {
   }
 }
 
-if (APPLY && (report.created.length || menu.applied)) {
+if (APPLY && (report.created.length || menu.applied || menu.status === 'failed')) {
   const dir = path.join(ROOT, 'docs/SQL/backups');
   mkdirSync(dir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -154,4 +159,5 @@ if (APPLY && (report.created.length || menu.applied)) {
 if (!APPLY) console.log('\nNothing was written. Re-run with --apply to make these changes.');
 console.log('');
 // Could not tell is not "fine": exit non-zero so nothing reads it as a clean run.
+if (menu.status === 'failed') process.exit(1);
 if (menu.status === 'could-not-check') process.exit(2);

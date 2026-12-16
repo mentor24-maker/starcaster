@@ -526,7 +526,8 @@ test('--apply saves with the name kept, pushes with the before, reads back, repo
   // the store writes an omitted name as blank, so the name must be passed back
   assert.deepEqual(log[0], ['update', ADMIN_HEADER_SECTION_NAME, true]);
   assert.deepEqual(log[1], ['push', 'ss-admin', true]);
-  assert.equal(itemsOf(store.section).some((i) => i.href === 'admin-booking-manager'), true);
+  // page 99 is known, so the new link is written by reference (landmine 19)
+  assert.equal(itemsOf(store.section).some((i) => i.href === 'page:99|/admin-booking-manager'), true);
 });
 
 test('a save that did not land is a failure, not a success line', async () => {
@@ -631,4 +632,113 @@ test('a missing first menu item (Dashboard) goes first, not last', () => {
   const items = marinoffItems().slice(1);
   const plan = planAdminMenuAdditions({ section: oldMenu(items), wantedSlugs: ['admin-dashboard', ...items.map((i) => i.href)] });
   assert.equal(itemsOf(plan.nextSection)[0].href, 'admin-dashboard');
+});
+
+/* ── links the Builder's picker wrote (page:<id>|/slug), round 2 ─────────────── */
+
+const pickerItem = (id, label, pageId, slug) => ({ id, label, href: `page:${pageId}|/${slug}` });
+const PAGES_BY_ID = [
+  { id: 1185, slug: 'admin-dashboard' },
+  { id: 1500, slug: 'admin-blog-manager' },
+  { id: 1644, slug: 'admin-booking-manager' },
+  { id: 1702, slug: 'admin-contact-manager' },
+  { id: 1700, slug: 'admin-settings' },
+  { id: 1701, slug: 'admin-support' },
+];
+
+test('a picker link to the booking page counts as already there — no second Booking Manager', () => {
+  const items = [...marinoffItems().slice(0, 3), pickerItem('p', 'Bookings', 1644, 'admin-booking-manager'), ...marinoffItems().slice(3)];
+  const plan = planAdminMenuAdditions({ section: oldMenu(items), wantedSlugs: ALL_WANTED, pages: PAGES_BY_ID });
+  assert.deepEqual(plan.additions, []);
+});
+
+test('a picker link to the dashboard is not added again as a plain Dashboard', () => {
+  const items = [pickerItem('p', 'Home Base', 1185, 'admin-dashboard'), ...marinoffItems().slice(1)];
+  const plan = planAdminMenuAdditions({ section: oldMenu(items), wantedSlugs: ALL_WANTED, pages: PAGES_BY_ID });
+  assert.deepEqual(plan.additions.map((a) => a.href), ['admin-booking-manager']);
+  assert.equal(itemsOf(plan.nextSection).filter((i) => /1185|admin-dashboard/.test(i.href)).length, 1);
+});
+
+test('a menu built entirely in the picker is a recognised admin menu, not COULD NOT CHECK', () => {
+  const items = [
+    pickerItem('a', 'Dashboard', 1185, 'admin-dashboard'),
+    pickerItem('b', 'Blog', 1500, 'admin-blog-manager'),
+    pickerItem('c', 'Contacts', 1702, 'admin-contact-manager'),
+    pickerItem('d', 'Settings', 1700, 'admin-settings'),
+    pickerItem('e', 'Support', 1701, 'admin-support'),
+  ];
+  const plan = planAdminMenuAdditions({ section: oldMenu(items), wantedSlugs: ALL_WANTED, pages: PAGES_BY_ID });
+  assert.equal(plan.status, 'ok');
+  assert.deepEqual(plan.additions.map((a) => a.href), ['admin-booking-manager']);
+});
+
+test('a renamed page is still the same page: the id decides, not the saved address', () => {
+  const items = [{ id: 'p', label: 'Bookings', href: 'page:1644|/old-bookings-address' }, ...marinoffItems()];
+  const plan = planAdminMenuAdditions({ section: oldMenu(items), wantedSlugs: ['admin-booking-manager'], pages: PAGES_BY_ID });
+  assert.deepEqual(plan.additions, []);
+});
+
+test('a trailing slash is the same address', () => {
+  const items = marinoffItems().map((i) => ({ ...i, href: `/${i.href}/` }));
+  const plan = planAdminMenuAdditions({ section: oldMenu(items), wantedSlugs: ALL_WANTED });
+  assert.deepEqual(plan.additions.map((a) => a.href), ['admin-booking-manager']);
+});
+
+test('a new link is written by reference when the page id is known, and by address when it is not', () => {
+  const withIds = planAdminMenuAdditions({ section: oldMenu(marinoffItems()), wantedSlugs: ALL_WANTED, pages: PAGES_BY_ID });
+  assert.equal(itemsOf(withIds.nextSection).find((i) => i.label === 'Booking Manager').href, 'page:1644|/admin-booking-manager');
+  const without = planAdminMenuAdditions({ section: oldMenu(marinoffItems()), wantedSlugs: ALL_WANTED });
+  assert.equal(itemsOf(without.nextSection).find((i) => i.label === 'Booking Manager').href, 'admin-booking-manager');
+});
+
+/* ── which header: what the pages wear beats the name ────────────────────────── */
+
+const siteHeaderFixture = () => ({
+  id: 'ss-public', name: 'Site Header',
+  section: { modules: [{ id: 'n', type: 'navigation', settings: { navItems: JSON.stringify([{ id: 'x', label: 'Home', href: 'home' }]) } }] },
+});
+
+test('a section named Admin Header that the old pages do not wear is COULD NOT CHECK, naming both', () => {
+  const { header, pages } = delrayFixture();
+  const unused = { id: 'ss-unused', name: ADMIN_HEADER_SECTION_NAME, section: oldMenu(marinoffItems()) };
+  const found = findExistingAdminHeader([unused, header], pages);
+  assert.equal(found.header, null);
+  assert.match(found.conflict, /ss-unused/);
+  assert.match(found.conflict, /ss-delray/);
+});
+
+test('the second run after a first that built a header only for new pages is not "up to date"', async () => {
+  const old = siteHeaderFixture();
+  const named = { id: 'ss-new', name: ADMIN_HEADER_SECTION_NAME, section: oldMenu(marinoffItems()) };
+  const { pages } = delrayFixture();
+  const olderPages = pages.map((p) => ({ ...p, layoutSections: [{ savedSectionId: 'ss-public' }] }));
+  const newer = { id: 50, slug: 'admin-booking-manager', name: 'B', layoutSections: [{ savedSectionId: 'ss-new' }] };
+  const result = await bringAdminMenuUpToDate({
+    report: {}, existingPages: [...olderPages, newer], savedSections: [old, named], create: [], only: null, dryRun: true, scope: {}, deps: {},
+  });
+  assert.equal(result.status, 'could-not-check');
+  assert.match(result.reason, /Site Header/);
+});
+
+test('with no admin pages yet, the section named Admin Header is the one to use', () => {
+  const named = { id: 'ss-new', name: ADMIN_HEADER_SECTION_NAME, section: oldMenu(marinoffItems()) };
+  const found = findExistingAdminHeader([named], []);
+  assert.equal(found.header?.id, 'ss-new');
+  assert.equal(found.how, 'named');
+});
+
+/* ── a failure after the save still hands back what the undo record needs ────── */
+
+test('a read-back failure carries the before-menu and pages so the record can still be written', async () => {
+  const { header, pages } = menuFixture();
+  const { deps } = applyDeps({ store: { section: header.section }, lose: true });
+  await assert.rejects(
+    bringAdminMenuUpToDate({ report: {}, existingPages: pages, savedSections: [header], create: [], only: null, dryRun: false, scope: {}, deps }),
+    (error) => {
+      assert.equal(error.menuRecord.savedSectionId, 'ss-admin');
+      assert.deepEqual(error.menuRecord.menuBefore.map((i) => i.href), marinoffItems().map((i) => i.href));
+      assert.equal(error.menuRecord.affectedPages.length, pages.length);
+      return true;
+    }
+  );
 });
