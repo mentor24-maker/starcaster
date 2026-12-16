@@ -12,6 +12,7 @@ const {
   addMemberToProject,
 } = require('../lib/projectsStore');
 const { setSessionActiveProject, findUserByEmail } = require('../lib/authStore');
+const { isPlatformAdmin } = require('../lib/platformRole');
 const { handleProjectDelete } = require('../lib/projectDeleteHandler');
 const { DEFAULT_FAVICON_PATH, writeProjectFaviconResponse } = require('../lib/projectFavicon');
 
@@ -139,8 +140,8 @@ async function handle(req, res, pathname, method) {
       return sendErr(res, 400, 'Valid project id is required', { code: 'VALIDATION_ERROR' }), true;
     }
     const body = await parseJsonBody(req);
-    const result = await updateProjectForUser(projectId, body, userId);
-    if (!result.ok) return sendErr(res, result.status || 500, result.error, { code: 'PROJECT_UPDATE_FAILED' }), true;
+    const result = await updateProjectForUser(projectId, body, userId, { platformAdmin: isPlatformAdmin(req) });
+    if (!result.ok) return sendErr(res, result.status || 500, result.error, { code: result.status === 403 ? 'FORBIDDEN' : 'PROJECT_UPDATE_FAILED' }), true;
     return sendOk(res, 200, { project: result.data }, { project: result.data }), true;
   }
 
