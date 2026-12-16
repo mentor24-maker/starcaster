@@ -1,0 +1,3 @@
+## 2026-12-15 — Forgot password codes are safe against guessing (SC-1054)
+
+The StarCaster sign-in screen's "Forgot password" now keeps its emailed codes in a table of their own, hashed, one live code per account, dead after five wrong guesses, and limited per account and per caller. It gives one answer for every email address, and a successful reset signs out older sign-ins. The client site admin sign-in already worked this way; this brings StarCaster's own sign-in up to it. Needs `docs/SQL/app_auth_password_resets.sql` run on the live database; until then the screen says password reset is not available, and signing in with a known password is unaffected.
