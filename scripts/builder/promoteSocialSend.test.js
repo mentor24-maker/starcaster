@@ -178,6 +178,56 @@ test('the due read asks for due posts only, so newer rows cannot hide an old one
   } finally { t.restore(); }
 });
 
+test('a throw before this pass claims a post leaves another pass\'s in-flight send alone', async () => {
+  const t = setup();
+  try {
+    const created = await seed(t.store, 'held elsewhere');
+    const stale = await t.store.getPost(created.id, null); // this pass read it as scheduled
+    // another pass claims it and is mid-send
+    await t.store.claimPost(created.id, ['scheduled'], { status: 'publishing', error: '' }, null);
+    const realClaim = t.store.claimPost;
+    const realDue = t.store.listDuePosts;
+    t.store.listDuePosts = async () => [stale];
+    t.store.claimPost = async (id, from, patch, ...rest) => {
+      if (patch.status === 'publishing') throw new Error('refused before this pass claimed');
+      return realClaim(id, from, patch, ...rest);
+    };
+    const results = await runPublishDue(t);
+    t.store.claimPost = realClaim; t.store.listDuePosts = realDue;
+    assert.deepEqual(results.map((r) => r.ok), [false]);
+    assert.equal(t.sent.length, 0);
+    assert.equal((await t.store.getPost(created.id, null)).status, 'publishing', 'the other pass still holds it');
+  } finally { t.restore(); }
+});
+
+test('a refusal never overwrites a post another pass changed after this one read it', async () => {
+  const t = setup();
+  try {
+    const created = await seed(t.store, 'unsupported channel', { channel: 'tiktok' });
+    const stale = await t.store.getPost(created.id, null);
+    await t.store.claimPost(created.id, ['scheduled'], { status: 'published', error: '' }, null);
+    const result = await t.engage.publishStoredPost(stale, ADMIN_REQ);
+    assert.equal(result.skipped, true);
+    assert.equal((await t.store.getPost(created.id, null)).status, 'published', 'the refusal did not land');
+  } finally { t.restore(); }
+});
+
+test('the publish-due route fails a stuck "publishing" post and does not resend it', async () => {
+  const t = setup();
+  try {
+    const stuck = await seed(t.store, 'stuck via route', { status: 'publishing' });
+    await t.db.sbQuery({
+      method: 'PATCH', table: 'engage_social_posts', query: `id=eq.${stuck.id}`,
+      body: { updated_at: '2020-01-01T00:00:00.000Z' },
+    });
+    await runPublishDue(t);
+    const after = await t.store.getPost(stuck.id, null);
+    assert.equal(after.status, 'failed');
+    assert.match(after.error, /Nothing was resent/);
+    assert.equal(t.sent.length, 0);
+  } finally { t.restore(); }
+});
+
 async function runPublishDue(t) {
   const out = {};
   const res = {

@@ -34,6 +34,27 @@ async function markFailedKeepingReason(post, patch, scope) {
   }
 }
 
+// A refusal written BEFORE this pass has claimed the post: it applies only if the
+// post is still in the status this caller read, so it can never overwrite another
+// pass's "publishing" or "published" (SC-1066). Returns the updated post, or null
+// when the post changed underneath us (the caller then skips it).
+async function refuseUnclaimed(post, patch, scope) {
+  try {
+    return await socialStore.claimPost(post.id, [post.status || 'scheduled'], patch, scope);
+  } catch (error) {
+    if (error?.name !== 'StoreWriteError') throw error;
+    console.error(`[engage] post ${post.id} was refused and the refusal could not be recorded: ${error.message}`);
+    return { ...post, ...patch, recordNotSaved: true };
+  }
+}
+
+const POST_CHANGED_RESULT = {
+  ok: false,
+  status: 409,
+  skipped: true,
+  error: 'This post is already being sent, or it changed after it was read. Nothing was sent.',
+};
+
 async function markPublishedAfterSend(post, patch, scope) {
   try {
     return await socialStore.updatePost(post.id, patch, scope);
@@ -1211,8 +1232,10 @@ async function resolveBufferChannelId(post, creds = null, { verifyExplicit = fal
   };
 }
 
-async function publishStoredPost(post, req) {
+async function publishStoredPost(post, req, ctx = {}) {
   if (!post) return { ok: false, status: 404, error: 'Post not found' };
+  // Someone else's send is in flight: touch nothing, not even to record a refusal.
+  if (post.status === 'publishing') return { ...POST_CHANGED_RESULT };
   const scope = requestScopeForPublish(req, post);
   /**
    * What every publisher below resolves its credentials against — this
@@ -1238,7 +1261,7 @@ async function publishStoredPost(post, req) {
       // scheduled for the next 5-minute pass, but only for an hour past its time
       // (shouldRetryScheduled); anything else, or later, is failed with its reason.
       const retryable = shouldRetryScheduled(scheduledPlan, post);
-      const refused = await markFailedKeepingReason(post, {
+      const refused = await refuseUnclaimed(post, {
         status: retryable ? 'scheduled' : 'failed',
         error: scheduledPlan.error,
         diagnostics: {
@@ -1248,6 +1271,7 @@ async function publishStoredPost(post, req) {
           attempts: [{ endpoint: '', ok: false, status: scheduledPlan.status, message: scheduledPlan.error }],
         },
       }, scope);
+      if (!refused) return { ...POST_CHANGED_RESULT };
       return { ok: false, status: scheduledPlan.status, error: scheduledPlan.error, post: refused };
     }
     publishCredOpts = scheduledPlan.credOpts;
@@ -1263,7 +1287,7 @@ async function publishStoredPost(post, req) {
       userId: safeText(scope?.userId),
     });
     if (!callerPlan.ok) {
-      const refused = await markFailedKeepingReason(post, {
+      const refused = await refuseUnclaimed(post, {
         status: 'failed',
         error: callerPlan.error,
         diagnostics: {
@@ -1272,13 +1296,14 @@ async function publishStoredPost(post, req) {
           attempts: [{ endpoint: '', ok: false, status: callerPlan.status, message: callerPlan.error }],
         },
       }, scope);
+      if (!refused) return { ...POST_CHANGED_RESULT };
       return { ok: false, status: callerPlan.status, error: callerPlan.error, post: refused };
     }
     publishCredOpts = callerPlan.credOpts;
   }
 
   if (!PUBLISH_NOW_CHANNELS.includes(channel)) {
-    const skipped = await markFailedKeepingReason(post, {
+    const skipped = await refuseUnclaimed(post, {
       status: 'failed',
       error: `Publishing for ${channel.toUpperCase()} is not configured yet`,
       diagnostics: {
@@ -1292,23 +1317,16 @@ async function publishStoredPost(post, req) {
         }],
       },
     }, scope);
+    if (!skipped) return { ...POST_CHANGED_RESULT };
     return { ok: false, status: 400, error: `Publishing for ${channel.toUpperCase()} is not configured yet`, post: skipped };
   }
 
   // Claim the post: it becomes "publishing" ONLY IF it is still in the status
   // this caller read, so of two passes holding the same due post exactly one
   // sends it (SC-1066). A post already on "publishing" is someone else's send.
-  const claimed = post.status === 'publishing'
-    ? null
-    : await socialStore.claimPost(post.id, [post.status || 'scheduled'], { status: 'publishing', error: '' }, scope);
-  if (!claimed) {
-    return {
-      ok: false,
-      status: 409,
-      skipped: true,
-      error: 'This post is already being sent, or it changed after it was read. Nothing was sent.',
-    };
-  }
+  const claimed = await socialStore.claimPost(post.id, [post.status || 'scheduled'], { status: 'publishing', error: '' }, scope);
+  if (!claimed) return { ...POST_CHANGED_RESULT };
+  ctx.claimed = true; // from here a throw leaves the post on "publishing", so the caller must fail it
   const imageOpts = {
     imageUrl: String(post.imageUrl || '').trim(),
     imageAlt: String(post.imageAlt || '').trim(),
@@ -3126,7 +3144,9 @@ async function handle(req, res, pathname, method) {
     const duePosts = await socialStore.listDuePosts(scope);
     const results = [];
     for (const post of duePosts) {
+      const ctx = { claimed: false };
       try {
+        let result;
         // SC-1065: a plain member pressing "Publish due" must not fail a post an
         // owner scheduled on a platform-only channel; leave it for the 5-minute sender.
         if (!req?.cronPublish && platformAccountRefusal(post.channel, post.projectId, isPlatformAdmin(req))) {
@@ -3134,7 +3154,7 @@ async function handle(req, res, pathname, method) {
           continue;
         }
         const publishReq = enrichReqForPostPublish(req, post);
-        const result = await publishStoredPost(post, publishReq);
+        result = await publishStoredPost(post, publishReq, ctx);
         if (result.skipped) {
           results.push({ id: post.id, ok: true, skipped: true, error: '' });
           continue;
@@ -3153,7 +3173,9 @@ async function handle(req, res, pathname, method) {
         const reason = String(error?.message || 'The post could not be sent');
         console.error(`[engage.social] post ${post.id} threw while sending: ${reason}`);
         try {
-          await socialStore.claimPost(post.id, ['publishing'], {
+          // Only a post THIS pass claimed is ours to fail; a throw before the claim
+          // must leave another pass's in-flight send alone.
+          if (ctx.claimed) await socialStore.claimPost(post.id, ['publishing'], {
             status: 'failed',
             error: `Sending stopped unexpectedly: ${reason}. It may or may not have gone out; check the account before pressing Publish again.`,
           }, requestScopeForPublish(req, post));
