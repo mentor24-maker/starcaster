@@ -685,13 +685,18 @@ async function handle(req, res, pathname, method) {
                  const updatedTags = existingTags.filter(t => !String(t).startsWith('currentDuration:') && !String(t).startsWith('endTime:'));
                  updatedTags.push(`currentDuration:${currentDuration}`);
                  
-                 // The extend step starts another paid job, so it asks the same
-                 // questions the first one did: platform admin, and under the rate limit.
-                 const mayExtend = isPlatformAdmin(req) && allowQuietly('video.generate', `extend:${req.authUser?.id || clientIp(req)}`);
-                 if (currentDuration < targetDuration && videoBase64 && !mayExtend) {
-                    await updateAsset(target.id, { generationStatus: 'failed', comments: 'Video extension was not started: only StarCaster owners and admins can start paid video jobs, and no more than a few a minute.', tags: updatedTags }, scope);
-                    target.generationStatus = 'failed';
-                 } else if (currentDuration < targetDuration && videoBase64) {
+                 // The extend step starts another paid job. Only an admin could
+                 // start the chain (POST refuses everyone else, PATCH cannot set
+                 // the generation fields), so whoever is POLLING is not asked
+                 // their role: a member's open Videos tab must not fail an
+                 // admin's job. The per-minute limit is asked only when an
+                 // extend is really about to start, and a refusal leaves the job
+                 // processing so the next poll tries again.
+                 const wantsExtend = currentDuration < targetDuration && !!videoBase64;
+                 const extendHeld = wantsExtend && !allowQuietly('video.generate', `extend:${scope?.projectId || scope?.project_id || clientIp(req)}`);
+                 if (extendHeld) {
+                    // Nothing written: the finished piece is read again next poll.
+                 } else if (wantsExtend) {
                     // LOOP: Spawn extend job automatically
                     try {
                        const nextDuration = Math.min(8, targetDuration - currentDuration);

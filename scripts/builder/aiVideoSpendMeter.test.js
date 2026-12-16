@@ -51,3 +51,10 @@ test('a video read that fails in bill mode is named, not counted as none', async
   assert.equal(reading.todayUsd, 1);
   assert.ok(reading.caveats.some((c) => /Video job spend could not be read/.test(c)));
 });
+
+test('when the bill answers, only the video rows are read (not the whole token meter)', async () => {
+  const { getVideoSpendByDay } = require('../../lib/observeStore');
+  videoRead = { ok: true, data: [{ created_at: '2026-12-16T01:00:00Z' }] };
+  const r = await getVideoSpendByDay('2026-12-10T00:00:00Z');
+  assert.equal(r.data.byDay['2026-12-16'].byFeature.video_generation, 0.5);
+});

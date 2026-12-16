@@ -26,7 +26,7 @@ stub('lib/assetsStore.js', {
   rowToAsset: (r) => r,
 });
 
-const { createDailyCap, capFromEnv, DEFAULT_CAP, RECHECK_MS } = require('../../lib/aiDailyCap');
+const { createDailyCap, capFromEnv, DEFAULT_CAP, RECHECK_MS, UNREAD_RETRY_MS } = require('../../lib/aiDailyCap');
 const { generate } = require('../../lib/aiClient');
 
 const NOW = Date.parse('2026-12-16T15:00:00.000Z');
@@ -84,6 +84,37 @@ test('a count that cannot be read lets the call through (and does not block all 
   const r = await cap.check(SCOPE, 'x');
   assert.equal(r.allowed, true);
   assert.equal(r.unread, true);
+});
+
+test('an unreadable count still refuses once this copy knows it is at the cap, and retries after a short back-off', async () => {
+  const now = { t: NOW }; let reads = 0; let ok = true;
+  const cap = createDailyCap({
+    countToday: async () => { reads++; return ok ? { ok: true, count: 1 } : { ok: false, error: 'down' }; },
+    now: () => now.t, env: { AI_DAILY_CALLS_PER_PROJECT: '2' }, warn: () => {},
+  });
+  assert.equal((await cap.check(SCOPE, 'x')).allowed, true); // base 1, local 1
+  now.t += RECHECK_MS; ok = false;
+  assert.equal((await cap.check(SCOPE, 'x')).allowed, false); // unreadable, but 1+1 >= 2
+  const before = reads;
+  for (let i = 0; i < 5; i++) await cap.check(SCOPE, 'x');
+  assert.equal(reads, before, 'no new count query on every call during the back-off');
+  now.t += UNREAD_RETRY_MS; ok = true;
+  await cap.check(SCOPE, 'x');
+  assert.equal(reads, before + 1);
+});
+
+test('a burst arriving during the once-a-minute read cannot all get through at cap - 1', async () => {
+  let burstReads = 0;
+  let release; const gate = new Promise((r) => { release = r; });
+  const cap = createDailyCap({
+    countToday: async () => { burstReads++; await gate; return { ok: true, count: 4 }; },
+    now: () => NOW, env: { AI_DAILY_CALLS_PER_PROJECT: '5' }, warn: () => {},
+  });
+  const calls = Array.from({ length: 6 }, () => cap.check(SCOPE, 'x'));
+  release();
+  const results = await Promise.all(calls);
+  assert.equal(results.filter((r) => r.allowed).length, 1);
+  assert.equal(burstReads, 1, 'the burst shares one read');
 });
 
 test('the door refuses a capped project without asking any provider', async () => {
