@@ -1317,7 +1317,12 @@ App.settings = (function () {
     const provider = els.apiProviderSelect?.value || state.apiSchemas[0]?.provider;
     const schema   = state.apiSchemas.find((s) => s.provider === provider);
     els.apiFieldsContainer.innerHTML = '';
-    if (!schema) return;
+    if (!schema) {
+      // No providers to show. If that is because the list was refused or
+      // could not be read, say so: an empty form reads as a broken one.
+      if (state.apiSettingsNotice) els.apiFieldsContainer.textContent = state.apiSettingsNotice;
+      return;
+    }
     schema.fields.forEach((field) => {
       if (provider === 'bluesky' && field.key === 'service_url') {
         const hidden = document.createElement('input');
@@ -2396,14 +2401,15 @@ App.settings = (function () {
       // return — still loads for them.
       state.apiSchemas = [];
       state.apiConfigs = [];
+      // Kept in state, not just written once: the form is redrawn from
+      // several places and each redraw would otherwise wipe the reason.
+      state.apiSettingsNotice = err?.message || 'The API settings could not be loaded.';
       renderApiProviderOptions('');
       renderApiFieldInputs();
       renderApiConfigsTable();
-      if (els.apiFieldsContainer) {
-        els.apiFieldsContainer.textContent = err?.message || 'The API settings could not be loaded.';
-      }
       return;
     }
+    state.apiSettingsNotice = '';
     state.apiSchemas = schemaRes.providers || [];
     state.apiConfigs = configRes.configs   || [];
     renderApiProviderOptions(currentProvider);
