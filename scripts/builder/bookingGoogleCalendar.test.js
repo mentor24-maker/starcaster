@@ -195,6 +195,11 @@ async function connectGoogle(ctx, { expiresAt = new Date(Date.now() + 3600e3).to
 }
 
 let nextIp = 1;
+function stampedBooking(url, body) {
+  if (!url.startsWith('/api/public/booking/book') || !body || typeof body !== 'object' || '_stamp' in body) return body;
+  return { ...body, _stamp: require('../../lib/formVisitStamp').makeFormVisitStamp(Date.now() - 60000) };
+}
+
 async function call(route, method, url, body, extra = {}) {
   const res = { statusCode: 0, body: '', headers: {} };
   res.setHeader = (k, v) => { res.headers[k] = v; };
@@ -205,7 +210,9 @@ async function call(route, method, url, body, extra = {}) {
     url,
     headers: { host: 'client.example.com', 'user-agent': 'test' },
     socket: { remoteAddress: `198.18.0.${nextIp++ % 250}` },
-    ...(body === undefined ? {} : { body }),
+    // The booking page always sends a page-visit stamp (SC-1069); a test that
+    // wants none passes `_stamp: ''`.
+    ...(body === undefined ? {} : { body: stampedBooking(url, body) }),
     ...extra,
   };
   const handled = await route.handle(req, res, url.split('?')[0], method);

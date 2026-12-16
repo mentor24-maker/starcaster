@@ -44,13 +44,15 @@
  */
 
 const { sendOk, sendErr, parseJsonBody, getUrlObj } = require('./http');
-const { checkEndpointLimit } = require('../lib/rateLimiter');
+const { checkEndpointLimit, clientIp } = require('../lib/rateLimiter');
+const { allowShared } = require('../lib/sharedRateLimit');
+const { checkFormVisitStamp } = require('../lib/formVisitStamp');
 const { resolvePublicProjectForRequest } = require('../lib/publicSiteHostBinding');
 const store = require('../lib/bookingStore');
 const { freeSlots, isSlotFree, MAX_RANGE_DAYS } = require('../lib/bookingAvailability');
 const { listConfigs } = require('../lib/crmConfigStore');
 const { createContact, findContactByEmail } = require('../lib/crmContactsStore');
-const { sendBookingEmails, requestSiteOrigin } = require('../lib/bookingEmails');
+const { sendBookingEmails, requestSiteOrigin, tellStaffCalendarFull } = require('../lib/bookingEmails');
 const googleSync = require('../lib/bookingGoogleSync');
 
 const DAY = 86400000;
@@ -199,6 +201,23 @@ async function handleBook(req, res) {
   // and costs no database work, exactly like the CRM form.
   if (text(body._trap, 200)) return sendOk(res, 200, { confirmation: DEFAULT_CONFIRMATION });
 
+  // Page-visit stamp (SC-1069), the one the contact form uses. This page always
+  // sends one, so none at all is a script. A real person is told the truth
+  // (never "you are booked"), since a refused booking is a lost customer.
+  const stampVerdict = checkFormVisitStamp(body._stamp);
+  if (stampVerdict !== 'ok') {
+    console.warn(`[booking] booking not made, ${stampVerdict} page-visit stamp`);
+    if (stampVerdict === 'expired') {
+      return sendErr(res, 400, 'This page has been open a long time. Please try once more.', { code: 'STAMP_EXPIRED' });
+    }
+    return sendErr(res, 400, 'Please reload the page and try again.', { code: 'STAMP_REQUIRED' });
+  }
+  // Counted in the database, so it holds across server copies and cold starts
+  // (the in-memory check above is only a cheap first line).
+  if (!(await allowShared('booking.public.book', clientIp(req)))) {
+    return sendErr(res, 429, 'Too many booking attempts. Please wait a few minutes and try again.', { code: 'RATE_LIMITED' });
+  }
+
   const name = text(body.name, 200);
   const email = text(body.email, 320).toLowerCase();
   const phone = text(body.phone, 60);
@@ -215,6 +234,16 @@ async function handleBook(req, res) {
   const calendar = await findCalendar(body.calendarId, scope);
   if (!calendar.ok) return sendErr(res, calendar.status || 500, `Could not read the booking calendar: ${calendar.error}`);
   if (!calendar.data) return sendNoCalendar(res);
+
+  // A cap per calendar, all visitors together (SC-1069). Over it, a polite
+  // refusal, and the site's staff are told once a day.
+  const calendarKey = `${scope.projectId}:${calendar.data.id}`;
+  if (!(await allowShared('booking.calendar.hour', calendarKey))) {
+    if (await allowShared('booking.calendar.alert', calendarKey)) {
+      await tellStaffCalendarFull({ calendar: calendar.data, projectId: scope.projectId });
+    }
+    return sendErr(res, 429, 'This calendar is very busy right now. Please try again in a little while.', { code: 'CALENDAR_BUSY' });
+  }
 
   const end = start + calendar.data.meetingMinutes * MINUTE;
   const now = Date.now();
