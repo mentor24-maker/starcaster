@@ -153,3 +153,57 @@ test('route: the publish route and create-with-publishNow both refuse a plain us
   assert.deepEqual(rec.sent, []);
 });
 
+
+// ---- Buffer channel ownership (SC-1065) ----
+const bufferClient = require(path.join(ROOT, 'lib', 'bufferClient.js'));
+const queued = [];
+bufferClient.getBufferCredentials = () => ({ token: 'agency', defaultChannelId: '' });
+bufferClient.resolveBufferCredentials = async () => ({ token: 'project', defaultChannelId: '' });
+bufferClient.listChannels = async (_o, creds) => ({
+  ok: true, status: 200,
+  data: { channels: creds?.token === 'project' ? [{ id: 'own1' }] : [{ id: 'agency1' }, { id: 'own1' }] },
+});
+bufferClient.createQueuedPost = async (text, opts) => { queued.push(opts.channelId); return { ok: true, status: 200, data: {} }; };
+
+function bufferPost(channelId) {
+  return { id: 'b1', channel: 'buffer', text: 'hi', projectId: 'p1', diagnostics: { bufferTarget: { channelId } } };
+}
+function reqFor(role) {
+  return { authUser: { id: 'u1', role }, projectContext: { project: { id: 'p1' } } };
+}
+
+test('route: a Buffer channel outside the project is refused for a plain user, accepted for an owner', async () => {
+  connectionCredentials.resolveCredentials = async () => ({ ok: true, status: 200, data: { source: 'connection', values: {} } });
+  queued.length = 0;
+  const refused = await publishStoredPost(bufferPost('agency1'), reqFor('user'));
+  assert.equal(refused.ok, false);
+  assert.deepEqual(queued, []);
+  const own = await publishStoredPost(bufferPost('own1'), reqFor('user'));
+  assert.equal(own.ok, true);
+  assert.deepEqual(queued, ['own1']);
+  queued.length = 0;
+  const owner = await publishStoredPost(bufferPost('agency1'), reqFor('owner'));
+  assert.equal(owner.ok, true);
+  assert.deepEqual(queued, ['agency1']);
+});
+
+test('route: the Buffer channel list shows a plain user only their project channels, an owner all', async () => {
+  connectionCredentials.resolveCredentials = async () => ({ ok: true, status: 200, data: { source: 'connection', values: {} } });
+  const ids = async (role) => {
+    const req = fakeReq(role, {}); req.method = 'GET';
+    const res = fakeRes();
+    await handle(req, res, '/api/promote/social/buffer/channels', 'GET');
+    return (res.body?.data?.channels || []).map((c) => c.id);
+  };
+  assert.deepEqual(await ids('user'), ['own1']);
+  assert.deepEqual(await ids('owner'), ['agency1', 'own1']);
+});
+
+test('route: Publish due leaves an owner-scheduled Telegram post alone for a plain user', async () => {
+  socialStore.listDuePosts = async () => [{ id: 'd1', channel: 'telegram', text: 'x', projectId: 'p1' }];
+  socialStore.listPosts = async () => [];
+  const res = await call('user', '/api/promote/social/posts/publish-due', {});
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(rec.sent, []);
+  assert.deepEqual(rec.updated, [], 'the post must not be marked failed');
+});

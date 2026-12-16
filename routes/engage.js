@@ -3106,6 +3106,12 @@ async function handle(req, res, pathname, method) {
     const results = [];
     for (const post of duePosts) {
       try {
+        // SC-1065: a plain member pressing "Publish due" must not fail a post an
+        // owner scheduled on a platform-only channel; leave it for the 5-minute sender.
+        if (!req?.cronPublish && platformAccountRefusal(post.channel, post.projectId, isPlatformAdmin(req))) {
+          results.push({ id: post.id, ok: true, skipped: true, error: '' });
+          continue;
+        }
         const publishReq = enrichReqForPostPublish(req, post);
         const result = await publishStoredPost(post, publishReq);
         results.push({
