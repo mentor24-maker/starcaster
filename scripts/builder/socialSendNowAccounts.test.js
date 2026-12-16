@@ -82,6 +82,8 @@ let storedPost = null;
 socialStore.createPost = async (post) => { const row = { id: 'new1', projectId: 'p1', ...post }; rec.created.push(row); return row; };
 socialStore.getPost = async () => storedPost;
 socialStore.updatePost = async (id, patch) => { rec.updated.push(patch); return { ...(storedPost || {}), ...patch, id }; };
+// SC-1066: the sender claims a post before sending; here the claim always wins.
+socialStore.claimPost = async (id, _from, patch) => { rec.updated.push(patch); return { ...(storedPost || {}), ...patch, id }; };
 connectionCredentials.resolveCredentials = async () => ({ ok: true, status: 200, data: { source: 'environment', values: {} } });
 projectsStore.getPublicProjectById = async () => ({ ok: true, data: { name: 'Client Co' } });
 for (const fn of ['postTweet', 'publishPost', 'postStatus', 'createTweet', 'sendTweet']) {
