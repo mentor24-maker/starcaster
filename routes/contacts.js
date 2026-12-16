@@ -49,7 +49,7 @@ const {
   listContactProjectInvitations,
 } = require('../lib/contactProjectInvitationsStore');
 const { sendEmail } = require('../lib/mailer');
-const { clientIp } = require('../lib/rateLimiter');
+const { clientIp, checkEndpointLimit } = require('../lib/rateLimiter');
 const { allowShared } = require('../lib/sharedRateLimit');
 const { checkFormVisitStamp } = require('../lib/formVisitStamp');
 const { isValidEmail } = require('../lib/validate');
@@ -553,6 +553,7 @@ async function handleContacts(req, res, pathname, method) {
   }
 
   if (pathname === '/api/contact-personas/mashup' && method === 'POST') {
+    if (checkEndpointLimit(req, res, 'ai.contactPersona')) return true;
     const body = await parseJsonBody(req);
     const contactIds = Array.isArray(body.contactIds) ? body.contactIds : [];
     const personaName = String(body.personaName || '').trim();

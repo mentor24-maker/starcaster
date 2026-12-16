@@ -8,6 +8,7 @@ const {
   deleteMessagingHeadline
 } = require('../lib/messagingHeadlinesStore');
 const { importMessagingFormatRows } = require('../lib/messagingImportService');
+const { checkEndpointLimit } = require('../lib/rateLimiter');
 const {
   listMessagingSubheadings,
   createMessagingSubheading,
@@ -261,6 +262,7 @@ async function handle(req, res, pathname, method) {
   if (await handleFormatImport(req, res, pathname, requestMethod)) return true;
 
   if (pathname === '/api/messaging/content-suggestions' && requestMethod === 'POST') {
+    if (checkEndpointLimit(req, res, 'ai.suggestions')) return true;
     const body = await parseJsonBody(req);
     const format = String(body?.format || '').trim();
     if (!format) return sendErr(res, 400, 'format is required', { code: 'VALIDATION_ERROR' }), true;
@@ -303,6 +305,7 @@ async function handle(req, res, pathname, method) {
   }
 
   if (pathname === '/api/messaging/topic-suggestions' && requestMethod === 'POST') {
+    if (checkEndpointLimit(req, res, 'ai.suggestions')) return true;
     const body = await parseJsonBody(req);
     const result = await generateMessagingTopicSuggestions(body || {}, scope);
     if (!result.ok) {
