@@ -94,3 +94,29 @@ test('the same full form with the domain changed is still refused for a member',
   assert.equal(res.status, 403);
   assert.deepEqual(writes, []);
 });
+
+test('a member cannot slip a logo or favicon in through the second spelling of the key', async () => {
+  const { store, writes } = loadStore('member', { id: 'mine', name: 'Mine', slug: 'mine' });
+  for (const patch of [
+    { logoDataUrl: null, logo_data_url: 'https://evil.test/l.png' },
+    { faviconDataUrl: null, favicon_data_url: 'https://evil.test/f.png' },
+  ]) {
+    const res = await store.updateProjectForUser('mine', patch, 'u9');
+    assert.equal(res.status, 403, JSON.stringify(patch));
+  }
+  assert.deepEqual(writes, []);
+});
+
+test('a member cannot set the Default URL to the old copy held in the website column', async () => {
+  const { store, writes } = loadStore('member', { id: 'mine', name: 'Mine', slug: 'mine', project_url: 'https://real.test', website: 'https://old.test' });
+  const res = await store.updateProjectForUser('mine', { projectUrl: 'https://old.test' }, 'u9');
+  assert.equal(res.status, 403);
+  assert.deepEqual(writes, []);
+});
+
+test('a member saving the whole form on a project with a legacy-shaped slug is not refused for the slug', async () => {
+  const { store, writes } = loadStore('member', { id: 'mine', name: 'Mine', slug: 'My_Legacy_Slug' });
+  const res = await store.updateProjectForUser('mine', { name: 'Mine', slug: 'My_Legacy_Slug', description: 'new words' }, 'u9');
+  assert.equal(res.ok, true);
+  assert.equal(writes.length, 1);
+});
