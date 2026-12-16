@@ -1,0 +1,3 @@
+## 2026-12-16 — Only a project's owners and admins can change its site address, name and modules (#1241)
+
+Until now any ordinary team member of a client's project could change its website address, name, logo or which features are switched on. Those changes can take a live site offline, so they now need the project's owner or an admin (or a StarCaster platform owner or admin). A plain member who tries is told plainly who to ask, and nothing is saved. Members can still edit the description and time zone. Adding a team member already needed an owner; this closes the same gap on the settings route.
