@@ -263,7 +263,7 @@ test('a verdict out of order, on another project\'s edit, or touching another fi
 test('a failed read is an error, never "no rough cuts yet"', async () => {
   const ctx = withRoute();
   try {
-    ctx.db.refuse = (req) => (req.table === 'video_edits'
+    ctx.db.refuse = (req) => (req.table === 'video_edits' && !String(req.query || '').startsWith('select=project_id,owner_user_id')
       ? Promise.resolve({ ok: false, status: 503, error: 'the database is resting' })
       : null);
     const { res } = await call(ctx.route, '/api/studio/rough-cuts', SCOPE_A);
