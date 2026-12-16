@@ -1,4 +1,4 @@
-## 2026-12-16 — Two small leaks on forms and the Activity screen (#PR)
+## 2026-12-16 — Two small leaks on forms and the Activity screen (#1253)
 
 A form's private settings (who its alerts go to) are now shown only to the team that owns the form and to platform owners and admins; anyone else sees what a visitor sees.
 
