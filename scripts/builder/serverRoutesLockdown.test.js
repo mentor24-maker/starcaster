@@ -172,3 +172,85 @@ test('a request on a closed context ends quietly instead of throwing', async () 
   };
   await b.state.handler(route); // must not throw
 });
+
+test('documentation and relay IPv4 ranges are refused', async () => {
+  for (const ip of ['192.0.2.1', '198.51.100.7', '203.0.113.9', '192.88.99.1']) {
+    assert.equal(isPrivateAddress(ip), true, ip);
+  }
+  assert.equal(isPrivateAddress('203.0.114.1'), false);
+});
+
+// A stand-in for fetch(): address -> { status, location }
+function fakeFetch(table, seen = []) {
+  return async (url) => {
+    seen.push(url);
+    const row = table[url] || { status: 200 };
+    return {
+      status: row.status,
+      headers: { get: (k) => (k.toLowerCase() === 'location' ? row.location || null : null) },
+      body: { cancel: async () => {} },
+    };
+  };
+}
+
+test('resolvePublicRedirects returns the FINAL address so the page reports where it really is', async () => {
+  const { resolvePublicRedirects } = require('../../lib/safeFetchUrl');
+  const fetchImpl = fakeFetch({
+    'http://a.example/': { status: 301, location: 'https://a.example/' },
+    'https://a.example/': { status: 302, location: '/en/' },
+    'https://a.example/en/': { status: 200 },
+  });
+  const v = await resolvePublicRedirects('http://a.example/', { lookup: publicLookup, fetchImpl });
+  assert.equal(v.ok, true);
+  assert.equal(v.url, 'https://a.example/en/');
+});
+
+test('resolvePublicRedirects refuses a redirect to a private address and never requests it', async () => {
+  const { resolvePublicRedirects } = require('../../lib/safeFetchUrl');
+  const seen = [];
+  const fetchImpl = fakeFetch({ 'https://a.example/': { status: 302, location: 'http://169.254.169.254/latest/' } }, seen);
+  const v = await resolvePublicRedirects('https://a.example/', { lookup: publicLookup, fetchImpl });
+  assert.equal(v.ok, false);
+  assert.deepEqual(seen, ['https://a.example/']);
+  // a private starting address is refused before any request
+  const seen2 = [];
+  assert.equal((await resolvePublicRedirects('http://10.0.0.1/', { lookup: publicLookup, fetchImpl: fakeFetch({}, seen2) })).ok, false);
+  assert.deepEqual(seen2, []);
+});
+
+test('resolvePublicRedirects stops on a loop', async () => {
+  const { resolvePublicRedirects } = require('../../lib/safeFetchUrl');
+  const fetchImpl = fakeFetch({ 'https://l.example/': { status: 302, location: 'https://l.example/' } });
+  const v = await resolvePublicRedirects('https://l.example/', { lookup: publicLookup, fetchImpl });
+  assert.equal(v.ok, false);
+});
+
+test('a redirect that turns POST into GET sends no body and no body headers', async () => {
+  const { guardBrowserContext } = require('../../lib/safeFetchUrl');
+  const calls = [];
+  let handler;
+  await guardBrowserContext({ route: async (_p, h) => { handler = h; } }, { lookup: publicLookup });
+  const route = {
+    request: () => ({
+      url: () => 'https://a.example/form', method: () => 'POST',
+      headers: () => ({ 'content-type': 'application/json', 'content-length': '9', accept: '*/*' }),
+    }),
+    fetch: async (opts = {}) => {
+      calls.push(opts);
+      return calls.length === 1
+        ? { status: () => 303, headers: () => ({ location: '/done' }) }
+        : { status: () => 200, headers: () => ({}) };
+    },
+    fulfill: async () => {},
+    abort: async () => {},
+  };
+  await handler(route);
+  assert.equal(calls[1].method, 'GET');
+  assert.equal(calls[1].postData.length, 0);
+  assert.deepEqual(calls[1].headers, { accept: '*/*' });
+});
+
+test('the training script run has a time limit', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../routes/builder.js'), 'utf8');
+  assert.match(src, /import:training-context:apply', \{ timeout: /);
+});

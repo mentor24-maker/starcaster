@@ -325,7 +325,7 @@ function buildLandingPagePatch(body) {
 
 const { exec } = require('child_process');
 const { isPlatformAdmin } = require('../lib/platformRole');
-const { checkPublicUrl, guardBrowserContext } = require('../lib/safeFetchUrl');
+const { resolvePublicRedirects, guardBrowserContext } = require('../lib/safeFetchUrl');
 const { checkEndpointLimit } = require('../lib/rateLimiter');
 const { listDirectAcquireRuns, getDirectAcquireRun, deleteDirectAcquireRun, purgeOldAcquireRuns } = require('../lib/directAcquire');
 const { getModel: getContentDisplayModel, listModels: listContentDisplayModels, applyBlocksToSectionsWithHandlers } = require('../lib/contentDisplayModels');
@@ -1128,7 +1128,6 @@ async function handle(req, res, pathname, method) {
     if (!isPlatformAdmin(req)) {
       return sendErr(res, 403, 'Only a StarCaster owner or admin can capture screenshots', { code: 'FORBIDDEN' }), true;
     }
-    if (checkEndpointLimit(req, res, 'builder.capture')) return true;
     if (!isAssetStorageConfigured()) {
       return sendErr(
         res,
@@ -1157,10 +1156,13 @@ async function handle(req, res, pathname, method) {
     if (!['http:', 'https:'].includes(parsed.protocol)) {
       return sendErr(res, 400, 'URL must use http or https', { code: 'VALIDATION_ERROR' }), true;
     }
-    const screenshotTarget = await checkPublicUrl(parsed.toString());
+    // Follow redirects first (each hop checked) and open only the final public address.
+    const screenshotTarget = await resolvePublicRedirects(parsed.toString());
     if (!screenshotTarget.ok) {
       return sendErr(res, 400, screenshotTarget.error, { code: 'VALIDATION_ERROR' }), true;
     }
+    // Counted only now, so refused addresses do not use up the allowance.
+    if (checkEndpointLimit(req, res, 'builder.capture')) return true;
 
     let screenshotBuffer;
     try {
@@ -1174,7 +1176,7 @@ async function handle(req, res, pathname, method) {
         });
         await guardBrowserContext(context);
         const page = await context.newPage();
-        await page.goto(parsed.toString(), { waitUntil: 'domcontentloaded', timeout: 20000 });
+        await page.goto(screenshotTarget.url, { waitUntil: 'domcontentloaded', timeout: 20000 });
         await page.waitForTimeout(1200);
         screenshotBuffer = await page.screenshot({
           type: 'jpeg',
@@ -1229,7 +1231,6 @@ async function handle(req, res, pathname, method) {
     if (!isPlatformAdmin(req)) {
       return sendErr(res, 403, 'Only a StarCaster owner or admin can generate thumbnails from a web address', { code: 'FORBIDDEN' }), true;
     }
-    if (checkEndpointLimit(req, res, 'builder.capture')) return true;
     if (!isAssetStorageConfigured()) {
       return sendErr(
         res,
@@ -1259,10 +1260,13 @@ async function handle(req, res, pathname, method) {
     if (!['http:', 'https:'].includes(parsed.protocol)) {
       return sendErr(res, 400, 'URL must use http or https', { code: 'VALIDATION_ERROR' }), true;
     }
-    const thumbnailTarget = await checkPublicUrl(parsed.toString());
+    // Follow redirects first (each hop checked) and open only the final public address.
+    const thumbnailTarget = await resolvePublicRedirects(parsed.toString());
     if (!thumbnailTarget.ok) {
       return sendErr(res, 400, thumbnailTarget.error, { code: 'VALIDATION_ERROR' }), true;
     }
+    // Counted only now, so refused addresses do not use up the allowance.
+    if (checkEndpointLimit(req, res, 'builder.capture')) return true;
 
     let thumbnailBuffer;
     try {
@@ -1276,7 +1280,7 @@ async function handle(req, res, pathname, method) {
         });
         await guardBrowserContext(context);
         const page = await context.newPage();
-        await page.goto(`${parsed.toString()}#page=1&view=FitH`, { waitUntil: 'load', timeout: 25000 });
+        await page.goto(`${thumbnailTarget.url.split('#')[0]}#page=1&view=FitH`, { waitUntil: 'load', timeout: 25000 });
         await page.waitForTimeout(1200);
         thumbnailBuffer = await page.screenshot({
           type: 'jpeg',
@@ -2358,7 +2362,7 @@ async function handle(req, res, pathname, method) {
     if (checkEndpointLimit(req, res, 'builder.trainingAcquire')) return true;
     trainingAcquireRunning = true;
     // Run the extraction and acquire scripts in the background
-    exec('npm run sync:dev-logs && npm run import:training-context:apply', (error, stdout, stderr) => {
+    exec('npm run sync:dev-logs && npm run import:training-context:apply', { timeout: 15 * 60 * 1000 }, (error, stdout, stderr) => {
       trainingAcquireRunning = false;
       if (error) {
         console.error(`[Training Acquire] Error: ${error.message}`);
