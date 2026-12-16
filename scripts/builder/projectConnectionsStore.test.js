@@ -501,6 +501,19 @@ test('deleting removes only the scoped row, and says so once', async () => {
   }
 });
 
+// A refusal is either the store's own 503 envelope or projectScope's thrown
+// SCOPE_UNAVAILABLE (SC-1058); both mean nothing ran. Returns { status }.
+async function refusedOnce(fn) {
+  try {
+    const res = await fn();
+    assert.equal(res.ok, false, 'a dead probe must refuse, not succeed');
+    return { status: res.status };
+  } catch (error) {
+    if (error.code !== 'SCOPE_UNAVAILABLE') throw error;
+    return { status: error.status };
+  }
+}
+
 test('a transient probe failure fails closed, and does not poison the process', async () => {
   // Round 1, defect 1. supportsProjectColumns cached one failed probe — a 502,
   // nothing to do with the table — as "no tenant columns", and every query
@@ -516,13 +529,20 @@ test('a transient probe failure fails closed, and does not poison the process', 
     // A new process wakes up with an empty probe cache and meets a 502.
     let { store } = reload();
     fault.failNextProbe = true;
-    const read = await store.getConnection(key, SCOPE_B);
+    // Since SC-1058 projectScope itself refuses (throws) when the probe could
+    // not be answered, before the store's own lock is even reached.
+    let refusal = null;
+    try {
+      await store.getConnection(key, SCOPE_B);
+    } catch (error) {
+      refusal = error;
+    }
     assert.equal(fault.probeFailures, 1, 'the probe was supposed to fail here');
-    assert.equal(read.ok, false, "project B must not read project A's grant through a dead probe");
-    assert.equal(read.status, 503);
-    assert.match(read.error, /scoped to a project/);
+    assert.ok(refusal, "project B must not read project A's grant through a dead probe");
+    assert.equal(refusal.status, 503);
+    assert.equal(refusal.code, 'SCOPE_UNAVAILABLE');
     assert.equal(
-      JSON.stringify(read).includes(GRANT.accessToken), false,
+      String(refusal.message).includes(GRANT.accessToken), false,
       'the refusal itself must not carry the token'
     );
 
@@ -535,15 +555,13 @@ test('a transient probe failure fails closed, and does not poison the process', 
     // Same two properties on the other two read paths.
     ({ store } = reload());
     fault.failNextProbe = true;
-    const listed = await store.listConnections(50, SCOPE_B);
-    assert.equal(listed.ok, false, "an unscoped list is every client's grants");
-    assert.equal(listed.status, 503);
+    const listed = await refusedOnce(() => store.listConnections(50, SCOPE_B));
+    assert.equal(listed.status, 503, "an unscoped list is every client's grants");
 
     ({ store } = reload());
     fault.failNextProbe = true;
-    const removed = await store.deleteConnection(key, SCOPE_B);
-    assert.equal(removed.ok, false, 'an unscoped delete removes the grant from EVERY project');
-    assert.equal(removed.status, 503);
+    const removed = await refusedOnce(() => store.deleteConnection(key, SCOPE_B));
+    assert.equal(removed.status, 503, 'an unscoped delete removes the grant from EVERY project');
     assert.equal(storedRows(db).length, 1, "project A's connection survived the blind delete");
   } finally {
     restore();
