@@ -13,3 +13,11 @@ reads the header back to confirm the links are there, and a site with no Admin
 Header (or no recognisable menu) is reported as "could not check" with a
 non-zero exit rather than called up to date. Not run on any live site here;
 that is the next ticket (SC-1052).
+
+Review round 1: the tool now finds an admin menu by what the existing admin
+pages wear, not only by the exact name "Admin Header" (Delray's is called
+"2c - Admin Header"), so it no longer builds a second header and calls the job
+done. If the pages wear a menu it cannot read, it says could-not-check and names
+it. The page list now includes pages created in the same run, the output names
+any page left alone because its header copy was hand-edited, and a missing
+first menu item (Dashboard) is placed first.

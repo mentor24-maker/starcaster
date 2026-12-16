@@ -131,8 +131,15 @@ if (menu.status === 'could-not-check') {
 } else {
   console.log(`  ${APPLY ? 'Added' : 'Would add'} to the Admin Header (${menu.savedSectionId}): ${menu.additions.map((a) => a.label).join(', ')}`);
   console.log(`  Saving it rewrites ${menu.affectedPages.length} page(s) that wear it:`);
-  for (const page of menu.affectedPages) console.log(`    ${page.slug.padEnd(24)} ${page.name}`);
-  if (menu.applied) console.log('  Read back from the database: every new link is there.');
+  for (const page of menu.affectedPages) console.log(`    ${page.slug.padEnd(24)} ${page.name}${page.createdThisRun ? '  (created in this run)' : ''}`);
+  if (menu.applied) {
+    console.log('  Read back from the database: the new links are in the Admin Header.');
+    const left = menu.propagation?.skippedPages || [];
+    if (left.length) {
+      console.log(`  NOT updated — ${left.length} page(s) carry a hand-edited copy of the header, so they do NOT show the new link:`);
+      for (const page of left) console.log(`    ${page.name || page.id}`);
+    }
+  }
 }
 
 if (APPLY && (report.created.length || menu.applied)) {

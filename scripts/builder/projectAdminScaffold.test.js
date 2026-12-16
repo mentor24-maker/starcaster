@@ -19,6 +19,7 @@ const {
   planAdminMenuAdditions,
   pagesLinkedToSavedSection,
   bringAdminMenuUpToDate,
+  findExistingAdminHeader,
 } = require('../../lib/projectAdminScaffold');
 
 /**
@@ -544,4 +545,90 @@ test('a push that failed on some pages is a failure', async () => {
     bringAdminMenuUpToDate({ report: {}, existingPages: pages, savedSections: [header], create: [], only: null, dryRun: false, scope: {}, deps }),
     /did not finish \(2 failed\)/
   );
+});
+
+/* ── a header with another name, pages made in this run, first-item placement ── */
+
+function delrayFixture(name = '2c - Admin Header') {
+  const header = { id: 'ss-delray', name, isPrivate: true, section: oldMenu(marinoffItems()) };
+  const pages = ['admin-dashboard', 'admin-blog-manager', 'admin-contact-manager', 'admin-settings', 'admin-support'].map((slug, i) => ({
+    id: i + 1,
+    slug,
+    name: slug,
+    layoutSections: [{ savedSectionId: 'ss-delray' }],
+  }));
+  return { header, pages };
+}
+
+test('an Admin Header with another name is found by what the admin pages wear', () => {
+  const { header, pages } = delrayFixture();
+  const found = findExistingAdminHeader([header], pages);
+  assert.equal(found.header?.id, 'ss-delray');
+  assert.equal(found.how, 'worn');
+});
+
+test('the menu step updates a header named something else, instead of reporting nothing to do', async () => {
+  const { header, pages } = delrayFixture();
+  const create = ADMIN_PAGE_BLUEPRINTS.filter((b) => b.slug === 'admin-booking-manager');
+  const result = await bringAdminMenuUpToDate({
+    report: { adminHeader: { id: 'ss-delray', created: false } },
+    existingPages: pages, savedSections: [header], create, only: null, dryRun: true, scope: {}, deps: {},
+    adminHeaderSectionId: 'ss-delray',
+  });
+  assert.equal(result.status, 'would-add');
+  assert.equal(result.savedSectionId, 'ss-delray');
+  assert.deepEqual(result.additions.map((a) => a.href), ['admin-booking-manager']);
+});
+
+test('existing admin pages wearing a menu the tool cannot read are COULD NOT CHECK, naming it', async () => {
+  const header = {
+    id: 'ss-odd', name: 'Site Menu', section: { modules: [{ id: 'n', type: 'navigation', settings: { navItems: JSON.stringify([{ id: 'x', label: 'Home', href: 'home' }]) } }] },
+  };
+  const { pages } = delrayFixture();
+  const odd = pages.map((p) => ({ ...p, layoutSections: [{ savedSectionId: 'ss-odd' }] }));
+  const result = await bringAdminMenuUpToDate({
+    report: {}, existingPages: odd, savedSections: [header], create: [], only: null, dryRun: true, scope: {}, deps: {},
+  });
+  assert.equal(result.status, 'could-not-check');
+  assert.match(result.reason, /Site Menu/);
+});
+
+test('a header built in this run is not "nothing to do" when admin pages already existed', async () => {
+  const { pages } = delrayFixture();
+  const result = await bringAdminMenuUpToDate({
+    report: { adminHeader: { id: 'new', created: true } },
+    existingPages: pages, savedSections: [], create: [], only: null, dryRun: true, scope: {}, deps: {},
+  });
+  assert.equal(result.status, 'could-not-check');
+});
+
+test('a page created in this run that wears the header is listed as rewritten too', async () => {
+  const { header, pages } = delrayFixture();
+  const create = ADMIN_PAGE_BLUEPRINTS.filter((b) => b.slug === 'admin-booking-manager');
+  const result = await bringAdminMenuUpToDate({
+    report: { adminHeader: { created: false } },
+    existingPages: pages, savedSections: [header], create, only: null, dryRun: true, scope: {}, deps: {},
+    adminHeaderSectionId: 'ss-delray',
+  });
+  const mine = result.affectedPages.find((p) => p.slug === 'admin-booking-manager');
+  assert.ok(mine && mine.createdThisRun === true);
+});
+
+test('pages the push skipped are named in the result', async () => {
+  const { header, pages } = delrayFixture();
+  const store = { section: header.section };
+  const { deps } = applyDeps({ store });
+  deps.propagateCanonicalSection = async () => ({ ok: true, failed: 0, updated: 4, skipped: [{ pageId: 3, name: 'Hand edited' }] });
+  const result = await bringAdminMenuUpToDate({
+    report: { adminHeader: { created: false } },
+    existingPages: pages, savedSections: [header], create: ADMIN_PAGE_BLUEPRINTS.filter((b) => b.slug === 'admin-booking-manager'),
+    only: null, dryRun: false, scope: {}, deps,
+  });
+  assert.deepEqual(result.propagation.skippedPages, [{ id: 3, name: 'Hand edited' }]);
+});
+
+test('a missing first menu item (Dashboard) goes first, not last', () => {
+  const items = marinoffItems().slice(1);
+  const plan = planAdminMenuAdditions({ section: oldMenu(items), wantedSlugs: ['admin-dashboard', ...items.map((i) => i.href)] });
+  assert.equal(itemsOf(plan.nextSection)[0].href, 'admin-dashboard');
 });
