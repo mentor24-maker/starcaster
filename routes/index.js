@@ -718,6 +718,10 @@ async function handleRequest(req, res) {
       sendErr(res, err.status || 500, err.message, { code: 'SAVE_FAILED' });
       return;
     }
+    if (err && err.statusCode === 415) {
+      sendErr(res, 415, err.message, { code: 'NOT_JSON' });
+      return;
+    }
     sendErr(res, 500, err.message || 'Internal server error', { code: 'INTERNAL_ERROR' });
   }
 }

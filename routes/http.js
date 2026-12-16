@@ -85,10 +85,14 @@ function setCors(res, req) {
 function bodyIsNotJson(req) {
   const type = String((req && req.headers && req.headers['content-type']) || '').toLowerCase();
   if (!type) return false;
-  return !/(^|[/+;\s])json\b/.test(type);
+  // Only the media type counts, never its parameters: "text/plain; json" is text.
+  const media = type.split(';')[0].trim();
+  return !/^application\/([\w.+-]+\+)?json$/.test(media);
 }
 
 function hasBody(req) {
+  // A chunked body has no Content-Length but is still a body.
+  if (req && req.headers && req.headers['transfer-encoding']) return true;
   const len = Number(req && req.headers && req.headers['content-length']);
   if (req && req.body !== undefined) {
     if (typeof req.body === 'string') return req.body.length > 0;
