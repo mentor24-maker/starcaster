@@ -47,8 +47,9 @@ async function markPublishedAfterSend(post, patch, scope) {
 const { requestProjectScope } = require('../lib/requestProjectScope');
 const { wallLocalToUtcIso } = require('../lib/wallTimeUtc');
 const { getProjectTimezoneForUser, getPublicProjectById } = require('../lib/projectsStore');
-const { planScheduledCredentials, shouldRetryScheduled } = require('../lib/scheduledPostCredentials');
+const { planScheduledCredentials, planCallerCredentials, shouldRetryScheduled } = require('../lib/scheduledPostCredentials');
 const connectionCredentials = require('../lib/connections/resolveCredentials');
+const { isPlatformAdmin } = require('../lib/platformRole');
 const xClient = require('../lib/xClient');
 const telegramClient = require('../lib/telegramClient');
 const blueskyClient = require('../lib/blueskyClient');
@@ -1127,12 +1128,29 @@ function nextBufferRetryIso() {
   return new Date(Date.now() + 15 * 60 * 1000).toISOString();
 }
 
-async function resolveBufferChannelId(post) {
+async function resolveBufferChannelId(post, creds = null, { verifyExplicit = false } = {}) {
   const diag = post?.diagnostics && typeof post.diagnostics === 'object' ? post.diagnostics : {};
   const target = diag.bufferTarget && typeof diag.bufferTarget === 'object' ? diag.bufferTarget : {};
-  const configured = bufferClient.getBufferCredentials();
+  const configured = creds || bufferClient.getBufferCredentials();
   const explicitChannelId = safeText(target.bufferChannelId || target.channelId);
   if (explicitChannelId) {
+    if (verifyExplicit) {
+      // SC-1065: a channel id typed into a request is accepted only if it is in
+      // the Buffer account this project connected, never the agency's.
+      const listed = await bufferClient.listChannels({}, configured);
+      const own = listed.ok && (Array.isArray(listed.data?.channels) ? listed.data.channels : [])
+        .some((c) => safeText(c?.id) === explicitChannelId);
+      if (!own) {
+        return {
+          channelId: '',
+          source: 'post.diagnostics.bufferTarget.channelId',
+          target,
+          error: listed.ok
+            ? "That Buffer channel is not in this project's own Buffer account, so nothing was sent."
+            : `Could not check this project's Buffer channels, so nothing was sent (${safeText(listed.error) || 'Buffer did not answer'}).`,
+        };
+      }
+    }
     return {
       channelId: explicitChannelId,
       source: 'post.diagnostics.bufferTarget.channelId',
@@ -1235,6 +1253,28 @@ async function publishStoredPost(post, req) {
     publishCredOpts = scheduledPlan.credOpts;
   } else if (req?.cronPublish) {
     publishCredOpts = { envOnly: true };
+  } else if (PUBLISH_NOW_CHANNELS.includes(channel)) {
+    // A person pressing Send now (SC-1065): the shared accounts are for a
+    // platform owner or admin only; anyone else needs their own connection.
+    const callerPlan = await planCallerCredentials(post, {
+      resolveCredentials: connectionCredentials.resolveCredentials,
+      getProjectName: async (id) => (await getPublicProjectById(id))?.data?.name,
+      isPlatformAdmin: isPlatformAdmin(req),
+      userId: safeText(scope?.userId),
+    });
+    if (!callerPlan.ok) {
+      const refused = await markFailedKeepingReason(post, {
+        status: 'failed',
+        error: callerPlan.error,
+        diagnostics: {
+          checkedAt: new Date().toISOString(),
+          channel,
+          attempts: [{ endpoint: '', ok: false, status: callerPlan.status, message: callerPlan.error }],
+        },
+      }, scope);
+      return { ok: false, status: callerPlan.status, error: callerPlan.error, post: refused };
+    }
+    publishCredOpts = callerPlan.credOpts;
   }
 
   if (!PUBLISH_NOW_CHANNELS.includes(channel)) {
@@ -1283,7 +1323,10 @@ async function publishStoredPost(post, req) {
     imageOpts.imageUrl = safeText(resolved.imageUrl);
     imageOpts.imageAlt = safeText(resolved.imageAlt);
     const videoUrl = safeText(resolved.videoUrl);
-    const bufferTarget = await resolveBufferChannelId(post);
+    const projectBufferOnly = !req?.cronPublish && !isPlatformAdmin(req);
+    const bufferTarget = projectBufferOnly
+      ? await resolveBufferChannelId(post, await bufferClient.resolveBufferCredentials(publishCredOpts), { verifyExplicit: true })
+      : await resolveBufferChannelId(post);
     const bufferPlatform = bufferTargetPlatform(bufferTarget);
     if (!bufferTarget.channelId && bufferTarget.error) {
       result = { ok: false, status: 400, error: bufferTarget.error, data: { bufferTarget } };
@@ -2919,7 +2962,20 @@ async function handle(req, res, pathname, method) {
   }
 
   if (pathname === '/api/promote/social/buffer/channels' && requestMethod === 'GET') {
-    const creds = bufferClient.getBufferCredentials();
+    // SC-1065: the shared Buffer account lists the agency's channels; a
+    // non-admin sees only the channels of the Buffer account their project connected.
+    let creds = bufferClient.getBufferCredentials();
+    if (!isPlatformAdmin(req)) {
+      const scope = requestProjectScope(req);
+      if (!safeText(scope?.projectId)) {
+        return sendOk(res, 200, { channels: [] }, { channels: [] }), true;
+      }
+      const resolved = await connectionCredentials.resolveCredentials('buffer', safeText(scope.projectId), { userId: safeText(scope.userId) });
+      if (!resolved?.ok || resolved.data?.source !== 'connection') {
+        return sendOk(res, 200, { channels: [] }, { channels: [] }), true;
+      }
+      creds = await bufferClient.resolveBufferCredentials({ projectId: safeText(scope.projectId), userId: safeText(scope.userId) });
+    }
     const result = await bufferClient.listChannels({}, creds);
     if (!result.ok) {
       return sendErr(res, socialPublishHttpStatus(result.status), result.error, {
@@ -3137,6 +3193,9 @@ async function handle(req, res, pathname, method) {
     const scope = requestProjectScope(req);
     const post = await socialStore.getPost(postId, scope);
     if (!post) return sendErr(res, 404, 'Post not found', { code: 'NOT_FOUND' }), true;
+    if (!isPlatformAdmin(req)) {
+      return sendErr(res, 403, "Facebook Personal posts use StarCaster's own browser profile, which only a StarCaster owner or admin can use. Nothing was sent.", { code: 'PLATFORM_ADMIN_REQUIRED' }), true;
+    }
     const result = await approveFacebookPersonalPost(post, req);
     if (!result.ok) {
       return sendErr(res, socialPublishHttpStatus(result.status), result.error, { code: 'SOCIAL_PUBLISH_FAILED' }), true;
