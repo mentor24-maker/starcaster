@@ -703,6 +703,11 @@ async function handleRequest(req, res) {
     sendErr(res, 404, `API route not found: ${method} ${pathname}`, { code: 'NOT_FOUND' });
   } catch (err) {
     console.error(`[routes] Unhandled error for ${method} ${pathname}:`, err);
+    // A store that refused a write says so with its own status (lib/missingTable.js).
+    if (err && err.name === 'StoreWriteError') {
+      sendErr(res, err.status || 500, err.message, { code: 'SAVE_FAILED' });
+      return;
+    }
     sendErr(res, 500, err.message || 'Internal server error', { code: 'INTERNAL_ERROR' });
   }
 }

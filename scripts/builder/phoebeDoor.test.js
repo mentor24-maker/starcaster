@@ -619,3 +619,41 @@ test('schedule: a rescheduled post has its old error cleared', withSched(SCHED_O
   await sched({ posts: [{ id: 'p_a', at: '2099-12-21 09:00' }] });
   assert.equal(moved[0][1].error, '');
 }));
+
+// ---- SC-1061: a refused save throws; the door still names what already changed ----
+function refusingSecond(posts) {
+  let n = 0;
+  return () => ({
+    getPost: async (id) => posts[id] || null,
+    updatePost: async (id, patch) => {
+      n += 1;
+      if (n === 2) { const e = new Error('The post was not saved'); e.name = 'StoreWriteError'; throw e; }
+      return { ...posts[id], ...patch };
+    },
+  });
+}
+
+test('posts.add: a refused write on the second of three answers 502, names the first, and leaves an audit line', withCamp(CAMP_ON, {
+  posts: refusingSecond({
+    a: { id: 'a', channel: 'x', status: 'draft', campaignId: '' },
+    b: { id: 'b', channel: 'x', status: 'draft', campaignId: '' },
+    c: { id: 'c', channel: 'x', status: 'draft', campaignId: '' },
+  }),
+}, async ({ logged }) => {
+  const { res } = await put({ postIds: ['a', 'b', 'c'] });
+  assert.equal(res.status, 502);
+  assert.match(res.body.error.message, /Post b could not be put in the campaign \(already moved: a\)/);
+  assert.ok(logged.length > 0, 'the refusal left no audit line');
+}));
+
+test('campaign.schedule: a refused write on the second post answers 502 and names the first', withSched(SCHED_ON, {
+  posts: refusingSecond({
+    p_a: { id: 'p_a', channel: 'x', status: 'draft', campaignId: 'c1', scheduledFor: '' },
+    p_b: { id: 'p_b', channel: 'x', status: 'draft', campaignId: 'c1', scheduledFor: '' },
+  }),
+}, async ({ logged }) => {
+  const { res } = await sched({ posts: [{ id: 'p_a', at: '2099-12-21 09:00' }, { id: 'p_b', at: '2099-12-21 10:00' }] });
+  assert.equal(res.status, 502);
+  assert.match(res.body.error.message, /Post p_b could not be scheduled \(already changed: p_a\)/);
+  assert.ok(logged.length > 0, 'the refusal left no audit line');
+}));

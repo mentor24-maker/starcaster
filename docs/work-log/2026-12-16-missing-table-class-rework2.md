@@ -1,0 +1,3 @@
+## 2026-12-16 — Events, blog categories and scheduled social posts can say saved and vanish (#1234), second review round
+
+When a save is refused, the scheduling tools Phoebe uses still tell her which posts were already changed before the refusal, so she can pick up where it stopped instead of guessing. A post that fails to go out through the Facebook personal route keeps its real reason in the answer even if recording the failure is itself refused. The test that checks a database hiccup is not remembered now counts only the check request, and was proven by planting the bug and watching it fail.
