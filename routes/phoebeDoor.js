@@ -36,6 +36,18 @@ const campaignRules = require('../lib/campaignRules');
 const { validate } = require('../lib/validate');
 const { wallLocalToUtcIso, partsInTimeZone, isValidIanaTimeZone } = require('../lib/wallTimeUtc');
 
+// updatePost throws StoreWriteError on a refused write. These loops report
+// partial progress ("already moved: ...") when a write comes back empty, so a
+// refusal is turned into that same empty answer here.
+async function updateOrNull(store, id, patch, scope) {
+  try {
+    return await store.updatePost(id, patch, scope);
+  } catch (error) {
+    if (error?.name !== 'StoreWriteError') throw error;
+    return null;
+  }
+}
+
 const manifest = { id: 'phoebeDoor', label: 'Phoebe\'s door', prefixes: ['/api/phoebe'] };
 
 // Swappable in tests only.
@@ -206,7 +218,7 @@ const WRITES = {
     }
     const saved = [];
     for (const id of ids) {
-      const back = await store.updatePost(id, { campaignId }, scope);
+      const back = await updateOrNull(store, id, { campaignId }, scope);
       if (!back || back.campaignId !== campaignId) {
         return bad(502, `Post ${id} could not be put in the campaign${saved.length ? ` (already moved: ${saved.map((p) => p.id).join(', ')})` : ''}`, 'POST_NOT_MOVED');
       }
@@ -264,7 +276,7 @@ const WRITES = {
     }
     const saved = [];
     for (const { id, patch } of plan) {
-      const back = await store.updatePost(id, patch, scope);
+      const back = await updateOrNull(store, id, patch, scope);
       const wantTime = patch.scheduledFor ? new Date(patch.scheduledFor).getTime() : null;
       const confirmed = back && back.status === patch.status
         && (wantTime === null ? !back.scheduledFor : new Date(back.scheduledFor).getTime() === wantTime);
