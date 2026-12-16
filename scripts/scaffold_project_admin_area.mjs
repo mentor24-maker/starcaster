@@ -11,10 +11,19 @@
  * - Dry run by default. Nothing is written without --apply.
  * - Never edits an existing page: a slug that already exists is skipped and
  *   reported, so re-running cannot overwrite hand-styling.
- * - Never saves a saved-section master, so it cannot propagate into other pages.
- * - Writes a JSON record of what it created to docs/SQL/backups/ on --apply.
- *   (There is nothing to back UP — it only ever adds — so the record exists to
- *   tell you what to delete if you want it gone.)
+ * - Saves ONE saved-section master, and only to ADD menu links: the project's
+ *   "Admin Header" gets a link for each admin page it is missing. Nothing in
+ *   the menu is removed, renamed, reordered or restyled. Saving a master
+ *   rewrites every page that wears it, so the dry run names those pages first,
+ *   and --apply reads the master back and fails loudly if a link is missing.
+ *   (That is what lost the Marinoff menu on 2026-07-21 — hence the care.)
+ * - Writes a JSON record of what it did to docs/SQL/backups/ on --apply: the
+ *   pages created, and the menu links added with the Admin Header's menu as it
+ *   was BEFORE (so a wrong run can be undone by hand).
+ * - A failed menu step still writes that record (before exiting 1), because
+ *   the master may already be saved and the record is the only undo note.
+ * - Exits 2 when it could not check the menu (no Admin Header, or no menu it
+ *   recognises). That is "could not tell", never "up to date".
  *
  * Usage:
  *   node scripts/scaffold_project_admin_area.mjs --project proj_xxx
@@ -113,14 +122,42 @@ if (report.skipped.length) {
   for (const item of report.skipped) console.log(`  ${item.slug.padEnd(22)} ${item.reason}`);
 }
 
-if (APPLY && report.created.length) {
+const menu = report.menu || { status: 'could-not-check', reason: 'no menu report was produced', additions: [], affectedPages: [] };
+console.log('\nAdmin menu:');
+if (menu.status === 'failed') {
+  console.log(`  FAILED: ${menu.reason}`);
+  if (APPLY) console.log('  The Admin Header may already have been saved; the record below holds the menu as it was before.');
+} else if (menu.status === 'could-not-check') {
+  console.log(`  COULD NOT CHECK: ${menu.reason}`);
+} else if (menu.status === 'up-to-date') {
+  console.log(`  up to date — nothing to add (Admin Header ${menu.savedSectionId})`);
+} else if (menu.status === 'not-applicable') {
+  console.log(`  nothing to do — ${menu.reason}`);
+} else {
+  console.log(`  ${APPLY ? 'Added' : 'Would add'} to the Admin Header (${menu.savedSectionId}): ${menu.additions.map((a) => a.label).join(', ')}`);
+  console.log(`  Saving it rewrites ${menu.affectedPages.length} page(s) that wear it:`);
+  for (const page of menu.affectedPages) console.log(`    ${page.slug.padEnd(24)} ${page.name}${page.createdThisRun ? '  (created in this run)' : ''}`);
+  if (menu.applied) {
+    console.log('  Read back from the database: the new links are in the Admin Header.');
+    const left = menu.propagation?.skippedPages || [];
+    if (left.length) {
+      console.log(`  NOT updated — ${left.length} page(s) carry a hand-edited copy of the header, so they do NOT show the new link:`);
+      for (const page of left) console.log(`    ${page.name || page.id}`);
+    }
+  }
+}
+
+if (APPLY && (report.created.length || menu.applied || menu.status === 'failed')) {
   const dir = path.join(ROOT, 'docs/SQL/backups');
   mkdirSync(dir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const file = path.join(dir, `admin_scaffold_${projectId}_${stamp}.json`);
   writeFileSync(file, JSON.stringify(report, null, 2));
-  console.log(`\nRecord of what was created: ${path.relative(ROOT, file)}`);
+  console.log(`\nRecord of what was done: ${path.relative(ROOT, file)}`);
 }
 
-if (!APPLY) console.log('\nNothing was written. Re-run with --apply to create these pages.');
+if (!APPLY) console.log('\nNothing was written. Re-run with --apply to make these changes.');
 console.log('');
+// Could not tell is not "fine": exit non-zero so nothing reads it as a clean run.
+if (menu.status === 'failed') process.exit(1);
+if (menu.status === 'could-not-check') process.exit(2);
