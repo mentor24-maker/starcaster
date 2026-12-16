@@ -47,7 +47,7 @@ async function markPublishedAfterSend(post, patch, scope) {
 const { requestProjectScope } = require('../lib/requestProjectScope');
 const { wallLocalToUtcIso } = require('../lib/wallTimeUtc');
 const { getProjectTimezoneForUser, getPublicProjectById } = require('../lib/projectsStore');
-const { planScheduledCredentials, planCallerCredentials, shouldRetryScheduled } = require('../lib/scheduledPostCredentials');
+const { planScheduledCredentials, planCallerCredentials, platformAccountRefusal, shouldRetryScheduled } = require('../lib/scheduledPostCredentials');
 const connectionCredentials = require('../lib/connections/resolveCredentials');
 const { isPlatformAdmin } = require('../lib/platformRole');
 const xClient = require('../lib/xClient');
@@ -3011,6 +3011,8 @@ async function handle(req, res, pathname, method) {
 
     const scope = requestProjectScope(req);
     const userId = safeText(req?.authUser?.id);
+    const platformRefusal = platformAccountRefusal(channel, scope?.projectId, isPlatformAdmin(req));
+    if (platformRefusal) return sendErr(res, 403, platformRefusal, { code: 'PLATFORM_ADMIN_REQUIRED' }), true;
     let resolvedOpenClawProfile = openclawProfile;
     if (channel === 'facebook_personal' && !resolvedOpenClawProfile && starcasterChannelId) {
       const channelRes = await getChannelOpenClawProfile(starcasterChannelId, scope);
@@ -3131,6 +3133,8 @@ async function handle(req, res, pathname, method) {
     const scope = requestProjectScope(req);
     const source = await socialStore.getPost(postId, scope);
     if (!source) return sendErr(res, 404, 'Post not found', { code: 'NOT_FOUND' }), true;
+    const cloneRefusal = platformAccountRefusal(source.channel, scope?.projectId, isPlatformAdmin(req));
+    if (cloneRefusal) return sendErr(res, 403, cloneRefusal, { code: 'PLATFORM_ADMIN_REQUIRED' }), true;
 
     let scheduledFor = safeText(source.scheduledFor);
     const scheduledMs = scheduledFor ? new Date(scheduledFor).getTime() : NaN;

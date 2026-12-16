@@ -10,7 +10,7 @@ const path = require('path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { planCallerCredentials } = require('../../lib/scheduledPostCredentials.js');
+const { planCallerCredentials, platformAccountRefusal } = require('../../lib/scheduledPostCredentials.js');
 
 const ENGAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'routes', 'engage.js'), 'utf8');
 
@@ -63,4 +63,20 @@ test('the Send now route asks, and a Buffer channel must be in the project\'s ow
   assert.match(ENGAGE, /buffer\/channels[\s\S]{0,400}isPlatformAdmin\(req\)/);
   assert.match(ENGAGE, /approveFacebookPersonalPost\(post, req\)/);
   assert.match(ENGAGE, /!isPlatformAdmin\(req\)[\s\S]{0,300}approveFacebookPersonalPost/);
+});
+
+test('a plain user cannot get round the rule by scheduling a platform-only post', () => {
+  for (const channel of ['telegram', 'facebook_personal']) {
+    const msg = platformAccountRefusal(channel, 'p1', false);
+    assert.match(msg, /only a StarCaster owner or admin/, channel);
+  }
+  assert.match(platformAccountRefusal('x', '', false), /not in a project/);
+  assert.equal(platformAccountRefusal('x', 'p1', false), null);
+  assert.equal(platformAccountRefusal('telegram', 'p1', true), null);
+  assert.equal(platformAccountRefusal('telegram', '', true), null);
+});
+
+test('post creation and cloning both ask platformAccountRefusal before saving', () => {
+  assert.match(ENGAGE, /platformAccountRefusal\(channel, scope\?\.projectId, isPlatformAdmin\(req\)\)[\s\S]{0,3000}socialStore\.createPost/);
+  assert.match(ENGAGE, /platformAccountRefusal\(source\.channel[\s\S]{0,1200}socialStore\.createPost/);
 });
