@@ -19,6 +19,8 @@
 
 import { chromium, type Browser } from "playwright";
 import type { AssetUrlRef, CaptureOptions, CaptureProvider, CapturedDecoration, RawCapture } from "./ir";
+// @ts-ignore — plain CommonJS module shared with the server routes
+import { guardBrowserContext, resolvePublicRedirects } from "../safeFetchUrl";
 import { CAPTURE_STYLE_PROPS, DECORATION_STYLE_PROPS } from "./normalize";
 
 export const DEFAULT_USER_AGENT =
@@ -575,11 +577,19 @@ export class PlaywrightCaptureProvider implements CaptureProvider {
     const context = await browser.newContext({
       viewport: { width: opts.viewport.width, height: opts.viewport.height },
       userAgent: opts.userAgent,
+      serviceWorkers: "block",
     });
+    // Site Import is open to every account: the page, every redirect hop and
+    // every file it loads must stay on public addresses.
+    await guardBrowserContext(context);
     const page = await context.newPage();
     try {
       page.setDefaultTimeout(opts.timeoutMs);
-      await page.goto(url, { timeout: opts.timeoutMs, waitUntil: "domcontentloaded" });
+      // Resolve (and check) the redirect chain first, then open only the final
+      // address, so the page reports where it really is (page.url, baseURI).
+      const resolved = (await resolvePublicRedirects(url, { userAgent: opts.userAgent || DEFAULT_USER_AGENT })) as { ok: boolean; url?: string; error?: string };
+      if (!resolved.ok || !resolved.url) throw new Error(resolved.error || "That address cannot be opened from here");
+      await page.goto(resolved.url, { timeout: opts.timeoutMs, waitUntil: "domcontentloaded" });
       // Best-effort settle; JS-heavy sites that never go idle still capture.
       await page
         .waitForLoadState("networkidle", { timeout: Math.min(opts.timeoutMs, 15000) })

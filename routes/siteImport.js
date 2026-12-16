@@ -19,6 +19,7 @@
 const { parseJsonBody, sendOk, sendErr } = require('./http');
 const { requestProjectScope } = require('../lib/requestProjectScope');
 const { checkEndpointLimit } = require('../lib/rateLimiter');
+const { checkPublicUrl } = require('../lib/safeFetchUrl');
 const store = require('../lib/siteImportStore');
 const importTheme = require('../lib/siteImportTheme');
 const sameSite = require('../lib/siteImportSameSite');
@@ -67,6 +68,8 @@ async function handle(req, res, pathname, method) {
     const body = await parseJsonBody(req);
     const { url, error } = validateSourceUrl(body.sourceUrl);
     if (error) return sendErr(res, 400, error, { code: 'VALIDATION_ERROR' }), true;
+    const publicCheck = await checkPublicUrl(url);
+    if (!publicCheck.ok) return sendErr(res, 400, publicCheck.error, { code: 'VALIDATION_ERROR' }), true;
 
     // Same site already here? (task 86bcynqrt — wavecenter.com was captured
     // twice, with and without "www.", while another import waited behind it.)
