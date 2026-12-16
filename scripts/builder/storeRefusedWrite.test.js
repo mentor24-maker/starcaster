@@ -97,3 +97,30 @@ test('createPostResult answers an error, never throws, when the table is confirm
   assert.equal(res.ok, false);
   assert.equal(res.status, 503);
 });
+
+test('publishStoredPost: a failed send with a refused failure-record still answers with the send\'s own error', async () => {
+  const socialStore = require(path.join(ROOT, 'lib', 'promoteSocialStore.js'));
+  const telegramClient = require(path.join(ROOT, 'lib', 'telegramClient.js'));
+  const { StoreWriteError } = require(path.join(ROOT, 'lib', 'missingTable.js'));
+  const origUpdate = socialStore.updatePost;
+  const origSend = telegramClient.sendMessage;
+  const writes = [];
+  socialStore.updatePost = async (id, patch) => {
+    writes.push(patch.status);
+    if (patch.status === 'failed') throw new StoreWriteError('The post change was not saved: refused', 503);
+    return { id, ...patch };
+  };
+  telegramClient.sendMessage = async () => ({ ok: false, status: 400, error: 'Telegram says the chat was not found' });
+  try {
+    const engagePath = require.resolve(path.join(ROOT, 'routes', 'engage.js'));
+    delete require.cache[engagePath];
+    const { publishStoredPost } = require(engagePath);
+    const out = await publishStoredPost({ id: 'post1', channel: 'telegram', text: 'hi' }, {});
+    assert.equal(out.ok, false);
+    assert.match(out.error, /chat was not found/);
+    assert.ok(writes.includes('failed'), 'the failure record was attempted');
+  } finally {
+    socialStore.updatePost = origUpdate;
+    telegramClient.sendMessage = origSend;
+  }
+});

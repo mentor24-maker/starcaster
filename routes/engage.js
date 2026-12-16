@@ -1220,7 +1220,7 @@ async function publishStoredPost(post, req) {
       // scheduled for the next 5-minute pass, but only for an hour past its time
       // (shouldRetryScheduled); anything else, or later, is failed with its reason.
       const retryable = shouldRetryScheduled(scheduledPlan, post);
-      const refused = await socialStore.updatePost(post.id, {
+      const refused = await markFailedKeepingReason(post, {
         status: retryable ? 'scheduled' : 'failed',
         error: scheduledPlan.error,
         diagnostics: {
@@ -1238,7 +1238,7 @@ async function publishStoredPost(post, req) {
   }
 
   if (!PUBLISH_NOW_CHANNELS.includes(channel)) {
-    const skipped = await socialStore.updatePost(post.id, {
+    const skipped = await markFailedKeepingReason(post, {
       status: 'failed',
       error: `Publishing for ${channel.toUpperCase()} is not configured yet`,
       diagnostics: {
@@ -1466,7 +1466,7 @@ async function publishStoredPost(post, req) {
   if (!result.ok) {
     if (channel === 'buffer' && result.code === 'BUFFER_QUEUE_FULL') {
       const retryAt = nextBufferRetryIso();
-      const held = await socialStore.updatePost(post.id, {
+      const held = await markFailedKeepingReason(post, {
         status: 'scheduled',
         scheduledFor: retryAt,
         error: '',
@@ -1516,7 +1516,7 @@ async function publishStoredPost(post, req) {
     const publishError = channel === 'x'
       ? formatXPublishError(result, mediaUpload)
       : String(result.error || 'Unknown publish error');
-    const failed = await socialStore.updatePost(post.id, {
+    const failed = await markFailedKeepingReason(post, {
       status: 'failed',
       error: publishError,
       diagnostics: {
@@ -3181,4 +3181,4 @@ const manifest = {
   prefixes: ['/api/promote', '/api/engage'],
 };
 
-module.exports = { handle, manifest };
+module.exports = { handle, manifest, publishStoredPost };
