@@ -16,6 +16,7 @@ const {
   listEvents, getEvent, getEventBySlug, createEvent, updateEvent, deleteEvent,
 } = require('../lib/eventsStore');
 const { logActivity } = require('../lib/activityLog');
+const { isBySlugParam } = require('../lib/projectAdminApiAuth');
 const {
   RecurrenceError, parseRecurrence, parseOverrides, isValidTimeZone,
 } = require('../lib/eventRecurrence');
@@ -141,7 +142,7 @@ async function handle(req, res, pathname, method) {
 
   if (eventMatch && method === 'GET') {
     const id = decodeURIComponent(eventMatch[1]);
-    const bySlug = String(urlObj.searchParams.get('by') || '').trim() === 'slug';
+    const bySlug = isBySlugParam(urlObj.searchParams.get('by'));
     const event = bySlug
       ? await getEventBySlug(id, requestScope(req))
       : await getEvent(id, requestScope(req));
