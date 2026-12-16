@@ -304,9 +304,9 @@ test('the page a sign-in returns to rides in the signed state, and a callback br
   }
 }));
 
-function boundState() {
+function boundState(host = 'starcaster.pro') {
   delete require.cache[resolve('lib/metaOAuthState.js')];
-  const built = require(resolve('lib/metaOAuthState.js')).buildOAuthState({ projectId: 'proj_a', userId: 'owner_1', provider: 'google_calendar', bound: true }).data;
+  const built = require(resolve('lib/metaOAuthState.js')).buildOAuthState({ projectId: 'proj_a', userId: 'owner_1', provider: 'google_calendar', bound: host }).data;
   const nonce = require(resolve('lib/metaOAuthState.js')).verifyOAuthState(built).data.nonce;
   return { state: built, nonce };
 }
@@ -349,21 +349,80 @@ test('the browser that started the sign-in still connects', () => withEnv(ENV, a
   }
 }));
 
-test('starting from the app itself sets the cookie; the state says it is bound, and a state cannot be unbound', () => withEnv(ENV, () => {
+test('a sign-in started on a client address is bounced back there and checked THERE, never accepted at the app address', () => withEnv(ENV, async () => {
+  const ctx = setupRoute();
+  try {
+    const { state, nonce } = boundState('client.example.com');
+    await withFetch([], async (calls) => {
+      // Back from Google at the app address: not exchanged, sent on to the starting host.
+      const hop = await callback(ctx.route, { code: 'c', state }, `sc_oauth_bind=${nonce}`);
+      assert.equal(calls.length, 0, 'no code is exchanged at the app address for a client-host start');
+      assert.notEqual(hop.statusCode, 200);
+      assert.ok(hop.statusCode === 400 || hop.statusCode === 302);
+      assert.equal((ctx.db.data.get('project_connections') || []).length, 0);
+    });
+  } finally {
+    ctx.restore();
+  }
+}));
+
+test('on the starting client address the cookie is checked: a forwarded link finishes nothing', () => withEnv(ENV, async () => {
+  const ctx = setupRoute();
+  try {
+    const { state, nonce } = boundState('client.example.com');
+    const url = `/api/connections/google_calendar/callback?${new URLSearchParams({ code: 'c', state })}`;
+    const run = async (cookie) => {
+      const res = { statusCode: 0, body: '', headers: {} };
+      res.setHeader = (k, v) => { res.headers[k.toLowerCase()] = v; };
+      res.writeHead = (s) => { res.statusCode = s; };
+      res.end = (chunk) => { res.body = chunk || ''; };
+      await ctx.route.handle({ method: 'GET', url, headers: { host: 'client.example.com', ...(cookie ? { cookie } : {}) } }, res, url.split('?')[0], 'GET');
+      return res;
+    };
+    await withFetch([
+      { status: 200, body: { access_token: 'ya29.SECRET', refresh_token: '1//SECRET', expires_in: 3599, scope: FULL_SCOPE } },
+      { status: 200, body: { sub: '1098', email: 'owner@gmail.example' } },
+    ], async (calls) => {
+      const other = await run('');
+      assert.equal(other.statusCode, 400);
+      assert.match(other.body, /not started in this browser/);
+      assert.equal(calls.length, 0);
+      const mine = await run(`sc_oauth_bind=${nonce}`);
+      assert.equal(mine.statusCode, 200, mine.body);
+    });
+    assert.equal(ctx.db.data.get('project_connections').length, 1);
+  } finally {
+    ctx.restore();
+  }
+}));
+
+test('the bounce helper follows only the starting host, and only when it is this project\'s or the platform\'s', async () => {
+  const binding = require(resolve('lib/oauthBrowserBinding.js'));
+  await withEnv(ENV, async () => {
+    const app = { headers: { host: 'starcaster.pro' }, url: '/api/connections/x/callback?code=c&state=s' };
+    assert.equal(binding.bounceHost(app, { bound: 'client.example.com' }), 'client.example.com');
+    assert.equal(binding.bounceHost(app, { bound: 'starcaster.pro' }), '', 'started here: check here');
+    assert.equal(binding.bounceHost({ headers: { host: 'client.example.com' } }, { bound: 'client.example.com' }), '', 'no loop');
+    assert.equal(binding.bounceHost({ headers: { host: 'other.example' } }, { bound: 'client.example.com' }), '', 'only the app address bounces');
+    assert.equal(binding.bounceUrl(app, 'client.example.com'), 'https://client.example.com/api/connections/x/callback?code=c&state=s');
+    assert.equal(await binding.bounceAllowed('localhost', 'p'), true);
+  });
+});
+
+test('every start is bound: the address it arrived at is signed into the state and the cookie is set; a state cannot be unbound', () => withEnv(ENV, () => {
   const binding = require(resolve('lib/oauthBrowserBinding.js'));
   const { verifyOAuthState, buildOAuthState } = require(resolve('lib/metaOAuthState.js'));
-  assert.equal(binding.canBindRequest({ headers: { host: 'starcaster.pro' } }), true);
-  assert.equal(binding.canBindRequest({ headers: { host: 'client.example.com' } }), false, 'a cookie from another host never reaches the return');
-  const state = buildOAuthState({ projectId: 'p', userId: 'u', provider: 'google_calendar', bound: true }).data;
+  assert.equal(binding.startHost({ headers: { host: 'client.example.com' } }), 'client.example.com');
+  assert.equal(binding.startHost({ headers: { host: 'a.example', 'x-forwarded-host': 'B.example' } }), 'b.example');
+  const state = buildOAuthState({ projectId: 'p', userId: 'u', provider: 'google_calendar', bound: 'client.example.com' }).data;
+  assert.equal(verifyOAuthState(state).data.bound, 'client.example.com');
   const headers = {};
   const res = { getHeader: (k) => headers[k], setHeader: (k, v) => { headers[k] = v; } };
   assert.equal(binding.issueBinding({}, res, `https://accounts.example/auth?state=${encodeURIComponent(state)}`), true);
   const nonce = verifyOAuthState(state).data.nonce;
   assert.match(headers['Set-Cookie'], new RegExp(`^sc_oauth_bind=${nonce}; Path=/api; HttpOnly; SameSite=Lax; Max-Age=900; Secure$`));
-  // Unbound states set nothing.
   const plain = buildOAuthState({ projectId: 'p', userId: 'u', provider: 'google_calendar' }).data;
   assert.equal(binding.issueBinding({}, { getHeader() {}, setHeader() { throw new Error('no cookie expected'); } }, `https://x.example/?state=${encodeURIComponent(plain)}`), false);
-  // Editing the claim off a link breaks the signature.
   const [b64, sig] = state.split('.');
   const stripped = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(b64, 'base64url').toString()), b: 0 })).toString('base64url');
   assert.equal(verifyOAuthState(`${stripped}.${sig}`).ok, false);

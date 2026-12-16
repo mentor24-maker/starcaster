@@ -129,7 +129,7 @@ async function handleGoogle(req, res, pathname, method, scope) {
     if (checkEndpointLimit(req, res, 'booking.write')) return undefined;
     let body = {};
     try { body = (await parseJsonBody(req)) || {}; } catch { body = {}; }
-    const bound = oauthBinding.canBindRequest(req);
+    const bound = oauthBinding.startHost(req);
     const started = googleSync.startConnect(scope, {
       returnTo: typeof body.returnTo === 'string' ? body.returnTo : '',
       requestOrigin: requestSiteOrigin(req),

@@ -480,7 +480,7 @@ async function handle(req, res, pathname, method) {
       return sendOk(res, 200, payload, payload), true;
     }
 
-    const bound = oauthBinding.canBindRequest(req);
+    const bound = oauthBinding.startHost(req);
     const started = adapter.authorizeUrl({ projectId: scope.projectId, userId: scope.userId, bound });
     if (!started.ok) {
       return sendErr(res, started.status || 400, started.error || `Could not start connecting ${entry.displayName}`, {

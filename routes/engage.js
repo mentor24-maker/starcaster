@@ -2237,7 +2237,7 @@ async function handle(req, res, pathname, method) {
     if (!facebookAdapter.isConfigured()) {
       return sendErr(res, 400, 'Meta app_id and app_secret are required (Vercel env or Settings > APIs > Meta)', { code: 'META_APP_NOT_CONFIGURED' }), true;
     }
-    const bound = oauthBinding.canBindRequest(req);
+    const bound = oauthBinding.startHost(req);
     const start = facebookAdapter.authorizeUrl({
       projectId: scope.projectId,
       userId: scope.userId,
@@ -2310,6 +2310,10 @@ async function handle(req, res, pathname, method) {
       })), true;
     }
 
+    const xBindingHop = oauthBinding.bounceHost(req, stateRes.data);
+    if (xBindingHop && await oauthBinding.bounceAllowed(xBindingHop, stateRes.data.projectId)) {
+      return sendRedirect(res, oauthBinding.bounceUrl(req, xBindingHop)), true;
+    }
     const xBinding = oauthBinding.checkBinding(req, stateRes.data);
     if (!xBinding.ok) {
       return sendRedirect(res, connectionsReturnUrl(origin, {
@@ -2374,6 +2378,10 @@ async function handle(req, res, pathname, method) {
       })), true;
     }
 
+    const metaBindingHop = oauthBinding.bounceHost(req, stateRes.data);
+    if (metaBindingHop && await oauthBinding.bounceAllowed(metaBindingHop, stateRes.data.projectId)) {
+      return sendRedirect(res, oauthBinding.bounceUrl(req, metaBindingHop)), true;
+    }
     const metaBinding = oauthBinding.checkBinding(req, stateRes.data);
     if (!metaBinding.ok) {
       return sendRedirect(res, settingsOAuthReturnUrl(origin, {
