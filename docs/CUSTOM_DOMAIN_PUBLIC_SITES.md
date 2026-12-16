@@ -177,11 +177,24 @@ list is `PLATFORM_PAGE_PATHS` in `lib/publicSiteHosts.js`. About and Explore
 are not pinned: they live on the admin host, and the company site's own pages
 come from the Builder.
 
-**The OAuth callback origin did not move.** Providers have
-`https://starcaster.pro/api/.../oauth/callback` on file, and `/api/*` reaches
-the same code on every host, so `CONNECTIONS_OAUTH_ORIGIN` pins
-`https://starcaster.pro` in production while `PUBLIC_APP_ORIGIN` (invite
-links, where the browser lands after a sign-in) is `https://app.starcaster.pro`.
+**The OAuth callback origin is the admin host too** (since 2026-12-15,
+SC-1049). Meta and X have
+`https://app.starcaster.pro/api/promote/social/.../oauth/callback` on file, and
+`CONNECTIONS_OAUTH_ORIGIN` is `https://app.starcaster.pro` in Vercel
+Production. It used to stay on `https://starcaster.pro` on the grounds that
+`/api/*` reached the same code on every host. The fence ended that on
+2026-11-30 (SC-943): the bare domain redirects to `www`, `www` is a tenant
+host, and a callback there is answered `403 CLIENT_DOMAIN_API_FENCED`. Every
+Facebook, Instagram and X sign-in failed on the way back for fifteen days.
+
+Any address an outside service calls or returns to must be on a system host.
+To move this one again: add the new callback address in each provider's
+console first, then change the setting in Vercel and redeploy. The old
+`starcaster.pro` addresses are still registered with Meta and X; they are
+unused and harmless.
+
+Google Calendar has no sign-in app yet, so it has no address registered
+anywhere (SC-1050).
 
 ---
 
