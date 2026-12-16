@@ -430,7 +430,10 @@ App.auth._consumePendingProjectInvite = async function _consumePendingProjectInv
     } else {
       window.location.reload();
     }
-  } catch (_) {}
+  } catch (err) {
+    // A refused invitation (wrong email, used or cancelled link) must say so.
+    App.notify(err.message || 'That invitation could not be accepted.', true);
+  }
 };
 
 App.auth._persistSessionToken = function _persistSessionToken(res) {
