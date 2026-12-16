@@ -235,16 +235,6 @@ async function handleBook(req, res) {
   if (!calendar.ok) return sendErr(res, calendar.status || 500, `Could not read the booking calendar: ${calendar.error}`);
   if (!calendar.data) return sendNoCalendar(res);
 
-  // A cap per calendar, all visitors together (SC-1069). Over it, a polite
-  // refusal, and the site's staff are told once a day.
-  const calendarKey = `${scope.projectId}:${calendar.data.id}`;
-  if (!(await allowShared('booking.calendar.hour', calendarKey))) {
-    if (await allowShared('booking.calendar.alert', calendarKey)) {
-      await tellStaffCalendarFull({ calendar: calendar.data, projectId: scope.projectId });
-    }
-    return sendErr(res, 429, 'This calendar is very busy right now. Please try again in a little while.', { code: 'CALENDAR_BUSY' });
-  }
-
   const end = start + calendar.data.meetingMinutes * MINUTE;
   const now = Date.now();
   // Google asked again here, not trusted from the page: the operator may have
@@ -266,6 +256,18 @@ async function handleBook(req, res) {
   }
   if (!offered) return sendErr(res, 400, 'That time is not available, please pick another.', { code: 'NOT_OFFERED' });
   if (!free) return sendErr(res, 409, TAKEN_MESSAGE, { code: 'TAKEN' });
+
+  // A cap per calendar, all visitors together (SC-1069). It counts bookings
+  // about to be made, never refused attempts: junk requests for times that
+  // are not offered must not shut the calendar to real customers. Over it, a
+  // polite refusal, and the site's staff are told once a day.
+  const calendarKey = `${scope.projectId}:${calendar.data.id}`;
+  if (!(await allowShared('booking.calendar.hour', calendarKey))) {
+    if (await allowShared('booking.calendar.alert', calendarKey)) {
+      await tellStaffCalendarFull({ calendar: calendar.data, projectId: scope.projectId });
+    }
+    return sendErr(res, 429, 'This calendar is very busy right now. Please try again in a little while.', { code: 'CALENDAR_BUSY' });
+  }
 
   const made = await store.createBooking(calendar.data.id, {
     startsAt: new Date(start).toISOString(),

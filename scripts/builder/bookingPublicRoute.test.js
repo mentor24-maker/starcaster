@@ -426,6 +426,26 @@ test('SC-1069: the per-calendar cap refuses polite, whatever the address, and te
   }
 });
 
+test('SC-1069: refused attempts do not use up the per-calendar cap', async () => {
+  const counter = new Map();
+  const mail = [];
+  const ctx = setup(undefined, { counter, mail });
+  try {
+    const cal = await openCalendar(ctx);
+    const slot = await firstFreeSlot(ctx, cal.id);
+    // 20 requests for a time the calendar never offers, each from its own address.
+    for (let i = 0; i < 20; i += 1) {
+      const junk = await bookFrom(ctx.route, `192.0.2.${i + 10}`, cal, { startsAt: '2001-01-01T03:17:00.000Z' });
+      assert.equal(junk.status, 400, JSON.stringify(junk.payload));
+    }
+    const real = await bookFrom(ctx.route, '192.0.2.200', cal, slot);
+    assert.equal(real.status, 200, JSON.stringify(real.payload));
+    assert.equal(mail.filter((m) => /very large number of bookings/.test(m.subject)).length, 0, 'no calendar-full email');
+  } finally {
+    ctx.restore();
+  }
+});
+
 test('SC-1069: a booking with no, forged or too-fresh page-visit stamp is refused and writes nothing', async () => {
   const ctx = setup();
   try {
