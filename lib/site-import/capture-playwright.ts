@@ -19,6 +19,8 @@
 
 import { chromium, type Browser } from "playwright";
 import type { AssetUrlRef, CaptureOptions, CaptureProvider, CapturedDecoration, RawCapture } from "./ir";
+// @ts-ignore — plain CommonJS module shared with the server routes
+import { guardBrowserContext } from "../safeFetchUrl";
 import { CAPTURE_STYLE_PROPS, DECORATION_STYLE_PROPS } from "./normalize";
 
 export const DEFAULT_USER_AGENT =
@@ -575,7 +577,11 @@ export class PlaywrightCaptureProvider implements CaptureProvider {
     const context = await browser.newContext({
       viewport: { width: opts.viewport.width, height: opts.viewport.height },
       userAgent: opts.userAgent,
+      serviceWorkers: "block",
     });
+    // Site Import is open to every account: the page, every redirect hop and
+    // every file it loads must stay on public addresses.
+    await guardBrowserContext(context);
     const page = await context.newPage();
     try {
       page.setDefaultTimeout(opts.timeoutMs);

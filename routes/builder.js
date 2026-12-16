@@ -1168,6 +1168,7 @@ async function handle(req, res, pathname, method) {
       const browser = await chromium.launch({ headless: true });
       try {
         const context = await browser.newContext({
+          serviceWorkers: 'block',
           viewport: { width: 1920, height: 1080 },
           deviceScaleFactor: 1 / 3,
         });
@@ -1269,6 +1270,7 @@ async function handle(req, res, pathname, method) {
       const browser = await chromium.launch({ headless: true });
       try {
         const context = await browser.newContext({
+          serviceWorkers: 'block',
           viewport: { width: 1280, height: 720 },
           deviceScaleFactor: 1,
         });
@@ -2350,10 +2352,10 @@ async function handle(req, res, pathname, method) {
     if (!isPlatformAdmin(req)) {
       return sendErr(res, 403, 'Only a StarCaster owner or admin can start training acquire', { code: 'FORBIDDEN' }), true;
     }
-    if (checkEndpointLimit(req, res, 'builder.trainingAcquire')) return true;
     if (trainingAcquireRunning) {
       return sendErr(res, 409, 'Training acquire is already running', { code: 'ALREADY_RUNNING' }), true;
     }
+    if (checkEndpointLimit(req, res, 'builder.trainingAcquire')) return true;
     trainingAcquireRunning = true;
     // Run the extraction and acquire scripts in the background
     exec('npm run sync:dev-logs && npm run import:training-context:apply', (error, stdout, stderr) => {
