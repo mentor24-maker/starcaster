@@ -13,6 +13,23 @@ const {
   isProbablyDirectMediaUrl,
 } = require('../lib/assetPublicMediaUrl');
 const socialStore = require('../lib/promoteSocialStore');
+
+/**
+ * Mark a post published AFTER it went out. The post is already live on the
+ * channel, so a refused database write must not turn the answer into a failure
+ * that invites a second send; it is logged and the caller says the record
+ * could not be updated.
+ */
+async function markPublishedAfterSend(postId, patch, scope) {
+  try {
+    return await socialStore.updatePost(postId, patch, scope);
+  } catch (error) {
+    if (error?.name !== 'StoreWriteError') throw error;
+    console.error(`[engage] post ${postId} went out but its record could not be updated: ${error.message}`);
+    return null;
+  }
+}
+
 const { requestProjectScope } = require('../lib/requestProjectScope');
 const { wallLocalToUtcIso } = require('../lib/wallTimeUtc');
 const { getProjectTimezoneForUser, getPublicProjectById } = require('../lib/projectsStore');
@@ -1053,7 +1070,7 @@ async function approveFacebookPersonalPost(post, req) {
     return { ok: false, status: 502, error: failed?.error || 'OpenClaw did not confirm the post was published', post: failed };
   }
 
-  const published = await socialStore.updatePost(post.id, {
+  const published = await markPublishedAfterSend(post.id, {
     status: 'published',
     publishedAt: new Date().toISOString(),
     remoteId,
@@ -1510,7 +1527,7 @@ async function publishStoredPost(post, req) {
     return { ...result, post: failed };
   }
 
-  const published = await socialStore.updatePost(post.id, {
+  const published = await markPublishedAfterSend(post.id, {
     status: 'published',
     publishedAt: new Date().toISOString(),
     remoteId: String(result.data?.id || result.data?.messageId || ''),

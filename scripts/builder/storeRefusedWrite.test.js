@@ -1,0 +1,78 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+/**
+ * SC-1061. A store whose database write is refused must throw, never answer
+ * with the caller's own input and never fall back to data/*.json (which Vercel
+ * drops). Each store is loaded with a stubbed ./supabase whose every write
+ * fails and whose probe either works or hiccups (PGRST002), then asked to save.
+ */
+
+const ROOT = path.join(__dirname, '..', '..');
+
+function load(storeFile, { probeOk, writeError }) {
+  const supabasePath = require.resolve(path.join(ROOT, 'lib', 'supabase.js'));
+  const real = require(supabasePath);
+  const calls = [];
+  const stub = {
+    ...real,
+    isConfigured: () => true,
+    sbQuery: async (req) => {
+      calls.push(req);
+      const writing = req.method && req.method !== 'GET';
+      if (!writing) {
+        return probeOk
+          ? { ok: true, status: 200, data: [] }
+          : { ok: false, status: 503, error: 'Could not query the database for the schema cache', raw: { code: 'PGRST002' } };
+      }
+      return { ok: false, status: 400, error: writeError, raw: { code: '23502' } };
+    },
+  };
+  require.cache[supabasePath] = { id: supabasePath, filename: supabasePath, loaded: true, exports: stub };
+  const storePath = require.resolve(path.join(ROOT, 'lib', storeFile));
+  delete require.cache[storePath];
+  const store = require(storePath);
+  return { store, calls };
+}
+
+const SCOPE = { projectId: 'p1', userId: 'u1' };
+const CASES = [
+  ['eventsStore.js', (s) => s.createEvent({ title: 'Open day' }, SCOPE)],
+  ['eventCategoriesStore.js', (s) => s.createEventCategory({ name: 'Clinics' }, SCOPE)],
+  ['blogCategoriesStore.js', (s) => s.createCategory({ name: 'News' }, SCOPE)],
+  ['promoteSocialStore.js', (s) => s.createPost({ text: 'hello', channel: 'x', scheduledFor: '2030-01-01T00:00:00Z' }, SCOPE)],
+];
+
+for (const [file, save] of CASES) {
+  for (const probeOk of [true, false]) {
+    test(`${file}: a refused insert throws (probe ${probeOk ? 'fine' : 'hiccup'})`, async () => {
+      const { store } = load(file, { probeOk, writeError: 'null value in column "x" violates not-null constraint' });
+      await assert.rejects(() => save(store), (err) => {
+        assert.equal(err.name, 'StoreWriteError');
+        assert.match(err.message, /not saved/);
+        return true;
+      });
+    });
+  }
+}
+
+test('a hiccup on the probe is not remembered as "no table"', async () => {
+  const { store } = load('eventsStore.js', { probeOk: false, writeError: 'boom' });
+  await assert.rejects(() => store.createEvent({ title: 'a' }, SCOPE));
+  // Second call must still ask the database (and refuse), not drop to the file.
+  await assert.rejects(() => store.createEvent({ title: 'b' }, SCOPE), { name: 'StoreWriteError' });
+});
+
+test('the build check passes on the tree and fails on a planted private matcher', () => {
+  const ok = spawnSync('node', [path.join(ROOT, 'scripts', 'check_missing_table.cjs')], { encoding: 'utf8' });
+  assert.equal(ok.status, 0, ok.stderr);
+  const { problemsIn } = require(path.join(ROOT, 'scripts', 'check_missing_table.cjs'));
+  assert.ok(problemsIn('lib/x.js', 'function isMissingTable(e){return /relation/.test(e)}').length);
+  assert.ok(problemsIn('lib/x.js', "const { writeJsonAtomic } = r;\nwriteJsonAtomic(f, d);").length);
+  assert.ok(problemsIn('lib/x.js', "  await sbQuery({\n    method: 'POST', table: t });").length);
+  assert.equal(problemsIn('lib/x.js', "  // best-effort: log line\n  await sbQuery({\n    method: 'POST', table: t });").length, 0);
+});
