@@ -110,7 +110,7 @@ App.polls = (function() {
     }
   }
 
-  function createOptionRow(val = '') {
+  function createOptionRow(val = '', optionId = '') {
     const row = document.createElement('div');
     row.style.display = 'flex';
     row.style.gap = '0.5rem';
@@ -119,6 +119,7 @@ App.polls = (function() {
     const input = document.createElement('input');
     input.type = 'text';
     input.className = 'poll-option-input';
+    if (optionId) input.dataset.optionId = optionId;
     input.value = val;
     input.placeholder = 'Option text...';
     input.required = true;
@@ -152,7 +153,7 @@ App.polls = (function() {
       
       const opts = poll.poll_options || [];
       if (opts.length) {
-        opts.forEach(opt => optionsContainer.appendChild(createOptionRow(opt.label)));
+        opts.forEach(opt => optionsContainer.appendChild(createOptionRow(opt.label, opt.id)));
       } else {
         optionsContainer.appendChild(createOptionRow(''));
         optionsContainer.appendChild(createOptionRow(''));
@@ -188,16 +189,30 @@ App.polls = (function() {
     const category = byId('pollCategory').value;
     
     const inputs = optionsContainer.querySelectorAll('.poll-option-input');
-    const options = Array.from(inputs).map((input, i) => ({
-      label: input.value,
-      sort_order: i + 1
-    })).filter(o => o.label.trim() !== '');
+    const options = Array.from(inputs).map((input, i) => {
+      const opt = { label: input.value, sort_order: i + 1 };
+      // The answer's own id, so saving keeps its row and the votes on it.
+      if (input.dataset.optionId) opt.id = input.dataset.optionId;
+      return opt;
+    }).filter(o => o.label.trim() !== '');
     
     const payload = { question, category, options };
     
     try {
       if (id) {
-        await api(`/api/polls/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        const patch = (extra) => api(`/api/polls/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ ...payload, ...extra }),
+        });
+        try {
+          await patch({});
+        } catch (err) {
+          // The server counts the votes a removed answer would take with it
+          // and refuses until the person says yes.
+          if (err.code !== 'VOTES_AT_RISK') throw err;
+          if (!confirm(err.message.replace(' Nothing was saved.', '') + ' Remove anyway?')) return;
+          await patch({ confirmRemoveVotes: true });
+        }
         notify('Poll updated');
       } else {
         await api('/api/polls', { method: 'POST', body: JSON.stringify(payload) });
