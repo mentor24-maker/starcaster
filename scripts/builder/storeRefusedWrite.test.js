@@ -110,6 +110,8 @@ test('publishStoredPost: a failed send with a refused failure-record still answe
     if (patch.status === 'failed') throw new StoreWriteError('The post change was not saved: refused', 503);
     return { id, ...patch };
   };
+  const origClaim = socialStore.claimPost;
+  socialStore.claimPost = async (id, _from, patch) => ({ id, ...patch }); // SC-1066: the claim wins
   telegramClient.sendMessage = async () => ({ ok: false, status: 400, error: 'Telegram says the chat was not found' });
   try {
     const engagePath = require.resolve(path.join(ROOT, 'routes', 'engage.js'));
@@ -121,6 +123,7 @@ test('publishStoredPost: a failed send with a refused failure-record still answe
     assert.ok(writes.includes('failed'), 'the failure record was attempted');
   } finally {
     socialStore.updatePost = origUpdate;
+    socialStore.claimPost = origClaim;
     telegramClient.sendMessage = origSend;
   }
 });
