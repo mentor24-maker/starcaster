@@ -130,3 +130,14 @@ that row is seen.
 
 **First forwards from a new domain sometimes land in Gmail's Spam.** Mark one
 "Not spam" and Gmail learns.
+
+## 5. Who may add or change an address (SC-1064, 2026-12-16)
+
+Adding a received address, or changing where one forwards, is a **platform
+owner or admin** job. A project's own owner or admin can still switch a route
+on or off, delete it and read its log. The address must sit on the project's
+**mapped custom domain** (`domain`, unique per project). The free-text site
+address fields no longer count: any member can type anything into them.
+Because only a platform owner or admin sets the forward-to address, no
+separate confirmation link is sent; if that rule ever widens, a link sent to
+the new forward-to address must come first.
