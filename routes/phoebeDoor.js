@@ -344,7 +344,7 @@ async function handle(req, res, pathname, method) {
     if (!projects.normalizeDomain(body.domain)) {
       return refuse(res, 400, 'That is not a domain: nothing is left once the scheme, "www.", path and port are removed. This ability sets a domain; it cannot clear one.', 'DOMAIN_REQUIRED', ability.id, projectId);
     }
-    const result = await projects.updateProjectForUser(projectId, { domain: body.domain }, userId, { nameDomainHolder: true });
+    const result = await projects.updateProjectForUser(projectId, { domain: body.domain }, userId, { nameDomainHolder: true, platformAdmin: true });
     if (!result.ok) return refuse(res, result.status || 502, safeStoreMessage(result), 'DOMAIN_NOT_SAVED', ability.id, projectId);
     const saved = { id: result.data.id, name: result.data.name, domain: result.data.domain || '' };
     await record(ability.id, projectId, 'allowed', `domain is now ${saved.domain || '(empty)'}`);
