@@ -72,7 +72,7 @@ async function seedSource({ sessions, sources }, scope = SCOPE_A) {
 }
 
 function refuseWrites(ctx, tableName) {
-  ctx.db.refuse = (req) => (req.table === tableName && req.method !== 'GET'
+  ctx.db.refuse = (req) => (req.table === tableName && (req.method || 'GET') !== 'GET'
     ? Promise.resolve({ ok: false, status: 503, error: 'the database is read-only right now' })
     : null);
 }
