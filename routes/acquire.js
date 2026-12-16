@@ -412,12 +412,18 @@ function dedupePhrases(phrases = [], limit = 40) {
   return out;
 }
 
-async function fetchMessagingRows(tableName, limit = 120) {
+async function fetchMessagingRows(tableName, limit = 120, scope = null) {
   if (!tableName) return [];
+  // Without a project the filter is skipped and every client's copy is read.
+  if (!safeText(scope && scope.projectId)) return [];
   const res = await sbQuery({
     method: 'GET',
     table: tableName,
-    query: `select=*&order=created_at.desc&limit=${Math.max(1, Math.min(Number(limit) || 120, 500))}`,
+    query: await scopedListQuery(
+      tableName,
+      `select=*&order=created_at.desc&limit=${Math.max(1, Math.min(Number(limit) || 120, 500))}`,
+      scope,
+    ),
   });
   if (!res.ok) return [];
   return Array.isArray(res.data) ? res.data : [];
@@ -1620,7 +1626,7 @@ async function handle(req, res, pathname, method) {
     const summary = runSummary(createRes.data);
     let contactCapture = null;
     if (body?.capture_contact === true) {
-      const captureRes = await captureYoutubeContact(result, summary.video_url);
+      const captureRes = await captureYoutubeContact(result, summary.video_url, scope);
       if (!captureRes.ok) {
         return sendErr(res, captureRes.status || 500, captureRes.error || 'Contact capture failed'), true;
       }
@@ -2188,6 +2194,9 @@ async function handle(req, res, pathname, method) {
 
     const body = await parseJsonBody(req);
     const scope = requestProjectScope(req);
+    if (!scope.projectId) {
+      return sendErr(res, 400, 'Pick a project first: YouTube research reads only that project\'s messaging.', { code: 'PROJECT_REQUIRED' }), true;
+    }
     const apiKey = resolveYoutubeApiKey();
     if (!apiKey) {
       return sendErr(res, 400, 'YouTube API key is not configured. Go to Settings > APIs > YouTube and add your key.'), true;
@@ -2212,7 +2221,7 @@ async function handle(req, res, pathname, method) {
         { table: tables.messagingArticles, label: 'articles' },
       ];
       for (const source of sourceDefs) {
-        let rows = await fetchMessagingRows(source.table, 150);
+        let rows = await fetchMessagingRows(source.table, 150, scope);
         if (messagingCategory) {
           rows = rows.filter((row) => safeText(row?.category || '').toLowerCase() === messagingCategory);
         }
@@ -2820,7 +2829,7 @@ async function handle(req, res, pathname, method) {
     const runRes = await getYoutubeAcquireRun(runId, scope);
     if (!runRes.ok) return sendErr(res, runRes.status || 500, runRes.error), true;
 
-    const captureRes = await captureYoutubeContact(runRes.data?.result || {}, runRes.data?.video_url || '');
+    const captureRes = await captureYoutubeContact(runRes.data?.result || {}, runRes.data?.video_url || '', scope);
     if (!captureRes.ok) {
       return sendErr(res, captureRes.status || 500, captureRes.error || 'Contact capture failed'), true;
     }
