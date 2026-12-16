@@ -100,6 +100,7 @@
     "check:live-placeholders": "node scripts/check_live_placeholders.cjs",
     "check:ai-metering": "node scripts/check_ai_metering.cjs",
     "check:ai-door": "node scripts/check_ai_door.cjs",
+    "check:missing-table": "node scripts/check_missing_table.cjs",
     "check:screens": "node scripts/ui/check_screens.mjs",
     "seed:ui-fixture": "node scripts/ui/seed_fixture.mjs",
     "check:ui:report": "node scripts/check_ui_doctrine.cjs --report",
@@ -158,7 +159,7 @@
     "check:drilldown": "node scripts/ui/check_drilldown.mjs",
     "fonts:autotag": "node scripts/fonts_autotag.mjs",
     "fonts:import": "node scripts/fonts_import_fontsource.mjs",
-    "verify": "npm run typecheck && npm run test:builder-ui && npm run build && npm run test:builder && npm run test:hooks && npm run check:syntax && node scripts/check_conventions.cjs && npm run check:ui && npm run check:models && npm run check:paths && npm run check:ai-door",
+    "verify": "npm run typecheck && npm run test:builder-ui && npm run build && npm run test:builder && npm run test:hooks && npm run check:syntax && node scripts/check_conventions.cjs && npm run check:ui && npm run check:models && npm run check:paths && npm run check:ai-door && npm run check:missing-table",
     "studio:cards": "node scripts/studio_cards.cjs"
   },
   "devDependencies": {
