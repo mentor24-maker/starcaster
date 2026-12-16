@@ -95,7 +95,10 @@ Written by the `/doc-it` skill. Tickets are in the tracker on the Mini
    Led to: the sign-in client "StarCaster Calendar" (Web application) checked
    from its downloaded file without showing the secret, and
    `GOOGLE_CALENDAR_CLIENT_ID` set in Doppler prd and Vercel Production by the
-   agent session.
+   agent session. He also typed "created" on the ticket at 8:48 PM MT, as its
+   card had asked, which moved SC-1050 to Queued; a `Waits on: SC-1051` line
+   was added to its description so no build pass takes it early (`CLAUDE.md`,
+   "Parking it on Dane mid-lane").
 6. > done
 
    Led to: the secret he entered in Doppler checked against Google's file

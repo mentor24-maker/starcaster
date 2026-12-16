@@ -795,7 +795,13 @@ Dane while he drives it". **Today neither exists:** the tracker's door has no
 `hold-by-hand` command and no `--hand-held` flag (it printed its usage and
 exited 2 on SC-1050, 2026-12-15). Until it does, ask Dane to answer in the
 session and not on the ticket, and write the ticket yourself: a hand-run
-session's notes are not read as his answer.
+session's notes are not read as his answer. Asking is not enough on its own.
+That night the ticket's earlier card told him to reply "created", he typed it
+there as well as in the session, and SC-1050 went to `Queued` at 8:48 PM with
+nothing for a build pass to build. What kept a pass off it was a
+`Waits on: SC-1051` line at the top of its description (`describe` replaces
+the whole description, so fetch it first): `queue --claimable --note-holds`
+then reads "skipped SC-1050: waits on sc-1051 (still open)".
 
 A ticket in **Rework** is a send-back: step 4 will find its branch, and the
 review notes on the ticket ARE the job. A ticket already **In review** with an
