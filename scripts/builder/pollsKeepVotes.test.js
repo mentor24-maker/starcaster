@@ -15,11 +15,13 @@ const supabase = require(`${ROOT}lib/supabase`);
 let options;
 let votes;
 let failWrite;
+let writes = [];
 
 function fake({ method, table, query = '', body }) {
   const t = String(table);
   const q = decodeURIComponent(query);
   if (failWrite && failWrite(method, t)) return { ok: false, status: 500, error: 'boom' };
+  if (t === 'builder_polls') writes.push(method);
   if (t === 'builder_polls') return { ok: true, data: [{}] };
   if (t === 'builder_poll_options') {
     if (method === 'GET') return { ok: true, data: options.filter((o) => q.includes(`poll_id=eq.${o.poll_id}`)) };
@@ -41,7 +43,8 @@ function fake({ method, table, query = '', body }) {
   }
   if (t === 'builder_poll_responses' && method === 'GET') {
     const ids = q.match(/option_id=in\.\((.*)\)/)[1].split(',');
-    return { ok: true, data: votes.filter((v) => ids.includes(v.option_id)) };
+    const hit = votes.filter((v) => ids.includes(v.option_id));
+    return { ok: true, data: hit.slice(0, 1), count: hit.length };
   }
   return { ok: false, error: `unexpected ${method} ${t}` };
 }
@@ -59,6 +62,7 @@ function seed() {
   ];
   votes = [{ id: 1, option_id: 'a' }, { id: 2, option_id: 'a' }, { id: 3, option_id: 'b' }];
   failWrite = null;
+  writes = [];
 }
 
 test('editing the question with the same answers keeps every vote', async () => {
@@ -101,5 +105,26 @@ test('a failed answer write is reported, not swallowed', async () => {
   await assert.rejects(
     updatePoll('p1', {}, [{ id: 'a', label: 'Yes' }, { id: 'b', label: 'No' }, { label: 'Maybe' }]),
     /Could not add the new answers/,
+  );
+});
+
+test('a refused removal saves nothing, not even the question', async () => {
+  seed();
+  const { updatePoll } = load();
+  await assert.rejects(
+    updatePoll('p1', { question: 'Edited question' }, [{ id: 'a', label: 'Yes', sort_order: 1 }]),
+    (e) => e.code === 'VOTES_AT_RISK',
+  );
+  assert.deepEqual(writes, []);
+  assert.equal(options.length, 2);
+});
+
+test('the vote count comes from the database count, not the rows returned', async () => {
+  seed();
+  votes = Array.from({ length: 1500 }, (_, i) => ({ id: i, option_id: 'b' }));
+  const { updatePoll } = load();
+  await assert.rejects(
+    updatePoll('p1', {}, [{ id: 'a', label: 'Yes' }]),
+    (e) => e.votes === 1500,
   );
 });
