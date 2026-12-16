@@ -3,7 +3,6 @@
 const { sendJson, sendErr, sendStatus, sendAuthCheckUnavailable, isHeadRequest, getUrlObj, getPublicSiteDomainParam, parseJsonBody } = require('./http');
 const { findProjectByDomain, getPublicProjectById } = require('../lib/projectsStore');
 const {
-  listPublishedPagesForProject,
   getPublishedPageForProject,
   listRestrictedAdminSitePagesForProject,
 } = require('../lib/builderPagesStore');
@@ -143,7 +142,9 @@ async function handle(req, res, pathname, method) {
     if (!bind.ok) return respondErr(res, req, bind.status || 403, bind.error, { code: bind.code }), true;
 
     const scopedProjectId = bind.projectId || projectId;
-    const result = await listPublishedPagesForProject(scopedProjectId);
+    // Each page as Publish took it, not as it is being edited (SC-1070).
+    const { listVisitorPagesForProject } = require('../lib/publishedPageRead');
+    const result = await listVisitorPagesForProject(scopedProjectId);
     if (!result.ok) return respondErr(res, req, result.status || 500, result.error || 'Failed to load pages'), true;
 
     // Which scaled-down copies exist for the images these pages use, so the
@@ -157,7 +158,7 @@ async function handle(req, res, pathname, method) {
     const { pageAddressesFor } = require('../lib/pageLinkAddresses');
     const pageAddresses = await pageAddressesFor(scopedProjectId, result.data);
 
-    return respondJson(res, req, 200, { ok: true, pages: result.data, renditions, pageAddresses }), true;
+    return respondJson(res, req, 200, { ok: true, pages: result.data, truncated: result.truncated === true, renditions, pageAddresses }), true;
   }
 
   // GET /api/public/fonts?slugs=orbitron,space-mono&projectId=... — the files
