@@ -154,3 +154,32 @@ test('the messaging suggestion routes stop a caller who loops them', async () =>
   }
   assert.equal(last.statusCode, 429);
 });
+
+// ── Review round 1 (SC-1068) ──────────────────────────────────────────────
+
+test('the daily-cap refusal answers 429, not 500', () => {
+  const { doorFailureStatus } = require('../../lib/aiDoorStatus');
+  assert.equal(doorFailureStatus({ ok: false, code: 'daily_cap', status: 429 }), 429);
+});
+
+test('a team-chat notice that comes back { ok:false } is retried on the next refusal', async () => {
+  const posts = [];
+  const results = [{ ok: false, why: 'tracker down' }, { ok: true, why: '' }];
+  const cap = createDailyCap({
+    countToday: async () => ({ ok: true, count: 5 }),
+    postBus: async (t) => { posts.push(t); return results.shift(); },
+    now: () => NOW, env: { AI_DAILY_CALLS_PER_PROJECT: '5' }, warn: () => {},
+  });
+  await cap.check(SCOPE, 'a');
+  await cap.check(SCOPE, 'a');
+  await cap.check(SCOPE, 'a');
+  assert.equal(posts.length, 2); // second try after the first one failed, then not again
+});
+
+test('video generation: a duration below 1 is refused', async () => {
+  videoJobs = 0;
+  const res = fakeRes();
+  await assets.handle(fakeReq({ id: 'u1', role: 'owner' }, { prompt: 'a cat', duration: -5 }, '10.0.0.88'), res, '/api/assets/generate', 'POST');
+  assert.equal(res.statusCode, 400);
+  assert.equal(videoJobs, 0);
+});

@@ -23,12 +23,19 @@
 const { sendOk, sendErr, parseJsonBody, getUrlObj } = require('./http');
 const { normalizeAssetSource } = require('../lib/assetSource');
 const { isPlatformAdmin } = require('../lib/platformRole');
-const { checkEndpointLimit } = require('../lib/rateLimiter');
+const { checkEndpointLimit, allowQuietly, clientIp } = require('../lib/rateLimiter');
 
 // A generated video is built from 8-second pieces on the platform's paid key
 // (SC-1068). The caller used to choose any length, so one request could chain
 // jobs without end. Three pieces is the ceiling.
 const MAX_VIDEO_SECONDS = 24;
+
+// The tags that steer a video job's length and progress, and the fields that
+// say a job is running. Only the generator itself writes these: letting any
+// project member edit them would let one reset the counters and start more
+// paid jobs through the status poll.
+const VIDEO_CONTROL_TAG = /^(targetDuration|currentDuration|endTime):/;
+const VIDEO_CONTROL_FIELDS = ['generationStatus', 'generation_status', 'generationJobId', 'generation_job_id'];
 const {
   listAssetTags,
   createAssetTag,
@@ -494,7 +501,20 @@ async function handle(req, res, pathname, method) {
       }
     }
 
-    const result = await updateAsset(assetId, body, scope);
+    let patch = body;
+    if (!isPlatformAdmin(req)) {
+      const touched = VIDEO_CONTROL_FIELDS.filter((k) => body && body[k] !== undefined);
+      if (touched.length) {
+        return sendErr(res, 403, 'Video generation progress can only be changed by the generator itself.', { code: 'FORBIDDEN' }), true;
+      }
+      if (Array.isArray(body.tags)) {
+        // Keep whatever length/progress tags the asset already has; ignore any sent.
+        const existing = await getAssetById(assetId, scope);
+        const kept = existing.ok ? (rowToAsset(existing.data).tags || []).filter((t) => VIDEO_CONTROL_TAG.test(String(t))) : [];
+        patch = { ...body, tags: [...body.tags.filter((t) => !VIDEO_CONTROL_TAG.test(String(t))), ...kept] };
+      }
+    }
+    const result = await updateAsset(assetId, patch, scope);
     if (!result.ok) return sendErr(res, result.status || 500, result.error), true;
     const updated = Array.isArray(result.data) ? result.data[0] : result.data;
     if (!updated) return sendErr(res, 404, 'Asset not found', { code: 'NOT_FOUND' }), true;
@@ -525,6 +545,9 @@ async function handle(req, res, pathname, method) {
 
     if (duration > MAX_VIDEO_SECONDS) {
       return sendErr(res, 400, `A generated video can be at most ${MAX_VIDEO_SECONDS} seconds; ${duration} was asked for.`, { code: 'DURATION_TOO_LONG' }), true;
+    }
+    if (duration < 1) {
+      return sendErr(res, 400, `A generated video must be at least 1 second; ${duration} was asked for.`, { code: 'DURATION_TOO_SHORT' }), true;
     }
 
     if (!promptText) {
@@ -662,7 +685,13 @@ async function handle(req, res, pathname, method) {
                  const updatedTags = existingTags.filter(t => !String(t).startsWith('currentDuration:') && !String(t).startsWith('endTime:'));
                  updatedTags.push(`currentDuration:${currentDuration}`);
                  
-                 if (currentDuration < targetDuration && videoBase64) {
+                 // The extend step starts another paid job, so it asks the same
+                 // questions the first one did: platform admin, and under the rate limit.
+                 const mayExtend = isPlatformAdmin(req) && allowQuietly('video.generate', `extend:${req.authUser?.id || clientIp(req)}`);
+                 if (currentDuration < targetDuration && videoBase64 && !mayExtend) {
+                    await updateAsset(target.id, { generationStatus: 'failed', comments: 'Video extension was not started: only StarCaster owners and admins can start paid video jobs, and no more than a few a minute.', tags: updatedTags }, scope);
+                    target.generationStatus = 'failed';
+                 } else if (currentDuration < targetDuration && videoBase64) {
                     // LOOP: Spawn extend job automatically
                     try {
                        const nextDuration = Math.min(8, targetDuration - currentDuration);

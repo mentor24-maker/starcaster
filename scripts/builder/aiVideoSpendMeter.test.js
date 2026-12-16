@@ -28,3 +28,26 @@ test('video rows that cannot be read are named, never counted as none', async ()
   const r = await getMeteredSpendByDay('2026-12-10T00:00:00Z');
   assert.match(r.data.videoNote, /could not be read/);
 });
+
+test('video spend is added even when Anthropic\'s bill answers', async () => {
+  const { readSpend } = require('../../lib/aiSpendAlarm');
+  const now = Date.parse('2026-12-16T15:00:00Z');
+  const { reading } = await readSpend({
+    now,
+    readBill: async () => ({ ok: true, data: { status: 'ok', byDay: [], today: { costUsd: 1, byModel: [], byKey: null } } }),
+    readMeter: async () => ({ ok: true, data: { byDay: { '2026-12-16': { byFeature: { video_generation: 1.5 } } } } }),
+  });
+  assert.equal(reading.source, 'bill');
+  assert.equal(reading.todayUsd, 2.5);
+});
+
+test('a video read that fails in bill mode is named, not counted as none', async () => {
+  const { readSpend } = require('../../lib/aiSpendAlarm');
+  const { reading } = await readSpend({
+    now: Date.parse('2026-12-16T15:00:00Z'),
+    readBill: async () => ({ ok: true, data: { status: 'ok', byDay: [], today: { costUsd: 1, byModel: [], byKey: null } } }),
+    readMeter: async () => ({ ok: false, error: 'down' }),
+  });
+  assert.equal(reading.todayUsd, 1);
+  assert.ok(reading.caveats.some((c) => /Video job spend could not be read/.test(c)));
+});
