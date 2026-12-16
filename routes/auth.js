@@ -15,16 +15,13 @@ const {
   createSession,
   deleteSession,
   getUserFromSessionToken,
-  findUserByEmail,
-  updateUserPassword,
   AuthCheckUnavailableError
 } = require('../lib/authStore');
+const { createPasswordResetCode, consumePasswordResetCode } = require('../lib/authPasswordReset');
+const { checkEndpointLimit } = require('../lib/rateLimiter');
 
 const { sendEmail } = require('../lib/mailer');
-const {
-  hasContactOrPersonForEmail,
-  linkAuthUserByEmail,
-} = require('../lib/authPersonLink');
+const { linkAuthUserByEmail } = require('../lib/authPersonLink');
 const {
   getInvitationByToken,
   acceptInvitation,
@@ -33,6 +30,10 @@ const {
 const { addMemberToProject } = require('../lib/projectsStore');
 
 const SESSION_COOKIE_NAME = 'app_session';
+
+// Shown whether or not the address has an account, so the public
+// forgot-password endpoint cannot be used to find out which addresses do.
+const RESET_SENT_MESSAGE = 'If that email has a StarCaster account, a 6-digit reset code is on its way. It expires in 15 minutes.';
 const SESSION_MAX_AGE_SECONDS = 14 * 24 * 60 * 60;
 
 /**
@@ -233,84 +234,78 @@ async function handle(req, res, pathname, method) {
     ), true;
   }
 
+  // POST /api/auth/forgot-password — PUBLIC (no sign-in).
+  // One answer for every address, so it cannot be used to learn who has an
+  // account or who is in a client's contacts; and a limit of its own, so it
+  // cannot be used to bury an inbox (SC-1054). The code itself is issued,
+  // counted and checked by lib/authPasswordReset.js.
   if (pathname === '/api/auth/forgot-password' && method === 'POST') {
+    if (checkEndpointLimit(req, res, 'auth.passwordReset')) return true;
+
     const body = await parseJsonBody(req);
     const email = normalizeEmail(body.email);
-    const user = await findUserByEmail(email);
-    if (!user) {
-      const hasIdentity = await hasContactOrPersonForEmail(email);
-      if (hasIdentity) {
-        return sendErr(
-          res,
-          404,
-          'No login account exists for this email. Use Register (same email) to create your StarCaster password, then sign in.',
-          { code: 'AUTH_ACCOUNT_REQUIRED' }
-        ), true;
-      }
-      return sendErr(res, 404, 'User not found', { code: 'USER_NOT_FOUND' }), true;
+    if (!email) return sendErr(res, 400, 'Email is required', { code: 'VALIDATION_ERROR' }), true;
+
+    const issued = await createPasswordResetCode({ email });
+    if (!issued.ok) {
+      return sendErr(res, issued.status || 500, issued.error || 'Unable to start password reset', { code: 'RESET_UNAVAILABLE' }), true;
     }
 
-    // Generate highly secure 6-digit OTP mapping
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const resetTokenStruct = `OTP:${email}:${otp}`;
-    
-    // Store in AuthSessions internally for 15 minutes physically ensuring cross-lambda sync!
-    const session = await createSession(user.id, resetTokenStruct, 15 * 60 * 1000);
-    if (!session.ok) return sendErr(res, session.status || 500, session.error || 'Unable to provision reset tunnel.', { code: 'OTP_FAILED' }), true;
+    // No such account, or this address has had its share of codes for now.
+    // Say exactly what the real path says, and send nothing.
+    if (!issued.data) {
+      return sendOk(res, 200, { emailSent: true }, { message: RESET_SENT_MESSAGE }), true;
+    }
 
-    const htmlBody = `
-      <div style="font-family: Arial, sans-serif; padding: 2rem;">
-        <h2>Password Reset Code</h2>
-        <p>A password reset was requested for your StarCaster account from Alphire. If this was not you, please ignore this email securely.</p>
-        <div style="margin: 2rem 0; padding: 1.5rem; background: #f3f4f6; text-align: center; border-radius: 8px;">
-          <h1 style="margin:0; font-size: 2.5rem; letter-spacing: 4px; color: #111827;">${otp}</h1>
-        </div>
-        <p>This code strictly expires natively in 15 minutes.</p>
-      </div>
-    `;
-
+    const { code, ttlMinutes } = issued.data;
     const mail = await sendEmail({
       to: email,
-      subject: 'Security: StarCaster Account Password Reset',
-      html: htmlBody
+      subject: 'Your StarCaster password reset code',
+      text: `A password reset was requested for your StarCaster account.\n\n`
+        + `Your code is ${code}\n\n`
+        + `It expires in ${ttlMinutes} minutes and can be used once. `
+        + `If you did not request this, you can ignore this email — your password has not changed.`,
+      html: `
+        <div style="font-family: Arial, Helvetica, sans-serif; padding: 24px; color: #18324a;">
+          <h2 style="margin: 0 0 12px;">Password reset</h2>
+          <p style="margin: 0 0 16px;">A password reset was requested for your StarCaster account.</p>
+          <div style="margin: 24px 0; padding: 20px; background: #f3f6f9; border-radius: 8px; text-align: center;">
+            <div style="font-size: 34px; letter-spacing: 6px; font-weight: 700;">${code}</div>
+          </div>
+          <p style="margin: 0 0 8px;">This code expires in ${ttlMinutes} minutes and can be used once.</p>
+          <p style="margin: 0; color: #587592; font-size: 13px;">If you did not request this, you can ignore this email — your password has not changed.</p>
+        </div>
+      `,
     });
 
-    if (!mail.ok) return sendErr(res, mail.status || 500, mail.error, { code: 'EMAIL_FAILED' }), true;
+    // A delivery failure IS reported, as it is for client site admins
+    // (routes/projectAdmin.js): a screen that says "sent" over a failed send
+    // leaves a locked-out user waiting for nothing.
+    if (!mail.ok) return sendErr(res, mail.status || 500, mail.error || 'Unable to send the reset email', { code: 'EMAIL_FAILED' }), true;
 
-    return sendOk(res, 200, { email }, { message: 'OTP Dispatched' }), true;
+    return sendOk(res, 200, { emailSent: true }, { message: RESET_SENT_MESSAGE }), true;
   }
 
+  // POST /api/auth/confirm-reset — PUBLIC (no sign-in). Holding the emailed
+  // code is the authentication, so every refusal reads the same.
   if (pathname === '/api/auth/confirm-reset' && method === 'POST') {
+    if (checkEndpointLimit(req, res, 'auth.passwordReset')) return true;
+
     const body = await parseJsonBody(req);
-    const email = normalizeEmail(body.email);
-    const code = String(body.code || '').trim();
-    const newPassword = String(body.new_password || '').trim();
-
-    if (!email || !code || code.length !== 6 || !newPassword || newPassword.length < 8) {
-      return sendErr(res, 400, 'Valid email, 6-digit code, and new password (min 8 chars) physically required.', { code: 'INVALID_INPUT' }), true;
+    const result = await consumePasswordResetCode({
+      email: normalizeEmail(body.email),
+      code: String(body.code || '').trim(),
+      newPassword: String(body.new_password || ''),
+    });
+    if (!result.ok) {
+      const code = result.status === 503 ? 'RESET_UNAVAILABLE' : 'RESET_INVALID';
+      return sendErr(res, result.status || 400, result.error || 'Unable to reset password', { code }), true;
+    }
+    if (!result.data.sessionsCleared) {
+      console.warn('[auth] password was reset but older sign-ins could not be cleared');
     }
 
-    const resetTokenStruct = `OTP:${email}:${code}`;
-    let mappedUser;
-    try {
-      mappedUser = await getUserFromSessionToken(resetTokenStruct);
-    } catch (error) {
-      if (!(error instanceof AuthCheckUnavailableError)) throw error;
-      return sendAuthCheckUnavailable(res), true;
-    }
-
-    if (!mappedUser || mappedUser.email !== email) {
-      return sendErr(res, 401, 'Invalid or expired secure reset code.', { code: 'INVALID_OTP' }), true;
-    }
-
-    // Overwrite exact Master Cryptography hash
-    const update = await updateUserPassword({ email, newPassword });
-    if (!update.ok) return sendErr(res, update.status || 500, update.error, { code: 'UPDATE_FAILED' }), true;
-
-    // Securely burn the single-use OTP instantly after successful override!
-    await deleteSession(resetTokenStruct);
-
-    return sendOk(res, 200, { success: true }, { message: 'Password Reset Successful' }), true;
+    return sendOk(res, 200, { success: true }, { message: 'Password updated. You can now sign in.' }), true;
   }
 
   if (pathname === '/api/auth/logout' && method === 'POST') {

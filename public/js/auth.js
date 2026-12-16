@@ -647,10 +647,12 @@ App.auth.init = function init(bootMainApp) {
       const email = form.get('email');
       App.auth._setMessage('Dispatching reset code locally...');
       try {
-        await App.auth._forgotPassword(email);
+        const sent = await App.auth._forgotPassword(email);
         resetContextEmail = email;
         App.auth._setMode('reset_password');
-        App.auth._setMessage('Code sent perfectly. Check your inbox.', false);
+        // The server gives one answer for every address (SC-1054), so say
+        // what it said rather than promising a code was sent.
+        App.auth._setMessage(sent?.message || 'If that email has a StarCaster account, a 6-digit reset code is on its way.', false);
       } catch (err) {
         App.auth._setMessage(err.message || 'Error sending code', true);
       }
