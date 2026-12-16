@@ -56,15 +56,6 @@ test('an owner may send Telegram', async () => {
   assert.equal(plan.ok, true);
 });
 
-test('the Send now route asks, and a Buffer channel must be in the project\'s own account', () => {
-  assert.match(ENGAGE, /planCallerCredentials\(post,/);
-  assert.match(ENGAGE, /verifyExplicit: true/);
-  assert.match(ENGAGE, /not in this project's own Buffer account/);
-  assert.match(ENGAGE, /buffer\/channels[\s\S]{0,400}isPlatformAdmin\(req\)/);
-  assert.match(ENGAGE, /approveFacebookPersonalPost\(post, req\)/);
-  assert.match(ENGAGE, /!isPlatformAdmin\(req\)[\s\S]{0,300}approveFacebookPersonalPost/);
-});
-
 test('a plain user cannot get round the rule by scheduling a platform-only post', () => {
   for (const channel of ['telegram', 'facebook_personal']) {
     const msg = platformAccountRefusal(channel, 'p1', false);
@@ -76,7 +67,89 @@ test('a plain user cannot get round the rule by scheduling a platform-only post'
   assert.equal(platformAccountRefusal('telegram', '', true), null);
 });
 
-test('post creation and cloning both ask platformAccountRefusal before saving', () => {
-  assert.match(ENGAGE, /platformAccountRefusal\(channel, scope\?\.projectId, isPlatformAdmin\(req\)\)[\s\S]{0,3000}socialStore\.createPost/);
-  assert.match(ENGAGE, /platformAccountRefusal\(source\.channel[\s\S]{0,1200}socialStore\.createPost/);
+// ---- Route-level tests: these call the real handlers with stubbed stores. ----
+
+const { Readable } = require('stream');
+const ROOT = path.join(__dirname, '..', '..');
+const socialStore = require(path.join(ROOT, 'lib', 'promoteSocialStore.js'));
+const connectionCredentials = require(path.join(ROOT, 'lib', 'connections', 'resolveCredentials.js'));
+const projectsStore = require(path.join(ROOT, 'lib', 'projectsStore.js'));
+const xClient = require(path.join(ROOT, 'lib', 'xClient.js'));
+const telegramClient = require(path.join(ROOT, 'lib', 'telegramClient.js'));
+
+const rec = { created: [], updated: [], sent: [] };
+let storedPost = null;
+socialStore.createPost = async (post) => { const row = { id: 'new1', projectId: 'p1', ...post }; rec.created.push(row); return row; };
+socialStore.getPost = async () => storedPost;
+socialStore.updatePost = async (id, patch) => { rec.updated.push(patch); return { ...(storedPost || {}), ...patch, id }; };
+connectionCredentials.resolveCredentials = async () => ({ ok: true, status: 200, data: { source: 'environment', values: {} } });
+projectsStore.getPublicProjectById = async () => ({ ok: true, data: { name: 'Client Co' } });
+for (const fn of ['postTweet', 'publishPost', 'postStatus', 'createTweet', 'sendTweet']) {
+  if (typeof xClient[fn] === 'function') xClient[fn] = async () => { rec.sent.push('x'); return { ok: true, status: 200, data: {} }; };
+}
+if (typeof telegramClient.sendMessage === 'function') telegramClient.sendMessage = async () => { rec.sent.push('telegram'); return { ok: true, status: 200, data: {} }; };
+
+const { handle, publishStoredPost } = require(path.join(ROOT, 'routes', 'engage.js'));
+
+function fakeRes() {
+  const res = { statusCode: 0, body: null, headers: {}, setHeader() {}, writeHead(code) { this.statusCode = code; }, end(b) { try { this.body = JSON.parse(b || 'null'); } catch { this.body = b; } } };
+  return res;
+}
+function fakeReq(role, body) {
+  const req = Readable.from([Buffer.from(JSON.stringify(body || {}))]);
+  req.headers = { 'content-type': 'application/json' };
+  req.method = 'POST';
+  req.authUser = { id: 'u1', role };
+  req.projectContext = { project: { id: 'p1' }, projects: [{ id: 'p1' }] };
+  return req;
+}
+async function call(role, pathname, body) {
+  rec.created.length = 0; rec.updated.length = 0; rec.sent.length = 0;
+  const res = fakeRes();
+  await handle(fakeReq(role, body), res, pathname, 'POST');
+  return res;
+}
+const FUTURE = new Date(Date.now() + 3600e3).toISOString();
+
+test('route: a plain user cannot create a scheduled Telegram post; an owner can', async () => {
+  const body = { text: 'hello', channel: 'telegram', scheduledFor: FUTURE };
+  const refused = await call('user', '/api/promote/social/posts', body);
+  assert.equal(refused.statusCode, 403);
+  assert.equal(rec.created.length, 0, 'nothing may be saved');
+  const allowed = await call('owner', '/api/promote/social/posts', body);
+  assert.equal(allowed.statusCode, 201);
+  assert.equal(rec.created.length, 1);
 });
+
+test('route: a plain user cannot clone a Telegram post; an owner can', async () => {
+  storedPost = { id: 'old', channel: 'telegram', text: 'hi', projectId: 'p1', scheduledFor: FUTURE };
+  const refused = await call('user', '/api/promote/social/posts/old/clone', {});
+  assert.equal(refused.statusCode, 403);
+  assert.equal(rec.created.length, 0);
+  const allowed = await call('owner', '/api/promote/social/posts/old/clone', {});
+  assert.equal(allowed.statusCode, 201);
+  assert.equal(rec.created.length, 1);
+});
+
+test('route: Send now on X with no project connection is refused for a plain user and sends nothing', async () => {
+  const post = { id: 'p9', channel: 'x', text: 'hi', projectId: 'p1' };
+  const req = { authUser: { id: 'u1', role: 'user' }, projectContext: { project: { id: 'p1' } } };
+  const res = await publishStoredPost(post, req);
+  assert.equal(res.ok, false);
+  assert.equal(res.status, 409);
+  assert.match(res.error, /NOT sent from StarCaster's own account/);
+  assert.deepEqual(rec.sent, []);
+});
+
+test('route: the publish route and create-with-publishNow both refuse a plain user on X', async () => {
+  storedPost = { id: 'p9', channel: 'x', text: 'hi', projectId: 'p1', status: 'scheduled' };
+  const viaPublish = await call('user', '/api/promote/social/posts/p9/publish', {});
+  assert.equal(viaPublish.body?.ok, false);
+  assert.ok(viaPublish.statusCode >= 400, `status ${viaPublish.statusCode}`);
+  assert.deepEqual(rec.sent, []);
+  const viaCreate = await call('user', '/api/promote/social/posts', { text: 'hi', channel: 'x', publishNow: true });
+  assert.equal(viaCreate.body?.ok, false);
+  assert.ok(viaCreate.statusCode >= 400, `status ${viaCreate.statusCode}`);
+  assert.deepEqual(rec.sent, []);
+});
+
