@@ -26,7 +26,8 @@ const {
 const { getSiteSettings, updateSiteSettings } = require('../lib/projectSiteSettingsStore');
 const { sbQuery, isConfigured: isSupabaseConfigured } = require('../lib/supabase');
 const { resolvePublicProjectForRequest } = require('../lib/publicSiteHostBinding');
-const { getPublicProjectById } = require('../lib/projectsStore');
+const { getPublicProjectById, resolveCurrentProject } = require('../lib/projectsStore');
+const { isPlatformAdmin } = require('../lib/platformRole');
 const { sendEmail } = require('../lib/mailer');
 const { checkEndpointLimit } = require('../lib/rateLimiter');
 const PROJECTS_TABLE = 'app_projects';
@@ -36,23 +37,61 @@ const PROJECTS_TABLE = 'app_projects';
 const SENT_MESSAGE = 'If that email has an admin account, a 6-digit reset code is on its way. It expires in 15 minutes.';
 
 /**
- * Which project a /api/admin/site-settings call acts on.
+ * Which project an /api/admin call acts on, and whether the caller may.
  *
- * A project-admin session always wins: routes/index.js sets projectContext
- * from the session row, so a tenant admin can only ever read or write their
- * own project no matter what x-project-id says. The header/query fallbacks
- * exist for platform users, whose admin-route requests get no projectContext.
+ * A client's own site-admin session is pinned to the project on its session
+ * row: whatever the request names is ignored. A StarCaster sign-in names the
+ * project in a header, the body or the query, and that name is only believed
+ * when the account is a MEMBER of it (the same membership read every other
+ * route uses). `manage` further requires an owner or admin membership, or,
+ * for a site-admin session, the admin role.
+ *
+ * Returns { ok: true, projectId } or { ok: false, status, error, code }.
  */
-function resolveSettingsProjectId(req) {
-  if (req.authUser?.isProjectAdmin) {
-    return String(req.projectContext?.project?.id || '').trim();
+async function resolveAdminProject(req, requestedInput, { manage = false } = {}) {
+  const user = req.authUser;
+  if (!user) return { ok: false, status: 401, error: 'Not authenticated', code: 'AUTH_REQUIRED' };
+
+  if (user.isProjectAdmin) {
+    const projectId = String(req.projectContext?.project?.id || '').trim();
+    if (!projectId) return { ok: false, status: 400, error: 'Project ID is required', code: 'PROJECT_REQUIRED' };
+    if (manage && String(user.role || '').trim() !== 'admin') {
+      return { ok: false, status: 403, error: 'Only a site admin can do that', code: 'ADMIN_ROLE_REQUIRED' };
+    }
+    return { ok: true, projectId };
   }
-  return String(
-    req.projectContext?.project?.id
+
+  const requested = String(
+    requestedInput
     || req.headers['x-project-id']
     || getUrlObj(req).searchParams?.get('projectId')
     || ''
   ).trim();
+  if (!requested) return { ok: false, status: 400, error: 'Project ID is required', code: 'PROJECT_REQUIRED' };
+
+  const resolved = await resolveCurrentProject({
+    userId: String(user.id || '').trim(),
+    requestedProjectId: requested,
+    autoCreateDefault: false,
+  });
+  if (!resolved.ok) {
+    return { ok: false, status: resolved.status || 500, error: resolved.error || 'Could not check project access', code: 'PROJECT_CHECK_FAILED' };
+  }
+  const project = resolved.data?.project;
+  if (!project || String(project.id || '') !== requested) {
+    return { ok: false, status: 403, error: 'You are not a member of that project', code: 'PROJECT_FORBIDDEN' };
+  }
+  if (manage) {
+    const role = String(project.membership?.role || '').trim().toLowerCase();
+    if (role !== 'owner' && role !== 'admin') {
+      return { ok: false, status: 403, error: 'Only a project owner or admin can do that', code: 'PROJECT_OWNER_REQUIRED' };
+    }
+  }
+  return { ok: true, projectId: requested };
+}
+
+function refuse(res, access) {
+  return sendErr(res, access.status, access.error, { code: access.code }), true;
 }
 
 function escapeHtml(value) {
@@ -314,18 +353,16 @@ async function handle(req, res, pathname, method) {
     }
 
     const body = await parseJsonBody(req);
-    const projectId = String(body.projectId || req.projectContext?.project?.id || '').trim();
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
     const role = String(body.role || 'editor').trim();
 
-    if (!projectId || !email || !password) {
-      return sendErr(res, 400, 'projectId, email, and password are required', { code: 'ADMIN_USER_INVALID' }), true;
-    }
+    const access = await resolveAdminProject(req, String(body.projectId || '').trim(), { manage: true });
+    if (!access.ok) return refuse(res, access);
+    const projectId = access.projectId;
 
-    const ownerProjectId = String(req.projectContext?.project?.id || req.headers['x-project-id'] || '').trim();
-    if (projectId !== ownerProjectId) {
-      return sendErr(res, 403, 'You can only create admin users for your active project', { code: 'ADMIN_USER_FORBIDDEN' }), true;
+    if (!email || !password) {
+      return sendErr(res, 400, 'projectId, email, and password are required', { code: 'ADMIN_USER_INVALID' }), true;
     }
 
     const created = await createAdminUser({ projectId, email, password, role });
@@ -341,14 +378,9 @@ async function handle(req, res, pathname, method) {
     if (!req.authUser) {
       return sendErr(res, 401, 'Not authenticated', { code: 'AUTH_REQUIRED' }), true;
     }
-    const projectId = String(
-      req.projectContext?.project?.id ||
-      req.headers['x-project-id'] ||
-      getUrlObj(req).searchParams?.get('projectId') || ''
-    ).trim();
-    if (!projectId) {
-      return sendErr(res, 400, 'Active project is required', { code: 'PROJECT_REQUIRED' }), true;
-    }
+    const access = await resolveAdminProject(req, '', {});
+    if (!access.ok) return refuse(res, access);
+    const projectId = access.projectId;
     const result = await listAdminUsers(projectId);
     if (!result.ok) {
       return sendErr(res, result.status || 500, result.error || 'Unable to list admin users', { code: 'ADMIN_USER_LIST_FAILED' }), true;
@@ -364,10 +396,9 @@ async function handle(req, res, pathname, method) {
       return sendErr(res, 401, 'Not authenticated', { code: 'AUTH_REQUIRED' }), true;
     }
     const adminUserId = decodeURIComponent(userIdMatch[1] || '').trim();
-    const projectId = String(req.projectContext?.project?.id || req.headers['x-project-id'] || '').trim();
-    if (!projectId) {
-      return sendErr(res, 400, 'Active project is required', { code: 'PROJECT_REQUIRED' }), true;
-    }
+    const access = await resolveAdminProject(req, '', { manage: true });
+    if (!access.ok) return refuse(res, access);
+    const projectId = access.projectId;
     const body = await parseJsonBody(req);
     const result = await updateAdminUser(adminUserId, projectId, { role: body.role });
     if (!result.ok) {
@@ -378,12 +409,9 @@ async function handle(req, res, pathname, method) {
 
   // GET /api/admin/enabled-modules — return project's enabled_modules JSON
   if (pathname === '/api/admin/enabled-modules' && method === 'GET') {
-    const projectId = String(
-      req.projectContext?.project?.id ||
-      req.headers['x-project-id'] ||
-      getUrlObj(req).searchParams?.get('projectId') || ''
-    ).trim();
-    if (!projectId) return sendErr(res, 400, 'Project ID is required', { code: 'PROJECT_REQUIRED' }), true;
+    const access = await resolveAdminProject(req, '');
+    if (!access.ok) return refuse(res, access);
+    const projectId = access.projectId;
     if (!isSupabaseConfigured()) return sendErr(res, 503, 'Supabase required', { code: 'SUPABASE_REQUIRED' }), true;
     const query = `select=id,enabled_modules&id=eq.${encodeURIComponent(projectId)}&limit=1`;
     const result = await sbQuery({ method: 'GET', table: PROJECTS_TABLE, query });
@@ -396,11 +424,9 @@ async function handle(req, res, pathname, method) {
 
   // PATCH /api/admin/enabled-modules — toggle premium module groups on/off
   if (pathname === '/api/admin/enabled-modules' && method === 'PATCH') {
-    const projectId = String(
-      req.projectContext?.project?.id ||
-      req.headers['x-project-id'] || ''
-    ).trim();
-    if (!projectId) return sendErr(res, 400, 'Project ID is required', { code: 'PROJECT_REQUIRED' }), true;
+    const access = await resolveAdminProject(req, '', { manage: true });
+    if (!access.ok) return refuse(res, access);
+    const projectId = access.projectId;
     if (!isSupabaseConfigured()) return sendErr(res, 503, 'Supabase required', { code: 'SUPABASE_REQUIRED' }), true;
     const body = await parseJsonBody(req);
     const modulePatch = (body.modules && typeof body.modules === 'object' && !Array.isArray(body.modules))
@@ -432,8 +458,9 @@ async function handle(req, res, pathname, method) {
   if (pathname === '/api/admin/site-settings' && method === 'GET') {
     if (!req.authUser) return sendErr(res, 401, 'Not authenticated', { code: 'AUTH_REQUIRED' }), true;
 
-    const projectId = resolveSettingsProjectId(req);
-    if (!projectId) return sendErr(res, 400, 'Project ID is required', { code: 'PROJECT_REQUIRED' }), true;
+    const access = await resolveAdminProject(req, '');
+    if (!access.ok) return refuse(res, access);
+    const projectId = access.projectId;
 
     const result = await getSiteSettings(projectId);
     if (!result.ok) {
@@ -446,8 +473,9 @@ async function handle(req, res, pathname, method) {
   if (pathname === '/api/admin/site-settings' && method === 'PATCH') {
     if (!req.authUser) return sendErr(res, 401, 'Not authenticated', { code: 'AUTH_REQUIRED' }), true;
 
-    const projectId = resolveSettingsProjectId(req);
-    if (!projectId) return sendErr(res, 400, 'Project ID is required', { code: 'PROJECT_REQUIRED' }), true;
+    const access = await resolveAdminProject(req, '', {});
+    if (!access.ok) return refuse(res, access);
+    const projectId = access.projectId;
 
     const body = await parseJsonBody(req);
     const patch = (body.settings && typeof body.settings === 'object' && !Array.isArray(body.settings))
@@ -463,6 +491,7 @@ async function handle(req, res, pathname, method) {
 
   // GET /api/admin/clusters — list all platform-level clusters
   if (pathname === '/api/admin/clusters' && method === 'GET') {
+    if (!req.authUser || req.authUser.isProjectAdmin) return sendErr(res, 401, 'Not authenticated', { code: 'AUTH_REQUIRED' }), true;
     if (!isSupabaseConfigured()) return sendErr(res, 503, 'Supabase required', { code: 'SUPABASE_REQUIRED' }), true;
     const result = await sbQuery({ method: 'GET', table: 'builder_clusters', query: 'select=id,name,is_private,created_at&order=created_at.asc' });
     if (!result.ok) return sendErr(res, result.status || 500, result.error || 'Failed to fetch clusters'), true;
@@ -472,6 +501,8 @@ async function handle(req, res, pathname, method) {
 
   // POST /api/admin/clusters — create a cluster
   if (pathname === '/api/admin/clusters' && method === 'POST') {
+    if (!req.authUser) return sendErr(res, 401, 'Not authenticated', { code: 'AUTH_REQUIRED' }), true;
+    if (!isPlatformAdmin(req)) return sendErr(res, 403, 'Only platform admins can change clusters', { code: 'PLATFORM_ADMIN_REQUIRED' }), true;
     if (!isSupabaseConfigured()) return sendErr(res, 503, 'Supabase required', { code: 'SUPABASE_REQUIRED' }), true;
     const body = await parseJsonBody(req);
     const name = String(body?.name || '').trim();
@@ -491,6 +522,8 @@ async function handle(req, res, pathname, method) {
   // PATCH /api/admin/clusters/:id — update cluster name or privacy
   const clusterIdMatch = pathname.match(/^\/api\/admin\/clusters\/([^/]+)\/?$/);
   if (clusterIdMatch && method === 'PATCH') {
+    if (!req.authUser) return sendErr(res, 401, 'Not authenticated', { code: 'AUTH_REQUIRED' }), true;
+    if (!isPlatformAdmin(req)) return sendErr(res, 403, 'Only platform admins can change clusters', { code: 'PLATFORM_ADMIN_REQUIRED' }), true;
     if (!isSupabaseConfigured()) return sendErr(res, 503, 'Supabase required', { code: 'SUPABASE_REQUIRED' }), true;
     const clusterId = decodeURIComponent(clusterIdMatch[1] || '').trim();
     if (!clusterId) return sendErr(res, 400, 'Cluster ID is required', { code: 'VALIDATION_ERROR' }), true;
@@ -514,6 +547,8 @@ async function handle(req, res, pathname, method) {
 
   // DELETE /api/admin/clusters/:id — remove a cluster
   if (clusterIdMatch && method === 'DELETE') {
+    if (!req.authUser) return sendErr(res, 401, 'Not authenticated', { code: 'AUTH_REQUIRED' }), true;
+    if (!isPlatformAdmin(req)) return sendErr(res, 403, 'Only platform admins can change clusters', { code: 'PLATFORM_ADMIN_REQUIRED' }), true;
     if (!isSupabaseConfigured()) return sendErr(res, 503, 'Supabase required', { code: 'SUPABASE_REQUIRED' }), true;
     const clusterId = decodeURIComponent(clusterIdMatch[1] || '').trim();
     if (!clusterId) return sendErr(res, 400, 'Cluster ID is required', { code: 'VALIDATION_ERROR' }), true;
@@ -534,14 +569,9 @@ async function handle(req, res, pathname, method) {
       return sendErr(res, 401, 'Not authenticated', { code: 'AUTH_REQUIRED' }), true;
     }
     const adminUserId = decodeURIComponent(deleteUserMatch[1] || '').trim();
-    const projectId = String(
-      req.projectContext?.project?.id ||
-      req.headers['x-project-id'] ||
-      getUrlObj(req).searchParams?.get('projectId') || ''
-    ).trim();
-    if (!projectId) {
-      return sendErr(res, 400, 'Active project is required', { code: 'PROJECT_REQUIRED' }), true;
-    }
+    const access = await resolveAdminProject(req, '', { manage: true });
+    if (!access.ok) return refuse(res, access);
+    const projectId = access.projectId;
     const result = await deleteAdminUser(adminUserId, projectId);
     if (!result.ok) {
       return sendErr(res, result.status || 500, result.error || 'Unable to delete admin user', { code: 'ADMIN_USER_DELETE_FAILED' }), true;
