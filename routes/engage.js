@@ -22,6 +22,18 @@ const socialStore = require('../lib/promoteSocialStore');
  */
 const RECORD_NOT_SAVED_WARNING = 'The post went out, but its record could not be updated and still reads as publishing. Do not send it again.';
 
+// Records a "failed" status without letting a refused save hide the real reason
+// the post did not go out: the caller still answers with the execution error.
+async function markFailedKeepingReason(post, patch, scope) {
+  try {
+    return await socialStore.updatePost(post.id, patch, scope);
+  } catch (error) {
+    if (error?.name !== 'StoreWriteError') throw error;
+    console.error(`[engage] post ${post.id} failed to go out and the failure could not be recorded: ${error.message}`);
+    return { ...post, ...patch, recordNotSaved: true };
+  }
+}
+
 async function markPublishedAfterSend(post, patch, scope) {
   try {
     return await socialStore.updatePost(post.id, patch, scope);
@@ -1019,7 +1031,7 @@ async function approveFacebookPersonalPost(post, req) {
   await socialStore.updatePost(post.id, { status: 'publishing', error: '' }, scope);
   const executed = await facebookPersonalPublisher.approveAndExecuteJob(jobId);
   if (!executed.ok) {
-    const failed = await socialStore.updatePost(post.id, {
+    const failed = await markFailedKeepingReason(post, {
       status: 'failed',
       error: safeText(executed.error) || 'Facebook Personal approve/execute failed',
       diagnostics: {
@@ -1054,7 +1066,7 @@ async function approveFacebookPersonalPost(post, req) {
   // not mean it actually clicked Publish. Only trust a real post if the
   // agent's own reply says so.
   if (agentStatus !== 'published') {
-    const failed = await socialStore.updatePost(post.id, {
+    const failed = await markFailedKeepingReason(post, {
       status: 'failed',
       error: agentNotes || `OpenClaw did not confirm the post was published (agent reported: ${agentStatus || 'no status returned'})`,
       diagnostics: {

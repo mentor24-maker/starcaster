@@ -63,10 +63,11 @@ for (const [file, save] of CASES) {
 test('a hiccup on the probe is not remembered as "no table"', async () => {
   const { store, calls } = load('eventsStore.js', { probeOk: false, writeError: 'boom' });
   await assert.rejects(() => store.createEvent({ title: 'a' }, SCOPE));
-  const probesAfterFirst = calls.filter((c) => !c.method || c.method === 'GET').length;
+  const probesAfterFirst = calls.filter((c) => c.query === 'select=id&limit=1').length;
   // Second call must ask the database again (a new probe), not trust a cached verdict.
   await assert.rejects(() => store.createEvent({ title: 'b' }, SCOPE), { name: 'StoreWriteError' });
-  const probesAfterSecond = calls.filter((c) => !c.method || c.method === 'GET').length;
+  const probesAfterSecond = calls.filter((c) => c.query === 'select=id&limit=1').length;
+  assert.ok(probesAfterFirst >= 1, 'the probe was never issued, so this test proves nothing');
   assert.ok(probesAfterSecond > probesAfterFirst, 'second save never reached the database');
 });
 
