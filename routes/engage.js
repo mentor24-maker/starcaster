@@ -1295,7 +1295,20 @@ async function publishStoredPost(post, req) {
     return { ok: false, status: 400, error: `Publishing for ${channel.toUpperCase()} is not configured yet`, post: skipped };
   }
 
-  await socialStore.updatePost(post.id, { status: 'publishing', error: '' }, scope);
+  // Claim the post: it becomes "publishing" ONLY IF it is still in the status
+  // this caller read, so of two passes holding the same due post exactly one
+  // sends it (SC-1066). A post already on "publishing" is someone else's send.
+  const claimed = post.status === 'publishing'
+    ? null
+    : await socialStore.claimPost(post.id, [post.status || 'scheduled'], { status: 'publishing', error: '' }, scope);
+  if (!claimed) {
+    return {
+      ok: false,
+      status: 409,
+      skipped: true,
+      error: 'This post is already being sent, or it changed after it was read. Nothing was sent.',
+    };
+  }
   const imageOpts = {
     imageUrl: String(post.imageUrl || '').trim(),
     imageAlt: String(post.imageAlt || '').trim(),
@@ -3102,6 +3115,14 @@ async function handle(req, res, pathname, method) {
 
   if (pathname === '/api/promote/social/posts/publish-due' && (requestMethod === 'POST' || requestMethod === 'GET')) {
     const scope = requestProjectScope(req);
+    // Posts a dead send left on "publishing" are failed with a reason (never resent)
+    // so the screen shows Publish again. A sweep that errors must not stop the sender.
+    try {
+      const stuck = await socialStore.failStalePublishing(scope);
+      if (stuck.length) console.warn(`[engage.social] marked ${stuck.length} stuck post(s) failed: ${stuck.map((p) => p.id).join(', ')}`);
+    } catch (error) {
+      console.error(`[engage.social] stuck-post sweep failed: ${error.message}`);
+    }
     const duePosts = await socialStore.listDuePosts(scope);
     const results = [];
     for (const post of duePosts) {
@@ -3114,6 +3135,10 @@ async function handle(req, res, pathname, method) {
         }
         const publishReq = enrichReqForPostPublish(req, post);
         const result = await publishStoredPost(post, publishReq);
+        if (result.skipped) {
+          results.push({ id: post.id, ok: true, skipped: true, error: '' });
+          continue;
+        }
         results.push({
           id: post.id,
           ok: !!result.ok,
@@ -3121,9 +3146,21 @@ async function handle(req, res, pathname, method) {
           ...(result.data?.warning ? { warning: result.data.warning } : {}),
         });
       } catch (error) {
-        if (error?.name !== 'StoreWriteError') throw error;
-        // One refused save fails that post only; the rest of the run goes on.
-        results.push({ id: post.id, ok: false, error: String(error.message || 'The post record could not be saved') });
+        // Any failure on one post fails that post only; the rest of the run goes on
+        // (SC-1066). If it had already been claimed it would stay "publishing" for
+        // good, so it is failed with the reason; a post that already went out
+        // (status published) is untouched, because the write only applies to "publishing".
+        const reason = String(error?.message || 'The post could not be sent');
+        console.error(`[engage.social] post ${post.id} threw while sending: ${reason}`);
+        try {
+          await socialStore.claimPost(post.id, ['publishing'], {
+            status: 'failed',
+            error: `Sending stopped unexpectedly: ${reason}. It may or may not have gone out; check the account before pressing Publish again.`,
+          }, requestScopeForPublish(req, post));
+        } catch (recordError) {
+          console.error(`[engage.social] post ${post.id} failure could not be recorded: ${recordError.message}`);
+        }
+        results.push({ id: post.id, ok: false, error: reason });
       }
     }
     if (duePosts.length) {
