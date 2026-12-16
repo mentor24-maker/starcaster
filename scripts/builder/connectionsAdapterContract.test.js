@@ -19,6 +19,7 @@ const assert = require('node:assert/strict');
  */
 
 const contract = require('../../lib/connections/contract.js');
+const { isSystemHost } = require('../../lib/publicSiteHosts.js');
 const registry = require('../../lib/connections/registry.js');
 const xAdapter = require('../../lib/connections/adapters/x.js');
 
@@ -391,6 +392,20 @@ test('the envelope check rejects the near-misses the wrapped libraries return', 
 // ---------------------------------------------------------------------------
 // The pinned callback origin.
 // ---------------------------------------------------------------------------
+
+/**
+ * SC-1049. The fallback was https://starcaster.pro, a tenant host, so from
+ * 2026-11-30 the fence (lib/clientDomainApiFence.js) answered every provider's
+ * return with 403 and no sign-in could finish. The origin a callback is built
+ * from has to be a host the fence lets a callback through on.
+ */
+test('the pinned OAuth callback origin is a system host, so the fence does not refuse the callback', () => {
+  const host = new URL(contract.PRODUCTION_ORIGIN).host;
+  assert.ok(
+    isSystemHost(host),
+    `${host} is not a system host: a provider returning there is answered 403 CLIENT_DOMAIN_API_FENCED`
+  );
+});
 
 test('the OAuth callback origin never falls through to VERCEL_URL', () => {
   withEnv({ VERCEL_URL: 'starcaster-git-some-preview-alphire.vercel.app' }, () => {
