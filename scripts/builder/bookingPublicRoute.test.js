@@ -35,6 +35,7 @@ const RELOADED = [
   'lib/projectScope.js', 'lib/bookingStore.js', 'routes/bookingPublic.js',
   // SC-913: the Google Calendar lookup reads project_connections through the swapped client.
   'lib/projectConnectionsStore.js', 'lib/connections/verifySweep.js', 'lib/bookingGoogleSync.js',
+  'lib/bookingEmails.js', 'lib/sharedRateLimit.js',
 ].map(resolve);
 
 const PROJECT = 'proj_a';
@@ -66,7 +67,7 @@ function fakeCrm({ configs = [{ id: 'crm_1', name: 'CRM' }] } = {}) {
   };
 }
 
-function setup(crmOptions) {
+function setup(crmOptions, { counter = null, mail = null, alertEmails = ['team@example.com'] } = {}) {
   const db = createFakeDb(parseSchemaText(SQL_TEXT));
   const crm = fakeCrm(crmOptions);
   const saved = new Map();
@@ -77,8 +78,21 @@ function setup(crmOptions) {
   swap(SWAPPED.supabase, {
     isConfigured: () => true,
     tableConfig: () => ({ bookingCalendars: 'booking_calendars', bookings: 'bookings', projectConnections: 'project_connections' }),
-    sbQuery: (req) => db.sbQuery(req),
+    sbQuery: (req) => {
+      // docs/SQL/public_submit_counts.sql's counting function, in memory (SC-1069).
+      if (counter && req.table === 'rpc/count_public_submit') {
+        const key = `${req.body.p_bucket}|${req.body.p_subject}`;
+        counter.set(key, (counter.get(key) || 0) + 1);
+        return Promise.resolve({ ok: true, status: 200, data: counter.get(key) });
+      }
+      return db.sbQuery(req);
+    },
   });
+  if (mail) {
+    swap(resolve('lib/mailer.js'), { sendEmail: async (message) => { mail.push(message); return { ok: true }; } });
+    swap(resolve('lib/projectSiteSettingsStore.js'), { getContactAlertEmails: async () => alertEmails });
+    swap(resolve('lib/projectsStore.js'), { getPublicProjectById: async () => ({ ok: true, data: { name: 'Client' } }) });
+  }
   // Every request in this file arrives on the client's own domain for PROJECT.
   swap(SWAPPED.hostBinding, {
     resolvePublicProjectForRequest: async (_req, claimed) => (
@@ -103,6 +117,11 @@ function setup(crmOptions) {
 }
 
 let nextIp = 1;
+function stampedBooking(url, body) {
+  if (!url.startsWith('/api/public/booking/book') || !body || typeof body !== 'object' || '_stamp' in body) return body;
+  return { ...body, _stamp: require('../../lib/formVisitStamp').makeFormVisitStamp(Date.now() - 60000) };
+}
+
 async function call(route, method, url, body) {
   const res = { statusCode: 0, body: '', headers: {} };
   res.setHeader = (k, v) => { res.headers[k] = v; };
@@ -113,7 +132,9 @@ async function call(route, method, url, body) {
     url,
     headers: { host: 'client.example.com', 'user-agent': 'test' },
     socket: { remoteAddress: `198.51.100.${nextIp++}` },
-    ...(body === undefined ? {} : { body }),
+    // The booking page always sends a page-visit stamp (SC-1069); a test that
+    // wants none passes `_stamp: ''`.
+    ...(body === undefined ? {} : { body: stampedBooking(url, body) }),
   };
   const pathname = url.split('?')[0];
   const handled = await route.handle(req, res, pathname, method);
@@ -333,4 +354,114 @@ test('the dispatcher runs this door ahead of the rest of /api/public', () => {
   assert.ok(at('bookingPublic') > 0, 'bookingPublic is registered');
   assert.ok(at('publicSite') > 0, 'publicSite is registered');
   assert.ok(at('bookingPublic') < at('publicSite'), 'and ahead of publicSite, which 404s unknown /api/public paths');
+});
+
+
+// ── SC-1069: limits counted in the database, a cap per calendar, the stamp ──
+
+/** A second server copy: its own memory, the same database. */
+function freshServerCopy() {
+  for (const f of ['lib/rateLimiter.js', 'lib/sharedRateLimit.js', 'lib/bookingEmails.js', 'routes/bookingPublic.js']) {
+    delete require.cache[resolve(f)];
+  }
+  return require(resolve('routes/bookingPublic.js'));
+}
+
+async function bookFrom(route, ip, cal, slot, extra = {}) {
+  const res = { statusCode: 0, body: '', headers: {}, setHeader() {}, writeHead(s) { this.statusCode = s; }, end(c) { this.body = c || ''; } };
+  const req = {
+    method: 'POST',
+    url: '/api/public/booking/book',
+    headers: { host: 'client.example.com' },
+    socket: { remoteAddress: ip },
+    body: { calendarId: cal.id, startsAt: slot.startsAt, ...VISITOR, email: `v${Math.random()}@example.com`, ...extra },
+  };
+  if (!('_stamp' in req.body)) req.body._stamp = require(resolve('lib/formVisitStamp.js')).makeFormVisitStamp(Date.now() - 60000);
+  await route.handle(req, res, '/api/public/booking/book', 'POST');
+  return { status: res.statusCode, payload: JSON.parse(res.body || 'null') };
+}
+
+test('SC-1069: the sixth booking from one address is refused even on a different server copy', async () => {
+  const counter = new Map();
+  const ctx = setup(undefined, { counter });
+  try {
+    const cal = await openCalendar(ctx);
+    const read = await call(ctx.route, 'GET', `/api/public/booking/calendar?calendarId=${cal.id}`);
+    const slots = read.payload.data.slots;
+    // Three bookings on copy one, two on copy two: five in all, none refused.
+    for (let i = 0; i < 3; i += 1) assert.equal((await bookFrom(ctx.route, '203.0.113.9', cal, slots[i + 1])).status, 200);
+    const copyTwo = freshServerCopy();
+    for (let i = 3; i < 5; i += 1) assert.equal((await bookFrom(copyTwo, '203.0.113.9', cal, slots[i + 1])).status, 200);
+    // The sixth lands on a copy whose own memory has seen only two.
+    const sixth = await bookFrom(freshServerCopy(), '203.0.113.9', cal, slots[7]);
+    assert.equal(sixth.status, 429, JSON.stringify(sixth.payload));
+    assert.equal((ctx.db.data.get('bookings') || []).length, 5, 'the refused one wrote nothing');
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('SC-1069: the per-calendar cap refuses polite, whatever the address, and tells the staff once', async () => {
+  const counter = new Map();
+  const mail = [];
+  const ctx = setup(undefined, { counter, mail });
+  try {
+    const cal = await openCalendar(ctx);
+    const read = await call(ctx.route, 'GET', `/api/public/booking/calendar?calendarId=${cal.id}`);
+    const slots = read.payload.data.slots;
+    for (let i = 0; i < 20; i += 1) {
+      assert.equal((await bookFrom(ctx.route, `198.51.100.${i + 100}`, cal, slots[i + 1])).status, 200, `booking ${i + 1}`);
+    }
+    const mailBefore = mail.length;
+    const over = await bookFrom(ctx.route, '198.51.100.200', cal, slots[22]);
+    assert.equal(over.status, 429);
+    assert.equal(over.payload.error.code, 'CALENDAR_BUSY');
+    await bookFrom(ctx.route, '198.51.100.201', cal, slots[23]);
+    assert.equal((ctx.db.data.get('bookings') || []).length, 20);
+    const alerts = mail.slice(mailBefore).filter((m) => /very large number of bookings/.test(m.subject));
+    assert.equal(alerts.length, 1, 'the staff are told once, not once per refused visitor');
+    assert.deepEqual(alerts[0].to, ['team@example.com']);
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('SC-1069: refused attempts do not use up the per-calendar cap', async () => {
+  const counter = new Map();
+  const mail = [];
+  const ctx = setup(undefined, { counter, mail });
+  try {
+    const cal = await openCalendar(ctx);
+    const slot = await firstFreeSlot(ctx, cal.id);
+    // 20 requests for a time the calendar never offers, each from its own address.
+    for (let i = 0; i < 20; i += 1) {
+      const junk = await bookFrom(ctx.route, `192.0.2.${i + 10}`, cal, { startsAt: '2001-01-01T03:17:00.000Z' });
+      assert.equal(junk.status, 400, JSON.stringify(junk.payload));
+    }
+    const real = await bookFrom(ctx.route, '192.0.2.200', cal, slot);
+    assert.equal(real.status, 200, JSON.stringify(real.payload));
+    assert.equal(mail.filter((m) => /very large number of bookings/.test(m.subject)).length, 0, 'no calendar-full email');
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('SC-1069: a booking with no, forged or too-fresh page-visit stamp is refused and writes nothing', async () => {
+  const ctx = setup();
+  try {
+    const cal = await openCalendar(ctx);
+    const slot = await firstFreeSlot(ctx, cal.id);
+    const { makeFormVisitStamp } = require(resolve('lib/formVisitStamp.js'));
+    const none = await bookFrom(ctx.route, '203.0.113.50', cal, slot, { _stamp: '' });
+    assert.equal(none.status, 400);
+    assert.equal(none.payload.error.code, 'STAMP_REQUIRED');
+    assert.equal((await bookFrom(ctx.route, '203.0.113.51', cal, slot, { _stamp: '123.forged' })).status, 400);
+    assert.equal((await bookFrom(ctx.route, '203.0.113.52', cal, slot, { _stamp: makeFormVisitStamp(Date.now()) })).status, 400);
+    const old = await bookFrom(ctx.route, '203.0.113.53', cal, slot, { _stamp: makeFormVisitStamp(Date.now() - 7 * 60 * 60 * 1000) });
+    assert.equal(old.payload.error.code, 'STAMP_EXPIRED');
+    assert.equal((ctx.db.data.get('bookings') || []).length, 0);
+    assert.equal(ctx.crm.contacts.length, 0);
+  } finally {
+    ctx.restore();
+  }
 });

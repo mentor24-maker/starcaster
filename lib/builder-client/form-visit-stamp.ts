@@ -4,7 +4,9 @@
  * embed snippet (public/js/crm.js, buildEmbedCode).
  *
  * Nothing here may lose a visitor's message: with no stamp (the fetch failed
- * or never answered) the form is sent without one, which the server accepts.
+ * or never answered) the form is sent without one. The contact form's server
+ * accepts that; the booking route refuses it ("Please reload the page"),
+ * because a booking page always sends one.
  */
 
 const STAMP_URL = "/api/crm/form-stamp";
