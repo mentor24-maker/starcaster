@@ -24,7 +24,15 @@ function fakeSbQuery({ table, query }) {
   if (table === 'published_t') {
     if (snapshotsFail) return { ok: false, status: 500, error: 'boom' };
     const idMatch = /(?:^|&)page_id=eq\.([^&]+)/.exec(query);
-    const list = idMatch ? snapshots.filter((s) => String(s.page_id) === decodeURIComponent(idMatch[1])) : snapshots;
+    const inMatch = /(?:^|&)page_id=in\.\(([^)]*)\)/.exec(query);
+    const lim = /(?:^|&)limit=(\d+)/.exec(query);
+    let list = snapshots;
+    if (idMatch) list = snapshots.filter((s) => String(s.page_id) === decodeURIComponent(idMatch[1]));
+    else if (inMatch) {
+      const want = inMatch[1].split(',').map(decodeURIComponent);
+      list = snapshots.filter((s) => want.includes(String(s.page_id)));
+    }
+    if (lim) list = list.slice(0, Number(lim[1]));
     return { ok: true, status: 200, data: list };
   }
   return { ok: true, status: 200, data: [] };
@@ -73,6 +81,23 @@ test('an unreadable publish table degrades to the drafts, never to no site', asy
   const list = await reader.listVisitorPagesForProject('p1');
   assert.equal(list.ok, true);
   assert.equal(list.data.length, 1);
+});
+
+test('a page renamed since Publish keeps its current address in the list', async () => {
+  reset([draft(2, 'new-prices', 'draft')], [snap(2, 'prices', 'old live price')]);
+  const list = await reader.listVisitorPagesForProject('p1');
+  const one = await reader.getPublishedPage('p1', 'new-prices');
+  assert.ok(one, 'the single route resolves the new address');
+  assert.equal(list.data[0].slug, 'new-prices');
+  assert.ok(JSON.stringify(list.data[0]).includes('old live price'));
+});
+
+test('a published copy past 400 other copies still wins over the draft', async () => {
+  const others = Array.from({ length: 500 }, (_, i) => snap(1000 + i, `o${i}`, 'other'));
+  reset([draft(2, 'prices', 'NEW PRICE DRAFT')], [...others, snap(2, 'prices', 'old live price')]);
+  const list = await reader.listVisitorPagesForProject('p1');
+  assert.ok(!JSON.stringify(list.data).includes('NEW PRICE DRAFT'));
+  assert.ok(JSON.stringify(list.data).includes('old live price'));
 });
 
 test('a snapshot of an unpublished or private page is not listed', async () => {
