@@ -75,10 +75,36 @@ function setCors(res, req) {
   res.setHeader('Access-Control-Allow-Credentials', 'true');
 }
 
+/**
+ * A JSON route refuses a body that did not arrive as JSON (SC-1075). A hidden
+ * HTML form can only send form-encoded, multipart or text/plain bodies, so
+ * requiring JSON closes that door even where the origin check is bypassed.
+ * No Content-Type at all passes (curl, server-to-server) and so does an empty
+ * body; a browser form always names a type.
+ */
+function bodyIsNotJson(req) {
+  const type = String((req && req.headers && req.headers['content-type']) || '').toLowerCase();
+  if (!type) return false;
+  return !/(^|[/+;\s])json\b/.test(type);
+}
+
+function hasBody(req) {
+  const len = Number(req && req.headers && req.headers['content-length']);
+  if (req && req.body !== undefined) {
+    if (typeof req.body === 'string') return req.body.length > 0;
+    return req.body !== null && Object.keys(req.body).length > 0;
+  }
+  return Number.isFinite(len) && len > 0;
+}
+
 function parseJsonBody(req) {
   return new Promise((resolve, reject) => {
     if (req._parsedJsonBody !== undefined) {
       return resolve(req._parsedJsonBody);
+    }
+
+    if (bodyIsNotJson(req) && hasBody(req)) {
+      return reject(Object.assign(new Error('Request body must be JSON (Content-Type: application/json)'), { statusCode: 415 }));
     }
 
     if (req.body !== undefined) {
@@ -365,6 +391,7 @@ module.exports = {
   parseJsonBody,
   readRawBody,
   setCors,
+  isOriginAllowed,
   getUrlObj,
   normalizeApiPathname,
   getClientHost,

@@ -21,6 +21,7 @@
  *   for expensive operations (acquire, openclaw, import).
  */
 
+const { isCrossSiteWrite } = require('../lib/crossSiteGuard');
 const { sendJson, sendErr, setCors, getUrlObj, normalizeApiPathname, getClientHost, sendAuthCheckUnavailable } = require('./http');
 const { isSystemHost } = require('../lib/publicSiteHosts');
 const clientDomainApiFence = require('../lib/clientDomainApiFence');
@@ -287,6 +288,15 @@ async function handleRequest(req, res) {
   const urlObjEarly = getUrlObj(req);
   const pathnameEarly = normalizeApiPathname(urlObjEarly.pathname);
   const methodEarly = String(req.method || '').toUpperCase();
+
+  // A write another website made this browser send is refused before any
+  // routing or sign-in (SC-1075). lib/crossSiteGuard.js holds the rule.
+  if (pathnameEarly.startsWith('/api/') && isCrossSiteWrite(req, pathnameEarly)) {
+    return sendJson(res, 403, {
+      ok: false,
+      error: { message: 'This request came from another website and was refused.', code: 'CROSS_SITE_REQUEST' },
+    });
+  }
 
   if (pathnameEarly === '/api/ping' && methodEarly === 'GET') {
     return sendJson(res, 200, {
