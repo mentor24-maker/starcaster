@@ -168,14 +168,14 @@ function setupRoute() {
   return { db, route, restore };
 }
 
-async function callback(route, query) {
+async function callback(route, query, cookie = '') {
   const res = { statusCode: 0, body: '', headers: {} };
   res.setHeader = (k, v) => { res.headers[k.toLowerCase()] = v; };
   res.writeHead = (s) => { res.statusCode = s; };
   res.end = (chunk) => { res.body = chunk || ''; };
   const url = `/api/connections/google_calendar/callback?${new URLSearchParams(query).toString()}`;
   // No session and no project header: exactly what a browser back from Google carries.
-  const req = { method: 'GET', url, headers: { host: 'starcaster.pro' } };
+  const req = { method: 'GET', url, headers: { host: 'starcaster.pro', ...(cookie ? { cookie } : {}) } };
   const handled = await route.handle(req, res, url.split('?')[0], 'GET');
   return { handled, ...res };
 }
@@ -302,4 +302,69 @@ test('the page a sign-in returns to rides in the signed state, and a callback br
   } finally {
     ctx.restore();
   }
+}));
+
+function boundState() {
+  delete require.cache[resolve('lib/metaOAuthState.js')];
+  const built = require(resolve('lib/metaOAuthState.js')).buildOAuthState({ projectId: 'proj_a', userId: 'owner_1', provider: 'google_calendar', bound: true }).data;
+  const nonce = require(resolve('lib/metaOAuthState.js')).verifyOAuthState(built).data.nonce;
+  return { state: built, nonce };
+}
+
+test('a sign-in started in one browser cannot be finished by another: no matching cookie, nothing stored', () => withEnv(ENV, async () => {
+  const ctx = setupRoute();
+  try {
+    const { state, nonce } = boundState();
+    await withFetch([], async (calls) => {
+      const none = await callback(ctx.route, { code: 'c', state });
+      assert.equal(none.statusCode, 400);
+      assert.match(none.body, /not started in this browser/);
+      const wrong = await callback(ctx.route, { code: 'c', state }, 'sc_oauth_bind=someone-elses-nonce');
+      assert.equal(wrong.statusCode, 400);
+      assert.match(wrong.body, /not started in this browser/);
+      assert.equal(calls.length, 0, 'no code is exchanged for a browser that did not start it');
+      assert.notEqual(nonce, '');
+    });
+    assert.equal((ctx.db.data.get('project_connections') || []).length, 0);
+  } finally {
+    ctx.restore();
+  }
+}));
+
+test('the browser that started the sign-in still connects', () => withEnv(ENV, async () => {
+  const ctx = setupRoute();
+  try {
+    const { state, nonce } = boundState();
+    await withFetch([
+      { status: 200, body: { access_token: 'ya29.SECRET', refresh_token: '1//SECRET', expires_in: 3599, scope: FULL_SCOPE } },
+      { status: 200, body: { sub: '1098', email: 'owner@gmail.example' } },
+    ], async () => {
+      const res = await callback(ctx.route, { code: 'the-code', state }, `other=1; sc_oauth_bind=${nonce}`);
+      assert.equal(res.statusCode, 200, res.body);
+      assert.match(res.body, /Connected as owner@gmail\.example/);
+    });
+    assert.equal(ctx.db.data.get('project_connections').length, 1);
+  } finally {
+    ctx.restore();
+  }
+}));
+
+test('starting from the app itself sets the cookie; the state says it is bound, and a state cannot be unbound', () => withEnv(ENV, () => {
+  const binding = require(resolve('lib/oauthBrowserBinding.js'));
+  const { verifyOAuthState, buildOAuthState } = require(resolve('lib/metaOAuthState.js'));
+  assert.equal(binding.canBindRequest({ headers: { host: 'starcaster.pro' } }), true);
+  assert.equal(binding.canBindRequest({ headers: { host: 'client.example.com' } }), false, 'a cookie from another host never reaches the return');
+  const state = buildOAuthState({ projectId: 'p', userId: 'u', provider: 'google_calendar', bound: true }).data;
+  const headers = {};
+  const res = { getHeader: (k) => headers[k], setHeader: (k, v) => { headers[k] = v; } };
+  assert.equal(binding.issueBinding({}, res, `https://accounts.example/auth?state=${encodeURIComponent(state)}`), true);
+  const nonce = verifyOAuthState(state).data.nonce;
+  assert.match(headers['Set-Cookie'], new RegExp(`^sc_oauth_bind=${nonce}; Path=/api; HttpOnly; SameSite=Lax; Max-Age=900; Secure$`));
+  // Unbound states set nothing.
+  const plain = buildOAuthState({ projectId: 'p', userId: 'u', provider: 'google_calendar' }).data;
+  assert.equal(binding.issueBinding({}, { getHeader() {}, setHeader() { throw new Error('no cookie expected'); } }, `https://x.example/?state=${encodeURIComponent(plain)}`), false);
+  // Editing the claim off a link breaks the signature.
+  const [b64, sig] = state.split('.');
+  const stripped = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(b64, 'base64url').toString()), b: 0 })).toString('base64url');
+  assert.equal(verifyOAuthState(`${stripped}.${sig}`).ok, false);
 }));

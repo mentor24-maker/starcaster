@@ -37,6 +37,7 @@ const store = require('../lib/bookingStore');
 const { freeSlots, MAX_RANGE_DAYS } = require('../lib/bookingAvailability');
 const googleSync = require('../lib/bookingGoogleSync');
 const { sendBookingEmails, requestSiteOrigin } = require('../lib/bookingEmails');
+const oauthBinding = require('../lib/oauthBrowserBinding');
 
 const DAY = 86400000;
 
@@ -128,11 +129,14 @@ async function handleGoogle(req, res, pathname, method, scope) {
     if (checkEndpointLimit(req, res, 'booking.write')) return undefined;
     let body = {};
     try { body = (await parseJsonBody(req)) || {}; } catch { body = {}; }
+    const bound = oauthBinding.canBindRequest(req);
     const started = googleSync.startConnect(scope, {
       returnTo: typeof body.returnTo === 'string' ? body.returnTo : '',
-      requestOrigin: req.headers?.origin || '',
+      requestOrigin: requestSiteOrigin(req),
+      bound,
     });
     if (!started.ok) return sendErr(res, started.status || 400, started.error, { code: started.code || 'CONNECT_START_FAILED' });
+    if (bound) oauthBinding.issueBinding(req, res, started.data.authorizeUrl);
     return sendOk(res, 200, started.data);
   }
   if (method === 'GET') return sendResult(res, await googleSync.googleStatus(scope));

@@ -58,6 +58,7 @@ const { isGenericCallbackPath, finishRedirectCallback } = require('../lib/connec
  * requires, so tuning either one tunes both.
  */
 const { CAUSE_LIMITS, readsAsClientProse } = require('../lib/connections/clientProse');
+const oauthBinding = require('../lib/oauthBrowserBinding');
 
 const PREFIX = '/api/connections';
 
@@ -479,7 +480,8 @@ async function handle(req, res, pathname, method) {
       return sendOk(res, 200, payload, payload), true;
     }
 
-    const started = adapter.authorizeUrl({ projectId: scope.projectId, userId: scope.userId });
+    const bound = oauthBinding.canBindRequest(req);
+    const started = adapter.authorizeUrl({ projectId: scope.projectId, userId: scope.userId, bound });
     if (!started.ok) {
       return sendErr(res, started.status || 400, started.error || `Could not start connecting ${entry.displayName}`, {
         code: 'CONNECT_START_FAILED',
@@ -492,6 +494,7 @@ async function handle(req, res, pathname, method) {
     if (!authorizeUrl) {
       return sendErr(res, 502, `${entry.displayName} did not return a sign-in link`, { code: 'NO_AUTHORIZE_URL' }), true;
     }
+    if (bound) oauthBinding.issueBinding(req, res, authorizeUrl);
     const payload = { provider, authKind: entry.authKind, displayName: entry.displayName, authorizeUrl };
     return sendOk(res, 200, payload, payload), true;
   }
