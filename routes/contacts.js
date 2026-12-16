@@ -45,6 +45,7 @@ const { doorFailureStatus } = require('../lib/aiDoorStatus');
 const {
   createContactProjectInvitation,
   acceptContactProjectInvitation,
+  reopenAcceptedContactProjectInvitation,
   listContactProjectInvitations,
 } = require('../lib/contactProjectInvitationsStore');
 const { sendEmail } = require('../lib/mailer');
@@ -979,8 +980,16 @@ ${contextDump}`;
 
     // Grant the accepting user membership in the invited project so they can switch to it
     const grantedProjectId = String(result.data?.projectId || '').trim();
-    if (grantedProjectId && userId) {
-      await addMemberToProject(grantedProjectId, userId, 'member').catch(() => {});
+    if (!grantedProjectId || !userId) {
+      await reopenAcceptedContactProjectInvitation(result.data?.invitation?.id).catch(() => {});
+      return sendErr(res, 400, 'Could not join the project from this invitation', { code: 'INVITE_JOIN_FAILED' }), true;
+    }
+    const joined = await addMemberToProject(grantedProjectId, userId, 'member').catch((err) => ({
+      ok: false, status: 500, error: String(err?.message || err),
+    }));
+    if (!joined?.ok) {
+      await reopenAcceptedContactProjectInvitation(result.data?.invitation?.id).catch(() => {});
+      return sendErr(res, joined?.status || 500, 'Could not add you to the project. Try the invitation link again.', { code: 'INVITE_JOIN_FAILED' }), true;
     }
 
     return sendOk(res, 200, result.data, { projectId: result.data.projectId }), true;
