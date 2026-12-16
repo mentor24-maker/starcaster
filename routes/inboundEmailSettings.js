@@ -22,6 +22,7 @@
  */
 
 const { sendOk, sendErr, parseJsonBody, normalizeApiPathname } = require('./http');
+const { isPlatformAdmin } = require('../lib/platformRole');
 
 const EDIT_ROLES = Object.freeze(['owner', 'admin']);
 const DELIVERIES_PER_ROUTE = 10;
@@ -46,6 +47,16 @@ function projectDomains(project) {
   const fields = ['domain', 'website', 'projectUrl', 'siteUrl', 'url', 'canonicalUrl', 'defaultUrl'];
   const hosts = fields.map((f) => hostOf(project?.[f])).filter(Boolean);
   return [...new Set(hosts)].filter((h) => !/(^|\.)(vercel\.app|localhost)$/.test(h));
+}
+
+/**
+ * The domains an address may be ADDED on: only the project's own mapped custom
+ * domain (unique per project, see projectsStore). The free-text site address
+ * fields are typed by any project member and prove nothing about who holds the
+ * domain, so they never count here (SC-1064).
+ */
+function receivingDomains(project) {
+  return projectDomains({ domain: project?.domain });
 }
 
 /** True when the address is on one of the domains, or a subdomain of one. */
@@ -87,7 +98,7 @@ function createHandler(deps = {}) {
     return sendErr(res, result?.status || 500, result?.error || fallback, extra), true;
   }
 
-  async function summary(res, project, canEdit) {
+  async function summary(res, project, canEdit, platformAdmin) {
     const routes = await store.listRoutes(200, project.id);
     if (!routes.ok) return sendStoreErr(res, routes, 'Could not read this project\'s email routes');
     const deliveries = await store.listDeliveries(500, project.id);
@@ -96,7 +107,7 @@ function createHandler(deps = {}) {
       const mine = deliveries.data.filter((d) => store.deliveryAddresses(d).includes(safeText(row.address)));
       return routeToModel(row, mine);
     });
-    const payload = { routes: models, domains: projectDomains(project), canEdit };
+    const payload = { routes: models, domains: receivingDomains(project), canEdit, canChangeAddresses: canEdit && platformAdmin };
     return sendOk(res, 200, payload, payload), true;
   }
 
@@ -119,7 +130,7 @@ function createHandler(deps = {}) {
 
     if (!isRoutes) {
       if (verb !== 'GET') return sendErr(res, 405, 'Only GET is accepted here', { code: 'METHOD_NOT_ALLOWED' }), true;
-      return summary(res, project, canEdit);
+      return summary(res, project, canEdit, isPlatformAdmin(req));
     }
 
     const allowed = routeId ? ['PATCH', 'DELETE'] : ['POST'];
@@ -130,11 +141,11 @@ function createHandler(deps = {}) {
       return sendErr(res, 403, 'Only a project owner or admin can change which email this project receives', { code: 'FORBIDDEN' }), true;
     }
 
-    const domains = projectDomains(project);
+    const domains = receivingDomains(project);
     const checkDomain = (address) => {
       const addr = store.normalizeAddress(address);
       if (!addr) return `"${safeText(address)}" is not an email address`;
-      if (!domains.length) return 'This project has no domain set, so it cannot receive email. Set its Custom Domain above first.';
+      if (!domains.length) return 'This project has no mapped custom domain, so it cannot receive email. A platform owner or admin sets that up first.';
       if (!addressOnDomains(addr, domains)) return `${addr} is not on this project's domain (${domains.join(', ')})`;
       return '';
     };
@@ -142,10 +153,19 @@ function createHandler(deps = {}) {
     if (verb === 'DELETE') {
       const gone = await store.deleteRoute(routeId, project.id);
       if (!gone.ok) return sendStoreErr(res, gone, 'Could not delete the route');
-      return summary(res, project, canEdit);
+      return summary(res, project, canEdit, isPlatformAdmin(req));
     }
 
     const body = (await parseJsonBody(req)) || {};
+    // Which mail a domain receives, and where it forwards, is a platform job:
+    // the domain's mail setup is done by a platform owner or admin, and a
+    // forward address nobody confirmed would let our domain deliver anyone's
+    // content to a stranger. A project's own owner or admin may still switch a
+    // route on or off, or delete it (SC-1064).
+    const changesAddressing = verb === 'POST' || body.address !== undefined || body.forwardTo !== undefined;
+    if (changesAddressing && !isPlatformAdmin(req)) {
+      return sendErr(res, 403, 'Only a StarCaster platform owner or admin can add a received address or change where it forwards. This keeps one project from claiming mail on a domain it has not been set up for.', { code: 'PLATFORM_ADMIN_REQUIRED' }), true;
+    }
     if (verb === 'POST') {
       const problem = checkDomain(body.address);
       if (problem) return sendErr(res, 400, problem, { code: 'VALIDATION_ERROR' }), true;
@@ -154,7 +174,7 @@ function createHandler(deps = {}) {
         { projectId: project.id, userId },
       );
       if (!added.ok) return sendStoreErr(res, added, 'Could not add the route');
-      return summary(res, project, canEdit);
+      return summary(res, project, canEdit, isPlatformAdmin(req));
     }
 
     // PATCH
@@ -171,7 +191,7 @@ function createHandler(deps = {}) {
     }
     const changed = await store.updateRoute(routeId, patch, project.id);
     if (!changed.ok) return sendStoreErr(res, changed, 'Could not change the route');
-    return summary(res, project, canEdit);
+    return summary(res, project, canEdit, isPlatformAdmin(req));
   };
 }
 
@@ -181,4 +201,4 @@ const manifest = {
   prefixes: ['/api/projects'],
 };
 
-module.exports = { handle: createHandler(), createHandler, manifest, projectDomains, addressOnDomains, hostOf };
+module.exports = { handle: createHandler(), createHandler, manifest, projectDomains, receivingDomains, addressOnDomains, hostOf };
