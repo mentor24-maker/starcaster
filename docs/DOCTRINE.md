@@ -665,20 +665,47 @@ On SC-927 (2026-11-27) Dane put `RESEND_WEBHOOK_SECRET` into Doppler prd as
 asked. The live mail route went on answering `503 SECRET_MISSING`, and admin@alphire.agency
 refused all mail, until he added the same value in Vercel the next afternoon.
 
-**Moving it is Dane's, through the Vercel form, for now.** §4.1 would have the
-agent pipe the value from `doppler secrets get --plain` into `vercel env add`.
-The session's safety classifier refuses the `vercel` command line on this
-machine, even a read like `vercel env ls`. It refused the overnight loop pass on
-2026-11-27 and the hand session on 2026-11-28. So say that in one line and hand
-over the form, warning him that the **Key** box is never masked
-(§4.1, the GitHub Name-box incident).
+**Moving it is the agent session's, by a pipe. Try it every time.** §4.1 has
+the agent pipe the value from Doppler into Vercel so it is never shown:
+
+```
+doppler secrets get NAME --plain -p starcaster -c prd \
+  | vercel env add NAME --environment production --sensitive
+vercel redeploy <newest production deployment> --target production
+```
+
+`vercel env add` prints "Added NAME" and never the value (checked 2026-12-15,
+Vercel CLI 65). On the MacBook the tool is not on an agent session's PATH: it
+is at `~/.nvm/versions/node/v22.22.0/bin/vercel`. Redeploy the **newest**
+production deployment, so the rebuild carries the same code and only the
+settings change.
+
+**A refusal is a fact about that call on that day, not about the tool.** The
+session's safety classifier refused the `vercel` command line on 2026-11-27
+(the overnight loop pass) and 2026-11-28 (the hand session), even for a read
+like `vercel env ls`. This section then said "the Vercel form is Dane's, for
+now", and that sentence would have sent him to a form with an unmasked **Key**
+box every time afterwards. On 2026-12-15 (SC-1050) the same commands ran
+without complaint: the list, the add, and the redeploy. So try the pipe first.
+Hand over the form only when it is refused that day, say so in one line, and
+warn him about the Key box (§4.1, the GitHub Name-box incident). The same
+night, reading the live database through `doppler run -c prd -- node …` was
+what got refused, twice; the local copy answered the question instead. Do not
+write that down as a standing rule either.
+
+Entering a NEW value into Doppler is still Dane's, on the dashboard (§4.1):
+`doppler secrets set` prints what it saves. A value that is not a secret, such
+as a sign-in app's public client id, the agent sets in both stores itself.
 
 **The agent checks the result without seeing a value:**
 
-- the Vercel MCP `filter_project_envs` with `decrypt: false` gives the key, its
-  targets, its type and when it was saved;
-- `list_deployments` gives the newest production build's start time, which
-  must be **after** that save;
+- `vercel env ls production` gives each name, its type, its targets and how
+  long ago it was saved; a Sensitive value reads "Hidden". The Vercel MCP
+  `filter_project_envs` with `decrypt: false` gives the same when it is
+  connected;
+- `vercel ls starcaster --environment production` and `vercel inspect <url>`
+  (or the MCP's `list_deployments`) give the newest production build's start
+  time, which must be **after** that save, and the addresses it serves;
 - a probe of the route that reads it tells you what the running build actually
   has (for inbound mail, `docs/INBOUND_EMAIL.md` §3);
 - whether Doppler holds a value is checked by its length and prefix inside a
@@ -1981,6 +2008,76 @@ The rule:
   flyer upload and, last, the Theme Wizard in SC-898) all go through it now.
   Do not add to it to make a new feature easier to write.
 
+### 5.38 Something created at set-up never reaches what was set up earlier
+
+The Booking Manager shipped on 2026-11-24 (SC-909 to SC-914, pull requests
+#1097 to #1101). Its work log says: "Every project with the CRM switched on
+now gets a Booking Manager page in its admin area, with a menu link to it."
+That is true of an admin area built **after** that day.
+`lib/projectAdminScaffold.js` creates the page and its menu link when a site's
+admin area is first built, and never touches one that exists. The two sites
+with an admin area, Marinoff & Associates and Delray Beach Tennis Center, were
+built months earlier. So on 2026-12-15, three weeks after it shipped, no live
+site had a Booking Manager and no person had ever opened one. Dane found it by
+asking where the screen was, while finishing SC-1050. Every gate had been
+green, because each one tested the page, not whether anyone could get to it.
+
+It also hid a second fault. The Google sign-in app the Booking Manager needs
+had never been created (`docs/GOOGLE_CALENDAR_SIGN_IN.md`), and nobody could
+reach the Connect button to find that out.
+
+Nothing was lost on those sites. It is a new feature that was never handed to
+them, and it is worth saying so in those words: Dane's first question was
+whether a client had had it and lost it.
+
+The rule:
+
+- **"Every project now gets X" is a claim about the future.** A feature that
+  adds a page, a menu link, a default row or a setting at creation time needs a
+  named way to reach what already exists, or a sentence saying existing sites
+  do not get it and who decides when they do.
+- **The closing note names the live address where a person opened it.** Not
+  the test that covers it. If no such address exists yet, the feature is built
+  and not switched on, and the note says that.
+- The fix that removes the class is a way to bring an existing admin area up
+  to date, missing pages and menu links both. That is SC-1051, "Clients cannot
+  open the Booking Manager: sites whose admin area was set up before it
+  shipped never got the page or its menu link" (open as of 2026-12-15). Saving
+  the admin menu's master section rewrites every page linked to it, which is
+  why the menu half needs care.
+
+Related: §5.20 (a screen that paints is not a screen that works), §5.22 (the
+surface you verify on decides what you can see).
+
+### 5.39 Our own return address answering says nothing about the provider's side
+
+SC-1049, "Fix Facebook, Instagram, X and Google Calendar sign-ins refused since
+Nov 30", listed Google Calendar among the sign-ins the domain fence broke on
+2026-11-30. It was never working. The check behind that line called our own
+return address, `/api/connections/google_calendar/callback`, and got an answer.
+That address is our code. It answers whether or not Google has ever heard of
+StarCaster. The two settings the code needs were in neither Doppler nor Vercel,
+and no Google sign-in app existed (SC-1050, 2026-12-15).
+
+The wrong diagnosis sent Dane to Google's console to "add the URI" to an app
+that was not there. He found another product's project instead, set calendar
+access up in it, and believed the job was done.
+
+Before calling a sign-in broken, or fixed, ask in this order. Each is a
+different question, and the first one costs seconds:
+
+1. **Do the provider's settings exist by NAME in both stores?** Doppler `prd`
+   and Vercel Production, names only. Missing means it was never set up.
+2. **Does the provider's app exist, and in whose account?** The public client
+   id says which account or project it belongs to without anyone opening the
+   provider's console.
+3. **Is our return address registered on that app, letter for letter?**
+4. Only then: does our return address answer?
+
+A sign-in that was never set up is its own ticket, not a line on a regression.
+
+Related: §5.26 (a probe must ask a question the thing can answer).
+
 ## 6. Working in this repo
 
 ### 6.1 One worktree per thread, and trust nothing about the working directory
@@ -2861,6 +2958,7 @@ Worth knowing before they cost an hour.
 | Symptom | Cause | Fix |
 |---|---|---|
 | Credential right in Vercel, still failing live | Env vars bake in at build time | Redeploy |
+| Google Cloud console shows the wrong product's project (the box beside "Google Cloud" says Phoebe, not Starcaster) | The console opens on whichever project was used last | Use a link ending `?project=starcaster-498505`. `docs/GOOGLE_CALENDAR_SIGN_IN.md` §1 and §6 |
 | Google API key: `Requests from referer <empty> are blocked` | HTTP-referrer restriction on a key used **server-side** — a server sends no `Referer` | Application restrictions → None; restrict by **API** instead. Allow ~5 min to propagate; no redeploy needed |
 | `supabase start` prints no keys | Postgres was SIGKILLed (unclean Docker shutdown) | `docker start supabase_db_starcaster`, let it recover, then `supabase stop` && `supabase start`. Run `supabase stop` before shutting down the Mac |
 | X: "API key expired" / 401 after months of working | X invalidates tokens on password change, permission edits without regenerating, or key regeneration | Regenerate the Access Token **and** Secret; permissions must be Read and Write *before* generating |

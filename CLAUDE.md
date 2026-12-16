@@ -301,6 +301,16 @@ these edits now, and `check_conventions.cjs` blocks the commit behind it.
     until 2026-11-03. Store the id; resolve it when shown or used.
     `docs/DOCTRINE.md` §5.34.
 
+20. **No live site has a Booking Manager page** (true as of 2026-12-15). The
+    page and its menu link are created when a site's admin area is first set
+    up, and both sites that have one (Marinoff & Associates, Delray Beach
+    Tennis Center) were set up before it shipped on 2026-11-24. Nothing was
+    lost: it is a new feature no existing site was ever given. So no booking
+    has been made and no Google Calendar connected on the live site. The fix
+    is SC-1051; Dane chose his own site, Dane of Earth, as the first.
+    `docs/DOCTRINE.md` §5.38. How the Google Calendar sign-in app is set up,
+    and what is still unproven: `docs/GOOGLE_CALENDAR_SIGN_IN.md`.
+
 ## Working locally
 
 Production is not where you find out whether something works. Full guide:
@@ -781,7 +791,17 @@ on a ticket already parked, card or no card). Otherwise the bus relay reads his
 next comment there — even a mid-task "Done(?)" — as the answer and puts the
 ticket back in `Queued` for a build pass to claim out from under him (2026-10-03,
 86bbvr0zf; task 86bccgp8q). `docs/LOOP_ENGINEERING.md`, "Parking a ticket on
-Dane while he drives it".
+Dane while he drives it". **Today neither exists:** the tracker's door has no
+`hold-by-hand` command and no `--hand-held` flag (it printed its usage and
+exited 2 on SC-1050, 2026-12-15). Until it does, ask Dane to answer in the
+session and not on the ticket, and write the ticket yourself: a hand-run
+session's notes are not read as his answer. Asking is not enough on its own.
+That night the ticket's earlier card told him to reply "created", he typed it
+there as well as in the session, and SC-1050 went to `Queued` at 8:48 PM with
+nothing for a build pass to build. What kept a pass off it was a
+`Waits on: SC-1051` line at the top of its description (`describe` replaces
+the whole description, so fetch it first): `queue --claimable --note-holds`
+then reads "skipped SC-1050: waits on sc-1051 (still open)".
 
 A ticket in **Rework** is a send-back: step 4 will find its branch, and the
 review notes on the ticket ARE the job. A ticket already **In review** with an

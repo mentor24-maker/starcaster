@@ -1,0 +1,3 @@
+## 2026-12-15 — Settings › APIs is for owners and admins only (SC-1055)
+
+The routes behind Settings › APIs, the shared contact pick-lists, "add a database field" and the OpenClaw relay asked only whether somebody was signed in. They now ask whether that account is a StarCaster owner or admin, through one shared check (`lib/platformRole.js`) that the AI provider switch uses too. An ordinary member opening Settings sees a line saying why the keys are not shown, and the rest of the screen still loads. Reading the contact pick-lists stays open to everyone, because every contact screen needs them. A client's site admin session is no longer accepted on the OpenClaw relay.
