@@ -134,7 +134,7 @@ App.activityLog = (function () {
                  : [];
       updateGrid();
     } catch (err) {
-      Toast.error(`Activity log unavailable: ${err.message}`);
+      Toast.error(`Could not read the activity log: ${err.message}`);
       allEntries = [];
       updateGrid();
     } finally {

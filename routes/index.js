@@ -21,6 +21,7 @@
  *   for expensive operations (acquire, openclaw, import).
  */
 
+const { runWithScope } = require('../lib/requestScopeContext');
 const { isCrossSiteWrite } = require('../lib/crossSiteGuard');
 const { sendJson, sendErr, setCors, getUrlObj, normalizeApiPathname, getClientHost, sendAuthCheckUnavailable } = require('./http');
 const { isSystemHost } = require('../lib/publicSiteHosts');
@@ -706,8 +707,12 @@ async function handleRequest(req, res) {
       }
     }
 
+    const requestScope = {
+      projectId: String(req.projectContext?.project?.id || '').trim(),
+      userId: String(authUser?.id || '').trim(),
+    };
     for (const mod of ROUTE_MODULES) {
-      const handled = await mod.handle(req, res, pathname, method);
+      const handled = await runWithScope(requestScope, () => mod.handle(req, res, pathname, method));
       if (handled) return;
     }
     sendErr(res, 404, `API route not found: ${method} ${pathname}`, { code: 'NOT_FOUND' });
