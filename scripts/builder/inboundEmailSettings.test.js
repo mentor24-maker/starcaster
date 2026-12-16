@@ -78,8 +78,9 @@ function world({ routes = [], deliveries = [] } = {}) {
   return { db, store, handle, routes: () => db.data.get('inbound_email_routes'), deliveries: () => db.data.get('inbound_email_deliveries') };
 }
 
-async function call(w, { method = 'GET', path: p, userId = 'dane', body }) {
-  const req = { authUser: { id: userId }, body };
+async function call(w, { method = 'GET', path: p, userId = 'dane', body, role }) {
+  // dane is a platform owner; everyone else is an ordinary account (SC-1064).
+  const req = { authUser: { id: userId, role: role || (userId === 'dane' ? 'owner' : 'user') }, body };
   const res = {
     statusCode: 0,
     headers: {},
@@ -164,7 +165,7 @@ test('an address off the project\'s domain, a bad forward-to and a project with 
   assert.match(badTo.body.error.message, /not an email address to forward to/);
   const noDomain = await call(w, { method: 'POST', path: '/api/projects/bare/inbound-email/routes', body: { address: 'x@alphire.agency', forwardTo: 'me@gmail.example' } });
   assert.equal(noDomain.status, 400);
-  assert.match(noDomain.body.error.message, /no domain set/);
+  assert.match(noDomain.body.error.message, /no mapped custom domain/);
   // A subdomain of the project's domain is the project's.
   const sub = await call(w, { method: 'POST', path: `${BASE}/routes`, body: { address: 'x@mail.alphire.agency', forwardTo: 'me@gmail.example' } });
   assert.equal(sub.status, 200, JSON.stringify(sub.body));
@@ -186,7 +187,7 @@ test('project B cannot list, change or delete project A\'s routes', async () => 
   const own = '/api/projects/delray/inbound-email';
   const listed = await call(w, { userId: 'rich', path: own });
   assert.deepEqual(listed.body.data.routes, []);
-  const patch = await call(w, { userId: 'rich', method: 'PATCH', path: `${own}/routes/${id}`, body: { forwardTo: 'rich@evil.example' } });
+  const patch = await call(w, { userId: 'rich', method: 'PATCH', path: `${own}/routes/${id}`, body: { enabled: false } });
   assert.equal(patch.status, 404);
   const del = await call(w, { userId: 'rich', method: 'DELETE', path: `${own}/routes/${id}` });
   assert.equal(del.status, 404);
@@ -242,6 +243,49 @@ test('mail to a switched-off route is not forwarded, and the log says it was ref
   const screen = (await call(w, { path: BASE })).body.data.routes[0];
   assert.equal(screen.deliveries[0].outcome, 'refused');
   assert.match(screen.deliveries[0].error, /switched off/);
+});
+
+test('SC-1064: a project owner who is not a platform admin cannot add a route, even on a domain typed into its Default URL', async () => {
+  // Rich owns Delray; he types alphire.agency into its web address fields and
+  // tries to claim postmaster@ there, forwarding to himself.
+  const w = world();
+  const delray = { ...PROJECTS.delray, defaultUrl: 'https://alphire.agency', website: 'https://alphire.agency' };
+  const handle = require('../../routes/inboundEmailSettings.js').createHandler({
+    store: w.store,
+    listProjectsForUser: async () => ({ ok: true, data: [{ ...delray, membership: { role: 'owner' } }] }),
+  });
+  const url = '/api/projects/delray/inbound-email/routes';
+  const w2 = { ...w, handle };
+  const add = await call(w2, { userId: 'rich', method: 'POST', path: url, body: { address: 'postmaster@alphire.agency', forwardTo: 'rich@evil.example' } });
+  assert.equal(add.status, 403);
+  assert.equal(add.body.error.code, 'PLATFORM_ADMIN_REQUIRED');
+  assert.equal(w.routes().length, 0);
+  // Even a platform admin: a Default URL is not proof, only the mapped domain counts.
+  const asAdmin = await call(w2, { userId: 'rich', role: 'admin', method: 'POST', path: url, body: { address: 'postmaster@alphire.agency', forwardTo: 'me@gmail.example' } });
+  assert.equal(asAdmin.status, 400);
+  assert.equal(w.routes().length, 0);
+  // A client's own site-admin session is never a platform admin, whatever its role.
+  const siteRes = { statusCode: 0, setHeader() {}, end() {} };
+  const viaSite = await w2.handle({ authUser: { id: 'rich', role: 'admin', isProjectAdmin: true }, body: { address: 'x@delraytennis.com', forwardTo: 'me@gmail.example' } }, siteRes, url, 'POST');
+  assert.equal(viaSite, true);
+  assert.equal(siteRes.statusCode, 403);
+  assert.equal(w.routes().length, 0);
+});
+
+test('SC-1064: a project owner who is not a platform admin cannot re-point an existing route, but can still switch it off', async () => {
+  const w = world({ routes: [{ address: 'admin@delraytennis.com', forward_to: 'real@gmail.example', project_id: 'delray', owner_user_id: 'rich' }] });
+  const id = w.routes()[0].id;
+  const own = '/api/projects/delray/inbound-email';
+  const repoint = await call(w, { userId: 'rich', method: 'PATCH', path: `${own}/routes/${id}`, body: { forwardTo: 'stranger@evil.example' } });
+  assert.equal(repoint.status, 403);
+  assert.equal(w.routes()[0].forward_to, 'real@gmail.example', 'nothing was written');
+  const off = await call(w, { userId: 'rich', method: 'PATCH', path: `${own}/routes/${id}`, body: { enabled: false } });
+  assert.equal(off.status, 200, JSON.stringify(off.body));
+  assert.equal(w.routes()[0].enabled, false);
+  const read = await call(w, { userId: 'rich', path: own });
+  assert.equal(read.body.data.canChangeAddresses, false);
+  const platform = await call(w, { userId: 'dane', path: BASE });
+  assert.equal(platform.body.data.canChangeAddresses, true);
 });
 
 test('projectDomains takes the custom domain and site hosts, without www or hosting domains', () => {

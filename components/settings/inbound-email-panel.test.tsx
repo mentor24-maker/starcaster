@@ -17,6 +17,7 @@ function state(overrides: Partial<InboundState> = {}): InboundState {
   return {
     domains: ['alphire.agency'],
     canEdit: true,
+    canChangeAddresses: true,
     routes: [
       {
         id: 'r1',
@@ -89,7 +90,7 @@ describe('InboundEmailView', () => {
   });
 
   it('says why nothing can be added when the project has no domain', () => {
-    expect(view(state({ domains: [], routes: [] }))).toContain('This project has no domain set, so it cannot receive email.');
+    expect(view(state({ domains: [], routes: [] }))).toContain('This project has no mapped custom domain, so it cannot receive email.');
   });
 
   it('hides editing from a member and says who can change it', () => {
