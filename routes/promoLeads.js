@@ -21,6 +21,36 @@ const {
 } = require('../lib/ContactsStore');
 const { logActivity } = require('../lib/activityLog');
 const { validate }    = require('../lib/validate');
+const { requestProjectScope } = require('../lib/requestProjectScope');
+const { isPlatformAdmin } = require('../lib/platformRole');
+
+// The most leads one request may ask for. The store's own default is 5000;
+// this route used to pass any number the caller typed.
+const MAX_LEADS_PER_REQUEST = 5000;
+
+/**
+ * The caller's project, or a refusal already sent.
+ *
+ * Every lead route used to call the contacts store with NO project, and with
+ * no project the store's scope helpers return the query unfiltered
+ * (lib/projectScope.js) — so one request listed every client's leads, and an
+ * id from that list could be edited or deleted (SC-1057). A lead route now
+ * runs for exactly one project or does not run.
+ */
+function leadScope(req, res) {
+  const scope = requestProjectScope(req);
+  if (!scope.projectId) {
+    sendErr(res, 400, 'Active project is required', { code: 'PROJECT_REQUIRED' });
+    return null;
+  }
+  return scope;
+}
+
+function leadLimit(raw) {
+  const asked = Math.floor(Number(raw));
+  if (!Number.isFinite(asked) || asked < 1) return 500;
+  return Math.min(asked, MAX_LEADS_PER_REQUEST);
+}
 
 // All promo-leads routes operate on contact_type = 'lead'
 const LEAD_TYPE = 'lead';
@@ -161,6 +191,8 @@ async function handle(req, res, pathname, method) {
   if (pathname === '/api/promo-leads/import' && method === 'POST') {
     if (checkEndpointLimit(req, res, 'import')) return true;
 
+    const scope = leadScope(req, res);
+    if (!scope) return true;
     const body = await parseJsonBody(req);
     const v    = validate(IMPORT_SCHEMA, body);
     if (!v.ok) return sendErr(res, 400, v.errors[0], { code: 'VALIDATION_ERROR', details: v.errors }), true;
@@ -170,7 +202,7 @@ async function handle(req, res, pathname, method) {
       id: nextId('contact'),
     }));
 
-    const result = await importContacts(rows, { defaultType: LEAD_TYPE });
+    const result = await importContacts(rows, { defaultType: LEAD_TYPE, scope });
     if (!result.ok) return sendErr(res, result.status || 500, result.error), true;
 
     const count = result.data?.imported || 0;
@@ -204,6 +236,12 @@ async function handle(req, res, pathname, method) {
 
   // POST /api/promo-leads/database/fields
   if (pathname === '/api/promo-leads/database/fields' && method === 'POST') {
+    // The same action as POST /api/settings/database/fields, which is for a
+    // platform owner or admin only (SC-1055). This older address must not be
+    // a way round that.
+    if (!isPlatformAdmin(req)) {
+      return sendErr(res, 403, 'Only a StarCaster owner or admin can add database fields.', { code: 'FORBIDDEN' }), true;
+    }
     const body   = await parseJsonBody(req);
     const result = await createDatabaseField(body);
     if (!result.ok) return sendErr(res, result.status || 500, result.error), true;
@@ -214,8 +252,10 @@ async function handle(req, res, pathname, method) {
 
   // GET /api/promo-leads
   if (pathname === '/api/promo-leads' && method === 'GET') {
-    const limit  = Number(urlObj.searchParams.get('limit') || 500);
-    const result = await listContacts({ contactType: LEAD_TYPE, limit });
+    const scope = leadScope(req, res);
+    if (!scope) return true;
+    const limit  = leadLimit(urlObj.searchParams.get('limit'));
+    const result = await listContacts({ contactType: LEAD_TYPE, limit, scope });
     if (!result.ok) return sendErr(res, result.status || 500, result.error), true;
     const leads = (Array.isArray(result.data) ? result.data : []).map(rowToContact);
     return sendOk(res, 200, leads, { leads }, { total: leads.length }), true;
@@ -223,6 +263,8 @@ async function handle(req, res, pathname, method) {
 
   // POST /api/promo-leads
   if (pathname === '/api/promo-leads' && method === 'POST') {
+    const scope = leadScope(req, res);
+    if (!scope) return true;
     const body = await parseJsonBody(req);
     const v    = validate(LEAD_CREATE_SCHEMA, body);
     if (!v.ok) return sendErr(res, 400, v.errors[0], { code: 'VALIDATION_ERROR', details: v.errors }), true;
@@ -230,7 +272,7 @@ async function handle(req, res, pathname, method) {
     const result = await createContact({
       id: nextId('contact'),
       ...leadBodyToContact(body),
-    });
+    }, scope);
     if (!result.ok) return sendErr(res, result.status || 500, result.error), true;
     const lead = rowToContact(Array.isArray(result.data) ? result.data[0] : result.data);
     logActivity({
@@ -244,20 +286,32 @@ async function handle(req, res, pathname, method) {
   // PUT /api/promo-leads/:id
   const leadMatch = pathname.match(/^\/api\/promo-leads\/([^/]+)$/);
   if (leadMatch && method === 'PUT') {
+    const scope = leadScope(req, res);
+    if (!scope) return true;
     const body = await parseJsonBody(req);
     const v    = validate(LEAD_UPDATE_SCHEMA, body);
     if (!v.ok) return sendErr(res, 400, v.errors[0], { code: 'VALIDATION_ERROR', details: v.errors }), true;
 
-    const result = await updateContact(leadMatch[1], leadBodyToContact(body));
+    const result = await updateContact(decodeURIComponent(leadMatch[1]), leadBodyToContact(body), scope);
     if (!result.ok) return sendErr(res, result.status || 500, result.error), true;
-    const lead = rowToContact(Array.isArray(result.data) ? result.data[0] : result.data);
+    const updated = Array.isArray(result.data) ? result.data[0] : result.data;
+    // No row came back: the id is not a lead in THIS project. Say so, in the
+    // same words whether it does not exist or belongs to another client.
+    if (!updated) return sendErr(res, 404, 'Lead not found', { code: 'NOT_FOUND' }), true;
+    const lead = rowToContact(updated);
     return sendOk(res, 200, lead, { lead }), true;
   }
 
   // DELETE /api/promo-leads/:id
   if (leadMatch && method === 'DELETE') {
-    const result = await deleteContact(leadMatch[1]);
+    const scope = leadScope(req, res);
+    if (!scope) return true;
+    const result = await deleteContact(decodeURIComponent(leadMatch[1]), scope);
     if (!result.ok) return sendErr(res, result.status || 500, result.error), true;
+    const removed = Array.isArray(result.data) ? result.data : (result.data ? [result.data] : []);
+    // Nothing was deleted: the id is not a lead in THIS project. Answering
+    // "deleted" would be a success message over a delete that did not happen.
+    if (!removed.length) return sendErr(res, 404, 'Lead not found', { code: 'NOT_FOUND' }), true;
     logActivity({
       action: 'contact.deleted', entityType: 'contact', entityId: leadMatch[1],
       summary: `Lead deleted: ${leadMatch[1]}`

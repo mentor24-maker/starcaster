@@ -1,0 +1,3 @@
+## 2026-12-15 — The old leads address acts on one project only (SC-1057)
+
+`/api/promo-leads` is an older address the first Contacts screens still call. It asked the contacts store for leads without saying whose, and the store answers an unscoped question with every project's rows. Every lead route now passes the caller's project and refuses without one; an edit or delete of an id that is not a lead in that project answers "Lead not found" and changes nothing; a new or imported lead is stamped with the project; one request can ask for at most 5,000. A client's site admin session is no longer accepted on this address, and its copy of "add a database field" now needs a StarCaster owner or admin, the same as the Settings one.
