@@ -114,6 +114,31 @@ describe("Blog Manager: the list a client sees", () => {
     expect(titles.filter((t) => String(t).startsWith("Undated draft"))).toHaveLength(6);
   });
 
+  it("asks for the second page: a blog longer than one page of 100 is listed whole", async () => {
+    // Delray's 60 fit in one page of 100, so on its own that case cannot tell
+    // a request that sends the page number from one that does not.
+    const rows: Row[] = [];
+    for (let i = 0; i < 129; i += 1) {
+      rows.push({
+        id: `long${i + 1}`,
+        title: `Long blog post ${i + 1}`,
+        slug: `long-${i + 1}`,
+        status: "published",
+        publishedAt: new Date(Date.UTC(2026, 10, 30) - i * 86400000).toISOString(),
+        createdAt: "2026-01-01T00:00:00Z",
+      });
+    }
+    rows.push({ id: "tail-draft", title: "The draft at the very end", slug: "tail", status: "draft", publishedAt: null, createdAt: "2026-12-01T00:00:00Z" });
+    const { fetchMock, asked } = blogEndpoint(rows);
+    vi.stubGlobal("fetch", fetchMock);
+    const el = await renderManager();
+    const titles = Array.from(el.querySelectorAll(".builder-blog-post-manager-item-title")).map((n) => String(n.textContent));
+    expect(titles).toHaveLength(130);
+    expect(titles[0]).toBe("The draft at the very end");
+    expect(asked.some((url) => /[?&]page=2\b/.test(url))).toBe(true);
+    expect(el.querySelector(".builder-blog-post-manager-count")?.getAttribute("data-complete")).toBe("true");
+  });
+
   it("lists the drafts first", async () => {
     const { fetchMock } = blogEndpoint(delrayBlog());
     vi.stubGlobal("fetch", fetchMock);
