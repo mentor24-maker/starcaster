@@ -115,7 +115,7 @@ test('publishStoredPost: a failed send with a refused failure-record still answe
     const engagePath = require.resolve(path.join(ROOT, 'routes', 'engage.js'));
     delete require.cache[engagePath];
     const { publishStoredPost } = require(engagePath);
-    const out = await publishStoredPost({ id: 'post1', channel: 'telegram', text: 'hi' }, {});
+    const out = await publishStoredPost({ id: 'post1', channel: 'telegram', text: 'hi' }, { authUser: { id: 'u1', role: 'owner' } });
     assert.equal(out.ok, false);
     assert.match(out.error, /chat was not found/);
     assert.ok(writes.includes('failed'), 'the failure record was attempted');
