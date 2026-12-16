@@ -824,7 +824,7 @@ test('the callback hangs off the PINNED origin, never a preview deployment', () 
   withEnv({ ...APP_ENV, CONNECTIONS_OAUTH_ORIGIN: '', VERCEL_URL: 'some-preview-xyz.vercel.app' }, () => {
     // A provider refuses any redirect_uri it was not registered with, and
     // VERCEL_URL is a different hostname on every preview deployment.
-    assert.equal(x.callbackUrl(), 'https://starcaster.pro/api/promote/social/x/oauth/callback');
+    assert.equal(x.callbackUrl(), `${contract.PRODUCTION_ORIGIN}/api/promote/social/x/oauth/callback`);
     assert.doesNotMatch(x.callbackUrl(), /vercel\.app/);
   });
 });
