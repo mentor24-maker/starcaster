@@ -254,3 +254,101 @@ test('the training script run has a time limit', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '../../routes/builder.js'), 'utf8');
   assert.match(src, /import:training-context:apply', \{ timeout: /);
 });
+
+// ---- Round 4: Site Import worker downloads, method across hops, order ----
+
+function fakeFetchTable(table, seen = []) {
+  return async (url, opts = {}) => {
+    seen.push({ url, ua: opts.headers && opts.headers['user-agent'] });
+    const row = table[url] || { status: 200 };
+    return {
+      status: row.status, ok: row.status >= 200 && row.status < 300,
+      headers: { get: (k) => (k.toLowerCase() === 'location' ? row.location || null : null) },
+      body: { cancel: async () => {} },
+    };
+  };
+}
+
+test('fetchPublic never requests an asset whose address is private', async () => {
+  const { fetchPublic } = require('../../lib/safeFetchUrl');
+  for (const url of ['http://169.254.169.254/latest/meta-data', 'http://127.0.0.1:4180/x.png', 'http://[::1]/a.png']) {
+    const seen = [];
+    await assert.rejects(fetchPublic(url, { lookup: publicLookup, fetchImpl: fakeFetchTable({}, seen) }), /private or internal/);
+    assert.deepEqual(seen, [], url);
+  }
+});
+
+test('fetchPublic refuses an asset that redirects to a private address, without requesting it', async () => {
+  const { fetchPublic } = require('../../lib/safeFetchUrl');
+  const seen = [];
+  const fetchImpl = fakeFetchTable({ 'https://cdn.example/a.png': { status: 302, location: 'http://10.0.0.5/secret.png' } }, seen);
+  await assert.rejects(fetchPublic('https://cdn.example/a.png', { lookup: publicLookup, fetchImpl }), /private or internal/);
+  assert.deepEqual(seen.map((s) => s.url), ['https://cdn.example/a.png']);
+});
+
+test('fetchPublic follows public redirects, sends the headers, and stops on a loop', async () => {
+  const { fetchPublic } = require('../../lib/safeFetchUrl');
+  const seen = [];
+  const res = await fetchPublic('http://a.example/p.png', {
+    lookup: publicLookup,
+    headers: { 'user-agent': 'UA-1' },
+    fetchImpl: fakeFetchTable({
+      'http://a.example/p.png': { status: 301, location: 'https://a.example/p.png' },
+      'https://a.example/p.png': { status: 200 },
+    }, seen),
+  });
+  assert.equal(res.status, 200);
+  assert.deepEqual(seen.map((s) => s.url), ['http://a.example/p.png', 'https://a.example/p.png']);
+  assert.ok(seen.every((s) => s.ua === 'UA-1'));
+  await assert.rejects(
+    fetchPublic('https://l.example/', { lookup: publicLookup, fetchImpl: fakeFetchTable({ 'https://l.example/': { status: 302, location: 'https://l.example/' } }) }),
+    /too many times/,
+  );
+});
+
+test('resolvePublicRedirects sends the capture user agent', async () => {
+  const { resolvePublicRedirects } = require('../../lib/safeFetchUrl');
+  const seen = [];
+  await resolvePublicRedirects('https://m.example/', { lookup: publicLookup, userAgent: 'UA-2', fetchImpl: fakeFetchTable({}, seen) });
+  assert.equal(seen[0].ua, 'UA-2');
+});
+
+test('POST -> 303 -> GET -> 307 keeps the GET and sends no body again', async () => {
+  const { guardBrowserContext } = require('../../lib/safeFetchUrl');
+  const calls = [];
+  let handler;
+  await guardBrowserContext({ route: async (_p, h) => { handler = h; } }, { lookup: publicLookup });
+  const rows = [
+    { status: () => 303, headers: () => ({ location: '/a' }) },
+    { status: () => 307, headers: () => ({ location: '/b' }) },
+    { status: () => 200, headers: () => ({}) },
+  ];
+  const route = {
+    request: () => ({ url: () => 'https://a.example/form', method: () => 'POST', headers: () => ({ 'content-type': 'x', accept: '*/*' }) }),
+    fetch: async (opts = {}) => { calls.push(opts); return rows[calls.length - 1]; },
+    fulfill: async () => {},
+    abort: async () => {},
+  };
+  await handler(route);
+  assert.equal(calls.length, 3);
+  assert.equal(calls[2].method, 'GET', 'the 307 must not turn it back into the original POST');
+  assert.equal(calls[2].postData.length, 0);
+});
+
+test('the capture routes check the address, then count the limit, then follow redirects', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../routes/builder.js'), 'utf8');
+  for (const name of ['screenshotTarget', 'thumbnailTarget']) {
+    const a = src.indexOf(`${name}Check = await checkPublicUrl`);
+    const b = src.indexOf("checkEndpointLimit(req, res, 'builder.capture')", a);
+    const c = src.indexOf(`${name} = await resolvePublicRedirects`, a);
+    assert.ok(a > 0 && b > a && c > b, name);
+  }
+});
+
+test('the Site Import worker downloads assets and site files only through the public-address check', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../../scripts/site_import_worker.mjs'), 'utf8');
+  assert.match(src, /fetchPublic\(asset\.originalUrl/);
+  assert.doesNotMatch(src, /\bfetch\(asset\.originalUrl/);
+  assert.match(src, /fetchSitemapUrls\(fetchSiteText/);
+  assert.match(src, /parseRobots\(await fetchSiteText/);
+});

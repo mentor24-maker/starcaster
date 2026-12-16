@@ -587,7 +587,7 @@ export class PlaywrightCaptureProvider implements CaptureProvider {
       page.setDefaultTimeout(opts.timeoutMs);
       // Resolve (and check) the redirect chain first, then open only the final
       // address, so the page reports where it really is (page.url, baseURI).
-      const resolved = (await resolvePublicRedirects(url)) as { ok: boolean; url?: string; error?: string };
+      const resolved = (await resolvePublicRedirects(url, { userAgent: opts.userAgent || DEFAULT_USER_AGENT })) as { ok: boolean; url?: string; error?: string };
       if (!resolved.ok || !resolved.url) throw new Error(resolved.error || "That address cannot be opened from here");
       await page.goto(resolved.url, { timeout: opts.timeoutMs, waitUntil: "domcontentloaded" });
       // Best-effort settle; JS-heavy sites that never go idle still capture.

@@ -325,7 +325,7 @@ function buildLandingPagePatch(body) {
 
 const { exec } = require('child_process');
 const { isPlatformAdmin } = require('../lib/platformRole');
-const { resolvePublicRedirects, guardBrowserContext } = require('../lib/safeFetchUrl');
+const { checkPublicUrl, resolvePublicRedirects, guardBrowserContext } = require('../lib/safeFetchUrl');
 const { checkEndpointLimit } = require('../lib/rateLimiter');
 const { listDirectAcquireRuns, getDirectAcquireRun, deleteDirectAcquireRun, purgeOldAcquireRuns } = require('../lib/directAcquire');
 const { getModel: getContentDisplayModel, listModels: listContentDisplayModels, applyBlocksToSectionsWithHandlers } = require('../lib/contentDisplayModels');
@@ -1156,13 +1156,17 @@ async function handle(req, res, pathname, method) {
     if (!['http:', 'https:'].includes(parsed.protocol)) {
       return sendErr(res, 400, 'URL must use http or https', { code: 'VALIDATION_ERROR' }), true;
     }
-    // Follow redirects first (each hop checked) and open only the final public address.
+    // Cheap check first (no outbound request), then count the allowance, and only
+    // then follow redirects (each hop checked) to open the final public address.
+    const screenshotTargetCheck = await checkPublicUrl(parsed.toString());
+    if (!screenshotTargetCheck.ok) {
+      return sendErr(res, 400, screenshotTargetCheck.error, { code: 'VALIDATION_ERROR' }), true;
+    }
+    if (checkEndpointLimit(req, res, 'builder.capture')) return true;
     const screenshotTarget = await resolvePublicRedirects(parsed.toString());
     if (!screenshotTarget.ok) {
       return sendErr(res, 400, screenshotTarget.error, { code: 'VALIDATION_ERROR' }), true;
     }
-    // Counted only now, so refused addresses do not use up the allowance.
-    if (checkEndpointLimit(req, res, 'builder.capture')) return true;
 
     let screenshotBuffer;
     try {
@@ -1260,13 +1264,17 @@ async function handle(req, res, pathname, method) {
     if (!['http:', 'https:'].includes(parsed.protocol)) {
       return sendErr(res, 400, 'URL must use http or https', { code: 'VALIDATION_ERROR' }), true;
     }
-    // Follow redirects first (each hop checked) and open only the final public address.
+    // Cheap check first (no outbound request), then count the allowance, and only
+    // then follow redirects (each hop checked) to open the final public address.
+    const thumbnailTargetCheck = await checkPublicUrl(parsed.toString());
+    if (!thumbnailTargetCheck.ok) {
+      return sendErr(res, 400, thumbnailTargetCheck.error, { code: 'VALIDATION_ERROR' }), true;
+    }
+    if (checkEndpointLimit(req, res, 'builder.capture')) return true;
     const thumbnailTarget = await resolvePublicRedirects(parsed.toString());
     if (!thumbnailTarget.ok) {
       return sendErr(res, 400, thumbnailTarget.error, { code: 'VALIDATION_ERROR' }), true;
     }
-    // Counted only now, so refused addresses do not use up the allowance.
-    if (checkEndpointLimit(req, res, 'builder.capture')) return true;
 
     let thumbnailBuffer;
     try {
