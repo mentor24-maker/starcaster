@@ -39,9 +39,11 @@ export type InboundState = {
   routes: InboundRoute[];
   domains: string[];
   canEdit: boolean;
+  /** Adding an address or changing where it forwards is a platform owner/admin job (SC-1064). */
+  canChangeAddresses: boolean;
 };
 
-export const EMPTY_STATE: InboundState = { routes: [], domains: [], canEdit: false };
+export const EMPTY_STATE: InboundState = { routes: [], domains: [], canEdit: false, canChangeAddresses: false };
 
 function getApp(): any {
   return (window as unknown as { App?: any }).App;
@@ -82,7 +84,7 @@ export function readInboundState(body: any): InboundState {
     })).filter((r: InboundRoute) => r.id)
     : [];
   const domains = Array.isArray(data.domains) ? data.domains.map(text).filter(Boolean) : [];
-  return { routes, domains, canEdit: data.canEdit === true };
+  return { routes, domains, canEdit: data.canEdit === true, canChangeAddresses: data.canChangeAddresses === true };
 }
 
 export function summaryLine(state: InboundState): string {
@@ -242,7 +244,9 @@ export function InboundEmailView(props: ViewProps) {
                           </button>
                           {state.canEdit && (
                             <>
-                              <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => props.onStartEdit?.(r)}>Edit</button>
+                              {state.canEdit && state.canChangeAddresses && (
+                                <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => props.onStartEdit?.(r)}>Edit</button>
+                              )}
                               <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => props.onDelete?.(r)}>Delete</button>
                             </>
                           )}
@@ -256,11 +260,14 @@ export function InboundEmailView(props: ViewProps) {
             </ul>
           )}
 
-          {state.canEdit && (
+          {state.canEdit && !state.canChangeAddresses && (
+            <p className="meta">Adding an address, or changing where one forwards, is set up by a StarCaster platform owner or admin.</p>
+          )}
+          {state.canEdit && state.canChangeAddresses && (
             <div className="inbound-email-form inbound-email-add">
               <span className="module-toggle-label">Add an address</span>
               {state.domains.length === 0 ? (
-                <p className="meta">This project has no domain set, so it cannot receive email. Set its Custom Domain first.</p>
+                <p className="meta">This project has no mapped custom domain, so it cannot receive email. A platform owner or admin sets that up first.</p>
               ) : (
                 <>
                   <label>

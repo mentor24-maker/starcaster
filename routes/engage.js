@@ -13,11 +13,65 @@ const {
   isProbablyDirectMediaUrl,
 } = require('../lib/assetPublicMediaUrl');
 const socialStore = require('../lib/promoteSocialStore');
+
+/**
+ * Mark a post published AFTER it went out. The post is already live on the
+ * channel, so a refused database write must not turn the answer into a failure
+ * that invites a second send; it is logged and the caller says the record
+ * could not be updated.
+ */
+const RECORD_NOT_SAVED_WARNING = 'The post went out, but its record could not be updated and still reads as publishing. Do not send it again.';
+
+// Records a "failed" status without letting a refused save hide the real reason
+// the post did not go out: the caller still answers with the execution error.
+async function markFailedKeepingReason(post, patch, scope) {
+  try {
+    return await socialStore.updatePost(post.id, patch, scope);
+  } catch (error) {
+    if (error?.name !== 'StoreWriteError') throw error;
+    console.error(`[engage] post ${post.id} failed to go out and the failure could not be recorded: ${error.message}`);
+    return { ...post, ...patch, recordNotSaved: true };
+  }
+}
+
+// A refusal written BEFORE this pass has claimed the post: it applies only if the
+// post is still in the status this caller read, so it can never overwrite another
+// pass's "publishing" or "published" (SC-1066). Returns the updated post, or null
+// when the post changed underneath us (the caller then skips it).
+async function refuseUnclaimed(post, patch, scope) {
+  try {
+    return await socialStore.claimPost(post.id, [post.status || 'scheduled'], patch, scope);
+  } catch (error) {
+    if (error?.name !== 'StoreWriteError') throw error;
+    console.error(`[engage] post ${post.id} was refused and the refusal could not be recorded: ${error.message}`);
+    return { ...post, ...patch, recordNotSaved: true };
+  }
+}
+
+const POST_CHANGED_RESULT = {
+  ok: false,
+  status: 409,
+  skipped: true,
+  error: 'This post is already being sent, or it changed after it was read. Nothing was sent.',
+};
+
+async function markPublishedAfterSend(post, patch, scope) {
+  try {
+    return await socialStore.updatePost(post.id, patch, scope);
+  } catch (error) {
+    if (error?.name !== 'StoreWriteError') throw error;
+    console.error(`[engage] post ${post.id} went out but its record could not be updated: ${error.message}`);
+    return { ...post, ...patch, recordNotSaved: true };
+  }
+}
+
 const { requestProjectScope } = require('../lib/requestProjectScope');
 const { wallLocalToUtcIso } = require('../lib/wallTimeUtc');
 const { getProjectTimezoneForUser, getPublicProjectById } = require('../lib/projectsStore');
-const { planScheduledCredentials, shouldRetryScheduled } = require('../lib/scheduledPostCredentials');
+const { planScheduledCredentials, planCallerCredentials, platformAccountRefusal, shouldRetryScheduled } = require('../lib/scheduledPostCredentials');
 const connectionCredentials = require('../lib/connections/resolveCredentials');
+const { isPlatformAdmin } = require('../lib/platformRole');
+const { checkEndpointLimit } = require('../lib/rateLimiter');
 const xClient = require('../lib/xClient');
 const telegramClient = require('../lib/telegramClient');
 const blueskyClient = require('../lib/blueskyClient');
@@ -1000,7 +1054,7 @@ async function approveFacebookPersonalPost(post, req) {
   await socialStore.updatePost(post.id, { status: 'publishing', error: '' }, scope);
   const executed = await facebookPersonalPublisher.approveAndExecuteJob(jobId);
   if (!executed.ok) {
-    const failed = await socialStore.updatePost(post.id, {
+    const failed = await markFailedKeepingReason(post, {
       status: 'failed',
       error: safeText(executed.error) || 'Facebook Personal approve/execute failed',
       diagnostics: {
@@ -1035,7 +1089,7 @@ async function approveFacebookPersonalPost(post, req) {
   // not mean it actually clicked Publish. Only trust a real post if the
   // agent's own reply says so.
   if (agentStatus !== 'published') {
-    const failed = await socialStore.updatePost(post.id, {
+    const failed = await markFailedKeepingReason(post, {
       status: 'failed',
       error: agentNotes || `OpenClaw did not confirm the post was published (agent reported: ${agentStatus || 'no status returned'})`,
       diagnostics: {
@@ -1053,7 +1107,7 @@ async function approveFacebookPersonalPost(post, req) {
     return { ok: false, status: 502, error: failed?.error || 'OpenClaw did not confirm the post was published', post: failed };
   }
 
-  const published = await socialStore.updatePost(post.id, {
+  const published = await markPublishedAfterSend(post, {
     status: 'published',
     publishedAt: new Date().toISOString(),
     remoteId,
@@ -1078,7 +1132,7 @@ async function approveFacebookPersonalPost(post, req) {
     meta: { remoteId: published?.remoteId || '', openclawJobId: jobId },
   });
 
-  return { ok: true, status: 200, data: { post: published, remote: executed } };
+  return { ok: true, status: 200, data: { post: published, remote: executed, ...(published?.recordNotSaved ? { warning: RECORD_NOT_SAVED_WARNING } : {}) } };
 }
 
 function normalizeBufferService(value) {
@@ -1096,12 +1150,29 @@ function nextBufferRetryIso() {
   return new Date(Date.now() + 15 * 60 * 1000).toISOString();
 }
 
-async function resolveBufferChannelId(post) {
+async function resolveBufferChannelId(post, creds = null, { verifyExplicit = false } = {}) {
   const diag = post?.diagnostics && typeof post.diagnostics === 'object' ? post.diagnostics : {};
   const target = diag.bufferTarget && typeof diag.bufferTarget === 'object' ? diag.bufferTarget : {};
-  const configured = bufferClient.getBufferCredentials();
+  const configured = creds || bufferClient.getBufferCredentials();
   const explicitChannelId = safeText(target.bufferChannelId || target.channelId);
   if (explicitChannelId) {
+    if (verifyExplicit) {
+      // SC-1065: a channel id typed into a request is accepted only if it is in
+      // the Buffer account this project connected, never the agency's.
+      const listed = await bufferClient.listChannels({}, configured);
+      const own = listed.ok && (Array.isArray(listed.data?.channels) ? listed.data.channels : [])
+        .some((c) => safeText(c?.id) === explicitChannelId);
+      if (!own) {
+        return {
+          channelId: '',
+          source: 'post.diagnostics.bufferTarget.channelId',
+          target,
+          error: listed.ok
+            ? "That Buffer channel is not in this project's own Buffer account, so nothing was sent."
+            : `Could not check this project's Buffer channels, so nothing was sent (${safeText(listed.error) || 'Buffer did not answer'}).`,
+        };
+      }
+    }
     return {
       channelId: explicitChannelId,
       source: 'post.diagnostics.bufferTarget.channelId',
@@ -1162,8 +1233,10 @@ async function resolveBufferChannelId(post) {
   };
 }
 
-async function publishStoredPost(post, req) {
+async function publishStoredPost(post, req, ctx = {}) {
   if (!post) return { ok: false, status: 404, error: 'Post not found' };
+  // Someone else's send is in flight: touch nothing, not even to record a refusal.
+  if (post.status === 'publishing') return { ...POST_CHANGED_RESULT };
   const scope = requestScopeForPublish(req, post);
   /**
    * What every publisher below resolves its credentials against — this
@@ -1189,7 +1262,7 @@ async function publishStoredPost(post, req) {
       // scheduled for the next 5-minute pass, but only for an hour past its time
       // (shouldRetryScheduled); anything else, or later, is failed with its reason.
       const retryable = shouldRetryScheduled(scheduledPlan, post);
-      const refused = await socialStore.updatePost(post.id, {
+      const refused = await refuseUnclaimed(post, {
         status: retryable ? 'scheduled' : 'failed',
         error: scheduledPlan.error,
         diagnostics: {
@@ -1199,15 +1272,39 @@ async function publishStoredPost(post, req) {
           attempts: [{ endpoint: '', ok: false, status: scheduledPlan.status, message: scheduledPlan.error }],
         },
       }, scope);
+      if (!refused) return { ...POST_CHANGED_RESULT };
       return { ok: false, status: scheduledPlan.status, error: scheduledPlan.error, post: refused };
     }
     publishCredOpts = scheduledPlan.credOpts;
   } else if (req?.cronPublish) {
     publishCredOpts = { envOnly: true };
+  } else if (PUBLISH_NOW_CHANNELS.includes(channel)) {
+    // A person pressing Send now (SC-1065): the shared accounts are for a
+    // platform owner or admin only; anyone else needs their own connection.
+    const callerPlan = await planCallerCredentials(post, {
+      resolveCredentials: connectionCredentials.resolveCredentials,
+      getProjectName: async (id) => (await getPublicProjectById(id))?.data?.name,
+      isPlatformAdmin: isPlatformAdmin(req),
+      userId: safeText(scope?.userId),
+    });
+    if (!callerPlan.ok) {
+      const refused = await refuseUnclaimed(post, {
+        status: 'failed',
+        error: callerPlan.error,
+        diagnostics: {
+          checkedAt: new Date().toISOString(),
+          channel,
+          attempts: [{ endpoint: '', ok: false, status: callerPlan.status, message: callerPlan.error }],
+        },
+      }, scope);
+      if (!refused) return { ...POST_CHANGED_RESULT };
+      return { ok: false, status: callerPlan.status, error: callerPlan.error, post: refused };
+    }
+    publishCredOpts = callerPlan.credOpts;
   }
 
   if (!PUBLISH_NOW_CHANNELS.includes(channel)) {
-    const skipped = await socialStore.updatePost(post.id, {
+    const skipped = await refuseUnclaimed(post, {
       status: 'failed',
       error: `Publishing for ${channel.toUpperCase()} is not configured yet`,
       diagnostics: {
@@ -1221,10 +1318,16 @@ async function publishStoredPost(post, req) {
         }],
       },
     }, scope);
+    if (!skipped) return { ...POST_CHANGED_RESULT };
     return { ok: false, status: 400, error: `Publishing for ${channel.toUpperCase()} is not configured yet`, post: skipped };
   }
 
-  await socialStore.updatePost(post.id, { status: 'publishing', error: '' }, scope);
+  // Claim the post: it becomes "publishing" ONLY IF it is still in the status
+  // this caller read, so of two passes holding the same due post exactly one
+  // sends it (SC-1066). A post already on "publishing" is someone else's send.
+  const claimed = await socialStore.claimPost(post.id, [post.status || 'scheduled'], { status: 'publishing', error: '' }, scope);
+  if (!claimed) return { ...POST_CHANGED_RESULT };
+  ctx.claimed = true; // from here a throw leaves the post on "publishing", so the caller must fail it
   const imageOpts = {
     imageUrl: String(post.imageUrl || '').trim(),
     imageAlt: String(post.imageAlt || '').trim(),
@@ -1252,7 +1355,10 @@ async function publishStoredPost(post, req) {
     imageOpts.imageUrl = safeText(resolved.imageUrl);
     imageOpts.imageAlt = safeText(resolved.imageAlt);
     const videoUrl = safeText(resolved.videoUrl);
-    const bufferTarget = await resolveBufferChannelId(post);
+    const projectBufferOnly = !req?.cronPublish && !isPlatformAdmin(req);
+    const bufferTarget = projectBufferOnly
+      ? await resolveBufferChannelId(post, await bufferClient.resolveBufferCredentials(publishCredOpts), { verifyExplicit: true })
+      : await resolveBufferChannelId(post);
     const bufferPlatform = bufferTargetPlatform(bufferTarget);
     if (!bufferTarget.channelId && bufferTarget.error) {
       result = { ok: false, status: 400, error: bufferTarget.error, data: { bufferTarget } };
@@ -1435,7 +1541,7 @@ async function publishStoredPost(post, req) {
   if (!result.ok) {
     if (channel === 'buffer' && result.code === 'BUFFER_QUEUE_FULL') {
       const retryAt = nextBufferRetryIso();
-      const held = await socialStore.updatePost(post.id, {
+      const held = await markFailedKeepingReason(post, {
         status: 'scheduled',
         scheduledFor: retryAt,
         error: '',
@@ -1485,7 +1591,7 @@ async function publishStoredPost(post, req) {
     const publishError = channel === 'x'
       ? formatXPublishError(result, mediaUpload)
       : String(result.error || 'Unknown publish error');
-    const failed = await socialStore.updatePost(post.id, {
+    const failed = await markFailedKeepingReason(post, {
       status: 'failed',
       error: publishError,
       diagnostics: {
@@ -1510,7 +1616,7 @@ async function publishStoredPost(post, req) {
     return { ...result, post: failed };
   }
 
-  const published = await socialStore.updatePost(post.id, {
+  const published = await markPublishedAfterSend(post, {
     status: 'published',
     publishedAt: new Date().toISOString(),
     remoteId: String(result.data?.id || result.data?.messageId || ''),
@@ -1552,7 +1658,7 @@ async function publishStoredPost(post, req) {
     meta: { remoteId: published?.remoteId || '' },
   });
 
-  return { ok: true, status: 200, data: { post: published, remote: result.data } };
+  return { ok: true, status: 200, data: { post: published, remote: result.data, ...(published?.recordNotSaved ? { warning: RECORD_NOT_SAVED_WARNING } : {}) } };
 }
 
 function sendRedirect(res, location) {
@@ -1802,6 +1908,7 @@ async function handle(req, res, pathname, method) {
   }
 
   if (pathname === '/api/engage/reddit/reply-candidates' && requestMethod === 'POST') {
+    if (checkEndpointLimit(req, res, 'ai.replyCandidates')) return true;
     const body = await parseJsonBody(req);
     const target = safeText(body?.target);
     if (!target) {
@@ -1843,6 +1950,7 @@ async function handle(req, res, pathname, method) {
   }
 
   if (pathname === '/api/engage/bluesky/reply-candidates' && requestMethod === 'POST') {
+    if (checkEndpointLimit(req, res, 'ai.replyCandidates')) return true;
     const body = await parseJsonBody(req);
     const target = safeText(body?.target);
     if (!target) {
@@ -2888,7 +2996,20 @@ async function handle(req, res, pathname, method) {
   }
 
   if (pathname === '/api/promote/social/buffer/channels' && requestMethod === 'GET') {
-    const creds = bufferClient.getBufferCredentials();
+    // SC-1065: the shared Buffer account lists the agency's channels; a
+    // non-admin sees only the channels of the Buffer account their project connected.
+    let creds = bufferClient.getBufferCredentials();
+    if (!isPlatformAdmin(req)) {
+      const scope = requestProjectScope(req);
+      if (!safeText(scope?.projectId)) {
+        return sendOk(res, 200, { channels: [] }, { channels: [] }), true;
+      }
+      const resolved = await connectionCredentials.resolveCredentials('buffer', safeText(scope.projectId), { userId: safeText(scope.userId) });
+      if (!resolved?.ok || resolved.data?.source !== 'connection') {
+        return sendOk(res, 200, { channels: [] }, { channels: [] }), true;
+      }
+      creds = await bufferClient.resolveBufferCredentials({ projectId: safeText(scope.projectId), userId: safeText(scope.userId) });
+    }
     const result = await bufferClient.listChannels({}, creds);
     if (!result.ok) {
       return sendErr(res, socialPublishHttpStatus(result.status), result.error, {
@@ -2924,6 +3045,8 @@ async function handle(req, res, pathname, method) {
 
     const scope = requestProjectScope(req);
     const userId = safeText(req?.authUser?.id);
+    const platformRefusal = platformAccountRefusal(channel, scope?.projectId, isPlatformAdmin(req));
+    if (platformRefusal) return sendErr(res, 403, platformRefusal, { code: 'PLATFORM_ADMIN_REQUIRED' }), true;
     let resolvedOpenClawProfile = openclawProfile;
     if (channel === 'facebook_personal' && !resolvedOpenClawProfile && starcasterChannelId) {
       const channelRes = await getChannelOpenClawProfile(starcasterChannelId, scope);
@@ -3013,16 +3136,57 @@ async function handle(req, res, pathname, method) {
 
   if (pathname === '/api/promote/social/posts/publish-due' && (requestMethod === 'POST' || requestMethod === 'GET')) {
     const scope = requestProjectScope(req);
+    // Posts a dead send left on "publishing" are failed with a reason (never resent)
+    // so the screen shows Publish again. A sweep that errors must not stop the sender.
+    try {
+      const stuck = await socialStore.failStalePublishing(scope);
+      if (stuck.length) console.warn(`[engage.social] marked ${stuck.length} stuck post(s) failed: ${stuck.map((p) => p.id).join(', ')}`);
+    } catch (error) {
+      console.error(`[engage.social] stuck-post sweep failed: ${error.message}`);
+    }
     const duePosts = await socialStore.listDuePosts(scope);
     const results = [];
     for (const post of duePosts) {
-      const publishReq = enrichReqForPostPublish(req, post);
-      const result = await publishStoredPost(post, publishReq);
-      results.push({
-        id: post.id,
-        ok: !!result.ok,
-        error: result.ok ? '' : String(result.error || 'Publish failed'),
-      });
+      const ctx = { claimed: false };
+      try {
+        let result;
+        // SC-1065: a plain member pressing "Publish due" must not fail a post an
+        // owner scheduled on a platform-only channel; leave it for the 5-minute sender.
+        if (!req?.cronPublish && platformAccountRefusal(post.channel, post.projectId, isPlatformAdmin(req))) {
+          results.push({ id: post.id, ok: true, skipped: true, error: '' });
+          continue;
+        }
+        const publishReq = enrichReqForPostPublish(req, post);
+        result = await publishStoredPost(post, publishReq, ctx);
+        if (result.skipped) {
+          results.push({ id: post.id, ok: true, skipped: true, error: '' });
+          continue;
+        }
+        results.push({
+          id: post.id,
+          ok: !!result.ok,
+          error: result.ok ? '' : String(result.error || 'Publish failed'),
+          ...(result.data?.warning ? { warning: result.data.warning } : {}),
+        });
+      } catch (error) {
+        // Any failure on one post fails that post only; the rest of the run goes on
+        // (SC-1066). If it had already been claimed it would stay "publishing" for
+        // good, so it is failed with the reason; a post that already went out
+        // (status published) is untouched, because the write only applies to "publishing".
+        const reason = String(error?.message || 'The post could not be sent');
+        console.error(`[engage.social] post ${post.id} threw while sending: ${reason}`);
+        try {
+          // Only a post THIS pass claimed is ours to fail; a throw before the claim
+          // must leave another pass's in-flight send alone.
+          if (ctx.claimed) await socialStore.claimPost(post.id, ['publishing'], {
+            status: 'failed',
+            error: `Sending stopped unexpectedly: ${reason}. It may or may not have gone out; check the account before pressing Publish again.`,
+          }, requestScopeForPublish(req, post));
+        } catch (recordError) {
+          console.error(`[engage.social] post ${post.id} failure could not be recorded: ${recordError.message}`);
+        }
+        results.push({ id: post.id, ok: false, error: reason });
+      }
     }
     if (duePosts.length) {
       console.log(`[engage.social] publish-due processed ${results.length} post(s), failures=${results.filter((r) => !r.ok).length}, cron=${Boolean(req?.cronPublish)}`);
@@ -3037,6 +3201,8 @@ async function handle(req, res, pathname, method) {
     const scope = requestProjectScope(req);
     const source = await socialStore.getPost(postId, scope);
     if (!source) return sendErr(res, 404, 'Post not found', { code: 'NOT_FOUND' }), true;
+    const cloneRefusal = platformAccountRefusal(source.channel, scope?.projectId, isPlatformAdmin(req));
+    if (cloneRefusal) return sendErr(res, 403, cloneRefusal, { code: 'PLATFORM_ADMIN_REQUIRED' }), true;
 
     let scheduledFor = safeText(source.scheduledFor);
     const scheduledMs = scheduledFor ? new Date(scheduledFor).getTime() : NaN;
@@ -3099,6 +3265,9 @@ async function handle(req, res, pathname, method) {
     const scope = requestProjectScope(req);
     const post = await socialStore.getPost(postId, scope);
     if (!post) return sendErr(res, 404, 'Post not found', { code: 'NOT_FOUND' }), true;
+    if (!isPlatformAdmin(req)) {
+      return sendErr(res, 403, "Facebook Personal posts use StarCaster's own browser profile, which only a StarCaster owner or admin can use. Nothing was sent.", { code: 'PLATFORM_ADMIN_REQUIRED' }), true;
+    }
     const result = await approveFacebookPersonalPost(post, req);
     if (!result.ok) {
       return sendErr(res, socialPublishHttpStatus(result.status), result.error, { code: 'SOCIAL_PUBLISH_FAILED' }), true;
@@ -3143,4 +3312,4 @@ const manifest = {
   prefixes: ['/api/promote', '/api/engage'],
 };
 
-module.exports = { handle, manifest };
+module.exports = { handle, manifest, publishStoredPost };

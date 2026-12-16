@@ -31,6 +31,7 @@ function checkDeps() {
     writeCheck: store.writeCheck,
     readBill: (opts) => require('../lib/anthropicBilling').getAnthropicBilling(opts),
     readMeter: (since) => require('../lib/observeStore').getMeteredSpendByDay(since),
+    readVideoMeter: (since) => require('../lib/observeStore').getVideoSpendByDay(since),
     postBus: (text) => require('../lib/trackerForward').postBusMessage(text),
     sendEmail: (msg) => require('../lib/mailer').sendEmail(msg),
   };

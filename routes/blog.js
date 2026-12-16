@@ -11,6 +11,7 @@ const { listImportCandidates, importPosts, IMPORT_BATCH_SIZE } = require('../lib
 const { getAdminSession } = require('../lib/projectAdminStore');
 const { readAdminSessionToken } = require('./projectAdmin');
 const { canPreviewDraft, isPublishedPost } = require('../lib/blogDraftPreview');
+const { isBySlugParam } = require('../lib/projectAdminApiAuth');
 const { getPublicProjectById } = require('../lib/projectsStore');
 const { checkEndpointLimit } = require('../lib/rateLimiter');
 const { logActivity } = require('../lib/activityLog');
@@ -145,7 +146,7 @@ async function handle(req, res, pathname, method) {
   if (postMatch && method === 'GET') {
     const id = decodeURIComponent(postMatch[1]);
     // Support ?by=slug to look up by slug instead of ID
-    const bySlug = String(urlObj.searchParams.get('by') || '').trim() === 'slug';
+    const bySlug = isBySlugParam(urlObj.searchParams.get('by'));
     const post = bySlug
       ? await getPostBySlug(id, requestScope(req))
       : await getPost(id, requestScope(req));
@@ -362,7 +363,27 @@ async function handle(req, res, pathname, method) {
     const scope = requestScope(req);
     const postId = String(urlObj.searchParams.get('postId') || '').trim();
     if (postId) {
-      const relatedIds = await listRelatedPostIds(postId, scope);
+      let relatedIds = await listRelatedPostIds(postId, scope);
+      // This read is public (a visitor's related-posts module), and the list
+      // is hand-picked with no regard to status: a draft or taken-down post
+      // would be named by its id. A visitor sees published posts only; the
+      // tenant admin's own session (not folded into req.authUser on a public
+      // route) still sees the whole list, as the post read allows.
+      if (!req.authUser) {
+        let adminSession;
+        try {
+          adminSession = await getAdminSession(readAdminSessionToken(req));
+        } catch (error) {
+          if (error.code !== 'AUTH_CHECK_UNAVAILABLE') throw error;
+          return sendAuthCheckUnavailable(res), true;
+        }
+        const sessionProject = String(adminSession?.projectId || '').trim();
+        const seesDrafts = Boolean(sessionProject) && sessionProject === String(scope?.projectId || '').trim();
+        if (!seesDrafts) {
+          const posts = await Promise.all(relatedIds.map((id) => getPost(id, scope)));
+          relatedIds = relatedIds.filter((id, i) => posts[i] && isPublishedPost(posts[i]));
+        }
+      }
       return sendOk(res, 200, relatedIds, { relatedIds }, { total: relatedIds.length }), true;
     }
     const relations = await listRelations(scope);

@@ -45,10 +45,16 @@ const { doorFailureStatus } = require('../lib/aiDoorStatus');
 const {
   createContactProjectInvitation,
   acceptContactProjectInvitation,
+  reopenAcceptedContactProjectInvitation,
   listContactProjectInvitations,
 } = require('../lib/contactProjectInvitationsStore');
 const { sendEmail } = require('../lib/mailer');
+const { clientIp, checkEndpointLimit } = require('../lib/rateLimiter');
+const { allowShared } = require('../lib/sharedRateLimit');
+const { checkFormVisitStamp } = require('../lib/formVisitStamp');
+const { isValidEmail } = require('../lib/validate');
 const { getAppPublicOrigin } = require('../lib/appOrigin');
+const { escapeHtml, plainSubjectText } = require('../lib/inviteEmailText');
 
 // ---------------------------------------------------------------------------
 // ID generator
@@ -470,9 +476,30 @@ async function handleContacts(req, res, pathname, method) {
       return sendOk(res, 200, {}, { message: 'Thanks. Your information has been saved.' }), true;
     }
 
+    // Page-visit stamp, same rule as POST /api/crm/contact-submit. A forged or
+    // too-fast one gets the cheerful answer and nothing is written; an expired
+    // one lets the form fetch a new stamp and resend. This form's own page
+    // always sends one, so a missing stamp is a script, not an old embed.
+    const stampVerdict = checkFormVisitStamp(body._stamp);
+    if (stampVerdict !== 'ok') {
+      console.warn(`[contact form] submission not saved, ${stampVerdict} page-visit stamp`);
+      if (stampVerdict === 'missing') {
+        return sendErr(res, 400, 'Please reload the page and try again.', { code: 'STAMP_REQUIRED' }), true;
+      }
+      const flag = stampVerdict === 'expired' ? { stampExpired: true } : {};
+      return sendOk(res, 200, flag, { message: 'Thanks. Your information has been saved.', ...flag }), true;
+    }
+    // Shared speed limit (the same one the newer form address uses).
+    if (!(await allowShared('crm.submit.ip', clientIp(req)))) {
+      return sendOk(res, 200, {}, { message: 'Thanks. Your information has been saved.' }), true;
+    }
+
     const email = normalizeEmail(body.email || '');
     if (!email) {
       return sendErr(res, 400, 'Email is required.', { code: 'VALIDATION_ERROR' }), true;
+    }
+    if (!isValidEmail(email)) {
+      return sendErr(res, 400, 'Please enter a valid email address.', { code: 'VALIDATION_ERROR' }), true;
     }
 
     const firstName = String(body.firstName || '').trim().slice(0, 100);
@@ -494,7 +521,7 @@ async function handleContacts(req, res, pathname, method) {
       phone,
       contact_type: 'lead',
       source: formMode ? `form:${formMode}` : 'form',
-    }, scope);
+    }, scope, { keepExistingPerson: true });
 
     if (!result.ok) {
       const isDupe = result.status === 409 || String(result.error).toLowerCase().includes('unique') || String(result.error).toLowerCase().includes('already');
@@ -526,6 +553,7 @@ async function handleContacts(req, res, pathname, method) {
   }
 
   if (pathname === '/api/contact-personas/mashup' && method === 'POST') {
+    if (checkEndpointLimit(req, res, 'ai.contactPersona')) return true;
     const body = await parseJsonBody(req);
     const contactIds = Array.isArray(body.contactIds) ? body.contactIds : [];
     const personaName = String(body.personaName || '').trim();
@@ -845,6 +873,12 @@ ${contextDump}`;
       return sendErr(res, 400, 'Contact must have an email address to receive an invitation.', { code: 'NO_EMAIL' }), true;
     }
 
+    // One account can only send so many of these an hour: each goes out from
+    // our own verified sender.
+    if (!(await allowShared('contacts.invite.user', scope.userId || clientIp(req), { memoryFallback: true }))) {
+      return sendErr(res, 429, 'You have sent a lot of invitations in the last hour. Try again later.', { code: 'RATE_LIMITED' }), true;
+    }
+
     const projectsRes = await listProjectsForUser(scope.userId);
     const project = (Array.isArray(projectsRes.data) ? projectsRes.data : []).find((p) => p.id === projectId);
     const projectName = String(project?.name || 'a Starcaster project');
@@ -862,7 +896,8 @@ ${contextDump}`;
     const appOrigin   = String(origin || '').replace(/\/+$/, '');
     const inviteUrl   = `${appOrigin}/#project-invite=${encodeURIComponent(rawToken)}`;
     const logoUrl     = `${appOrigin}/images/logo_starcaster_600x200.png`;
-    const contactName = [contact.firstName, contact.lastName].filter(Boolean).join(' ') || contact.email;
+    const contactName = escapeHtml([contact.firstName, contact.lastName].filter(Boolean).join(' ') || contact.email);
+    const safeProjectName = escapeHtml(projectName);
 
     const html = `
       <div style="background-color:#f3f4f6; padding:24px 16px;">
@@ -871,13 +906,13 @@ ${contextDump}`;
             <img src="${logoUrl}" alt="Starcaster" style="display:block; width:100%; height:auto; margin:0; padding:0;" />
           </div>
           <div style="padding:2rem 2.5rem;">
-            <h2 style="margin:0 0 1rem; text-align:center;">You're invited to ${projectName}</h2>
+            <h2 style="margin:0 0 1rem; text-align:center;">You're invited to ${safeProjectName}</h2>
             <p>Hi ${contactName},</p>
-            <p>You've been invited to access <strong>${projectName}</strong> on Starcaster.</p>
+            <p>You've been invited to access <strong>${safeProjectName}</strong> on Starcaster.</p>
             <p style="margin:2rem 0; text-align:center;">
-              <a href="${inviteUrl}" style="display:inline-block; padding:12px 32px; background:#0b3d7a; color:#fff; text-decoration:none; border-radius:6px; font-weight:600;">Accept Invitation</a>
+              <a href="${escapeHtml(inviteUrl)}" style="display:inline-block; padding:12px 32px; background:#0b3d7a; color:#fff; text-decoration:none; border-radius:6px; font-weight:600;">Accept Invitation</a>
             </p>
-            <p style="font-size:0.9rem; color:#4b5563;">Or copy this link:<br><a href="${inviteUrl}">${inviteUrl}</a></p>
+            <p style="font-size:0.9rem; color:#4b5563;">Or copy this link:<br><a href="${escapeHtml(inviteUrl)}">${escapeHtml(inviteUrl)}</a></p>
             <p style="font-size:0.85rem; color:#6b7280; margin-bottom:0;">This invitation expires in 7 days. If you did not expect this, you can ignore it.</p>
           </div>
         </div>
@@ -886,7 +921,7 @@ ${contextDump}`;
 
     const mail = await sendEmail({
       to: contact.email,
-      subject: `You're invited to ${projectName} on Starcaster`,
+      subject: `You're invited to ${plainSubjectText(projectName)} on Starcaster`,
       html,
     });
     if (!mail.ok) {
@@ -974,13 +1009,41 @@ ${contextDump}`;
 
     const userEmail = String(req?.authUser?.email || '').trim().toLowerCase();
     const userId    = String(req?.authUser?.id    || '').trim();
+    if (!userId) return sendErr(res, 401, 'Sign in to accept this invitation', { code: 'AUTH_REQUIRED' }), true;
     const result = await acceptContactProjectInvitation(token, userEmail);
     if (!result.ok) return sendErr(res, result.status || 500, result.error), true;
 
+    // Put the link back to pending so the person can try again. Says whether it worked:
+    // a stranded link must not be reported as retryable.
+    const reopen = async () => {
+      try {
+        const r = await reopenAcceptedContactProjectInvitation(result.data?.invitation?.id);
+        if (r && r.ok === false) {
+          console.error('[accept-project-invite] could not reopen invitation', result.data?.invitation?.id, r.error || r.status);
+          return false;
+        }
+        return true;
+      } catch (err) {
+        console.error('[accept-project-invite] could not reopen invitation', result.data?.invitation?.id, err?.message || err);
+        return false;
+      }
+    };
+
     // Grant the accepting user membership in the invited project so they can switch to it
     const grantedProjectId = String(result.data?.projectId || '').trim();
-    if (grantedProjectId && userId) {
-      await addMemberToProject(grantedProjectId, userId, 'member').catch(() => {});
+    if (!grantedProjectId) {
+      await reopen();
+      return sendErr(res, 400, 'Could not join the project from this invitation', { code: 'INVITE_JOIN_FAILED' }), true;
+    }
+    const joined = await addMemberToProject(grantedProjectId, userId, 'member').catch((err) => ({
+      ok: false, status: 500, error: String(err?.message || err),
+    }));
+    if (!joined?.ok) {
+      const reopened = await reopen();
+      const msg = reopened
+        ? 'Could not add you to the project. Try the invitation link again.'
+        : 'Could not add you to the project, and the invitation link could not be reset. Ask for a new invitation.';
+      return sendErr(res, joined?.status || 500, msg, { code: 'INVITE_JOIN_FAILED' }), true;
     }
 
     return sendOk(res, 200, result.data, { projectId: result.data.projectId }), true;

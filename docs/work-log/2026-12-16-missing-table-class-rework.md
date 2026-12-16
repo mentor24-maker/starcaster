@@ -1,0 +1,3 @@
+## 2026-12-16 — Rework of the saved-but-vanished fix (#1234)
+
+Review found three gaps in the first slice. A scheduled-post run no longer stops when one post's record cannot be saved: that post is marked failed and the rest go on. A post that went out but whose "published" record could not be saved now says so in the answer instead of returning an empty post. The post helper used by the assistant door now answers an error instead of throwing when its table is confirmed missing. Smaller: a delete message names the deletion, a test now proves a database hiccup is not remembered, and the build check only counts a real call, not a mention in a comment.

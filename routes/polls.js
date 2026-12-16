@@ -78,9 +78,10 @@ async function handle(req, res, pathname, method) {
       
       const optionsList = Array.isArray(body.options) ? body.options : null;
       
-      await updatePoll(id, pollData, optionsList);
+      await updatePoll(id, pollData, optionsList, { confirmRemoveVotes: body.confirmRemoveVotes === true });
       return sendOk(res, 200, { success: true }), true;
     } catch (err) {
+      if (err && err.code === 'VOTES_AT_RISK') return sendErr(res, 409, err.message, { code: 'VOTES_AT_RISK' }), true;
       return sendErr(res, 500, err.message), true;
     }
   }
