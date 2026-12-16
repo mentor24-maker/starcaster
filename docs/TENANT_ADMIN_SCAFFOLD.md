@@ -94,15 +94,48 @@ That is also why the safety properties are in the library rather than the CLI:
 - **It never edits an existing page.** A slug that already exists is skipped
   and reported. A re-run creates nothing. This is what makes it safe to hang
   off an event that may fire more than once.
-- **It never saves a saved-section master.** It creates canonical section
-  *instances* pointing at existing masters. Saving a master rewrites every page
-  linked to it — that is what lost the Marinoff menu on 2026-07-21.
+- **It saves exactly one saved-section master, and only to add.** Creating
+  pages makes canonical section *instances* pointing at existing masters and
+  rewrites nothing. The one exception is bringing an existing area up to date
+  (below): it appends missing links to the project's Admin Header. Saving a
+  master rewrites every page linked to it — that is what lost the Marinoff menu
+  on 2026-07-21 — so that step is add-only, names every affected page in the
+  dry run, and reads the master back afterwards.
 - **The menu lists only pages that will exist.** A project without the blog
   module gets no blog manager, and the menu drops that item with it. A menu
   item pointing at a page nobody created lands the tenant on "Coming soon"
   inside their own admin area, which is the failure this whole thing exists to
   remove.
 - **Dry run is the default.** `--apply` is required to write.
+
+## Bringing an existing admin area up to date
+
+An admin area is built once, so a page added to the scaffold later (the
+Booking Manager, 2026-11-24) never reached sites built before it — no page and
+no menu link, with nothing erroring. **Every time a new admin page ships, run
+this on each existing site** (dry run first):
+
+```
+node scripts/scaffold_project_admin_area.mjs --project proj_xxx          # report
+node scripts/scaffold_project_admin_area.mjs --project proj_xxx --apply  # do it
+```
+
+The same run now does two things: creates the admin pages the project is
+missing (feature switches decide, as for a new area), and appends a link to
+each admin page the **Admin Header** menu lacks, in the position
+`ADMIN_MENU_ITEMS` gives it. The rules:
+
+- **Add only.** Existing items are never removed, renamed, reordered or
+  restyled; an item counts as present when its address matches, whatever its
+  label says. A hand-added extra item survives. (A link a client deliberately
+  deleted will come back — the menu keeps no record of a removal.)
+- **The dry run names every page the save rewrites**, because saving the Admin
+  Header master pushes to all pages that wear it.
+- **After `--apply` the master is read back**; a missing link is a failure.
+  The JSON record in `docs/SQL/backups/` holds the menu as it was before.
+- **COULD NOT CHECK** (exit 2): no saved section called "Admin Header", or no
+  menu in it that contains an admin page. Not the same as up to date.
+- `--only slug,slug` limits the links as well as the pages.
 
 ## What it does not do
 

@@ -16,6 +16,9 @@ const {
   buildAdminPageSections,
   pickProjectFrame,
   pickProjectThemeId,
+  planAdminMenuAdditions,
+  pagesLinkedToSavedSection,
+  bringAdminMenuUpToDate,
 } = require('../../lib/projectAdminScaffold');
 
 /**
@@ -337,4 +340,208 @@ test('a project with no frame still gets its page body, not an empty page', () =
   });
   assert.ok(sections.length >= 1);
   assert.ok(sections.some((s) => (s.modules || []).some((m) => m.type === 'admin-support-form')));
+});
+
+/* ── bringing an existing admin area up to date ───────────────────────────── */
+
+const oldMenu = (items) => ({
+  id: 'ss-admin',
+  title: 'Admin Header',
+  background: { mode: 'color', color: '#072a59' },
+  modules: [
+    { id: 'm-logo', type: 'image', settings: { url: 'logo.png' } },
+    {
+      id: 'm-nav',
+      type: 'navigation',
+      settings: { menuName: 'Admin Menu', navBold: 'true', navItems: JSON.stringify(items) },
+    },
+  ],
+});
+const marinoffItems = () => [
+  { id: 'a', label: 'Dashboard', href: 'admin-dashboard' },
+  { id: 'b', label: 'Blog Manager', href: 'admin-blog-manager' },
+  { id: 'c', label: 'Contact Manager', href: 'admin-contact-manager' },
+  { id: 'd', label: 'Settings', href: 'admin-settings' },
+  { id: 'e', label: 'Support', href: 'admin-support' },
+];
+const itemsOf = (section) => JSON.parse(section.modules.find((m) => m.type === 'navigation').settings.navItems);
+const ALL_WANTED = ['admin-dashboard', 'admin-blog-manager', 'admin-contact-manager', 'admin-booking-manager', 'admin-settings', 'admin-support'];
+
+test('a menu from before the Booking Manager gets it, in its place, and nothing else moves', () => {
+  const plan = planAdminMenuAdditions({ section: oldMenu(marinoffItems()), wantedSlugs: ALL_WANTED });
+  assert.equal(plan.status, 'ok');
+  assert.deepEqual(plan.additions.map((a) => a.label), ['Booking Manager']);
+  const next = itemsOf(plan.nextSection);
+  assert.deepEqual(
+    next.map((i) => i.href),
+    ['admin-dashboard', 'admin-blog-manager', 'admin-contact-manager', 'admin-booking-manager', 'admin-settings', 'admin-support']
+  );
+  // every original item is byte-for-byte what it was
+  for (const original of marinoffItems()) {
+    assert.deepEqual(next.find((i) => i.id === original.id), original);
+  }
+  // and the rest of the section is untouched
+  assert.deepEqual(plan.nextSection.background, { mode: 'color', color: '#072a59' });
+  assert.equal(plan.nextSection.modules[1].settings.navBold, 'true');
+  assert.deepEqual(plan.nextSection.modules[0], oldMenu([]).modules[0]);
+});
+
+test('hand edits to the menu survive: renamed label, extra item, custom order', () => {
+  const edited = [
+    { id: 'x', label: 'Home Base', href: 'admin-dashboard' },
+    { id: 'y', label: 'Press Kit', href: 'press-kit' },
+    { id: 'c', label: 'People', href: '/admin-contact-manager' },
+    { id: 'e', label: 'Support', href: 'admin-support' },
+  ];
+  const plan = planAdminMenuAdditions({ section: oldMenu(edited), wantedSlugs: ['admin-dashboard', 'admin-contact-manager', 'admin-booking-manager', 'admin-support'] });
+  const next = itemsOf(plan.nextSection);
+  assert.deepEqual(next.map((i) => i.label), ['Home Base', 'Press Kit', 'People', 'Booking Manager', 'Support']);
+  // the slash style the menu already uses is kept
+  assert.equal(next.find((i) => i.label === 'Booking Manager').href, '/admin-booking-manager');
+  // a renamed item is not added a second time
+  assert.equal(next.filter((i) => /contact-manager/.test(i.href)).length, 1);
+});
+
+test('a second run finds nothing to add', () => {
+  const first = planAdminMenuAdditions({ section: oldMenu(marinoffItems()), wantedSlugs: ALL_WANTED });
+  const second = planAdminMenuAdditions({ section: first.nextSection, wantedSlugs: ALL_WANTED });
+  assert.equal(second.status, 'ok');
+  assert.deepEqual(second.additions, []);
+  assert.equal(second.nextSection, null);
+});
+
+test('only pages in scope get a link: no event page, no event link', () => {
+  const plan = planAdminMenuAdditions({ section: oldMenu(marinoffItems()), wantedSlugs: ['admin-dashboard', 'admin-booking-manager'] });
+  assert.equal(itemsOf(plan.nextSection).some((i) => i.href === 'admin-event-manager'), false);
+});
+
+test('a header with no recognisable admin menu is COULD NOT CHECK, not up to date', () => {
+  const publicMenu = { id: 's', modules: [{ id: 'n', type: 'navigation', settings: { navItems: '[{"label":"Home","href":"home"}]' } }] };
+  assert.equal(planAdminMenuAdditions({ section: publicMenu, wantedSlugs: ALL_WANTED }).status, 'could-not-check');
+  const broken = { id: 's', modules: [{ id: 'n', type: 'navigation', settings: { navItems: '{not json' } }] };
+  assert.equal(planAdminMenuAdditions({ section: broken, wantedSlugs: ALL_WANTED }).status, 'could-not-check');
+  assert.equal(planAdminMenuAdditions({ section: { id: 's', modules: [] }, wantedSlugs: ALL_WANTED }).status, 'could-not-check');
+});
+
+test('the pages that wear a master are named, from either section shape', () => {
+  const pages = [
+    { id: 1, slug: 'admin-dashboard', name: 'D', layoutSections: [{ savedSectionId: 'ss-admin' }] },
+    { id: 2, slug: 'admin-support', name: 'S', layoutSections: { sections: [{ savedSectionId: 'ss-admin' }] } },
+    { id: 3, slug: 'home', name: 'Home', layoutSections: [{ savedSectionId: 'ss-menu' }] },
+  ];
+  assert.deepEqual(pagesLinkedToSavedSection(pages, 'ss-admin').map((p) => p.slug), ['admin-dashboard', 'admin-support']);
+});
+
+function menuFixture({ crmPageExists = true } = {}) {
+  const header = { id: 'ss-admin', name: ADMIN_HEADER_SECTION_NAME, isPrivate: true, section: oldMenu(marinoffItems()) };
+  const pages = [
+    ...['admin-dashboard', 'admin-blog-manager', 'admin-contact-manager', 'admin-settings', 'admin-support', 'admin-login'].map((slug, i) => ({
+      id: i + 1,
+      slug,
+      name: slug,
+      layoutSections: [{ savedSectionId: 'ss-admin', canonical: true }],
+    })),
+    ...(crmPageExists ? [{ id: 99, slug: 'admin-booking-manager', name: 'B', layoutSections: [{ savedSectionId: 'ss-admin', canonical: true }] }] : []),
+  ];
+  return { header, pages };
+}
+
+test('dry run reports the link and the pages, and writes nothing', async () => {
+  const { header, pages } = menuFixture();
+  const calls = [];
+  const deps = { updateSavedSection: async () => calls.push('update'), propagateCanonicalSection: async () => calls.push('push'), getSavedSection: async () => calls.push('read') };
+  const result = await bringAdminMenuUpToDate({
+    report: {}, existingPages: pages, savedSections: [header], create: [], only: null, dryRun: true, scope: {}, deps,
+  });
+  assert.equal(result.status, 'would-add');
+  assert.deepEqual(result.additions.map((a) => a.label), ['Booking Manager']);
+  assert.equal(result.affectedPages.length, pages.length);
+  assert.deepEqual(result.menuBefore.map((i) => i.href), marinoffItems().map((i) => i.href));
+  assert.deepEqual(calls, [], 'a dry run must not save, push or read');
+});
+
+test('a missing Admin Header is COULD NOT CHECK', async () => {
+  const { pages } = menuFixture();
+  const result = await bringAdminMenuUpToDate({
+    report: {}, existingPages: pages, savedSections: [], create: [], only: null, dryRun: true, scope: {}, deps: {},
+  });
+  assert.equal(result.status, 'could-not-check');
+  assert.match(result.reason, /Admin Header/);
+});
+
+test('a project with the CRM off (no booking page) gets no Booking Manager link', async () => {
+  const { header, pages } = menuFixture({ crmPageExists: false });
+  const result = await bringAdminMenuUpToDate({
+    report: {}, existingPages: pages, savedSections: [header], create: [], only: null, dryRun: true, scope: {}, deps: {},
+  });
+  assert.equal(result.status, 'up-to-date');
+});
+
+test('a booking page created in this same run gets its link too', async () => {
+  const { header, pages } = menuFixture({ crmPageExists: false });
+  const create = ADMIN_PAGE_BLUEPRINTS.filter((b) => b.slug === 'admin-booking-manager');
+  const result = await bringAdminMenuUpToDate({
+    report: {}, existingPages: pages, savedSections: [header], create, only: null, dryRun: true, scope: {}, deps: {},
+  });
+  assert.deepEqual(result.additions.map((a) => a.href), ['admin-booking-manager']);
+});
+
+test('--only limits the links as well as the pages', async () => {
+  const { header, pages } = menuFixture();
+  const result = await bringAdminMenuUpToDate({
+    report: {}, existingPages: pages, savedSections: [header], create: [], only: ['admin-support'], dryRun: true, scope: {}, deps: {},
+  });
+  assert.equal(result.status, 'up-to-date');
+});
+
+function applyDeps({ store, propagateOk = true, lose = false }) {
+  const log = [];
+  return {
+    log,
+    deps: {
+      updateSavedSection: async (id, input) => {
+        log.push(['update', input.name, input.isPrivate]);
+        if (!lose) store.section = input.section;
+        return { ok: true, status: 200, data: { id, name: input.name, section: input.section } };
+      },
+      propagateCanonicalSection: async (id, section, scope, opts) => {
+        log.push(['push', id, Boolean(opts.previousSection)]);
+        return propagateOk ? { ok: true, failed: 0, updated: 7, skipped: [] } : { ok: false, failed: 2 };
+      },
+      getSavedSection: async () => ({ ok: true, status: 200, data: { section: store.section } }),
+    },
+  };
+}
+
+test('--apply saves with the name kept, pushes with the before, reads back, reports added', async () => {
+  const { header, pages } = menuFixture();
+  const store = { section: header.section };
+  const { deps, log } = applyDeps({ store });
+  const result = await bringAdminMenuUpToDate({
+    report: {}, existingPages: pages, savedSections: [header], create: [], only: null, dryRun: false, scope: {}, deps,
+  });
+  assert.equal(result.status, 'added');
+  assert.equal(result.applied, true);
+  // the store writes an omitted name as blank, so the name must be passed back
+  assert.deepEqual(log[0], ['update', ADMIN_HEADER_SECTION_NAME, true]);
+  assert.deepEqual(log[1], ['push', 'ss-admin', true]);
+  assert.equal(itemsOf(store.section).some((i) => i.href === 'admin-booking-manager'), true);
+});
+
+test('a save that did not land is a failure, not a success line', async () => {
+  const { header, pages } = menuFixture();
+  const { deps } = applyDeps({ store: { section: header.section }, lose: true });
+  await assert.rejects(
+    bringAdminMenuUpToDate({ report: {}, existingPages: pages, savedSections: [header], create: [], only: null, dryRun: false, scope: {}, deps }),
+    /read-back is missing: Booking Manager/
+  );
+});
+
+test('a push that failed on some pages is a failure', async () => {
+  const { header, pages } = menuFixture();
+  const { deps } = applyDeps({ store: { section: header.section }, propagateOk: false });
+  await assert.rejects(
+    bringAdminMenuUpToDate({ report: {}, existingPages: pages, savedSections: [header], create: [], only: null, dryRun: false, scope: {}, deps }),
+    /did not finish \(2 failed\)/
+  );
 });
