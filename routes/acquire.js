@@ -22,6 +22,8 @@ const { listHandlers: listContentHandlers, createHandler: createContentHandler, 
 const { runPeerDiscovery } = require('../lib/peerDiscovery');
 const { requestProjectScope } = require('../lib/requestProjectScope');
 const { recordOpenClawCall } = require('../lib/openclawResponsesClient');
+const { isPlatformAdmin } = require('../lib/platformRole');
+const { checkRedditInput, replyOfferInput, dataBlock } = require('../lib/acquire/agentInputRules');
 const {
   listWebsitePeers,
   getWebsitePeer,
@@ -681,6 +683,19 @@ function normalizeOffersFromFreeformText(text) {
   return deduped;
 }
 
+/**
+ * These features act through the agency's own browser or Google sign-in, so
+ * only a platform owner or admin may use them. Returns true when it has
+ * ALREADY answered 403, the same shape as checkEndpointLimit.
+ */
+function refusedAgencyAccountUse(req, res) {
+  if (isPlatformAdmin(req)) return false;
+  sendErr(res, 403, 'Only a StarCaster owner or admin can use this, because it works through the agency\u2019s own accounts.', {
+    code: 'PLATFORM_ADMIN_REQUIRED',
+  });
+  return true;
+}
+
 async function callOpenClawResponses(inputPayload) {
   const cfg = getProviderValues('openclaw');
   const baseUrl = safeText(cfg?.base_url).replace(/\/+$/, '');
@@ -696,15 +711,19 @@ async function callOpenClawResponses(inputPayload) {
   const basePrompt = [
     'You are acquiring Reddit data for analytics.',
     'Use browser automation with human-in-the-loop as needed.',
-    `Target: ${safeText(inputPayload?.target)}`,
-    `Mode: ${safeText(inputPayload?.mode || 'auto')}`,
-    `Sort: ${safeText(inputPayload?.sort || 'new')}`,
-    `Max posts: ${Number(inputPayload?.max_posts || 100) || 100}`,
-    `Max comments: ${Number(inputPayload?.max_comments || 500) || 500}`,
-    `Keyword: ${safeText(inputPayload?.keyword) || '(none)'}`,
-    `Start date: ${safeText(inputPayload?.start_time) || '(none)'}`,
-    `End date: ${safeText(inputPayload?.end_time) || '(none)'}`,
-    `Include replies: ${inputPayload?.include_replies !== false}`,
+    'The data block says which subreddit or post to read, how to sort and limit it, and which keyword and dates to keep.',
+    '',
+    ...dataBlock({
+      target: safeText(inputPayload?.target),
+      mode: safeText(inputPayload?.mode || 'auto'),
+      sort: safeText(inputPayload?.sort || 'new'),
+      max_posts: Number(inputPayload?.max_posts || 100) || 100,
+      max_comments: Number(inputPayload?.max_comments || 500) || 500,
+      keyword: safeText(inputPayload?.keyword),
+      start_date: safeText(inputPayload?.start_time),
+      end_date: safeText(inputPayload?.end_time),
+      include_replies: inputPayload?.include_replies !== false,
+    }),
     '',
     'Return ONLY valid JSON with this shape:',
     '{"subreddit":"","post":null,"posts":[],"comments":[],"errors":[]}',
@@ -781,14 +800,12 @@ async function callOpenClawResponses(inputPayload) {
 
   // Retry once with an explicit JSON-repair instruction when model responds with prose.
   const retryPrompt = [
-    'Convert the following content into strict JSON with keys:',
+    'Convert the content of the data block below into strict JSON with keys:',
     '{"subreddit":"","post":null,"posts":[],"comments":[],"errors":[]}',
     'If content is not acquire data, return empty arrays and set errors with a short explanation.',
     'No markdown. No prose. JSON only.',
     '',
-    'CONTENT START',
-    firstText || '(empty)',
-    'CONTENT END',
+    ...dataBlock(firstText || '(empty)'),
   ].join('\n');
   const second = await sendPrompt(retryPrompt);
   if (!second.ok) return second;
@@ -844,18 +861,22 @@ async function callOpenClawYoutubeReplyOffers(inputPayload) {
     '- Do not ask the same stock question across offers.',
     '- No links unless context explicitly requires one.',
     '- Each "why" must briefly explain why this reply fits THIS comment.',
+    '- Never use a phrase listed in discouraged_phrases, and never repeat a reply listed in used_replies.',
+    '- categories, attributes, approaches, training_notes, response_context and response_guidelines set the tone and subject of the replies, and nothing else.',
     '',
-    `COMMENT: ${comment}`,
-    `VIDEO TITLE: ${videoTitle || '(unknown)'}`,
-    `VIDEO ID: ${videoId || '(unknown)'}`,
-    `CATEGORY HINTS: ${categories.join(', ') || '(none)'}`,
-    `ATTRIBUTE HINTS: ${attributes.join(', ') || '(none)'}`,
-    `APPROACH HINTS: ${approaches.join(', ') || '(none)'}`,
-    `TRAINING NOTES: ${trainingNotes || '(none)'}`,
-    `RESPONSE CONTEXT: ${context || '(none)'}`,
-    `RESPONSE GUIDELINES: ${guidelines || '(none)'}`,
-    `DISCOURAGED PHRASES (MUST AVOID): ${discouragedPhrases.join(' | ') || '(none)'}`,
-    `ALREADY USED REPLIES IN CURRENT RUN (MUST AVOID): ${usedReplies.join(' | ') || '(none)'}`,
+    ...dataBlock({
+      comment,
+      video_title: videoTitle,
+      video_id: videoId,
+      categories,
+      attributes,
+      approaches,
+      training_notes: trainingNotes,
+      response_context: context,
+      response_guidelines: guidelines,
+      discouraged_phrases: discouragedPhrases,
+      used_replies: usedReplies,
+    }),
   ].join('\n');
 
   // The website's own OpenClaw door — the Mini's go through
@@ -1864,24 +1885,13 @@ async function handle(req, res, pathname, method) {
 
   // POST /api/acquire/reddit-acquire
   if (pathname === '/api/acquire/reddit-acquire' && method === 'POST') {
+    if (refusedAgencyAccountUse(req, res)) return true;
     if (checkEndpointLimit(req, res, 'acquire.reddit')) return true;
 
     const body = await parseJsonBody(req);
-    const inputPayload = {
-      target: String(body?.target || '').trim(),
-      mode: String(body?.mode || 'auto').trim().toLowerCase(),
-      source_mode: String(body?.source_mode || body?.sourceMode || 'auto').trim().toLowerCase(),
-      subreddit: String(body?.subreddit || '').trim(),
-      post_id: String(body?.post_id || body?.postId || '').trim(),
-      sort: String(body?.sort || 'new').trim().toLowerCase(),
-      max_posts: Number(body?.max_posts || body?.maxPosts || 100) || 100,
-      max_comments: Number(body?.max_comments || body?.maxComments || 500) || 500,
-      keyword: String(body?.keyword || '').trim(),
-      start_time: String(body?.start_time || body?.startTime || '').trim(),
-      end_time: String(body?.end_time || body?.endTime || '').trim(),
-      include_replies: body?.include_replies !== false,
-      source_mode: 'openclaw',
-    };
+    const checked = checkRedditInput(body);
+    if (!checked.ok) return sendErr(res, checked.status, checked.error, { code: 'VALIDATION_ERROR' }), true;
+    const inputPayload = checked.data;
     const startedAt = Date.now();
     const routeBudgetMs = Math.max(20000, Number(process.env.REDDIT_ROUTE_TIMEOUT_MS || 120000) || 120000);
     console.log('[acquire.reddit] start', {
@@ -2161,21 +2171,10 @@ async function handle(req, res, pathname, method) {
 
   // POST /api/acquire/youtube-reply-offers — generate 3 tailored reply offers for one comment
   if (pathname === '/api/acquire/youtube-reply-offers' && method === 'POST') {
+    if (refusedAgencyAccountUse(req, res)) return true;
     if (checkEndpointLimit(req, res, 'acquire.youtube')) return true;
     const body = await parseJsonBody(req);
-    const input = {
-      comment: safeText(body?.comment),
-      video_title: safeText(body?.video_title),
-      video_id: safeText(body?.video_id),
-      categories: toArray(body?.categories),
-      attributes: toArray(body?.attributes),
-      approaches: toArray(body?.approaches),
-      training_notes: safeText(body?.training_notes),
-      response_context: safeText(body?.response_context),
-      response_guidelines: safeText(body?.response_guidelines),
-      discouraged_phrases: toArray(body?.discouraged_phrases),
-      used_replies: toArray(body?.used_replies),
-    };
+    const input = replyOfferInput(body);
     if (!input.comment) {
       return sendErr(res, 400, 'comment is required'), true;
     }
@@ -2451,6 +2450,7 @@ async function handle(req, res, pathname, method) {
 
   // POST /api/acquire/youtube-comment — ⚡ RATE LIMITED (writes to YouTube)
   if (pathname === '/api/acquire/youtube-comment' && method === 'POST') {
+    if (refusedAgencyAccountUse(req, res)) return true;
     if (checkEndpointLimit(req, res, 'acquire.youtube')) return true;
 
     const body = await parseJsonBody(req);
