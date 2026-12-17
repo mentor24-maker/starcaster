@@ -539,6 +539,7 @@ async function main() {
   log(`Assets: promote ${out.report.assets.promoted}, not placed but kept ${out.report.assets.unplaced}, crops ${out.report.assets.cropsCopied}, left in namespace ${out.report.assets.leftInNamespace}`);
   logMenuPlan(job, out, prior);
   logJumpLinks(out);
+  logTextPictures(out);
   logFormsPlan(out, prior);
 
   if (!reportReconciles(out.report)) {
@@ -1317,6 +1318,16 @@ function logJumpLinks(out) {
     for (const u of j.unresolved) log(`  - ${u.page}: "${u.label || u.href}" (${u.href}) — ${u.why}`);
   }
   if (j.notRecorded) log(`  ${j.notRecorded.links} not matched yet: ${j.notRecorded.why}`);
+}
+
+/** Pictures inside a text block whose file was never copied into our storage
+ *  (SC-1115): each stays on the original site, where the page cleaner removes
+ *  it, so each is named here instead of vanishing quietly. */
+function logTextPictures(out) {
+  const list = out.report.textPictures || [];
+  if (!list.length) return;
+  log(`\nPictures inside text that were NOT copied (${list.length}) — they will show as empty space until fixed:`);
+  for (const p of list) log(`  - ${p.page}: ${p.src} — ${p.why}`);
 }
 
 /** What the menu step will build — the dry run's promise, and --apply's. */

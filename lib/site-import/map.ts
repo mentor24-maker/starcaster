@@ -2107,8 +2107,26 @@ export function mapSite(sourceIr: SiteIR, opts: MapOptions): MapOutput {
                 repeats = els.slice(at + g * size, at + (g + 1) * size).every((e, k) => e.class === rotated[k]);
               }
               if (repeats && rotated.includes("heading") && rotated.includes("image") && !linkBeforeHeading(at)) {
-                start = at;
-                break;
+                // Both readings fit the same shape, so the shape cannot say
+                // which is right: a row of [link, picture, heading, text]
+                // cards followed by a "See all" link reads both ways. The
+                // words can: the odd one out is the section's own link. Shift
+                // only when the link being dropped from the front is worded
+                // unlike the other cards' links and the link being taken
+                // from after the run is worded like them. Otherwise keep the
+                // reading as it was.
+                const linkLabel = (from: number) => {
+                  const l = els.slice(from, from + size).find((e) => e.class === "link");
+                  return l ? collapse(l.textContent).toLowerCase() : "";
+                };
+                const inside = new Set<string>();
+                for (let g = 0; g < reps - 1; g++) inside.add(linkLabel(at + g * size));
+                const lead = linkLabel(i);
+                const trailing = linkLabel(at + (reps - 1) * size);
+                if (!inside.has(lead) && inside.has(trailing)) {
+                  start = at;
+                  break;
+                }
               }
             }
           }
@@ -3192,7 +3210,7 @@ export function mapSite(sourceIr: SiteIR, opts: MapOptions): MapOutput {
 
   /** The stored copy of a picture the import downloaded, else null. */
   const storedCopyOf = (src: string, baseUrl: string): string | null => {
-    const raw = String(src || "").trim();
+    const raw = String(src || "").trim().replace(/&amp;/g, "&");
     if (!raw || raw.startsWith("data:")) return null;
     let asset = assetByUrl.get(raw);
     if (!asset) {
@@ -3210,26 +3228,31 @@ export function mapSite(sourceIr: SiteIR, opts: MapOptions): MapOutput {
   const localizeTextPictures = (html: string, baseUrl: string, onPage: string): string =>
     html.replace(/<img\b[^>]*>/gi, (tag) => {
       let out = tag;
-      const src = /\bsrc="([^"]*)"/i.exec(tag)?.[1];
+      const src = /\ssrc="([^"]*)"/i.exec(tag)?.[1];
       if (src) {
         const copy = storedCopyOf(src, baseUrl);
         if (copy) {
-          out = out.replace(/\bsrc="[^"]*"/i, `src="${copy}"`);
-        } else if (!/^(data:|\/)/i.test(src) && !textPicturesSeen.has(`${onPage}\u0000${src}`)) {
+          out = out.replace(/(\s)src="[^"]*"/i, `$1src="${copy}"`);
+        } else if (!/^data:/i.test(src) && !textPicturesSeen.has(`${onPage}\u0000${src}`)) {
           textPicturesSeen.add(`${onPage}\u0000${src}`);
           report.textPictures.push({ page: onPage, src, why: "no copy of this picture was saved, so it still points at its original address" });
         }
       }
-      return out.replace(/\bsrcset="([^"]*)"/i, (whole, list) => {
+      return out.replace(/(\s)srcset="([^"]*)"/i, (whole, sp, list) => {
+        // Entries are split on a comma followed by whitespace only: a comma
+        // inside an address ("w_300,h_200") is part of it. The list is left
+        // as written unless an entry really has a stored copy.
+        let changed = false;
         const rewritten = String(list)
-          .split(",")
+          .split(/,\s+/)
           .map((entry) => {
             const [url, ...rest] = entry.trim().split(/\s+/);
             const copy = url ? storedCopyOf(url, baseUrl) : null;
+            if (copy) changed = true;
             return [copy || url, ...rest].filter(Boolean).join(" ");
           })
           .join(", ");
-        return `srcset="${rewritten}"`;
+        return changed ? `${sp}srcset="${rewritten}"` : whole;
       });
     });
 

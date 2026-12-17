@@ -102,3 +102,31 @@ test('a text block picture shows our stored copy; one with no copy is reported',
   assert.ok(!html.includes('wp-content/uploads/game.png'));
   assert.deepEqual(out.report.textPictures.map((p) => p.src), ['https://www.example.com/lost.png']);
 });
+
+test('cards whose own link comes first keep it, even with a "See all" link after the row', () => {
+  const out = map(siteWith(() => [
+    heading('Journal'),
+    ...['a', 'b', 'c'].flatMap((n) => [
+      link(`https://www.example.com/${n}/`, 'Category'),
+      image(`https://www.example.com/${n}.png`),
+      heading(`Card ${n}`),
+      text(`About ${n}`),
+    ]),
+    link('https://www.example.com/all/', 'See all'),
+  ]));
+  const cards = JSON.parse(modulesOf(out).find((m) => m.type === 'feature-cards').settings.cards);
+  assert.deepEqual(cards.map((c) => c.linkUrl), ['/a', '/b', '/c']);
+});
+
+test('lazy-load pictures and srcset addresses with commas are handled', () => {
+  const ir = siteWith(
+    () => [
+      text('Intro'),
+      el('text', '<p><img data-src="https://www.example.com/g.png" src="https://www.example.com/g.png" srcset="https://cdn.x/w_300,h_200/a.jpg 1x, https://www.example.com/g.png 2x"></p>', 'Intro g'),
+    ],
+    [asset('a1', 'https://www.example.com/g.png', 'https://store.test/g-copy.png')]
+  );
+  const html = modulesOf(map(ir)).filter((m) => m.type === 'text').map((m) => m.text).join('\n');
+  assert.match(html, /\ssrc="https:\/\/store\.test\/g-copy\.png"/);
+  assert.match(html, /w_300,h_200\/a\.jpg 1x, https:\/\/store\.test\/g-copy\.png 2x/);
+});
