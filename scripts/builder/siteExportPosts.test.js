@@ -17,7 +17,7 @@ const REFUSED = { ok: false, status: 503, error: 'Could not query the database f
 
 function post(i) { return { id: `post-${i}`, title: `Post ${i}`, slug: `post-${i}`, status: 'published', project_id: 'p1' }; }
 
-function load({ total, failOffset = null, countFails = false, countSays = total, serve = total }) {
+function load({ total, repeat = false, failOffset = null, countFails = false, countSays = total, serve = total }) {
   require.cache[SUPABASE_PATH] = {
     id: SUPABASE_PATH, filename: SUPABASE_PATH, loaded: true,
     exports: {
@@ -31,6 +31,7 @@ function load({ total, failOffset = null, countFails = false, countSays = total,
         if (failOffset !== null && offset >= failOffset) return REFUSED;
         const rows = [];
         for (let i = offset; i < Math.min(serve, offset + limit); i += 1) rows.push(post(i));
+        if (repeat && offset >= 100 && rows.length) rows[0] = post(0);
         return { ok: true, status: 200, data: rows };
       },
     },
@@ -51,7 +52,7 @@ test('the second batch failing refuses the export instead of giving a short list
   const { listAllPosts } = load({ total: 150, failOffset: 100 });
   const res = await listAllPosts(SCOPE);
   assert.equal(res.ok, false);
-  assert.match(res.error, /Nothing was exported/);
+  assert.match(res.error, /Could not read all the blog posts/);
 });
 
 test('the first batch failing refuses the export', async () => {
@@ -65,6 +66,13 @@ test('a post count that disagrees with the posts read refuses the export', async
   const res = await listAllPosts(SCOPE);
   assert.equal(res.ok, false);
   assert.match(res.error, /Only 100 of 140/);
+});
+
+test('a post repeated in a later batch refuses the export even when the row count matches', async () => {
+  const { listAllPosts } = load({ total: 151, repeat: true });
+  const res = await listAllPosts(SCOPE);
+  assert.equal(res.ok, false);
+  assert.match(res.error, /Only 150 of 151/);
 });
 
 test('a failed count refuses the export', async () => {

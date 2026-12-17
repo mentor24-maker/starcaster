@@ -48,10 +48,14 @@ async function listAllPosts(scope) {
   if (!total.ok) {
     return { ok: false, status: total.status || 500, error: `Could not check how many blog posts there are (${total.error}). Nothing was exported.` };
   }
-  if (all.length !== total.count) {
-    return { ok: false, status: 502, error: `Only ${all.length} of ${total.count} blog posts could be read. Nothing was exported.` };
+  // Posts are read by position, so a post added or removed mid-export can make
+  // one arrive twice while another never arrives; the row count alone can
+  // still match. Count distinct ids.
+  const distinct = new Set(all.map((p) => p && p.id)).size;
+  if (distinct !== total.count) {
+    return { ok: false, status: 502, error: `Only ${distinct} of ${total.count} blog posts could be read, or the posts changed while the export ran. Nothing was exported; please try again.` };
   }
-  return { ok: true, posts: all };
+  return { ok: true, posts: Array.from(new Map(all.map((p) => [p.id, p])).values()) };
 }
 
 function requestOrigin(req) {
