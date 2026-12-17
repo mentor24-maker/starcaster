@@ -159,9 +159,9 @@ async function handle(req, res, pathname, method) {
     if (job.finishedAt) {
       return sendErr(res, 409, `Job is already ${job.status}`, { code: 'ALREADY_FINISHED' }), true;
     }
-    const updated = await store.updateJob(job.id, {
-      checkpoints: { ...job.checkpoints, cancelRequested: true },
-    });
+    // Merge into the row as it is NOW: the worker may have saved a stage's
+    // output since this request read the job (SC-1110).
+    const updated = await store.mergeCheckpoints(job.id, () => ({ cancelRequested: true }));
     if (!updated.ok) return sendErr(res, updated.status || 500, updated.error), true;
     return sendOk(res, 200, { job: updated.data }), true;
   }

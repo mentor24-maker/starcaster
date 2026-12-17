@@ -174,6 +174,7 @@ try {
 const store = require('./lib/siteImportStore.js');
 const { fetchPublic } = require('./lib/safeFetchUrl.js');
 const { processBuildRequests, mapScriptArgs, failureReason } = require('./lib/siteImportBuild.js');
+const { cancellationRequested, saveStageCheckpoint, markCancelled, runStages } = require('./lib/siteImportCancel.js');
 const { uploadBufferToBlobAtPath } = require('./lib/blobStorage.js');
 const { normalizeSite, computeSourceId, pageKeyCounter } = require('./lib/site-import/dist/normalize.js');
 const {
@@ -252,13 +253,9 @@ async function uploadJson(jobId, relPath, value) {
 }
 
 async function setCheckpoint(job, stage, data) {
-  const checkpoints = { ...(job.checkpoints || {}), [stage]: { at: new Date().toISOString(), ...data } };
-  const updated = must(await store.updateJob(job.id, { checkpoints }), 'update checkpoints');
-  return updated;
-}
-
-function cancellationRequested(job) {
-  return Boolean(job.checkpoints && job.checkpoints.cancelRequested);
+  // Merged into the row as it is now, not into the copy read at the start of
+  // the stage — a Cancel pressed during the stage must survive this save (SC-1110).
+  return must(await saveStageCheckpoint(store, job.id, stage, data), 'update checkpoints');
 }
 
 // ---------------------------------------------------------------------------
@@ -316,8 +313,17 @@ async function runCaptureStage(job, opts) {
   // counted once it is kept, so a failed or duplicate page shifts nothing.
   const pageKeys = pageKeyCounter();
 
+  let cancelledDuringCapture = false;
   try {
     for (;;) {
+      // Capture is the long stage, so it is where Cancel is most likely
+      // pressed: look between pages, not only between stages (SC-1110).
+      const latest = await store.getJob(job.id);
+      if (latest.ok && cancellationRequested(latest.data)) {
+        log(`job ${job.id}: cancellation requested — stopping capture`);
+        cancelledDuringCapture = true;
+        break;
+      }
       if (browserMs / 1000 >= caps.maxBrowserSeconds) {
         capsHit.add('maxBrowserSeconds');
         break;
@@ -419,6 +425,10 @@ async function runCaptureStage(job, opts) {
     }
   } finally {
     await provider.close();
+  }
+  if (cancelledDuringCapture) {
+    // Nothing more is saved; the stage loop sees the mark and ends the job.
+    return must(await store.getJob(job.id), 'refresh job');
   }
   if (queue.hitPageCap) capsHit.add('maxPages');
   if (queue.hitDepthCap) capsHit.add('maxDepth');
@@ -680,24 +690,27 @@ async function runJob(jobId, opts) {
   }
 
   try {
-    for (const stage of stages) {
-      job = applyCapsOverride(must(await store.getJob(job.id), 'refresh job'), opts);
-      if (cancellationRequested(job)) {
-        log(`job ${job.id}: cancellation requested — stopping before ${stage.name}`);
-        must(await store.updateJob(job.id, {
-          status: 'failed',
-          error: 'Cancelled by operator',
-          finished_at: new Date().toISOString(),
-        }), 'mark cancelled');
-        return false;
-      }
+    const outcome = await runStages({
+      store,
+      job,
+      stages,
+      refresh: async (j) => applyCapsOverride(must(await store.getJob(j.id), 'refresh job'), opts),
       // applyCapsOverride again: updateJob's response re-normalizes caps
       // from the row, which silently discarded --caps overrides (found on
       // the 2026-08-06 scratch run: --caps maxPages=8 captured 42 pages).
-      job = applyCapsOverride(must(await store.updateJob(job.id, { status: stage.status }), `enter ${stage.name}`), opts);
-      log(`job ${job.id}: stage ${stage.name}`);
-      job = await stage.run(job, opts);
+      enter: async (j, stage) => {
+        const entered = applyCapsOverride(must(await store.updateJob(j.id, { status: stage.status }), `enter ${stage.name}`), opts);
+        log(`job ${entered.id}: stage ${stage.name}`);
+        return entered;
+      },
+      run: (j, stage) => stage.run(j, opts),
+    });
+    if (outcome.cancelled) {
+      log(`job ${outcome.job.id}: cancellation requested — stopping${outcome.before ? ` before ${outcome.before}` : ''}`);
+      must(await markCancelled(store, outcome.job.id), 'mark cancelled');
+      return false;
     }
+    job = outcome.job;
     if (!opts.stageOnly || opts.stageOnly === 'normalize') {
       job = must(await store.updateJob(job.id, {
         status: 'complete',
