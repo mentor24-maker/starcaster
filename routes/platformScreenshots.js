@@ -4,6 +4,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { sendOk, sendErr, parseJsonBody } = require('./http');
 const { readSessionToken } = require('./auth');
+const { isPlatformAdmin } = require('../lib/platformRole');
 
 const ROOT = path.resolve(__dirname, '..');
 const SCRIPT_PATH = path.join(ROOT, 'scripts', 'capture_platform_screenshots.js');
@@ -28,6 +29,12 @@ async function handle(req, res, pathname, requestMethod) {
   if (pathname !== '/api/platform-screenshots/run') return false;
   if (requestMethod !== 'POST') {
     return sendErr(res, 405, 'Method not allowed', { code: 'METHOD_NOT_ALLOWED' }), true;
+  }
+
+  // It starts a script on the server with an address the caller picks:
+  // a StarCaster owner's or admin's only (SC-1100).
+  if (!isPlatformAdmin(req)) {
+    return sendErr(res, 403, 'Only a StarCaster owner or admin can run this.', { code: 'PLATFORM_ADMIN_REQUIRED' }), true;
   }
 
   const body = await parseJsonBody(req);
