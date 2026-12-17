@@ -11,6 +11,14 @@
  */
 
 const { sendOk, sendErr, parseJsonBody } = require('./http');
+const { isPlatformAdmin } = require('../lib/platformRole');
+
+/** The switches that spend money are a StarCaster owner's or admin's (SC-1100). */
+function refuseUnlessPlatformAdmin(req, res) {
+  if (isPlatformAdmin(req)) return false;
+  sendErr(res, 403, 'Only a StarCaster owner or admin can change this.', { code: 'PLATFORM_ADMIN_REQUIRED' });
+  return true;
+}
 const { getAiPause, setAiPause, getTrimStrength, setTrimStrength, TRIM_STRENGTHS } = require('../lib/videoStudioAiPauseStore');
 const modesStore = require('../lib/videoStudioStepModesStore');
 const limitStore = require('../lib/videoStudioDailyLimitStore');
@@ -131,6 +139,7 @@ async function handleDailyLimit(req, res, pathname, method) {
     return true;
   }
   if (method === 'PUT') {
+    if (refuseUnlessPlatformAdmin(req, res)) return true;
     const body = await parseJsonBody(req).catch(() => null);
     const saved = await limitStore.setLimits({ limitUsd: body?.limitUsd, limitCalls: body?.limitCalls }, scope);
     if (!saved.ok) {
@@ -209,6 +218,7 @@ async function handleAiPause(req, res, pathname, method) {
     return true;
   }
   if (method === 'PUT') {
+    if (refuseUnlessPlatformAdmin(req, res)) return true;
     const body = await parseJsonBody(req).catch(() => null);
     if (!body || typeof body.paused !== 'boolean') {
       sendErr(res, 400, 'Send { "paused": true } or { "paused": false }');

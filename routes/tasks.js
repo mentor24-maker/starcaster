@@ -2,6 +2,7 @@
 
 const { sendOk, sendErr, parseJsonBody, getUrlObj } = require('./http');
 const { sbQuery } = require('../lib/supabase');
+const { isPlatformAdmin } = require('../lib/platformRole');
 
 const manifest = {
   id: 'tasks',
@@ -13,6 +14,11 @@ const manifest = {
  * API handler for creating new tasks.
  */
 async function handle(req, res, pathname, requestMethod) {
+  // Nothing in the app calls this any more; it writes dev_tasks rows in no
+  // project, so it is a StarCaster owner's or admin's only (SC-1100).
+  if ((pathname === '/api/tasks' || pathname.startsWith('/api/tasks/')) && !isPlatformAdmin(req)) {
+    return sendErr(res, 403, 'Only a StarCaster owner or admin can use this.', { code: 'PLATFORM_ADMIN_REQUIRED' }), true;
+  }
   // Handle POST /api/tasks (Create Task)
   if (pathname === '/api/tasks' && requestMethod === 'POST') {
     try {
