@@ -71,6 +71,8 @@ function loadRoute(overrides = {}) {
     },
   });
   stub(themesPath, {
+    listThemes: async () => ({ ok: true, status: 200, data: [] }),
+    deleteTheme: async () => ({ ok: true, status: 200, data: {} }),
     createTheme: async (input) => {
       calls.push({ op: 'createTheme', name: input.name });
       return { ok: true, status: 201, data: { id: 'thm_1', name: input.name } };
@@ -78,9 +80,9 @@ function loadRoute(overrides = {}) {
   });
 
   stub(storePath, {
-    getCandidate: async () => ({ ok: true, status: 200, data: CANDIDATE }),
+    getCandidate: async () => ({ ok: true, status: 200, data: overrides.candidate || CANDIDATE }),
     getSession: async () => ({ ok: true, status: 200, data: overrides.session
-      || { id: 'twiz_1', status: 'applied', applySnapshotId: 'snap_1', roundCount: 1, lockedValues: {} } }),
+      || { id: 'twiz_1', status: 'applied', appliedCandidateId: 'twcd_1', applySnapshotId: 'snap_1', roundCount: 1, lockedValues: {} } }),
     createApplySnapshot: async () => {
       calls.push({ op: 'createApplySnapshot' });
       return overrides.snapshotFails
@@ -166,8 +168,16 @@ test('apply reports failed pages by name rather than rounding up to success', as
   } finally { h.restore(); }
 });
 
+// The pages as Apply leaves them, and as they were: only the type settings
+// differ. Real font keys, because an unknown one is dropped on saving and the
+// two would then read the same.
+const withBodyFont = (body) => PAGES.map((page) => ({ ...page, theme: { typography: { fonts: { body } } } }));
+const BEFORE_PAGES = withBodyFont('gf:Lora');
+const APPLIED_PAGES = withBodyFont('gf:Inter');
+const APPLIED_LOOK = { ...CANDIDATE, themePatch: { typography: { fonts: { body: 'gf:Inter' } } } };
+
 test('revert leaves the session applied when any page fails to restore', async () => {
-  const h = loadRoute({ failPageIds: ['page_2'] });
+  const h = loadRoute({ pages: APPLIED_PAGES, snapshotPages: BEFORE_PAGES, candidate: APPLIED_LOOK, failPageIds: ['page_2'] });
   try {
     await h.route.handle(fakeReq(), {}, '/api/builder/theme-wizard/sessions/twiz_1/revert', 'POST');
 
@@ -181,7 +191,7 @@ test('revert leaves the session applied when any page fails to restore', async (
 });
 
 test('revert clears the session only when every page comes back', async () => {
-  const h = loadRoute();
+  const h = loadRoute({ pages: APPLIED_PAGES, snapshotPages: BEFORE_PAGES, candidate: APPLIED_LOOK });
   try {
     await h.route.handle(fakeReq(), {}, '/api/builder/theme-wizard/sessions/twiz_1/revert', 'POST');
 
