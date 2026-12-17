@@ -111,6 +111,18 @@ test('several feeds merge newest first and are capped at the count', async () =>
   assert.deepEqual(capped.items.map((i) => i.title), ['Newest story', 'Atom middle story']);
 });
 
+test('a story dated in the future is shown as of now, not as the newest by days', async () => {
+  const future = RSS.replace('Tue, 15 Dec 2026 09:30:00 GMT', 'Tue, 22 Dec 2026 09:30:00 GMT');
+  const fetchImpl = fakeFetch({ 'https://future.example.com/rss': future });
+  const now = Date.parse('2026-12-17T12:00:00Z');
+  const out = await feeds.loadHeadlines(
+    [{ url: 'https://future.example.com/rss', source: 'Example' }], 6,
+    { fetchImpl, lookup: PUBLIC_LOOKUP, now: () => now }
+  );
+  const newest = out.items.find((i) => i.title === 'Newest story');
+  assert.equal(newest.publishedAt, new Date(now).toISOString());
+});
+
 test('the count is clamped to 1..24 and defaults to 6', () => {
   assert.equal(feeds.clampCount('100'), 24);
   assert.equal(feeds.clampCount('0'), 1);

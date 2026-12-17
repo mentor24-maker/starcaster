@@ -148,7 +148,7 @@ import { BuilderBookingManagerModuleSettings } from "./builder-booking-manager-m
 import { BuilderBookingCalendarModuleSettings } from "./builder-booking-calendar-module-settings";
 import { BookingCalendarSample } from "./builder-booking-calendar-module";
 import { BuilderNewsHeadlinesModuleSettings } from "./builder-news-headlines-module-settings";
-import { NewsHeadlinesSample } from "./builder-news-headlines-module";
+import { NewsHeadlinesModule } from "./builder-news-headlines-module";
 import { BuilderAdminSupportFormModuleSettings } from "./builder-admin-support-form-module-settings";
 import { BuilderCurrentPollModuleSettings } from "./builder-current-poll-module-settings";
 import { BuilderSocialModuleSettings } from "./builder-social-module-settings";
@@ -2501,7 +2501,9 @@ function renderModulePreview(module: BuilderTemplateModule) {
   }
 
   if (module.type === "news-headlines") {
-    return <NewsHeadlinesSample />;
+    // The owner sees the real headlines (and a note per broken feed) while
+    // building; with no feed yet the module says so itself.
+    return <NewsHeadlinesModule moduleId={module.id} settings={module.settings} />;
   }
 
   if (module.type === "booking-calendar") {

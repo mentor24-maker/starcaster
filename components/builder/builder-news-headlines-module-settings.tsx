@@ -1,12 +1,12 @@
 "use client";
 
+import { Fragment } from "react";
 import type { BuilderTemplateModule } from "@/lib/builder-template";
-import { BuilderModuleField, BuilderModuleFieldStrip } from "./builder-module-field";
+import { BuilderModuleField } from "./builder-module-field";
+import { BuilderSchemaModuleSettings, type BuilderSettingsSchema } from "./builder-settings-schema";
 import {
   NEWS_MAX_COUNT,
   NEWS_MAX_FEEDS,
-  newsColumns,
-  newsCount,
   parseNewsFeeds,
   serializeNewsFeeds,
   type NewsFeed
@@ -21,103 +21,152 @@ type Props = {
  * Settings for News Headlines (SC-1113): the feed list (address, source name,
  * optional topic), how many headlines, columns, and four on/off switches.
  * The feed list is kept as one JSON string in the module's settings.
+ *
+ * Built on the schema generator, with the feed list as a bare item manager on
+ * the lattice (`data-lattice-pairs`), the way Author Bio's social links are.
+ * The first version laid raw field strips out by hand and the labels printed
+ * over the neighbouring boxes.
  */
+const RENDERS_VIA = "NewsHeadlinesModule (builder-news-headlines-module.tsx)";
+
 export function BuilderNewsHeadlinesModuleSettings({ module, onUpdateModule }: Props) {
   const feeds = parseNewsFeeds(module.settings.feeds);
 
-  const set = (key: string, value: string) =>
-    onUpdateModule((current) => ({ ...current, settings: { ...current.settings, [key]: value } }));
-  const setFeeds = (next: NewsFeed[]) => set("feeds", serializeNewsFeeds(next));
+  const setFeeds = (next: NewsFeed[]) =>
+    onUpdateModule((current) => ({ ...current, settings: { ...current.settings, feeds: serializeNewsFeeds(next) } }));
   const editFeed = (index: number, patch: Partial<NewsFeed>) =>
     setFeeds(feeds.map((feed, i) => (i === index ? { ...feed, ...patch } : feed)));
 
-  const toggle = (key: string, label: string) => (
-    <BuilderModuleField label={label} width="check">
-      <input
-        type="checkbox"
-        aria-label={label}
-        checked={module.settings[key] !== "false"}
-        onChange={(event) => set(key, event.target.checked ? "true" : "false")}
-      />
-    </BuilderModuleField>
-  );
+  const show = (key: string, label: string) => ({
+    key,
+    label,
+    width: "check" as const,
+    control: "checkbox" as const,
+    trueValue: "true",
+    falseValue: "false",
+    fallback: "true",
+    rendersVia: RENDERS_VIA
+  });
+
+  const schema: BuilderSettingsSchema = {
+    axes: [
+      {
+        title: "Content",
+        strips: [
+          [
+            {
+              key: "feeds",
+              label: "News Feeds",
+              width: "full",
+              control: "custom",
+              bare: true,
+              render: () => (
+                <>
+                  <div className="builder-schema-group-title">News feeds</div>
+                  {feeds.length === 0 ? (
+                    <p className="builder-news-headlines-settings__hint">
+                      No feeds yet. Add the address of an RSS or Atom feed, such as https://feeds.bbci.co.uk/news/rss.xml
+                    </p>
+                  ) : null}
+                  <div className="builder-cards-panel-fields builder-cards-panel-fields--stacked" data-lattice-pairs="1">
+                    {feeds.map((feed, index) => (
+                      <Fragment key={index}>
+                        <div className="builder-card-editor-head">
+                          <span className="builder-card-editor-name">{feed.source || `Feed ${index + 1}`}</span>
+                          <div className="builder-item-grid-actions">
+                            <button
+                              type="button"
+                              className="builder-icon-button builder-icon-button-danger"
+                              onClick={() => setFeeds(feeds.filter((_, i) => i !== index))}
+                              aria-label={`Remove feed ${index + 1}`}
+                              title="Remove"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        </div>
+                        <BuilderModuleField label="Address" width="text-md" className="builder-card-field--a">
+                          <input
+                            type="text"
+                            aria-label={`Feed ${index + 1} address`}
+                            placeholder="RSS or Atom address"
+                            value={feed.url}
+                            onChange={(event) => editFeed(index, { url: event.target.value })}
+                          />
+                        </BuilderModuleField>
+                        <BuilderModuleField label="Source" width="text-md" className="builder-card-field--b">
+                          <input
+                            type="text"
+                            aria-label={`Feed ${index + 1} source name`}
+                            placeholder="e.g. BBC"
+                            value={feed.source}
+                            onChange={(event) => editFeed(index, { source: event.target.value })}
+                          />
+                        </BuilderModuleField>
+                        <BuilderModuleField label="Topic" width="text-md" className="builder-card-field--b">
+                          <input
+                            type="text"
+                            aria-label={`Feed ${index + 1} topic`}
+                            placeholder="Optional"
+                            value={feed.topic}
+                            onChange={(event) => editFeed(index, { topic: event.target.value })}
+                          />
+                        </BuilderModuleField>
+                      </Fragment>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    disabled={feeds.length >= NEWS_MAX_FEEDS}
+                    onClick={() => setFeeds([...feeds, { url: "", source: "", topic: "" }])}
+                  >
+                    Add Feed
+                  </button>
+                </>
+              )
+            }
+          ]
+        ]
+      },
+      {
+        title: "Structure",
+        strips: [
+          [
+            {
+              key: "count",
+              label: "How Many Headlines",
+              width: "num",
+              control: "number",
+              min: 1,
+              max: NEWS_MAX_COUNT,
+              fallback: "6",
+              rendersVia: RENDERS_VIA
+            },
+            {
+              key: "columns",
+              label: "Columns",
+              width: "select-sm",
+              control: "select",
+              fallback: "1",
+              options: [1, 2, 3, 4].map((n) => ({ value: String(n), label: String(n) })),
+              rendersVia: RENDERS_VIA
+            }
+          ],
+          [
+            show("showSource", "Source"),
+            show("showTime", "Time"),
+            show("showTopic", "Topic"),
+            show("showExcerpt", "Excerpt")
+          ]
+        ]
+      }
+    ]
+  };
 
   return (
     <div className="builder-news-headlines-settings">
-      <strong>News Feeds</strong>
-      {feeds.length === 0 ? (
-        <p className="builder-news-headlines-settings__hint">
-          No feeds yet. Add the address of an RSS or Atom feed, such as https://feeds.bbci.co.uk/news/rss.xml
-        </p>
-      ) : null}
-      {feeds.map((feed, index) => (
-        <BuilderModuleFieldStrip key={index}>
-          <BuilderModuleField label="Feed Address" width="text-md">
-            <input
-              type="url"
-              aria-label={`Feed ${index + 1} address`}
-              placeholder="RSS or Atom address"
-              value={feed.url}
-              onChange={(event) => editFeed(index, { url: event.target.value })}
-            />
-          </BuilderModuleField>
-          <BuilderModuleField label="Source Name" width="text-md">
-            <input
-              type="text"
-              aria-label={`Feed ${index + 1} source name`}
-              placeholder="e.g. BBC"
-              value={feed.source}
-              onChange={(event) => editFeed(index, { source: event.target.value })}
-            />
-          </BuilderModuleField>
-          <BuilderModuleField label="Topic" width="text-md">
-            <input
-              type="text"
-              aria-label={`Feed ${index + 1} topic`}
-              placeholder="Optional"
-              value={feed.topic}
-              onChange={(event) => editFeed(index, { topic: event.target.value })}
-            />
-          </BuilderModuleField>
-          <BuilderModuleField label="Remove" width="auto">
-            <button type="button" aria-label={`Remove feed ${index + 1}`} onClick={() => setFeeds(feeds.filter((_, i) => i !== index))}>
-              Remove
-            </button>
-          </BuilderModuleField>
-        </BuilderModuleFieldStrip>
-      ))}
-      <BuilderModuleFieldStrip>
-        <BuilderModuleField label="Feeds" width="auto">
-          <button
-            type="button"
-            disabled={feeds.length >= NEWS_MAX_FEEDS}
-            onClick={() => setFeeds([...feeds, { url: "", source: "", topic: "" }])}
-          >
-            Add Feed
-          </button>
-        </BuilderModuleField>
-      </BuilderModuleFieldStrip>
-
-      <BuilderModuleFieldStrip>
-        <BuilderModuleField label="How Many Headlines" width="num">
-          <input
-            type="number"
-            min={1}
-            max={NEWS_MAX_COUNT}
-            value={newsCount(module.settings.count)}
-            onChange={(event) => set("count", String(newsCount(event.target.value)))}
-          />
-        </BuilderModuleField>
-        <BuilderModuleField label="Columns" width="select-sm">
-          <select value={String(newsColumns(module.settings.columns))} onChange={(event) => set("columns", event.target.value)}>
-            {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-        </BuilderModuleField>
-        {toggle("showSource", "Source")}
-        {toggle("showTime", "Time")}
-        {toggle("showTopic", "Topic")}
-        {toggle("showExcerpt", "Excerpt")}
-      </BuilderModuleFieldStrip>
+      <BuilderSchemaModuleSettings schema={schema} module={module} onUpdateModule={onUpdateModule} />
     </div>
   );
 }

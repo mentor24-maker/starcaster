@@ -125,17 +125,3 @@ export function NewsHeadlinesModule({ moduleId, settings, projectId = "", pageId
     </section>
   );
 }
-
-/** The Builder card thumbnail: a still sample, no fetch. */
-export function NewsHeadlinesSample() {
-  return (
-    <div className="builder-news-headlines builder-news-headlines--sample" aria-hidden="true">
-      {["First headline", "Second headline", "Third headline"].map((t) => (
-        <div key={t} className="builder-news-headlines-item">
-          <span className="builder-news-headlines-title">{t}</span>
-          <span className="builder-news-headlines-meta">Source · 2 hours ago</span>
-        </div>
-      ))}
-    </div>
-  );
-}
