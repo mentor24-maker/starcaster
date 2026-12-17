@@ -2536,6 +2536,43 @@ export const RENDER_CONTRACTS = [
         : `a button set to Right sits ${Math.round(gap)}px short of the right edge of its column (button ${Math.round(sb.left)}-${Math.round(sb.right)}, column ${Math.round(ab.left)}-${Math.round(ab.right)}) — its Alignment is not reaching the wrapper.`;
     },
   },
+  ...['left', 'center', 'right'].map((side) => ({
+    id: `nav-alignment-${side}-puts-the-links-at-the-${side}-of-a-wide-bar`,
+    why:
+      'The Navigation module\'s Alignment did nothing on a wide bar: the links box filled the bar and ' +
+      'the alignment was set on the bar around it, where nothing was left to move (SC-1114). One link, ' +
+      'Auto sizing, in a bar far wider than it: where the link sits against the bar is the answer.',
+    section: {
+      layout: 'single',
+      modules: [{
+        type: 'navigation',
+        settings: {
+          navItems: JSON.stringify([{ id: 'home', label: 'Home', href: '#home' }]),
+          navDirection: 'horizontal',
+          navItemSizing: 'auto',
+          menuLocation: 'primary',
+          navAlignment: side,
+        },
+      }],
+    },
+    selector: '.site-nav',
+    read: ['display'],
+    probes: { place: { subject: '.site-nav .site-nav-items > .site-nav-link', against: '.site-nav' } },
+    expect(sample) {
+      const probe = sample.probes?.place;
+      if (!probe) return 'no probe was taken — the contract measured nothing.';
+      if (probe.missing) return `the probe could not find \`${probe.missing}\` — the menu did not render.`;
+      const sb = probe.subjectBox;
+      const ab = probe.againstBox;
+      const room = (ab.right - ab.left) - (sb.right - sb.left);
+      if (room < 200) return `the link is ${Math.round(sb.right - sb.left)}px in a ${Math.round(ab.right - ab.left)}px bar — not wide enough to tell the three apart. Fix the scene.`;
+      const leftGap = sb.left - ab.left;
+      const rightGap = ab.right - sb.right;
+      if (side === 'left') return leftGap <= 60 && rightGap > 100 ? null : `Left: the link sits ${Math.round(leftGap)}px from the bar's left and ${Math.round(rightGap)}px from its right.`;
+      if (side === 'right') return rightGap <= 60 && leftGap > 100 ? null : `Right: the link sits ${Math.round(leftGap)}px from the bar's left and ${Math.round(rightGap)}px from its right — Alignment is not reaching the links.`;
+      return Math.abs(leftGap - rightGap) <= 4 && leftGap > 100 ? null : `Center: the link sits ${Math.round(leftGap)}px from the bar's left and ${Math.round(rightGap)}px from its right — Alignment is not reaching the links.`;
+    },
+  })),
   {
     id: 'button-follows-an-outline-theme',
     why:

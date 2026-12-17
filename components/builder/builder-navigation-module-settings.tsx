@@ -662,7 +662,7 @@ export function BuilderNavigationModuleSettings({
                   label: "Alignment",
                   width: "align",
                   control: "align",
-                  fallback: "center",
+                  fallback: "left",
                   ariaLabel: "Menu item alignment inside the nav",
                   rendersVia: "NavigationModulePreview"
                 }
