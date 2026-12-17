@@ -96,6 +96,11 @@ function setup({ alertEmails = ['owner@client.example'], mailFails = () => null 
 }
 
 let nextIp = 1;
+function stampedBooking(url, body) {
+  if (!url.startsWith('/api/public/booking/book') || !body || typeof body !== 'object' || '_stamp' in body) return body;
+  return { ...body, _stamp: require('../../lib/formVisitStamp').makeFormVisitStamp(Date.now() - 60000) };
+}
+
 async function call(route, method, url, body) {
   const res = { statusCode: 0, body: '', headers: {} };
   res.setHeader = (k, v) => { res.headers[k] = v; };
@@ -106,7 +111,9 @@ async function call(route, method, url, body) {
     url,
     headers: { host: 'client.example.com', 'user-agent': 'test' },
     socket: { remoteAddress: `203.0.113.${nextIp++ % 250}` },
-    ...(body === undefined ? {} : { body }),
+    // The booking page always sends a page-visit stamp (SC-1069); a test that
+    // wants none passes `_stamp: ''`.
+    ...(body === undefined ? {} : { body: stampedBooking(url, body) }),
   };
   const handled = await route.handle(req, res, url.split('?')[0], method);
   let payload = null;
