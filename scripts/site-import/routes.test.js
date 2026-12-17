@@ -27,12 +27,26 @@ const JOB = {
 
 function loadRoute(overrides = {}) {
   const calls = [];
+  let row = { checkpoints: { ...JOB.checkpoints, assets: { at: 'later' } } };
   const fakeStore = {
     createJob: async (input) => { calls.push(['createJob', input]); return { ok: true, status: 201, data: { ...JOB, ...input } }; },
     listJobs: async (projectId) => { calls.push(['listJobs', projectId]); return { ok: true, status: 200, data: [JOB] }; },
     getJob: async (id, projectId) => { calls.push(['getJob', id, projectId]); return { ok: true, status: 200, data: { ...JOB } }; },
     listAssets: async (jobId) => { calls.push(['listAssets', jobId]); return { ok: true, status: 200, data: [] }; },
-    updateJob: async (id, patch) => { calls.push(['updateJob', id, patch]); return { ok: true, status: 200, data: { ...JOB, ...patch } }; },
+    // The row as it is NOW. The worker has saved a stage since the request's
+    // getJob copy (JOB) was read, so `assets` exists here and not in JOB.
+    // updateJob replaces `checkpoints` whole, like the real store.
+    updateJob: async (id, patch) => {
+      calls.push(['updateJob', id, patch]);
+      row = { ...row, ...patch };
+      return { ok: true, status: 200, data: { ...JOB, ...row } };
+    },
+    mergeCheckpoints: async (id, change) => {
+      const checkpoints = { ...row.checkpoints, ...(change(row.checkpoints) || {}) };
+      calls.push(['updateJob', id, { checkpoints }]);
+      row = { ...row, checkpoints };
+      return { ok: true, status: 200, data: { ...JOB, ...row } };
+    },
     ...overrides,
   };
   const original = require.cache[storePath];
@@ -42,7 +56,7 @@ function loadRoute(overrides = {}) {
   if (original) require.cache[storePath] = original;
   else delete require.cache[storePath];
   delete require.cache[routePath];
-  return { route, calls };
+  return { route, calls, current: () => row };
 }
 
 function makeReq({ authed = true, projectId = 'proj_1', body } = {}) {
@@ -108,16 +122,16 @@ test('job reads are project-scoped', async () => {
   assert.deepEqual(read, ['getJob', 'simp_1', 'proj_1']);
 });
 
-test('cancel merges cancelRequested into checkpoints', async () => {
-  const { route, calls } = loadRoute();
+test('cancel keeps a checkpoint the worker saved after the request read the job', async () => {
+  const { route, current } = loadRoute();
   const res = makeRes();
   await route.handle(makeReq(), res, '/api/site-import/jobs/simp_1/cancel', 'POST');
   assert.equal(res.statusCode, 200);
-  const update = calls.find(([name]) => name === 'updateJob');
-  assert.equal(update[2].checkpoints.cancelRequested, true);
-  // Existing checkpoints must survive the merge — the worker's stage
-  // re-runnability depends on them.
-  assert.deepEqual(update[2].checkpoints.capture, { at: 'now' });
+  assert.equal(current().checkpoints.cancelRequested, true);
+  // `capture` was there when the request read the job; `assets` was saved
+  // since. Both must survive — writing back the request's own copy drops `assets`.
+  assert.deepEqual(current().checkpoints.capture, { at: 'now' });
+  assert.deepEqual(current().checkpoints.assets, { at: 'later' });
 });
 
 test('cancel on a finished job is a 409', async () => {

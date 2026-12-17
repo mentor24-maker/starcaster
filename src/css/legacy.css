@@ -12983,6 +12983,9 @@ body.dev-linking-mode .dev-copy-btn[id^="linkChat_"] {
 .site-nav--sizing-custom:not(.site-nav--vertical) .site-nav-items {
   display: flex;
   flex-wrap: nowrap;
+  /* The operator's Alignment. The items box fills the bar, so justify-content
+     on the bar had nothing left to move; the renderer sets this variable. */
+  justify-content: var(--site-nav-justify, flex-start);
 }
 
 .site-nav:not(.site-nav--vertical) .site-nav-items > .site-nav-link,
@@ -13190,6 +13193,7 @@ body.dev-linking-mode .dev-copy-btn[id^="linkChat_"] {
     display: flex;
     flex-direction: column;
     align-items: stretch;
+    justify-content: flex-start;
   }
 
   .site-nav:not(.site-nav--vertical) .site-nav-items > .site-nav-link,
