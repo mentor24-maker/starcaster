@@ -252,8 +252,12 @@ async function uploadJson(jobId, relPath, value) {
 }
 
 async function setCheckpoint(job, stage, data) {
-  const checkpoints = { ...(job.checkpoints || {}), [stage]: { at: new Date().toISOString(), ...data } };
-  const updated = must(await store.updateJob(job.id, { checkpoints }), 'update checkpoints');
+  // Merged into the row as it is now, not into the copy read at the start of
+  // the stage — a Cancel pressed during the stage must survive this save (SC-1110).
+  const updated = must(
+    await store.mergeCheckpoints(job.id, () => ({ [stage]: { at: new Date().toISOString(), ...data } })),
+    'update checkpoints'
+  );
   return updated;
 }
 
@@ -316,8 +320,17 @@ async function runCaptureStage(job, opts) {
   // counted once it is kept, so a failed or duplicate page shifts nothing.
   const pageKeys = pageKeyCounter();
 
+  let cancelledDuringCapture = false;
   try {
     for (;;) {
+      // Capture is the long stage, so it is where Cancel is most likely
+      // pressed: look between pages, not only between stages (SC-1110).
+      const latest = await store.getJob(job.id);
+      if (latest.ok && cancellationRequested(latest.data)) {
+        log(`job ${job.id}: cancellation requested — stopping capture`);
+        cancelledDuringCapture = true;
+        break;
+      }
       if (browserMs / 1000 >= caps.maxBrowserSeconds) {
         capsHit.add('maxBrowserSeconds');
         break;
@@ -419,6 +432,10 @@ async function runCaptureStage(job, opts) {
     }
   } finally {
     await provider.close();
+  }
+  if (cancelledDuringCapture) {
+    // Nothing more is saved; the stage loop sees the mark and ends the job.
+    return must(await store.getJob(job.id), 'refresh job');
   }
   if (queue.hitPageCap) capsHit.add('maxPages');
   if (queue.hitDepthCap) capsHit.add('maxDepth');
