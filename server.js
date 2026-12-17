@@ -21,9 +21,9 @@
 // dotenv is a dev dependency; it's a no-op if the package is absent (Vercel).
 try {
   const dotenv = require('dotenv');
-  dotenv.config();                          // .env (legacy)
-  dotenv.config({ path: '.env.local', override: false }); // .env.local (Vercel CLI default)
-  console.log('[server] Loaded env files');
+  dotenv.config({ quiet: true });           // .env (legacy)
+  dotenv.config({ path: '.env.local', override: false, quiet: true }); // .env.local (Vercel CLI default)
+  if (require.main === module) console.log('[server] Loaded env files'); // silent when required by tests
 } catch (_) {
   // dotenv not installed — fine for production/Vercel
 }
