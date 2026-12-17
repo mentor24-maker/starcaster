@@ -1,3 +1,4 @@
-## 2026-12-17 — The WordPress export can leave out blog posts without saying so when a database read fails: stop the export and say why (#PR)
+## 2026-12-17 — The WordPress export can leave out blog posts without saying so when a database read fails: stop the export and say why (#1279)
 
 When a site is exported for WordPress, a failed read of the blog posts used to look the same as "no more posts", so the file downloaded normally with some or all posts missing. The export now stops with an error saying it could not read every post, and nothing is downloaded. It also asks the database how many posts there are and refuses the export if it did not get that many. The summary and the download share this check. The older post list keeps its behaviour for its other callers; the export uses a new read that reports a failure.
+ Posts are read in id order, each batch starting after the last one read, so a post deleted while the export runs cannot make a different post go missing; the export says the posts changed and asks to try again.
