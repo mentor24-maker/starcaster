@@ -7,13 +7,12 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createLoginGuard, MAX_FAILURES, MAX_FAILURES_PER_ADDRESS, resetMemoryForTests } = require('../../lib/authLoginGuard');
+const { createLoginGuard, MAX_FAILURES, MAX_FAILURES_PER_ADDRESS, resetMemoryForTests, memorySizeForTests, MEMORY_MAX_ENTRIES } = require('../../lib/authLoginGuard');
 
 function fakeStore() {
   const rows = new Map();
   return {
     rows,
-    read: async (key) => rows.get(key) || 0,
     add: async (key) => { rows.set(key, (rows.get(key) || 0) + 1); return rows.get(key); },
     clear: async (key) => { rows.delete(key); },
     refund: async (key, expected) => { if (rows.get(key) === expected) rows.set(key, expected - 1); },
@@ -26,7 +25,7 @@ const attempt = { surface: 'auth.login', email: 'a@example.com', address: '1.1.1
 async function tryOnce(guard, who, right = false) {
   const begun = await guard.beginAttempt(who);
   if (begun.locked) return 'locked';
-  if (right) { await guard.recordSuccess(who); return 'in'; }
+  if (right) { await guard.recordSuccess(who, begun); return 'in'; }
   await guard.recordFailure(who);
   return 'wrong';
 }
@@ -68,7 +67,7 @@ test('a failed lookup is taken back and never locks the account', async () => {
   for (let i = 0; i < 20; i += 1) {
     const begun = await guard.beginAttempt(attempt);
     assert.equal(begun.locked, false);
-    await guard.refundAttempt(attempt, begun.count);
+    await guard.refundAttempt(attempt, begun);
   }
   assert.equal(await tryOnce(guard, attempt, true), 'in');
 });
@@ -80,6 +79,44 @@ test('one address guessing across many accounts is stopped', async () => {
     await tryOnce(guard, { ...attempt, email: `user${i}@example.com` });
   }
   assert.equal(await tryOnce(guard, { ...attempt, email: 'fresh@example.com' }), 'locked');
+});
+
+test('one address guessing at many accounts all at once: no more than the address limit get a password check', async () => {
+  resetMemoryForTests();
+  const guard = createLoginGuard(fakeStore());
+  const results = await Promise.all(Array.from({ length: 100 }, (_, i) => tryOnce(guard, { ...attempt, email: `user${i}@example.com` })));
+  assert.equal(results.filter((r) => r === 'wrong').length, MAX_FAILURES_PER_ADDRESS);
+  assert.equal(results.filter((r) => r === 'locked').length, 100 - MAX_FAILURES_PER_ADDRESS);
+});
+
+test('correct sign-ins from one address (an office) never hit the address limit', async () => {
+  resetMemoryForTests();
+  const guard = createLoginGuard(fakeStore());
+  for (let i = 0; i < MAX_FAILURES_PER_ADDRESS * 3; i += 1) {
+    assert.equal(await tryOnce(guard, { ...attempt, email: `user${i}@example.com` }, true), 'in');
+  }
+});
+
+test('a locked account is reported once per window, not on every refusal', async () => {
+  resetMemoryForTests();
+  const guard = createLoginGuard(fakeStore());
+  let firsts = 0;
+  for (let i = 0; i < 15; i += 1) {
+    const begun = await guard.beginAttempt(attempt);
+    if (begun.locked && begun.firstRefusal) firsts += 1;
+  }
+  assert.equal(firsts, 1);
+});
+
+test('the memory fallback is used only when the database cannot count, and it is capped', async () => {
+  resetMemoryForTests();
+  const guard = createLoginGuard(fakeStore());
+  for (let i = 0; i < 50; i += 1) await tryOnce(guard, { ...attempt, email: `u${i}@example.com`, address: `5.5.5.${i}` });
+  assert.equal(memorySizeForTests(), 0);
+  const down = async () => { throw new Error('down'); };
+  const broken = createLoginGuard({ add: down, clear: down, refund: down });
+  for (let i = 0; i < MEMORY_MAX_ENTRIES + 500; i += 1) await broken.beginAttempt({ ...attempt, email: `m${i}@example.com`, address: `6.6.${i}` });
+  assert.ok(memorySizeForTests() <= MEMORY_MAX_ENTRIES);
 });
 
 test('the same email on two sites is two accounts', async () => {
@@ -94,7 +131,7 @@ test('the same email on two sites is two accounts', async () => {
 test('a broken database falls back to this server\'s own count', async () => {
   resetMemoryForTests();
   const down = async () => { throw new Error('down'); };
-  const guard = createLoginGuard({ read: down, add: down, clear: down, refund: down });
+  const guard = createLoginGuard({ add: down, clear: down, refund: down });
   for (let i = 0; i < MAX_FAILURES; i += 1) await tryOnce(guard, attempt);
   assert.equal(await tryOnce(guard, attempt, true), 'locked');
 });

@@ -215,18 +215,18 @@ async function handle(req, res, pathname, method) {
     const attempt = { surface: 'admin.login', projectId, email, address: clientIp(req) };
     const begun = await loginGuard.beginAttempt(attempt);
     if (begun.locked) {
-      await loginGuard.recordFailure({ ...attempt, locked: true });
+      if (begun.firstRefusal) await loginGuard.recordFailure({ ...attempt, locked: true });
       return sendErr(res, 429, loginGuard.LOCKED_MESSAGE, { code: 'ADMIN_LOGIN_LOCKED' }), true;
     }
 
     const auth = await authenticateAdminUser({ projectId, email, password });
     if (!auth.ok) {
       if (auth.status === 401) await loginGuard.recordFailure(attempt);
-      else await loginGuard.refundAttempt(attempt, begun.count); // a lookup problem is not a wrong password
+      else await loginGuard.refundAttempt(attempt, begun); // a lookup problem is not a wrong password
       return sendErr(res, auth.status || 401, auth.error || 'Invalid credentials', { code: 'ADMIN_AUTH_FAILED' }), true;
     }
 
-    await loginGuard.recordSuccess(attempt);
+    await loginGuard.recordSuccess(attempt, begun);
     const session = await createAdminSession(auth.data.id, projectId);
     if (!session.ok) {
       return sendErr(res, session.status || 500, session.error || 'Unable to create session', { code: 'ADMIN_SESSION_FAILED' }), true;
