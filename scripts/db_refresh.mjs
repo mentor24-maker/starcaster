@@ -324,7 +324,9 @@ const DUMP_FLAGS = '--schema=public --no-owner --no-privileges --quote-all-ident
  * works; it just finds them empty.
  *
  * If you are working ON one of these features, take it off this list and
- * expect a slower, more fragile copy.
+ * expect a slower, more fragile copy. EXCEPTION: `project_oauth_handoffs` holds
+ * credentials (parked Facebook Page keys) and stays on this list whatever you
+ * are working on; its contents never go to a development machine.
  */
 const STRUCTURE_ONLY = [
   'training_corpus',          // 113 MB — AI training material

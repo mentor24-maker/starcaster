@@ -14,7 +14,7 @@ process.env.CHANNELS_ENCRYPTION_KEY = Buffer.alloc(32, 9).toString('base64');
 const supabasePath = require.resolve('../../lib/supabase.js');
 const storePath = require.resolve('../../lib/projectSocialCredentialsStore.js');
 
-function loadStore() {
+function loadStore({ failDelete = false, failInsert = false } = {}) {
   const calls = [];
   const rows = [];
   require.cache[supabasePath] = {
@@ -25,7 +25,9 @@ function loadStore() {
       sbQuery: async (req) => {
         calls.push(req);
         const method = req.method || 'GET';
+        if (method === 'POST' && failInsert) return { ok: false, status: 500, error: 'insert refused' };
         if (method === 'POST') { rows.push(...req.body); return { ok: true, status: 201, data: req.body }; }
+        if (method === 'DELETE' && failDelete) return { ok: false, status: 500, error: 'delete refused' };
         if (method === 'DELETE' && String(req.query).startsWith('expires_at=lt.')) {
           const cutoff = Date.parse(decodeURIComponent(String(req.query).slice('expires_at=lt.'.length)));
           for (let i = rows.length - 1; i >= 0; i--) if (Date.parse(rows[i].expires_at) < cutoff) rows.splice(i, 1);
@@ -76,6 +78,48 @@ test('writing a new parked row deletes the ones that have expired', async () => 
   await store.createOAuthHandoff({ projectId: 'proj', userId: 'u', pages: PAGES });
   assert.ok(!rows.some((r) => r.id === 'old'), 'expired row survived the next write');
   assert.equal(rows.length, 1);
+});
+
+function captureWarnings(fn) {
+  const seen = [];
+  const orig = console.warn;
+  console.warn = (...a) => { seen.push(a.join(' ')); };
+  return Promise.resolve(fn(seen)).finally(() => { console.warn = orig; }).then(() => seen);
+}
+
+test('a refused clean-up of expired rows is logged, and the connection still works', async () => {
+  const { store } = loadStore({ failDelete: true });
+  let res;
+  const warnings = await captureWarnings(async () => {
+    res = await store.createOAuthHandoff({ projectId: 'proj', userId: 'u', pages: PAGES });
+  });
+  assert.equal(res.ok, true);
+  assert.ok(warnings.some((w) => /expired parked Page keys/.test(w) && /delete refused/.test(w)), 'no warning logged');
+});
+
+test('keys that cannot be read are logged and reported as unreadable, not as an empty list', async () => {
+  const { store, rows } = loadStore();
+  const created = await store.createOAuthHandoff({ projectId: 'proj', userId: 'u', pages: PAGES });
+  process.env.CHANNELS_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+  try {
+    delete require.cache[storePath];
+    const fresh = require(storePath);
+    let got;
+    const warnings = await captureWarnings(async () => { got = await fresh.getOAuthHandoff(created.data.id); });
+    assert.ok(got, 'handoff not found');
+    assert.equal(got.unreadable, true);
+    assert.ok(warnings.length >= 1, 'nothing logged');
+    assert.ok(!warnings.join(' ').includes('SECRET-TOKEN'), 'key leaked into the log');
+    assert.equal(rows.length, 1);
+  } finally {
+    process.env.CHANNELS_ENCRYPTION_KEY = Buffer.alloc(32, 9).toString('base64');
+  }
+});
+
+test('a refused insert is reported, not passed off as parked', async () => {
+  const { store } = loadStore({ failInsert: true });
+  const res = await store.createOAuthHandoff({ projectId: 'proj', userId: 'u', pages: PAGES });
+  assert.equal(res.ok, false);
 });
 
 test('no key configured: nothing is written, and the error says why', async () => {

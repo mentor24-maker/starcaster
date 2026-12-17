@@ -2488,6 +2488,9 @@ async function handle(req, res, pathname, method) {
     if (handoff.projectId !== scope.projectId || handoff.userId !== scope.userId) {
       return sendErr(res, 403, 'OAuth handoff does not match active project', { code: 'HANDOFF_FORBIDDEN' }), true;
     }
+    if (handoff.unreadable) {
+      return sendErr(res, 500, 'The saved Facebook Page keys could not be read, so the choices cannot be shown. Connect Facebook again; if it keeps happening, the encryption key on the server has changed.', { code: 'HANDOFF_UNREADABLE' }), true;
+    }
     const pages = (Array.isArray(handoff.pages) ? handoff.pages : []).map((page) => ({
       id: safeText(page.id),
       name: safeText(page.name),
@@ -2512,6 +2515,9 @@ async function handle(req, res, pathname, method) {
     }
     if (handoff.projectId !== scope.projectId || handoff.userId !== scope.userId) {
       return sendErr(res, 403, 'OAuth handoff does not match active project', { code: 'HANDOFF_FORBIDDEN' }), true;
+    }
+    if (handoff.unreadable) {
+      return sendErr(res, 500, 'The saved Facebook Page keys could not be read, so the choices cannot be shown. Connect Facebook again; if it keeps happening, the encryption key on the server has changed.', { code: 'HANDOFF_UNREADABLE' }), true;
     }
     const page = (Array.isArray(handoff.pages) ? handoff.pages : []).find((item) => safeText(item.id) === pageId);
     if (!page) {
