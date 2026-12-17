@@ -43,7 +43,17 @@ export type BuilderCardItem = {
    * never destroys the other choice.
    */
   iconImageUrl: string;
+  /** Small label above the title ("01 / Daily Knowledge"). Empty renders nothing. */
+  eyebrow: string;
+  /** This card's own fill as a hex colour; empty follows the module's Card Color. */
+  background: string;
 };
+
+/** A card colour reaches inline CSS, so only a hex is ever let through. */
+function hexOrEmpty(value: unknown): string {
+  const text = str(value).trim();
+  return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(text) ? text : "";
+}
 
 function str(value: unknown): string {
   return typeof value === "string" ? value : value == null ? "" : String(value);
@@ -82,7 +92,9 @@ export function parseBuilderCardItems(
         linkLabel: str(source.linkLabel),
         newTab: str(source.newTab),
         icon: str(source.icon),
-        iconImageUrl: toImageUrl(source.iconImageUrl)
+        iconImageUrl: toImageUrl(source.iconImageUrl),
+        eyebrow: str(source.eyebrow),
+        background: hexOrEmpty(source.background)
       };
     });
   } catch {
@@ -106,7 +118,9 @@ export function createBuilderCardItem(index: number, idPrefix = "card"): Builder
     linkLabel: "",
     newTab: "",
     icon: "",
-    iconImageUrl: ""
+    iconImageUrl: "",
+    eyebrow: "",
+    background: ""
   };
 }
 

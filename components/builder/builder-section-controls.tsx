@@ -386,8 +386,8 @@ export function BuilderSectionControls({
           <BuilderSettingRow label={mark("Width", "widthMode", "widthPercent")}>
                     <select
                       value={
-                        section.widthMode === "full-width"
-                          ? "full-width"
+                        section.widthMode === "full-width" || section.widthMode === "boxed"
+                          ? section.widthMode
                           : (section.widthPercent ?? "100") === "100"
                             ? "contained"
                             : section.widthPercent ?? "100"
@@ -398,6 +398,9 @@ export function BuilderSectionControls({
                           if (value === "full-width") {
                             return { ...current, widthMode: "full-width" };
                           }
+                          if (value === "boxed") {
+                            return { ...current, widthMode: "boxed", widthPercent: "100" };
+                          }
                           if (value === "contained") {
                             return { ...current, widthMode: "contained", widthPercent: "100" };
                           }
@@ -407,6 +410,7 @@ export function BuilderSectionControls({
                     >
                       <option value="full-width">Full width (edge to edge)</option>
                       <option value="contained">Contained (within page margins)</option>
+                      <option value="boxed">Boxed (background stops at page width)</option>
                       <option value="90">90% (centered)</option>
                       <option value="75">75% (centered)</option>
                       <option value="66">66% (centered)</option>

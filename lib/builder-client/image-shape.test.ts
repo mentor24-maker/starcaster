@@ -19,6 +19,17 @@ describe("image shape (task 86bctde2b)", () => {
     expect(getImageModuleStyle({ url: "/a.png" }).borderRadius).toBe("18px");
   });
 
+  it("Crop sets the frame's proportions and fills it; an unknown crop is dropped (SC-1096)", () => {
+    const style = getImageModuleStyle({ url: "/a.png", borderRadius: "32", imageCrop: "7-6" });
+    expect(style.aspectRatio).toBe("7 / 6");
+    expect(style.borderRadius).toBe("32px");
+    expect(getImageShapeMediaStyle({ imageCrop: "7-6" })).toEqual({ height: "100%", objectFit: "cover" });
+    expect(getImageShapeFrameStyle({ imageShape: "circle", imageCrop: "16-9" }, 0).aspectRatio).toBe("1 / 1");
+    const settings: Record<string, string> = { imageCrop: "url(x)" };
+    normalizeImageShapeSettings(settings);
+    expect(settings).toEqual({});
+  });
+
   it("Square ignores Radius", () => {
     expect(getImageShapeFrameStyle({ imageShape: "square" }, 18)).toEqual({ borderRadius: "0px" });
   });
