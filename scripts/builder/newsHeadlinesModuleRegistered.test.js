@@ -6,9 +6,9 @@ const fs = require('fs');
 const path = require('path');
 
 /**
- * SC-911 — landmine 1. `booking-calendar` is a new builder module type, and a
+ * SC-1113 — landmine 1. `news-headlines` is a new builder module type, and a
  * type the GENERATED server bundle does not know is coerced to "text" on every
- * page load: a client's booking page would quietly become an empty text block.
+ * page load: a client's news section would quietly become an empty text block.
  * This reads lib/builder/template.js, the generated bundle, so it is a
  * node-suite test, run after the build (landmine 14).
  */

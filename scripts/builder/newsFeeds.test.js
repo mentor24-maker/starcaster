@@ -226,6 +226,7 @@ test('the saved feed list is cleaned: bad addresses dropped, source falls back t
 // ── The two doors ──────────────────────────────────────────────────────────
 
 function loadRoute({ page, draft = page, snapshot = page, bindOk = true } = {}) {
+  const calls = { fullDraftReads: 0 };
   const resolveFrom = (p) => require.resolve(`../../${p}`);
   const stubs = {
     [resolveFrom('lib/publicSiteHostBinding.js')]: {
@@ -235,10 +236,17 @@ function loadRoute({ page, draft = page, snapshot = page, bindOk = true } = {}) 
       getPublishedPageById: async (projectId, pageId) => (snapshot && String(snapshot.id) === String(pageId) && snapshot.projectId === projectId ? snapshot : null),
     },
     [resolveFrom('lib/builderPagesStore.js')]: {
-      getPublishedPageById: async (projectId, pageId) => ({
+      isPagePublic: async (projectId, pageId) => ({
         ok: true, status: 200,
-        data: draft && String(draft.id) === String(pageId) && draft.projectId === projectId ? draft : null,
+        data: !!(draft && String(draft.id) === String(pageId) && draft.projectId === projectId),
       }),
+      getPublishedPageById: async (projectId, pageId) => {
+        calls.fullDraftReads += 1;
+        return {
+          ok: true, status: 200,
+          data: draft && String(draft.id) === String(pageId) && draft.projectId === projectId ? draft : null,
+        };
+      },
     },
   };
   const saved = {};
@@ -250,6 +258,7 @@ function loadRoute({ page, draft = page, snapshot = page, bindOk = true } = {}) 
   const route = require('../../routes/newsHeadlines.js');
   return {
     route,
+    calls,
     restore() {
       delete require.cache[resolveFrom('routes/newsHeadlines.js')];
       for (const [id, old] of Object.entries(saved)) { if (old) require.cache[id] = old; else delete require.cache[id]; }
@@ -323,6 +332,15 @@ test('an unpublished or private page is not served even though a snapshot of it 
     const req = { method: 'GET', url: '/api/public/news-headlines?projectId=p1&pageId=7&moduleId=m-news', headers: { host: 'localhost' }, socket: { remoteAddress: '203.0.113.10' } };
     await route.handle(req, res, '/api/public/news-headlines', 'GET');
     assert.equal(res.statusCode, 404);
+  } finally { restore(); }
+});
+
+test('a page with a snapshot never pays for the full draft build (saved sections, themes)', async () => {
+  const { route, calls, restore } = loadRoute({ page: PAGE, draft: PAGE, snapshot: PAGE });
+  try {
+    const page = await route.readPublishedPage('p1', '7');
+    assert.equal(route.findModule(page, 'm-news').id, 'm-news');
+    assert.equal(calls.fullDraftReads, 0, 'the whole-page draft read must only run when there is no snapshot');
   } finally { restore(); }
 });
 

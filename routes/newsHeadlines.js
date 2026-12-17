@@ -65,22 +65,29 @@ function findModule(page, moduleId) {
 }
 
 /**
- * The page a visitor is being served. The draft row decides whether the page is
- * public at all (published, not private, this project) BEFORE any snapshot is
- * read: snapshots survive an unpublish or a switch to private, so they cannot
+ * The page a visitor is being served. A narrow draft-row read decides whether
+ * the page is public at all (published, not private, this project) BEFORE any
+ * snapshot is read: snapshots survive an unpublish or a switch to private, so they cannot
  * vote. With a snapshot, the module is looked up there (that is what visitors
  * get); without one, on the draft with the LIVE shared header/footer swapped in
  * (what the public page route serves). Returns null when there is no such
  * public page. Throws when the database could not be read.
  */
 async function readPublishedPage(projectId, pageId, deps = {}) {
-  const getDraft = deps.getPublishedPageById || require('../lib/builderPagesStore').getPublishedPageById;
+  const store = require('../lib/builderPagesStore');
+  const isPublic = deps.isPagePublic || store.isPagePublic;
   const getSnapshot = deps.getSnapshot || require('../lib/publishedPageRead').getPublishedPageById;
+  const getDraft = deps.getPublishedPageById || store.getPublishedPageById;
+  // One narrow read decides whether the page is public at all.
+  const gate = await isPublic(projectId, pageId);
+  if (!gate || !gate.ok) throw new Error((gate && gate.error) || 'could not read the page');
+  if (!gate.data) return null;
+  const snapshot = await getSnapshot(projectId, pageId);
+  if (snapshot) return snapshot;
+  // No snapshot: build the one page from the draft (live header/footer swapped in).
   const draft = await getDraft(projectId, pageId);
   if (!draft || !draft.ok) throw new Error((draft && draft.error) || 'could not read the page');
-  if (!draft.data) return null;
-  const built = await getSnapshot(projectId, pageId);
-  return built || draft.data;
+  return draft.data || null;
 }
 
 async function handlePublic(req, res) {
