@@ -85,7 +85,7 @@ App.loadUsageReports = async function() {
     html += `</div>`;
     container.innerHTML = html;
   } catch (e) {
-    container.innerHTML = `<div style="color: #d32f2f; padding: 1rem;">Error loading reports: ${e.message}</div>`;
+    container.innerHTML = `<div style="color: #d32f2f; padding: 1rem;">Error loading reports: ${App.escHtml(e.message)}</div>`;
   }
 };
 
@@ -148,7 +148,7 @@ App.loadObserveReports = async function() {
     `;
 
   } catch (e) {
-    container.innerHTML = `<div style="color: #d32f2f; padding: 2rem; text-align: center;"><strong>Cost Processing Error:</strong> ${e.message}</div>`;
+    container.innerHTML = `<div style="color: #d32f2f; padding: 2rem; text-align: center;"><strong>Cost Processing Error:</strong> ${App.escHtml(e.message)}</div>`;
   }
 };
 
@@ -246,7 +246,7 @@ App.observe.loadPageViews = async function() {
         App.observe.hydrateFilterDropdown();
         App.observe.renderPageViews();
     } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: #d32f2f; padding: 2rem;">Error: ${e.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: #d32f2f; padding: 2rem;">Error: ${App.escHtml(e.message)}</td></tr>`;
     }
 };
 
