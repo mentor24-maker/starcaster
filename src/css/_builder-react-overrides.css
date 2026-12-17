@@ -1957,6 +1957,76 @@ body:has(#builderThemesPage:not(.hidden)) .builder-floating-save-rail {
   color: var(--bx-link-hover, var(--ink-primary, #18324a));
 }
 
+/* The label line, and the colour settings (SC-1096). A variable that is not
+   set falls through to the colour the card already had. */
+.builder-preview-feature-card-eyebrow {
+  margin: 0 0 8px;
+  font-size: var(--text-xs);
+  font-weight: 800;
+  line-height: 1.75;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--feature-card-eyebrow-color, var(--feature-card-accent, var(--bx-text, #43566d)));
+}
+
+.builder-preview-feature-cards .builder-preview-feature-card-title {
+  color: var(--feature-card-title-color, var(--crm-theme-accent, var(--bx-heading, var(--ink-primary, #18324a))));
+}
+
+.builder-preview-feature-cards .builder-preview-feature-card-link {
+  color: var(--feature-card-link-color, var(--bx-link, var(--accent, #4f9c3a)));
+}
+
+.builder-preview-feature-cards .builder-preview-feature-card-link:hover {
+  color: var(--feature-card-link-color, var(--bx-link-hover, var(--ink-primary, #18324a)));
+}
+
+/* Text Style: Plain — sentence case, no bar under the title. */
+.builder-react-root .builder-preview-section .builder-preview-feature-cards-text-plain .builder-preview-feature-card-title {
+  margin: 8px 0 12px;
+  font-size: var(--feature-card-title-size, 22px);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  text-transform: none;
+  color: var(--feature-card-title-color, var(--bx-heading, var(--ink-primary, #18324a)));
+}
+
+.builder-preview-feature-cards-text-plain .builder-preview-feature-card-title::after {
+  content: none;
+}
+
+.builder-preview-feature-cards-text-plain .builder-preview-feature-card-body,
+.builder-preview-feature-cards-text-plain .builder-preview-feature-card-list {
+  margin-bottom: 16px;
+  font-size: var(--text-md);
+  line-height: 1.7;
+}
+
+.builder-preview-feature-cards-text-plain .builder-preview-feature-card-link {
+  font-size: var(--text-md);
+  font-weight: 700;
+  text-transform: none;
+}
+
+/* Image Fit: Edge To Edge. The picture rounds its own top corners instead of
+   the card clipping it, so an icon over the top edge is not cut off. */
+.builder-preview-feature-cards-image-edge .builder-preview-feature-card {
+  padding: 0 0 24px;
+}
+
+.builder-preview-feature-cards-image-edge .builder-preview-feature-card-media {
+  border-radius: max(0px, var(--feature-card-radius, 18px) - 1px) max(0px, var(--feature-card-radius, 18px) - 1px) 0 0;
+}
+
+.builder-preview-feature-cards-image-edge .builder-preview-feature-card-copy {
+  box-sizing: border-box;
+  padding: 22px 24px 0;
+}
+
+.builder-preview-feature-cards-image-edge .builder-preview-feature-card-link {
+  margin-inline: 24px;
+}
+
 /* Column count only. No structural rules below this line. */
 @media (max-width: 1100px) {
   .builder-preview-feature-cards {
@@ -4168,6 +4238,32 @@ body:has(#builderThemesPage:not(.hidden)) .builder-floating-save-rail {
   padding-right: calc(10px + var(--builder-section-padding-right, 0px));
   padding-top: var(--builder-section-padding-top, 10px);
   padding-bottom: var(--builder-section-padding-bottom, 10px);
+}
+
+/* Width: Boxed. The row's own margins already stop it at the content width,
+   so the centring inset must not be added a second time inside it. */
+.builder-react-root .builder-preview-section-boxed {
+  --builder-section-padding-inline: 0px;
+}
+
+/* Buttons ticked "Beside Previous Button" share a line, and wrap on a phone. */
+.builder-react-root .builder-preview-button-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.builder-react-root .builder-preview-button-row.is-align-center {
+  justify-content: center;
+}
+
+.builder-react-root .builder-preview-button-row.is-align-right {
+  justify-content: flex-end;
+}
+
+.builder-react-root .builder-preview-button-row > .builder-preview-module {
+  width: auto;
 }
 
 /* Column Widths: one small box per column, side by side, sized so a three

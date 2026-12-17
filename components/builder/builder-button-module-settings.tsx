@@ -169,6 +169,17 @@ export function BuilderButtonModuleSettings({
               rendersVia: "BuilderTemplatePreview"
             },
             {
+              // Only where a column is laid out: not in a table cell (compact)
+              // and not in an email.
+              key: "besidePrevious",
+              label: "Beside Previous Button",
+              width: "check",
+              control: "checkbox",
+              fallback: "false",
+              visibleWhen: () => !isEmailTemplate && !compact,
+              rendersVia: "groupSideBySideButtons"
+            },
+            {
               key: "href",
               label: "Link",
               width: "full",

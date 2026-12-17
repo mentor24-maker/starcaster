@@ -142,8 +142,11 @@ const buildTuned = (ids) => ({
     name: 'Feature Cards',
     settings: {
       iconType: 'image',
+      // Plain text style, so Title Size (SC-1096) is on screen to be measured.
+      imageFit: 'edge', textStyle: 'plain', titleSize: '23', titleColor: '#162536',
       cards: JSON.stringify([
         {
+          eyebrow: 'Rates and reservations', background: '#fff6e5',
           id: 'card-1', title: 'Court Fees & Lesson Prices', body: 'Rates, resident and guest.',
           // newTab ticked (SC-908): the box only renders on a linked card,
           // and an unticked fixture never draws the ticked state.
@@ -277,7 +280,7 @@ const buildTuned = (ids) => ({
       alt: 'Clay courts at sunrise',
       linkUrl: '/delray-champions-junior-tennis-high-performance',
       newTab: 'true',
-      size: '50',
+      size: '50', imageCrop: '7-6',
       alignment: 'center',
       paddingTop: '10', paddingBottom: '10', paddingLeft: '20', paddingRight: '20',
       marginTop: '10', marginBottom: '10', marginLeft: '5', marginRight: '5',
@@ -747,7 +750,7 @@ const buildTuned = (ids) => ({
       text: 'Book a court on the reservation system',
       // This page, so the Link picker also shows its Section list (SC-853).
       href: '/panel-lattice-check',
-      buttonSize: 'large', fontSize: '18', bold: 'true', underline: 'true',
+      buttonSize: 'large', fontSize: '18', bold: 'true', underline: 'true', besidePrevious: 'true',
       alignment: 'center', textColor: '#ffffff', buttonHoverColor: '#0b3a6b',
       borderStyle: 'solid', borderWidth: '2', borderColor: '#0f4f8f', borderRadius: '24',
     },
