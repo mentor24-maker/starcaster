@@ -1,0 +1,3 @@
+## 2026-12-17 — Read every page of a large site, not just the 200 newest (#1277)
+
+Four places that look up a site's pages stopped at the 200 most recently changed ones: finding which page an address means, the signed-in admin pages, the whole-site list (also used by Publish) and the sitemap. On a site bigger than that, the oldest pages would have shown "page not found" and dropped out of search and the sitemap. They now read the list in batches to the end, and a failed batch fails the read rather than returning a short list. No site is that large yet; this removes the limit before a bulk import reaches it.
