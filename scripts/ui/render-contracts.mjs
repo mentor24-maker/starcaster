@@ -1650,7 +1650,7 @@ export const RENDER_CONTRACTS = [
     id: 'button-beside-previous-shares-its-line',
     why:
       'Two buttons in one column always stacked, so a hero\'s pair of buttons could not sit side by ' +
-      'side (SC-1096). The second is ticked "Beside Previous Button"; the third is not, and must ' +
+      'side (SC-1096). The second is ticked "Same Line"; the third is not, and must ' +
       'still start its own line.',
     section: {
       layout: 'single',
@@ -1674,7 +1674,7 @@ export const RENDER_CONTRACTS = [
       }
       const { beside, below } = sample.probes;
       if (beside.subjectBox.left < beside.againstBox.right || Math.abs(beside.subjectBox.top - beside.againstBox.top) > 2) {
-        return 'the button ticked "Beside Previous Button" is not on the same line as the one before it.';
+        return 'the button ticked "Same Line" is not on the same line as the one before it.';
       }
       return below.subjectBox.top >= below.againstBox.bottom ? null : 'an unticked button joined the line above it.';
     },

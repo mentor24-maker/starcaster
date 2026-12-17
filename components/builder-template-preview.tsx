@@ -3012,7 +3012,7 @@ function BuilderSectionPreview({
 }
 
 /**
- * Draws a column's modules, putting a Button ticked "Beside Previous Button"
+ * Draws a column's modules, putting a Button ticked "Same Line"
  * on one line with the button directly above it (SC-1096). A column with no
  * such button returns exactly the list it always did, with no wrapper.
  */

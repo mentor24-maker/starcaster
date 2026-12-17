@@ -4246,7 +4246,7 @@ body:has(#builderThemesPage:not(.hidden)) .builder-floating-save-rail {
   --builder-section-padding-inline: 0px;
 }
 
-/* Buttons ticked "Beside Previous Button" share a line, and wrap on a phone. */
+/* Buttons ticked "Same Line" share a line, and wrap on a phone. */
 .builder-react-root .builder-preview-button-row {
   display: flex;
   flex-wrap: wrap;

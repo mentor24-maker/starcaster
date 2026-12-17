@@ -169,17 +169,6 @@ export function BuilderButtonModuleSettings({
               rendersVia: "BuilderTemplatePreview"
             },
             {
-              // Only where a column is laid out: not in a table cell (compact)
-              // and not in an email.
-              key: "besidePrevious",
-              label: "Beside Previous Button",
-              width: "check",
-              control: "checkbox",
-              fallback: "false",
-              visibleWhen: () => !isEmailTemplate && !compact,
-              rendersVia: "groupSideBySideButtons"
-            },
-            {
               key: "href",
               label: "Link",
               width: "full",
@@ -378,6 +367,20 @@ export function BuilderButtonModuleSettings({
                   ariaLabel="Button alignment"
                 />
               )
+            }
+          ],
+          [
+            {
+              // Share a line with the button directly above this one (SC-1096).
+              // Only where a column is laid out: not in a table cell (compact)
+              // and not in an email.
+              key: "besidePrevious",
+              label: "Same Line",
+              width: "check",
+              control: "checkbox",
+              fallback: "false",
+              visibleWhen: () => !isEmailTemplate && !compact,
+              rendersVia: "groupSideBySideButtons"
             }
           ],
           [
