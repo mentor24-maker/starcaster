@@ -3,3 +3,5 @@
 The rules that tidy imported page text used to be one pool shared by every site, and any signed-in account could change them. Now each rule belongs to the project it was made in and only runs on that project's imports. Rules meant for every site are marked shared, and only a StarCaster owner or admin can make or change those. Deleting or switching off a rule now says so when it is refused. Search patterns are length-limited, a slow one is refused when saved, and one that runs too long on a page is skipped instead of freezing the import.
 
 Needs one database file run (`docs/SQL/content_transform_handlers_owner.sql`); until then the app refuses to save rules rather than guessing.
+
+**Review round 1 (same PR).** A rule that runs out of time is now skipped for the rest of that import, and each import has a total time cap for these rules, so a big import can no longer spend minutes inside one bad rule. The save-time check now also tries runs of the letters used in the pattern itself, so more runaway patterns are refused. The pattern is trimmed once, and the "run the database update" message appears only for a missing column.

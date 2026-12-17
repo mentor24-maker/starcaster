@@ -100,3 +100,31 @@ test('a stored runaway pattern is skipped on a real page instead of hanging', ()
   assert.ok(Date.now() - started < 3000);
   assert.ok(out.includes('<div>'), 'later rules still run');
 });
+
+test('one slow rule over 20 blocks costs about one timeout, not 20', () => {
+  const handlers = [{ enabled: true, type: 'delete', pattern: '(\\w+\\s?)+$', flags: 'gi' }];
+  const block = `<p>${'word '.repeat(40)}!</p>`;
+  const started = Date.now();
+  for (let i = 0; i < 20; i++) store.applyHandlers(block, handlers);
+  assert.ok(Date.now() - started < 2000, `took ${Date.now() - started} ms`);
+});
+
+test('runaway shapes built from the pattern\'s own letters are refused when saved', () => {
+  assert.match(store.validateHandlerInput({ type: 'delete', pattern: '(b+)+c' }), /too slow/);
+  assert.match(store.validateHandlerInput({ type: 'delete', pattern: '(x+x+)+y' }), /too slow/);
+});
+
+test('the stored pattern is the trimmed one that was validated', async () => {
+  const made = await store.createHandler({ ...rule, pattern: '  foo  ' }, { scope: A });
+  assert.equal(made.handler.pattern, 'foo');
+});
+
+test('only a missing-column error reads as "run the SQL"', async () => {
+  const origin = supabase.sbQuery;
+  supabase.sbQuery = async ({ method, ...rest }) => method === 'POST'
+    ? { ok: false, status: 400, error: 'null value in column "name" violates not-null constraint' }
+    : origin({ method, ...rest });
+  const r = await store.createHandler(rule, { scope: A });
+  supabase.sbQuery = origin;
+  assert.notEqual(r.code, 'MIGRATION_PENDING');
+});
