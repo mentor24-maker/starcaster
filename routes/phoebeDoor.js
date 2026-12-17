@@ -77,6 +77,7 @@ async function record(abilityId, projectId, outcome, why, extra = {}, actor = 'p
       actor,
       entityType: projectId ? 'project' : null,
       entityId: projectId || null,
+      projectId: projectId || '',
       summary: `Phoebe ${outcome === 'allowed' ? 'did' : 'was refused'}: ${abilityId || 'an unlisted call'}${why ? ` (${why})` : ''}`,
       meta: { ability: abilityId || null, projectId: projectId || null, outcome, why: why || null, ...extra },
     });
