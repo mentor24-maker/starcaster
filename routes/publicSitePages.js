@@ -20,6 +20,7 @@ const {
 const { isSystemHost, isPlatformPagePath } = require('../lib/publicSiteHosts');
 const { buildFaviconHeadTags, faviconVersionKey, writeProjectFaviconResponse } = require('../lib/projectFavicon');
 const { isCrawlFilePath, serveCrawlFile, rawRequestHost, sendTryLater } = require('../lib/publicSiteCrawlFiles');
+const { safeScriptJson } = require('../lib/safeScriptJson');
 const { buildHeadInfo, applyHeadToShell, requestAddress, postSlugFromSearch } = require('../lib/publicSiteHead');
 
 /**
@@ -175,7 +176,7 @@ function createPublicSitePageHandlers({
     }
     const projectId = String(project?.id || '').trim();
     const projectName = String(project?.name || '').trim();
-    const config = JSON.stringify({
+    const config = safeScriptJson({
       projectId,
       projectName,
       faviconVersion: faviconVersionKey(project),
