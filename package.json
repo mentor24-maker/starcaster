@@ -96,6 +96,7 @@
     "check:ui": "node scripts/check_ui_doctrine.cjs --all",
     "check:models": "node scripts/check_model_ids.cjs --all",
     "check:paths": "node scripts/check_machine_paths.cjs --all",
+    "check:innerhtml": "node scripts/check_innerhtml_escape.cjs",
     "check:builder-notes": "node scripts/check_builder_only_notes.cjs --all",
     "check:live-placeholders": "node scripts/check_live_placeholders.cjs",
     "check:ai-metering": "node scripts/check_ai_metering.cjs",
@@ -159,7 +160,7 @@
     "check:drilldown": "node scripts/ui/check_drilldown.mjs",
     "fonts:autotag": "node scripts/fonts_autotag.mjs",
     "fonts:import": "node scripts/fonts_import_fontsource.mjs",
-    "verify": "npm run typecheck && npm run test:builder-ui && npm run build && npm run test:builder && npm run test:hooks && npm run check:syntax && node scripts/check_conventions.cjs && npm run check:ui && npm run check:models && npm run check:paths && npm run check:ai-door && npm run check:missing-table",
+    "verify": "npm run typecheck && npm run test:builder-ui && npm run build && npm run test:builder && npm run test:hooks && npm run check:syntax && node scripts/check_conventions.cjs && npm run check:ui && npm run check:models && npm run check:paths && npm run check:ai-door && npm run check:missing-table && npm run check:innerhtml",
     "studio:cards": "node scripts/studio_cards.cjs"
   },
   "devDependencies": {

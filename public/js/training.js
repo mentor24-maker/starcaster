@@ -451,7 +451,7 @@ App.training = {
       this.renderFileTree(tree, rootEl);
     } catch (e) {
       console.error(e);
-      rootEl.innerHTML = `<li style="color:red; padding:1rem; text-align:center;">Error: ${e.message}</li>`;
+      rootEl.innerHTML = `<li style="color:red; padding:1rem; text-align:center;">Error: ${App.escHtml(e.message)}</li>`;
     }
   },
 
