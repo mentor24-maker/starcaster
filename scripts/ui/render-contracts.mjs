@@ -1609,6 +1609,45 @@ export const RENDER_CONTRACTS = [
         : `a button set to Centered sits ${Math.round(offset)}px off the middle of its column (button ${Math.round(sb.left)}-${Math.round(sb.right)}, column ${Math.round(ab.left)}-${Math.round(ab.right)}) — its Alignment is not reaching the wrapper.`;
     },
   },
+  ...[
+    { width: 1200, tracks: 3, id: 'news-headlines-columns-setting-makes-that-many-columns' },
+    { width: 420, tracks: 1, id: 'news-headlines-collapses-to-one-column-on-a-phone' },
+  ].map(({ width, tracks, id }) => ({
+    id,
+    why:
+      'SC-1113: the News Headlines Columns setting must reach the grid (3 here), and the grid must ' +
+      'collapse to a single column on a phone. Both live in CSS nothing else measures — the inline ' +
+      'grid-template-columns carries the setting and a !important media rule undoes it on a phone, so ' +
+      'either one failing renders a plausible-looking list in the wrong shape. The headlines are served ' +
+      'from the public address (no network, no database).',
+    module: {
+      id: 'news-contract',
+      type: 'news-headlines',
+      settings: { feeds: JSON.stringify([{ url: 'https://news.example.com/rss', source: 'Example', topic: '' }]), count: '6', columns: '3' },
+    },
+    serve: [{
+      url: /\/api\/public\/news-headlines/,
+      json: {
+        ok: true,
+        data: {
+          items: [1, 2, 3, 4, 5, 6].map((n) => ({
+            title: `Headline number ${n}`, link: `https://news.example.com/story-${n}`, source: 'Example',
+            topic: '', excerpt: 'A short plain-text excerpt.', publishedAt: new Date(Date.now() - n * 3600000).toISOString(),
+          })),
+        },
+      },
+    }],
+    emulate: { liveSite: true, viewport: { width, height: 900 } },
+    selector: '.builder-news-headlines-list',
+    read: ['display', 'gridTemplateColumns'],
+    expect(sample) {
+      if (sample.styles.display !== 'grid') return `the headlines render as ${sample.styles.display}, not a grid — the module's CSS is not reaching the page.`;
+      const columns = String(sample.styles.gridTemplateColumns || '').trim().split(/\s+/).filter(Boolean);
+      return columns.length === tracks
+        ? null
+        : `the headlines have ${columns.length} column(s) at ${width}px, expected ${tracks} — ${tracks === 1 ? 'the phone rule is not collapsing the grid' : 'the Columns setting is not reaching the grid'}.`;
+    },
+  })),
   {
     id: 'feature-card-edge-to-edge-picture-touches-the-card-sides',
     why:
