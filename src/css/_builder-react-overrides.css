@@ -14134,6 +14134,11 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
 .builder-news-headlines-topic { font-size: 0.75em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; }
 .builder-news-headlines-meta { font-size: 0.85em; opacity: 0.7; }
 .builder-news-headlines-excerpt { margin: 0; line-height: 1.5; }
+.builder-news-headlines-controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 16px; }
+.builder-news-headlines-search { flex: 1 1 200px; min-width: 0; padding: 8px 10px; font: inherit; }
+.builder-news-headlines-topic-menu { flex: 0 1 200px; min-width: 0; padding: 8px 10px; font: inherit; }
+.builder-news-headlines-empty { margin: 0 0 16px; opacity: 0.8; }
+.builder-news-headlines-listen { align-self: flex-start; padding: 4px 12px; font: inherit; font-size: 0.85em; cursor: pointer; }
 .builder-news-headlines--sample { display: flex; flex-direction: column; gap: 10px; }
 @media (max-width: 700px) {
   .builder-news-headlines-list { grid-template-columns: minmax(0, 1fr) !important; }

@@ -71,3 +71,44 @@ export function timeAgo(iso: string, now: number = Date.now()): string {
   if (days < 30) return unit(days, "day");
   return unit(Math.floor(days / 30), "month");
 }
+
+/** The topics present in the loaded headlines, in first-seen order. */
+export function newsTopics(items: NewsHeadline[]): string[] {
+  const seen: string[] = [];
+  for (const item of items) {
+    const topic = (item.topic || "").trim();
+    if (topic && !seen.includes(topic)) seen.push(topic);
+  }
+  return seen;
+}
+
+/** Search (title or excerpt contains every typed word) and topic together. Empty topic means all. */
+export function filterHeadlines(items: NewsHeadline[], query: string, topic: string): NewsHeadline[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return items.filter((item) => {
+    if (topic && (item.topic || "").trim() !== topic) return false;
+    if (!words.length) return true;
+    const text = `${item.title} ${item.excerpt}`.toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+}
+
+/** What to say when search or the topic menu leaves nothing — names the cause. */
+export function emptyHeadlinesMessage(query: string, topic: string): string {
+  const q = query.trim();
+  if (q && topic) return `No ${topic} headlines match "${q}"`;
+  if (q) return `No headlines match "${q}"`;
+  if (topic) return `No ${topic} headlines right now`;
+  return "No headlines right now";
+}
+
+/** The text read aloud for one headline. */
+export function speechText(item: NewsHeadline): string {
+  return [item.title, item.excerpt].filter(Boolean).join(". ");
+}
+
+/** True only when this browser has a built-in speech voice. */
+export function speechAvailable(scope: unknown = typeof window === "undefined" ? undefined : window): boolean {
+  const w = scope as { speechSynthesis?: unknown; SpeechSynthesisUtterance?: unknown } | undefined;
+  return !!w && !!w.speechSynthesis && typeof w.SpeechSynthesisUtterance === "function";
+}
