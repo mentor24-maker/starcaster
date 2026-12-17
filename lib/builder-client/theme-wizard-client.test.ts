@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 
-import { createWizardClient, splitThemePatch, lockableValuesFrom } from "./theme-wizard-client";
+import { createWizardClient, describeUndo, splitThemePatch, lockableValuesFrom } from "./theme-wizard-client";
 
 /**
  * The server does one model call per request and this client drives the loop.
@@ -331,5 +331,40 @@ describe("past runs", () => {
 
     expect(api.mock.calls[0][0]).toBe("/api/builder/theme-wizard/sessions/twiz%2F..%2Fevil");
     expect(api.mock.calls[0][1]).toEqual({ method: "DELETE" });
+  });
+});
+
+describe("undo", () => {
+  const result = {
+    restored: 2, failed: 0, failures: [], changed: [], kept: [], gone: [],
+    themeRemoved: null, themeKept: null, themeProblem: "", sessionStatus: "active"
+  };
+
+  it("sends no decision unless the operator made one", async () => {
+    const api = vi.fn(async () => result);
+    const client = createWizardClient(api);
+
+    await client.revert("s1");
+    await client.revert("s1", { restoreChanged: ["7"] });
+
+    const bodies = api.mock.calls.map(([, options]) => JSON.parse(String(options?.body)));
+    expect(bodies[0]).toEqual({ restoreChanged: [], keepChanged: [] });
+    expect(bodies[1]).toEqual({ restoreChanged: ["7"], keepChanged: [] });
+  });
+
+  it("names the pages left as they are, the pages deleted since, and what became of the theme", () => {
+    const text = describeUndo({
+      ...result,
+      kept: [{ id: "7", name: "Contact" }],
+      gone: [{ id: "8", name: "Old offer" }],
+      themeKept: { id: "t1", name: "Coastal", reason: "2 pages use it" }
+    });
+    expect(text).toContain("except the ones you left as they are: Contact.");
+    expect(text).toContain("Old offer");
+    expect(text).toContain("“Coastal” is still in Themes, because 2 pages use it.");
+
+    expect(describeUndo({ ...result, themeRemoved: { id: "t1", name: "Coastal" } })).toContain("“Coastal” was removed from Themes.");
+    expect(describeUndo({ ...result, themeProblem: "x" })).toContain("could not be read");
+    expect(describeUndo(result)).toContain("If the theme this look saved is still in Themes");
   });
 });

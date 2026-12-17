@@ -99,7 +99,7 @@ test('editing a post keeps its own address rather than suffixing it', async (t) 
   t.after(restore);
 
   const created = await store.createPost({ title: 'Keep My Address' }, SCOPE_A);
-  const updated = await store.updatePost(created.id, { excerpt: 'edited' }, SCOPE_A);
+  const updated = await store.updatePost(created.id, { excerpt: 'edited' }, SCOPE_A, { unread: true });
   assert.equal(updated.slug, created.slug, 'an unrelated edit renamed the post');
 });
 
@@ -108,7 +108,7 @@ test('clearing the slug field re-derives it instead of blanking it', async (t) =
   t.after(restore);
 
   const created = await store.createPost({ title: 'Derive Me Again', slug: 'something-else' }, SCOPE_A);
-  const updated = await store.updatePost(created.id, { slug: '' }, SCOPE_A);
+  const updated = await store.updatePost(created.id, { slug: '' }, SCOPE_A, { unread: true });
   assert.equal(updated.slug, 'derive-me-again');
 });
 
@@ -117,7 +117,7 @@ test('a slug edited to capitals and punctuation is stored normalized', async (t)
   t.after(restore);
 
   const created = await store.createPost({ title: 'Original' }, SCOPE_A);
-  const updated = await store.updatePost(created.id, { slug: 'New TITLE, Revised!' }, SCOPE_A);
+  const updated = await store.updatePost(created.id, { slug: 'New TITLE, Revised!' }, SCOPE_A, { unread: true });
   assert.equal(updated.slug, 'new-title-revised');
 });
 
