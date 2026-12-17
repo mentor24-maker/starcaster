@@ -4,7 +4,7 @@ import Image from "next/image";
 import { isVideoFile, MEDIA_DIRECT_UPLOAD_MAX_BYTES, uploadFileToBlob } from "@/lib/media-blob-upload";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type CSSProperties, type FormEvent, type MouseEvent, Suspense, createContext, createElement, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type FormEvent, type MouseEvent, type ReactElement, Suspense, createContext, createElement, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { type PageAddressMap, resolvePageLinksInHtml, resolvePageLinksInSettings } from "@/lib/page-link";
 import { handleSectionJumpClick, useJumpToAddressSection } from "@/lib/section-jump";
 import { type HeadingAnchorAllocator, addHeadingAnchors, applyHeadingAnchors, planHeadingAnchors } from "@/lib/heading-anchors";
@@ -2706,6 +2706,8 @@ function BuilderSectionPreview({
       }${
         section.widthMode === "full-width" ? " builder-preview-section-full-width" : ""
       }${
+        section.widthMode === "boxed" ? " builder-preview-section-boxed" : ""
+      }${
         sectionHasLayers ? " builder-preview-section-layered" : ""
       }${
         // Drops the stylesheet's default section corner, which the overlay
@@ -2902,7 +2904,7 @@ function BuilderSectionPreview({
             {cellOverlayScreenStyle ? (
               <div className="builder-preview-cell-overlay-screen" style={cellOverlayScreenStyle} />
             ) : null}
-            {columnModules.map((module) => {
+            {groupSideBySideButtons(columnModules, (module) => {
               const moduleDeviceCss = moduleDeviceCssById.get(module.id) ?? "";
               const isPageOverlayFlowModule =
                 isOverlayImageModule(module) && !isSectionScopedOverlayDecor(module);
@@ -3006,6 +3008,39 @@ function BuilderSectionPreview({
       */}
       {rowAndCellDeviceCss ? <style dangerouslySetInnerHTML={{ __html: rowAndCellDeviceCss }} /> : null}
     </section>
+  );
+}
+
+/**
+ * Draws a column's modules, putting a Button ticked "Same Line"
+ * on one line with the button directly above it (SC-1096). A column with no
+ * such button returns exactly the list it always did, with no wrapper.
+ */
+function groupSideBySideButtons(
+  modules: BuilderTemplateSection["modules"],
+  render: (module: BuilderTemplateSection["modules"][number]) => ReactElement
+): ReactElement[] {
+  const runs: BuilderTemplateSection["modules"][] = [];
+  for (const module of modules) {
+    const run = runs[runs.length - 1];
+    const joins =
+      module.type === "button" &&
+      module.settings.besidePrevious === "true" &&
+      run?.[run.length - 1]?.type === "button";
+    if (joins) run.push(module);
+    else runs.push([module]);
+  }
+  return runs.map((run) =>
+    run.length === 1 ? (
+      render(run[0])
+    ) : (
+      <div
+        className={`builder-preview-button-row ${getAlignmentClass(getModuleAlignment(run[0].settings))}`}
+        key={`row-${run[0].id}`}
+      >
+        {run.map(render)}
+      </div>
+    )
   );
 }
 
@@ -13553,9 +13588,15 @@ function FeatureCardsModulePreview({
   // Anything but an explicit "image" is a symbol — every module saved before
   // image icons existed carries no `iconType` at all.
   const iconIsImage = module.settings.iconType === "image";
+  // Both absent on every module saved before SC-1096, which keeps its look.
+  const imageToEdge = module.settings.imageFit === "edge";
+  const plainText = module.settings.textStyle === "plain";
+  const titleSize = Math.min(60, Math.max(12, Number.parseInt(module.settings.titleSize || "22", 10) || 22));
 
   const className = [
     "builder-preview-feature-cards",
+    imageToEdge ? "builder-preview-feature-cards-image-edge" : "",
+    plainText ? "builder-preview-feature-cards-text-plain" : "",
     `builder-preview-feature-cards-align-${align}`,
     module.settings.cardShadow === "false" ? "" : "builder-preview-feature-cards-shadow",
     module.settings.cardHoverLift === "false" ? "" : "builder-preview-feature-cards-lift",
@@ -13582,7 +13623,11 @@ function FeatureCardsModulePreview({
           // 0 keeps the badge in the same paint layer as the image, where
           // DOM order puts the image on top — i.e. the old behaviour, now
           // reachable on purpose instead of by accident.
-          "--feature-card-icon-z": iconInFront ? "3" : "0"
+          "--feature-card-icon-z": iconInFront ? "3" : "0",
+          ...(plainText ? { "--feature-card-title-size": `${titleSize}px` } : {}),
+          ...(module.settings.titleColor ? { "--feature-card-title-color": module.settings.titleColor } : {}),
+          ...(module.settings.eyebrowColor ? { "--feature-card-eyebrow-color": module.settings.eyebrowColor } : {}),
+          ...(module.settings.linkColor ? { "--feature-card-link-color": module.settings.linkColor } : {})
         } as CSSProperties
       }
     >
@@ -13597,7 +13642,11 @@ function FeatureCardsModulePreview({
         const glyphColor = module.settings.iconTextColor || (iconShape === "plain" ? badgeColor : "#ffffff");
 
         return (
-          <article className="builder-preview-feature-card" key={card.id}>
+          <article
+            className="builder-preview-feature-card"
+            key={card.id}
+            style={card.background ? ({ "--feature-card-bg": card.background } as CSSProperties) : undefined}
+          >
             {showIcons && (iconIsImage ? card.iconImageUrl : card.icon) ? (
               <span
                 className="builder-preview-feature-card-badge"
@@ -13629,6 +13678,7 @@ function FeatureCardsModulePreview({
             ) : null}
 
             <div className="builder-preview-feature-card-copy">
+              {card.eyebrow ? <p className="builder-preview-feature-card-eyebrow">{card.eyebrow}</p> : null}
               {card.title ? <h3 className="builder-preview-feature-card-title">{card.title}</h3> : null}
 
               {body.lines.length > 0 ? (

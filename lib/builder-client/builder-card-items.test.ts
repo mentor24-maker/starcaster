@@ -22,7 +22,10 @@ describe("parseBuilderCardItems", () => {
       // A card saved before SC-908 has no new-tab choice: it stays in the tab.
       newTab: "",
       icon: "",
-      iconImageUrl: ""
+      iconImageUrl: "",
+      // SC-1096: a card saved before these has no label and the module's colour.
+      eyebrow: "",
+      background: ""
     });
   });
 
@@ -45,6 +48,19 @@ describe("parseBuilderCardItems", () => {
     );
 
     expect(parseBuilderCardItems(serializeBuilderCardItems(original))).toEqual(original);
+  });
+
+  it("keeps a card's label and colour, and drops a colour that is not a hex (SC-1096)", () => {
+    const [card, bad] = parseBuilderCardItems(
+      JSON.stringify([
+        { id: "c1", eyebrow: "Daily knowledge", background: "#fff6e5" },
+        { id: "c2", background: "red;position:fixed" }
+      ])
+    );
+    expect(card.eyebrow).toBe("Daily knowledge");
+    expect(card.background).toBe("#fff6e5");
+    expect(bad.background).toBe("");
+    expect(parseBuilderCardItems(serializeBuilderCardItems([card]))[0]).toEqual(card);
   });
 
   it("keeps a symbol and an icon picture side by side, so switching type is reversible", () => {
@@ -84,7 +100,7 @@ describe("parseBuilderCardItems", () => {
 
   it("creates blank cards with a full field set", () => {
     expect(Object.keys(createBuilderCardItem(1)).sort()).toEqual(
-      ["body", "icon", "iconImageUrl", "id", "imageAlt", "imageUrl", "linkLabel", "linkUrl", "newTab", "title"]
+      ["background", "body", "eyebrow", "icon", "iconImageUrl", "id", "imageAlt", "imageUrl", "linkLabel", "linkUrl", "newTab", "title"]
     );
   });
 });

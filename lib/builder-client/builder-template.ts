@@ -632,6 +632,12 @@ export type BuilderThemeSummary = {
   heroBanners?: string[];
 };
 
+export type BuilderSectionWidthMode = "contained" | "full-width" | "boxed";
+
+export function normalizeSectionWidthMode(value: unknown): BuilderSectionWidthMode {
+  return value === "full-width" || value === "boxed" ? value : "contained";
+}
+
 export type BuilderTemplateSection = {
   id: string;
   title: string;
@@ -655,8 +661,12 @@ export type BuilderTemplateSection = {
    * "full-width" lets its background and content span edge to edge of the
    * viewport. Two adjacent full-width sections with the same flat background
    * read as one continuous band.
+   *
+   * "boxed" stops the BACKGROUND at the theme's content width too, so a
+   * coloured card stays a card on a wide screen (SC-1096). Its side margins
+   * are measured from the content edge.
    */
-  widthMode: "contained" | "full-width";
+  widthMode: BuilderSectionWidthMode;
   /**
    * For contained sections, narrows the section to this percentage of the page
    * content width and centers it (25–100; 100 = full content width). Ignored
@@ -1327,7 +1337,7 @@ export function normalizeModuleZIndexValue(value: unknown) {
  * desktop field — "hide this row on this device".
  */
 export const BUILDER_SECTION_DEVICE_KEY_NORMALIZERS: Record<string, (value: unknown) => string> = {
-  widthMode: (value) => (value === "full-width" ? "full-width" : "contained"),
+  widthMode: normalizeSectionWidthMode,
   widthPercent: (value) => normalizeSpacingValue(value, "100", 25, 100),
   marginTop: (value) => normalizeSpacingValue(value, "0", 0, 160),
   marginBottom: (value) => normalizeSpacingValue(value, "0", 0, 160),
@@ -3694,7 +3704,7 @@ export function normalizeLayoutSections(value: unknown): BuilderTemplateSection[
         // anchor name must not gain the key.
         ...(anchorName ? { anchorName } : {}),
         layout,
-        widthMode: normalizedSection.widthMode === "full-width" ? "full-width" : "contained",
+        widthMode: normalizeSectionWidthMode(normalizedSection.widthMode),
         widthPercent: normalizeSpacingValue(normalizedSection.widthPercent, "100", 25, 100),
         locked: normalizedSection.locked === true,
         isPrivate: normalizedSection.isPrivate === true,
@@ -4004,6 +4014,13 @@ export function createEmptyModule(
           cardShadow: "true",
           cardHoverLift: "true",
           imageAspect: "4-3",
+          // The look before SC-1096: picture inset, capitals with a bar.
+          imageFit: "inset",
+          textStyle: "caps",
+          titleSize: "22",
+          titleColor: "",
+          eyebrowColor: "",
+          linkColor: "",
           showIcons: "true",
           // Symbol or picture. "symbol" is the only value that existed
           // before 2026-08-12, so it stays the default and an older module

@@ -205,6 +205,54 @@ export function BuilderFeatureCardsModuleSettings({
             ))}
           </select>
         </BuilderModuleField>
+        <BuilderModuleField label="Image Fit" width="select-md">
+          <select value={module.settings.imageFit ?? "inset"} onChange={(event) => set("imageFit", event.target.value)}>
+            <option value="inset">Inset</option>
+            <option value="edge">Edge To Edge</option>
+          </select>
+        </BuilderModuleField>
+      </BuilderModuleFieldStrip>
+
+      <div className="builder-schema-group-title">Text</div>
+      <BuilderModuleFieldStrip>
+        <BuilderModuleField label="Text Style" width="select-md">
+          <select value={module.settings.textStyle ?? "caps"} onChange={(event) => set("textStyle", event.target.value)}>
+            <option value="caps">Capitals</option>
+            <option value="plain">Plain</option>
+          </select>
+        </BuilderModuleField>
+        {module.settings.textStyle === "plain" ? (
+          <BuilderModuleField label="Title Size" width="num">
+            <BuilderNumberSelectControl
+              value={module.settings.titleSize ?? "22"}
+              min={12}
+              max={60}
+              step={2}
+              fallback="22"
+              onChange={(titleSize) => set("titleSize", titleSize)}
+            />
+          </BuilderModuleField>
+        ) : null}
+        <BuilderModuleField label="Title Color" width="color">
+          <BuilderThemeColorControlWithDefault
+            defaultColor={iconDefault}
+            dialogLabel="Card title color"
+            hint="theme"
+            themeColors={themeColors}
+            value={module.settings.titleColor ?? ""}
+            onChange={(titleColor) => set("titleColor", titleColor)}
+          />
+        </BuilderModuleField>
+        <BuilderModuleField label="Label Color" width="color">
+          <BuilderThemeColorControlWithDefault
+            defaultColor={iconDefault}
+            dialogLabel="Card label color"
+            hint="theme"
+            themeColors={themeColors}
+            value={module.settings.eyebrowColor ?? ""}
+            onChange={(eyebrowColor) => set("eyebrowColor", eyebrowColor)}
+          />
+        </BuilderModuleField>
       </BuilderModuleFieldStrip>
 
       <div className="builder-schema-group-title">Card</div>
@@ -391,6 +439,16 @@ export function BuilderFeatureCardsModuleSettings({
             onChange={(event) => set("linkArrow", event.target.checked ? "true" : "false")}
           />
         </BuilderModuleField>
+        <BuilderModuleField label="Link Color" width="color">
+          <BuilderThemeColorControlWithDefault
+            defaultColor={iconDefault}
+            dialogLabel="Card link color"
+            hint="theme"
+            themeColors={themeColors}
+            value={module.settings.linkColor ?? ""}
+            onChange={(linkColor) => set("linkColor", linkColor)}
+          />
+        </BuilderModuleField>
       </BuilderModuleFieldStrip>
       </div>
 
@@ -513,6 +571,24 @@ export function BuilderFeatureCardsModuleSettings({
                   onChange={(event) => updateCard(card.id, { imageAlt: event.target.value })}
                   placeholder="Describe the image"
                   aria-label={`${cardName} alt text`}
+                />
+              </BuilderModuleField>
+              <BuilderModuleField label="Label" width="text-md" className="builder-card-field--a">
+                <input
+                  type="text"
+                  value={card.eyebrow}
+                  onChange={(event) => updateCard(card.id, { eyebrow: event.target.value })}
+                  placeholder="Small text above the title"
+                  aria-label={`${cardName} label`}
+                />
+              </BuilderModuleField>
+              <BuilderModuleField label="Card Color" width="color" className="builder-card-field--b">
+                <BuilderThemeColorControlWithDefault
+                  defaultColor={module.settings.cardBackground || "#ffffff"}
+                  dialogLabel={`${cardName} background color`}
+                  themeColors={themeColors}
+                  value={card.background}
+                  onChange={(background) => updateCard(card.id, { background })}
                 />
               </BuilderModuleField>
 

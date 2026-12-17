@@ -370,6 +370,20 @@ export function BuilderButtonModuleSettings({
             }
           ],
           [
+            {
+              // Share a line with the button directly above this one (SC-1096).
+              // Only where a column is laid out: not in a table cell (compact)
+              // and not in an email.
+              key: "besidePrevious",
+              label: "Same Line",
+              width: "check",
+              control: "checkbox",
+              fallback: "false",
+              visibleWhen: () => !isEmailTemplate && !compact,
+              rendersVia: "groupSideBySideButtons"
+            }
+          ],
+          [
             // W7 side order, and the renderer's own clamps (1–50) — these are
             // the pill's inner padding, not the module's outer spacing, so
             // they keep 1px steps (W8) and their own legacy pair. The

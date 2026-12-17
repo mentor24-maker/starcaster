@@ -22,6 +22,7 @@ import {
   getTextModuleRhythmStyle,
   getTextModuleWidthStyle,
   getTableWrapStyle,
+  getSectionHorizontalMarginStyle,
   getSectionWidthStyle,
   getOverlayFlowCollapsedModuleStyle,
   getOverlayFlowCollapsedSectionStyle,
@@ -50,7 +51,7 @@ import {
   isSectionScopedOverlayDecor,
   resolveSectionScopedOverlaySectionZIndex
 } from "@/components/builder/builder-utils";
-import { createDefaultTheme, normalizeTheme, normalizeThemeTreatments } from "@/lib/builder-template";
+import { createDefaultTheme, createEmptySection, normalizeLayoutSections, normalizeTheme, normalizeThemeTreatments } from "@/lib/builder-template";
 
 describe("overlay flow collapse helpers", () => {
   it("detects floating image modules", () => {
@@ -309,6 +310,24 @@ describe("getSectionWidthStyle", () => {
   it("clamps out-of-range widthPercent into the 25–100 band", () => {
     expect(getSectionWidthStyle(section({ widthPercent: "5" })).maxWidth).toBe("25%");
     expect(getSectionWidthStyle(section({ widthPercent: "250" }))).toEqual({});
+  });
+});
+
+describe("Width: Boxed (SC-1096)", () => {
+  it("stops the row at the content width, with its side margins measured from there", () => {
+    const boxed = { widthMode: "boxed", widthPercent: "50", marginLeft: "36", marginRight: "0" } as unknown as BuilderTemplateSection;
+    const style = getSectionHorizontalMarginStyle(boxed);
+    expect(style.marginLeft).toBe("calc(max(0px, (100% - var(--bx-content-width, 100%)) / 2) + 36px)");
+    expect(style.marginRight).toBe("calc(max(0px, (100% - var(--bx-content-width, 100%)) / 2) + 0px)");
+    expect(getSectionWidthStyle(boxed)).toEqual({});
+  });
+
+  it("survives a save, and anything unknown is still contained", () => {
+    const save = (widthMode: string) =>
+      normalizeLayoutSections([{ ...createEmptySection("single"), widthMode }]).map((row) => row.widthMode);
+    expect(save("boxed")).toEqual(["boxed"]);
+    expect(save("full-width")).toEqual(["full-width"]);
+    expect(save("sideways")).toEqual(["contained"]);
   });
 });
 
