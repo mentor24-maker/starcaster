@@ -24,6 +24,7 @@ const store = require('../lib/siteImportStore');
 const importTheme = require('../lib/siteImportTheme');
 const sameSite = require('../lib/siteImportSameSite');
 const importBuild = require('../lib/siteImportBuild');
+const access = require('../lib/siteImportAccess');
 
 const PREFIX = '/api/site-import';
 
@@ -56,6 +57,15 @@ function validateSourceUrl(raw) {
 async function handle(req, res, pathname, method) {
   if (!pathname.startsWith(PREFIX)) return false;
   if (!req.authUser) return sendErr(res, 401, 'Not authenticated', { code: 'AUTH_REQUIRED' }), true;
+
+  // Starting an import, building from one and making its theme are for
+  // platform owners and admins only (SC-1104). Reading stays open.
+  const startsWork = method === 'POST' && (
+    pathname === `${PREFIX}/jobs` || /\/(build|theme)$/.test(pathname)
+  );
+  if (startsWork && !access.mayRunPlatformTools(req)) {
+    return sendErr(res, 403, 'Only platform owners and admins can start an import, build from one, or make its theme.', { code: 'FORBIDDEN' }), true;
+  }
 
   // POST /api/site-import/jobs — queue a new import
   if (pathname === `${PREFIX}/jobs` && method === 'POST') {
@@ -105,19 +115,34 @@ async function handle(req, res, pathname, method) {
       ), true;
     }
 
+    const authorization = String(body.clientAuthorization || '').trim();
     const created = await store.createJob({
       projectId: scope.projectId,
       ownerUserId: scope.userId,
       sourceUrl: url,
       caps: body.caps,
-      clientAuthorization: body.clientAuthorization,
+      clientAuthorization: authorization,
       // The link the worker reads to tell a confirmed re-import from an
       // unconfirmed duplicate, and the follow-on refresh ticket reads to find
-      // the pages the earlier import built.
-      checkpoints: complete ? { reimportOf: complete.id } : undefined,
+      // the pages the earlier import built. An override of the site's
+      // "do not crawl" rules also records who gave it (SC-1104).
+      checkpoints: {
+        ...(complete ? { reimportOf: complete.id } : {}),
+        ...(authorization ? {
+          crawlRuleOverride: {
+            userId: String(req.authUser.id || ''),
+            email: String(req.authUser.email || ''),
+            at: new Date().toISOString(),
+          },
+        } : {}),
+      },
     });
     if (!created.ok) return sendErr(res, created.status || 500, created.error), true;
-    return sendOk(res, 201, { job: created.data }), true;
+    const lowered = store.capsLowered(body.caps);
+    return sendOk(res, 201, {
+      job: created.data,
+      ...(lowered.length ? { capsLowered: lowered, capsNote: `These limits were lowered to the most an import may use: ${lowered.join(', ')}.` } : {}),
+    }), true;
   }
 
   // GET /api/site-import/jobs — list this project's jobs

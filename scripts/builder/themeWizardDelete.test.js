@@ -63,7 +63,7 @@ function loadRoute(overrides = {}) {
   };
 }
 
-function fakeReq() { return { authUser: { id: 'user_1' }, headers: {} }; }
+function fakeReq() { return { authUser: { id: 'user_1', role: 'owner' }, headers: {} }; }
 
 test('an active run deletes through the scoped store', async () => {
   const h = loadRoute();

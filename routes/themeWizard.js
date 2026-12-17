@@ -20,6 +20,7 @@
 
 const { parseJsonBody, sendOk, sendErr } = require('./http');
 const { requestProjectScope } = require('../lib/requestProjectScope');
+const access = require('../lib/siteImportAccess');
 const { checkEndpointLimit } = require('../lib/rateLimiter');
 const { listPages, updatePage } = require('../lib/builderPagesStore');
 const { createTheme, listThemes, deleteTheme } = require('../lib/builderThemesStore');
@@ -536,6 +537,13 @@ async function handleRevert(req, res, sessionId, scope) {
 async function handle(req, res, pathname, method) {
   if (!pathname.startsWith(PREFIX)) return false;
   if (!req.authUser) return sendErr(res, 401, 'Not authenticated', { code: 'AUTH_REQUIRED' }), true;
+
+  // Anything that starts, changes, applies, undoes or deletes a run spends AI
+  // tokens or rewrites the site: platform owners and admins only (SC-1104).
+  // Reading the list and a run stays open.
+  if (method !== 'GET' && !access.mayRunPlatformTools(req)) {
+    return sendErr(res, 403, 'Only platform owners and admins can run the Theme Wizard.', { code: 'FORBIDDEN' }), true;
+  }
 
   const scope = requireProject(req, res);
   if (!scope) return true;

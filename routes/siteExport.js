@@ -20,6 +20,7 @@
 
 const { sendOk, sendErr } = require('./http');
 const { requestProjectScope } = require('../lib/requestProjectScope');
+const access = require('../lib/siteImportAccess');
 const { checkEndpointLimit } = require('../lib/rateLimiter');
 const { listPages } = require('../lib/builderPagesStore');
 const { listPostsResult, countPosts } = require('../lib/blogPostsStore');
@@ -164,6 +165,13 @@ async function handle(req, res, pathname, method) {
   const scope = requestProjectScope(req);
   if (!scope.projectId) {
     return sendErr(res, 400, 'An active project is required (x-project-id header)', { code: 'PROJECT_REQUIRED' }), true;
+  }
+
+  const may = await access.mayExportProject(req, scope.projectId);
+  if (!may.ok) {
+    return sendErr(res, may.unreadable ? 503 : 403,
+      may.unreadable ? 'Could not check your access to this project. Nothing was exported.' : 'Only a project owner or admin can export this site.',
+      { code: may.unreadable ? 'ACCESS_UNKNOWN' : 'FORBIDDEN' }), true;
   }
 
   const built = await exportInputFor(req);
