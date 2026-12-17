@@ -33,8 +33,8 @@
 // local copy and the real run are the same program.
 try {
   const dotenv = require('dotenv');
-  dotenv.config();
-  dotenv.config({ path: '.env.local', override: false });
+  dotenv.config({ quiet: true });
+  dotenv.config({ path: '.env.local', override: false, quiet: true });
 } catch {
   // dotenv is a dev dependency; absent in production, which is fine.
 }
