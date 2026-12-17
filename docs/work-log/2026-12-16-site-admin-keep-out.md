@@ -1,4 +1,4 @@
-# The agency's lists, campaigns and personas are closed to a client's site admin (SC-1103)
+## 2026-12-16 — The agency's lists, campaigns and personas are closed to a client's site admin
 
 A client's site admin signs in to their own site's admin area, and that sign-in works on an address unless the keep-out list in `lib/projectAdminApiAuth.js` names it. Three addresses that only agency screens use were missing from the list, and are on it now.
 
