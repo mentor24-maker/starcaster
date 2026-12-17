@@ -78,12 +78,26 @@ function fakeBrowserFactory() {
   const openBrowser = async (target) => {
     const listeners = new Set();
     const calls = [];
+    const cdpCalls = [];
     const handle = {
       target,
       calls,
+      cdpCalls,
+      cookies: [],
       closed: false,
       sessionId: 'S1',
+      targetId: 'T1',
+      /** Something Chrome says by itself. */
+      emit: (msg) => { for (const fn of [...listeners]) fn(msg); },
       cdp: {
+        send: async (method, params, sessionId) => {
+          cdpCalls.push({ method, params, sessionId });
+          if (method === 'Storage.getCookies') {
+            if (!handle.cookies) throw new Error('Chrome connection closed');
+            return { cookies: handle.cookies };
+          }
+          return {};
+        },
         on: (fn) => {
           listeners.add(fn);
           return () => listeners.delete(fn);
@@ -399,6 +413,161 @@ test('the relay sends only input commands to Chrome, and the log records counts,
   assert.deepEqual(closed.inputs, { mouse: 1, key: MARKER.length * 2, paste: 1, rejected: 1 });
   assert.equal(closed.reason, 'finished');
   assert.equal(fake.opened[0].closed, true);
+});
+
+// ── Where a window may go, how many there are, and what is left behind (SC-1098) ──
+
+test('a window may go to the sign-in sites, and nowhere else', () => {
+  for (const url of ['https://accounts.google.com/ServiceLogin', 'https://accounts.google.co.uk/accounts/SetSID', 'https://www.youtube.com/',
+    'https://substack.com/sign-in', 'https://www.reddit.com/login/', 'https://appleid.apple.com/auth/authorize',
+    ...Object.values(door.SITES)]) {
+    assert.equal(door.checkAddress(url), null, url);
+  }
+  for (const url of ['https://example.com/', 'https://notreddit.com/', 'https://reddit.com.example.com/', 'https://accounts.google.com@example.com/',
+    'https://accounts.google.evil/', 'https://sites.google.com/view/x', 'http://www.reddit.com/', 'file:///etc/hosts', 'chrome://version',
+    'data:text/html,x', 'not an address']) {
+    assert.equal(door.checkAddress(url)?.why, 'off-list', url);
+  }
+});
+
+test('nothing in a window, embedded pages included, may reach a private address however it is written', () => {
+  for (const host of ['127.0.0.1', '127.0.0.1:4180', '2130706433', '0x7f.1', '0.0.0.0', '10.0.0.4', '172.16.9.1', '192.168.1.20', '169.254.169.254',
+    '100.108.7.116', '[::1]', '[::ffff:127.0.0.1]', '[fe80::1]', '[fd7a:115c:a1e0::1]', 'localhost', 'x.localhost', 'mac-mini.local', 'mini',
+    'mini.example.ts.net', 'localhost.']) {
+    for (const mainFrame of [true, false]) {
+      assert.equal(door.checkAddress(`http://${host}/`, { mainFrame })?.why, 'private', `${host} mainFrame=${mainFrame}`);
+    }
+  }
+  // A "prove you are human" puzzle is embedded from its own public address.
+  assert.equal(door.checkAddress('https://newassets.hcaptcha.com/x', { mainFrame: false }), null);
+});
+
+test('a gesture that would open a tab nobody can see never reaches Chrome as one', () => {
+  assert.equal(door.toCdpInput({ type: 'mouse', action: 'down', x: 1, y: 1, button: 'middle' }), null);
+  for (const modifiers of [2, 4, 8]) {
+    assert.equal(door.toCdpInput({ type: 'mouse', action: 'down', x: 1, y: 1, modifiers }).params.modifiers, 0);
+    for (const enter of [{ key: 'Enter' }, { key: 'x', code: 'NumpadEnter' }, { key: 'x', keyCode: 13 }, { key: 'x', text: '\r' }]) {
+      assert.equal(door.toCdpInput({ type: 'key', action: 'down', modifiers, ...enter }).params.modifiers, 0, JSON.stringify(enter));
+    }
+  }
+  assert.equal(door.toCdpInput({ type: 'key', action: 'down', key: 'a', modifiers: 4 }).params.modifiers, 4, 'select-all still works');
+});
+
+async function openFake(t, { projectId = 'projA', root = tmpDir('door-'), ...options } = {}) {
+  const fake = fakeBrowserFactory();
+  const lines = [];
+  const d = createDoor({ secret: SECRET, openBrowser: fake.openBrowser, profilesRoot: root, log: (event, f) => lines.push({ event, ...f }), ...options });
+  const { port } = await d.listen(0);
+  t.after(() => d.close());
+  async function open(id = projectId) {
+    const pass = newPass();
+    await signedOpen(port, { pass, project_id: id, site: 'reddit' });
+    const v = viewer(port, { type: 'hello', pass });
+    await v.ready();
+    await settle(100);
+    return v;
+  }
+  return { d, fake, lines, root, open };
+}
+
+test('the fence is up before the first page is asked for', async (t) => {
+  const { fake, open } = await openFake(t);
+  await open();
+  const b = fake.opened[0];
+  const order = b.cdpCalls.map((c) => `${c.method}${c.sessionId ? ' tab' : ' browser'}`);
+  assert.deepEqual(order.slice(0, 3), ['Fetch.enable tab', 'Target.setAutoAttach tab', 'Target.setAutoAttach browser']);
+  assert.ok(b.calls.some((c) => c.method === 'Page.navigate'));
+});
+
+test('a fence that cannot be put up closes the window before any page is loaded', async (t) => {
+  const fake = fakeBrowserFactory();
+  const openBrowser = async (target) => {
+    const b = await fake.openBrowser(target);
+    b.cdp.send = async (method) => { if (method === 'Fetch.enable') throw new Error('refused'); return { cookies: [] }; };
+    return b;
+  };
+  const { open } = await openFake(t, { openBrowser });
+  const v = await open();
+  assert.equal((await v.waitFor((m) => m.type === 'closed')).reason, 'error');
+  assert.ok(!fake.opened[0].calls.some((c) => c.method === 'Page.navigate'));
+});
+
+test('a refused page is answered inside Chrome, said in the window, and logged by host only', async (t) => {
+  const { fake, lines, open } = await openFake(t);
+  await open();
+  const b = fake.opened[0];
+  const ask = (url, frameId = 'T1') => b.emit({
+    method: 'Fetch.requestPaused', sessionId: 'S1', params: { requestId: url, frameId, request: { url } },
+  });
+  ask('https://www.reddit.com/login/');
+  ask('http://127.0.0.1:4180/tickets?code=SECRETCODE');
+  ask('http://192.168.1.20/', 'a-frame-inside');
+  ask('https://puzzle.example/', 'a-frame-inside');
+  await settle();
+  const answers = b.cdpCalls.filter((c) => /^Fetch\.(continue|fulfill)/.test(c.method)).map((c) => `${c.method} ${c.params.requestId}`);
+  assert.deepEqual(answers, [
+    'Fetch.continueRequest https://www.reddit.com/login/',
+    'Fetch.fulfillRequest http://127.0.0.1:4180/tickets?code=SECRETCODE',
+    'Fetch.fulfillRequest http://192.168.1.20/',
+    'Fetch.continueRequest https://puzzle.example/',
+  ]);
+  const page = Buffer.from(b.cdpCalls.find((c) => c.method === 'Fetch.fulfillRequest').params.body, 'base64').toString();
+  assert.match(page, /This page was not opened/);
+  assert.match(page, /href="https:\/\/www\.reddit\.com\/login\/"/);
+  assert.deepEqual(lines.filter((l) => l.event === 'page-blocked').map((l) => [l.why, l.host]), [['private', '127.0.0.1'], ['private', '192.168.1.20']]);
+  assert.ok(!JSON.stringify(lines).includes('SECRETCODE'));
+});
+
+test('in a Chrome that is already running, only this window\'s own tabs are fenced and closed', async (t) => {
+  const { fake, open } = await openFake(t, { projectId: 'dane', attach: new Map([['dane', 18800]]) });
+  const v = await open();
+  const b = fake.opened[0];
+  const tab = (sessionId, targetId, openerId) => b.emit({
+    method: 'Target.attachedToTarget', params: { sessionId, waitingForDebugger: true, targetInfo: { targetId, type: 'page', openerId } },
+  });
+  tab('S-theirs', 'T-theirs');
+  tab('S-ours', 'T-ours', 'T1');
+  await settle();
+  const on = (sessionId) => b.cdpCalls.filter((c) => c.sessionId === sessionId).map((c) => c.method);
+  assert.deepEqual(on('S-theirs'), ['Runtime.runIfWaitingForDebugger'], 'another tab is let go, not fenced');
+  assert.deepEqual(on('S-ours'), ['Fetch.enable', 'Target.setAutoAttach', 'Runtime.runIfWaitingForDebugger'], 'fenced before it is let go');
+  v.ws.close();
+  await settle(100);
+  assert.deepEqual(b.cdpCalls.filter((c) => c.method === 'Target.closeTarget').map((c) => c.params.targetId), ['T-ours']);
+});
+
+test('only so many windows open at once, across every project', async (t) => {
+  const { fake, open } = await openFake(t, { maxWindows: 2 });
+  const first = await open('projA');
+  await open('projB');
+  const third = await open('projC');
+  const closed = await third.waitFor((m) => m.type === 'closed');
+  assert.equal(closed.reason, 'too-many');
+  assert.match(closed.message, /Too many/);
+  assert.equal(fake.opened.length, 2);
+  first.ws.close();
+  await settle(100);
+  await open('projC');
+  assert.equal(fake.opened.length, 3, 'a closed window frees its place');
+  assert.ok(door.MAX_WINDOWS >= 1 && door.MAX_WINDOWS <= 6);
+});
+
+test('a profile nobody signed in to is removed, and one holding a sign-in is kept', async (t) => {
+  const { fake, root, open } = await openFake(t);
+  const run = async (projectId, cookies) => {
+    const v = await open(projectId);
+    assert.ok(fs.existsSync(path.join(root, projectId)));
+    fake.opened.at(-1).cookies = cookies;
+    v.ws.close();
+    await settle(150);
+    return fs.existsSync(path.join(root, projectId));
+  };
+  const signedIn = [{ name: 'reddit_session', value: 'x', domain: '.reddit.com' }];
+  const visitor = [{ name: 'loid', value: 'x', domain: '.reddit.com' }, { name: 'SID', value: 'x', domain: 'example.com' }];
+  assert.equal(await run('projLeft', visitor), false, 'a visitor leaves nothing behind');
+  assert.equal(await run('projKept', signedIn), true, 'a sign-in is kept');
+  assert.equal(await run('projKept', []), true, 'a folder that was already there is never removed');
+  assert.equal(await run('projUnread', null), true, 'cookies that cannot be read are not proof of no sign-in');
 });
 
 // ── The frame cap ───────────────────────────────────────────────────────────
@@ -909,6 +1078,7 @@ test('a marker password typed through the window reaches the page, and no log an
     chromePath: CHROME,
     profilesRoot: path.join(root, 'browsers'),
     sites: { test: siteUrl },
+    checkAddress: () => null, // the stand-in sign-in page is on this machine; the fence has its own test below
     log: door.createLogger({ file: logFile, echo: false }),
   });
   const { port } = await d.listen(0);
@@ -918,6 +1088,8 @@ test('a marker password typed through the window reaches the page, and no log an
     fs.rmSync(root, { recursive: true, force: true });
   });
 
+  // Already there, so the window leaves it behind for the search at the end.
+  fs.mkdirSync(path.join(root, 'browsers', 'projMarker'), { recursive: true });
   const pass = newPass();
   assert.equal((await signedOpen(port, { pass, project_id: 'projMarker', site: 'test' })).status, 200);
   const v = viewer(port, { type: 'hello', pass });
@@ -971,4 +1143,75 @@ test('a marker password typed through the window reaches the page, and no log an
       }
     }
   }
+});
+
+test('real Chrome: no redirect, link, new tab, pop-up or embedded page in a window reaches a refused address', { skip: chromeSkip, timeout: 120_000 }, async (t) => {
+  // `localhost` stands in for a sign-in site and `127.0.0.1` for everything else,
+  // so one small server can say exactly which refused addresses were asked for.
+  const asked = [];
+  const site = http.createServer((req, res) => {
+    const refused = `http://127.0.0.1:${site.address().port}`;
+    asked.push(`${req.headers.host.split(':')[0]}${req.url}`);
+    if (req.url === '/redirect') {
+      res.writeHead(302, { location: `${refused}/by-redirect` });
+      res.end();
+      return;
+    }
+    res.writeHead(200, { 'content-type': 'text/html' });
+    const link = (top, href, extra = '') => `<a href="${href}" ${extra} style="position:absolute;left:0;top:${top}px;width:300px;height:40px;background:#ccc">x</a>`;
+    res.end(link(0, `${refused}/new-tab`, 'target="_blank"') + link(50, `${refused}/command-click`)
+      + link(100, '#', `onclick="window.open('${refused}/pop-up');return false"`)
+      + link(150, '/allowed-tab', 'target="_blank"') + link(200, '/redirect') + `<iframe src="${refused}/embedded" style="position:absolute;top:300px"></iframe>`);
+  });
+  await new Promise((resolve) => site.listen(0, '127.0.0.1', resolve));
+  const start = `http://localhost:${site.address().port}/`;
+  const root = tmpDir('door-fence-');
+  const lines = [];
+  const d = createDoor({
+    secret: SECRET,
+    chromePath: CHROME,
+    profilesRoot: root,
+    sites: { test: start },
+    checkAddress: (url) => (new URL(url).hostname === 'localhost' ? null : { why: 'off-list', host: new URL(url).hostname }),
+    log: (event, fields) => lines.push({ event, ...fields }),
+  });
+  const { port } = await d.listen(0);
+  t.after(async () => {
+    await d.close();
+    site.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  const pass = newPass();
+  await signedOpen(port, { pass, project_id: 'projFence', site: 'test' });
+  const v = viewer(port, { type: 'hello', pass });
+  await v.ready();
+  await v.waitFor((m) => m.type === 'frame', 30_000);
+  const click = async (y, extra = {}) => {
+    v.send({ type: 'mouse', action: 'down', x: 20, y, ...extra });
+    v.send({ type: 'mouse', action: 'up', x: 20, y, ...extra });
+    await settle(1200);
+  };
+  await click(20);
+  await click(120);
+  await click(170);
+  await click(70, { button: 'middle' });
+  assert.ok(asked.includes('localhost/allowed-tab'), `an allowed new tab still opens; asked for ${asked}`);
+  const win = [...d.windows.values()][0];
+  const seen = await win.browser.page('Runtime.evaluate', { expression: 'document.visibilityState', returnByValue: true });
+  assert.equal(seen.result.value, 'visible', 'a new tab left the window behind it, dead to clicks');
+  await click(220); // a redirect off the site, in the window itself
+  const here = async () => (await win.browser.page('Runtime.evaluate', { expression: 'document.body.innerText', returnByValue: true })).result.value;
+  assert.match(await here(), /This page was not opened/);
+  await win.browser.page('Page.navigate', { url: start });
+  await settle(800);
+  await click(70, { modifiers: 4 }); // a Command-click arrives as a plain one, in the window itself
+  assert.match(await here(), /This page was not opened/);
+
+  assert.deepEqual(asked.filter((a) => a.startsWith('127.0.0.1')), [], 'a refused address was asked for');
+  assert.ok(lines.filter((l) => l.event === 'page-blocked').length >= 5, JSON.stringify(lines));
+
+  v.ws.close();
+  for (let i = 0; i < 150 && d.windows.size; i += 1) await settle(100);
+  assert.equal(d.windows.size, 0);
+  assert.ok(!fs.existsSync(path.join(root, 'projFence')), 'a profile nobody signed in to was left behind');
 });

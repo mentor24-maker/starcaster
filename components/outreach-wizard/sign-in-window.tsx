@@ -47,6 +47,7 @@ export type CloseReason =
   | 'browser-gone'
   | 'refused'
   | 'already-open'
+  | 'too-many'
   | 'error'
   | 'no-answer'
   | 'dropped';
@@ -62,6 +63,7 @@ export const CLOSE_WORDS: Record<CloseReason, string> = {
   'browser-gone': 'The browser on the Mini stopped. Click Connect to open it again.',
   refused: 'The Mini did not accept the pass (it is single-use and lasts 60 seconds). Click Connect to get a new one.',
   'already-open': "This project's browser is already open in another window. Close that one first.",
+  'too-many': 'Too many sign-in windows are open on the Mini. Close one, or try again in a few minutes.',
   error: 'The window could not be opened on the Mini.',
   'no-answer':
     "The Mini's browser never answered, so the window was closed. If this computer is on Tailscale, the Mini's Tailscale access rule may be blocking it: turn Tailscale off and click Connect again.",

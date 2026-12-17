@@ -27,6 +27,7 @@
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
+const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 
@@ -40,10 +41,12 @@ const SIGNATURE_SKEW_MS = 60 * 1000;
 /** A pass is 32 random bytes; anything much shorter is not one Starcaster made. */
 const MIN_PASS_LENGTH = 32;
 const MAX_PASTE_CHARS = 4096;
+/** The most windows open at once, across every project. Each one is a whole Chrome on a machine with other jobs. */
+const MAX_WINDOWS = 4;
 
 /**
  * Where each site's window starts. A site that is not in this list cannot be
- * opened at all, so the door keeper never becomes a general-purpose browser.
+ * opened at all. Where it may go AFTER that is `checkAddress`, below.
  */
 const SITES = Object.freeze({
   google: 'https://accounts.google.com/',
@@ -51,6 +54,94 @@ const SITES = Object.freeze({
   substack: 'https://substack.com/sign-in',
   reddit: 'https://www.reddit.com/login/',
 });
+
+// ── Where a window may go (SC-1098) ────────────────────────────────────────
+
+/** The sites signed in to, and Apple's sign-in page, which Reddit offers. Their subdomains count too. */
+const SIGN_IN_HOSTS = ['google.com', 'youtube.com', 'substack.com', 'reddit.com', 'appleid.apple.com'];
+/** On google.com, but the pages are written by anybody. */
+const NOT_SIGN_IN_HOSTS = ['sites.google.com', 'script.google.com'];
+/** Google finishes a sign-in by way of the visitor's own country's address, e.g. accounts.google.co.uk. */
+const GOOGLE_COUNTRY_RE = /^accounts\.google\.(?:(?:com|co)\.)?[a-z]{2}$/;
+
+/** Names that only mean something on this machine, on the home network or on the tailnet. */
+const LOCAL_SUFFIXES = ['localhost', 'local', 'internal', 'lan', 'home', 'home.arpa', 'ts.net'];
+
+const PRIVATE_ADDRESSES = new net.BlockList();
+for (const [address, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16],
+  ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 3]]) {
+  PRIVATE_ADDRESSES.addSubnet(address, bits, 'ipv4');
+}
+for (const [address, bits] of [['::', 127], ['fc00::', 7], ['fe80::', 10], ['ff00::', 8]]) {
+  PRIVATE_ADDRESSES.addSubnet(address, bits, 'ipv6');
+}
+
+function underAny(host, names) {
+  return names.some((name) => host === name || host.endsWith(`.${name}`));
+}
+
+/** `host` is a URL's own hostname, so an address written in an odd way (2130706433, 0x7f.1) is already plain. */
+function isPrivateHost(host) {
+  const bare = host.replace(/^\[|\]$/g, '').replace(/\.$/, '');
+  const family = net.isIP(bare);
+  if (family) return PRIVATE_ADDRESSES.check(bare, family === 6 ? 'ipv6' : 'ipv4');
+  return !bare.includes('.') || underAny(bare, LOCAL_SUFFIXES);
+}
+
+/**
+ * May a sign-in window load this page? -> null when it may, or
+ * { why: 'private' | 'off-list', host } when it may not.
+ *
+ * The page itself must be a sign-in site. A page embedded inside one (a
+ * "prove you are human" puzzle, say) may come from anywhere public, because
+ * those sites choose what they embed; nothing may come from a private address.
+ */
+function checkAddress(url, { mainFrame = true } = {}) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return { why: 'off-list', host: '' };
+  }
+  const web = parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  // about:, data: and blob: pages are made inside the page that embeds them and reach no address.
+  if (!web) return mainFrame ? { why: 'off-list', host: '' } : null;
+  const host = parsed.hostname.replace(/\.$/, '');
+  if (isPrivateHost(host)) return { why: 'private', host };
+  if (!mainFrame) return null;
+  const listed = (underAny(host, SIGN_IN_HOSTS) && !underAny(host, NOT_SIGN_IN_HOSTS)) || GOOGLE_COUNTRY_RE.test(host);
+  return listed && parsed.protocol === 'https:' ? null : { why: 'off-list', host };
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+/** What the window shows in place of a refused page. `startUrl` is the site's own sign-in page. */
+function blockedPage({ host }, startUrl) {
+  // The empty icon matters: without one Chrome asks the refused address for its /favicon.ico.
+  return '<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><title>Page not opened</title>'
+    + '<body style="font:18px/1.5 -apple-system,sans-serif;max-width:34em;margin:80px auto;padding:0 24px;color:#222">'
+    + '<h1 style="font-size:26px">This page was not opened</h1>'
+    + `<p>The sign-in window only opens the sign-in pages of Google, YouTube, Substack and Reddit${host ? `, and that link goes to <b>${escapeHtml(host)}</b>` : ''}.</p>`
+    + `<p><a href="${escapeHtml(startUrl)}">Back to the sign-in page</a></p>`;
+}
+
+// ── Which profiles are kept (SC-1098) ──────────────────────────────────────
+
+/** The cookie each site gives a signed-in visitor and no other (checked against signed-out visits, 2026-12-16). */
+const SIGN_IN_COOKIES = [
+  { site: 'google.com', names: ['SID', '__Secure-1PSID'] },
+  { site: 'youtube.com', names: ['SID', '__Secure-1PSID'] },
+  { site: 'substack.com', names: ['substack.sid', 'connect.sid'] },
+  { site: 'reddit.com', names: ['reddit_session'] },
+];
+
+/** Does this profile hold a sign-in worth keeping? `cookies` is what Chrome's Storage.getCookies returns. */
+function holdsSignIn(cookies) {
+  return cookies.some((c) => SIGN_IN_COOKIES.some(({ site, names }) => names.includes(c.name)
+    && Boolean(c.value) && underAny(String(c.domain).replace(/^\./, ''), [site])));
+}
 
 /**
  * A project id becomes a folder name, so it is held to a shape that cannot
@@ -156,7 +247,7 @@ function verifyOpen({ secret, timestamp, signature, body, now = Date.now() }) {
 // ── Input relay: a viewer message -> one Chrome input command ─────────────
 
 const MOUSE_ACTIONS = { down: 'mousePressed', up: 'mouseReleased', move: 'mouseMoved', wheel: 'mouseWheel' };
-const MOUSE_BUTTONS = new Set(['none', 'left', 'middle', 'right']);
+const MOUSE_BUTTONS = new Set(['none', 'left', 'right']);
 const KEY_ACTIONS = { down: 'keyDown', up: 'keyUp' };
 
 function finite(value, fallback = 0) {
@@ -172,12 +263,17 @@ function shortString(value, max) {
  * -> { kind: 'mouse'|'key'|'paste', method, params } or null for anything that
  * is not a well-formed input. A null is counted as rejected and dropped; it is
  * never passed to Chrome in any form.
+ *
+ * A middle-click, and a click or Enter with Command, Ctrl or Shift held, open a
+ * link in a tab nobody can see, and that tab is already loading before the fence
+ * can hold it (./fence.js). So the middle button is refused and those keys are
+ * let go of for a click or an Enter. Nothing in signing in needs them.
  */
 function toCdpInput(message) {
   if (!message || typeof message !== 'object') return null;
   if (message.type === 'mouse') {
     const type = MOUSE_ACTIONS[message.action];
-    if (!type) return null;
+    if (!type || message.button === 'middle') return null;
     const button = MOUSE_BUTTONS.has(message.button) ? message.button : (type === 'mouseMoved' || type === 'mouseWheel' ? 'none' : 'left');
     const params = {
       type,
@@ -185,7 +281,7 @@ function toCdpInput(message) {
       y: finite(message.y),
       button,
       clickCount: Math.max(0, Math.min(3, Math.trunc(finite(message.clickCount, type === 'mouseMoved' ? 0 : 1)))),
-      modifiers: Math.trunc(finite(message.modifiers)) & 15,
+      modifiers: 0,
     };
     if (type === 'mouseWheel') {
       params.deltaX = finite(message.deltaX);
@@ -206,6 +302,7 @@ function toCdpInput(message) {
     // A printable key carries its character, which is what makes Chrome type it.
     const text = shortString(message.text, 4);
     if (type === 'keyDown' && text) params.text = text;
+    if (/enter$/i.test(key) || /enter$/i.test(code || '') || keyCode === 13 || /[\r\n]/.test(text || '')) params.modifiers = 0;
     return { kind: 'key', method: 'Input.dispatchKeyEvent', params };
   }
   if (message.type === 'paste') {
@@ -351,8 +448,13 @@ module.exports = {
   IDLE_CLOSE_MS,
   MAX_WINDOW_MS,
   MAX_FPS,
+  MAX_WINDOWS,
   SIGNATURE_SKEW_MS,
   SITES,
+  isPrivateHost,
+  checkAddress,
+  blockedPage,
+  holdsSignIn,
   isProjectId,
   defaultProfilesRoot,
   profileDirFor,
