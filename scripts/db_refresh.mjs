@@ -333,6 +333,7 @@ const STRUCTURE_ONLY = [
   'builder_page_revisions',   //  50 MB — page history
   'acquire_youtube_comments', //   9 MB — harvested comments
   'observe_page_views',       //  10 MB — analytics
+  'project_oauth_handoffs',   // parked Facebook Page keys — credentials, never copied to a dev machine
 ];
 
 const EXCLUDE_DATA = STRUCTURE_ONLY.map((t) => `--exclude-table-data="public.${t}"`).join(' ');
