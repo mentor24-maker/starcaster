@@ -43,9 +43,9 @@ const path = require('path');
 const envFileArg = process.argv.slice(2).find((a) => a.startsWith('--env-file='));
 try {
   const dotenv = require('dotenv');
-  if (envFileArg) dotenv.config({ path: path.resolve(process.cwd(), envFileArg.slice('--env-file='.length)) });
-  dotenv.config({ path: path.join(__dirname, '..', '.env.local') });
-  dotenv.config({ path: path.join(__dirname, '..', '.env') });
+  if (envFileArg) dotenv.config({ path: path.resolve(process.cwd(), envFileArg.slice('--env-file='.length)), quiet: true });
+  dotenv.config({ path: path.join(__dirname, '..', '.env.local'), quiet: true });
+  dotenv.config({ path: path.join(__dirname, '..', '.env'), quiet: true });
 } catch (_) {}
 
 const BACKUP_DIR = path.join(__dirname, '..', 'docs', 'SQL', 'backups');

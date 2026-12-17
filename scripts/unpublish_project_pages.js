@@ -31,8 +31,8 @@ const path = require('path');
 
 try {
   const dotenv = require('dotenv');
-  dotenv.config({ path: path.join(__dirname, '..', '.env.local') });
-  dotenv.config({ path: path.join(__dirname, '..', '.env') });
+  dotenv.config({ path: path.join(__dirname, '..', '.env.local'), quiet: true });
+  dotenv.config({ path: path.join(__dirname, '..', '.env'), quiet: true });
 } catch (_) {}
 
 const { sbQuery, tableConfig } = require('../lib/supabase');
