@@ -25,6 +25,7 @@ const importTheme = require('../lib/siteImportTheme');
 const sameSite = require('../lib/siteImportSameSite');
 const importBuild = require('../lib/siteImportBuild');
 const access = require('../lib/siteImportAccess');
+const { capsLowered } = require('../lib/siteImportCaps');
 
 const PREFIX = '/api/site-import';
 
@@ -116,6 +117,16 @@ async function handle(req, res, pathname, method) {
     }
 
     const authorization = String(body.clientAuthorization || '').trim();
+    const jobCheckpoints = {
+      ...(complete ? { reimportOf: complete.id } : {}),
+      ...(authorization ? {
+        crawlRuleOverride: {
+          userId: String(req.authUser.id || ''),
+          email: String(req.authUser.email || ''),
+          at: new Date().toISOString(),
+        },
+      } : {}),
+    };
     const created = await store.createJob({
       projectId: scope.projectId,
       ownerUserId: scope.userId,
@@ -126,19 +137,10 @@ async function handle(req, res, pathname, method) {
       // unconfirmed duplicate, and the follow-on refresh ticket reads to find
       // the pages the earlier import built. An override of the site's
       // "do not crawl" rules also records who gave it (SC-1104).
-      checkpoints: {
-        ...(complete ? { reimportOf: complete.id } : {}),
-        ...(authorization ? {
-          crawlRuleOverride: {
-            userId: String(req.authUser.id || ''),
-            email: String(req.authUser.email || ''),
-            at: new Date().toISOString(),
-          },
-        } : {}),
-      },
+      checkpoints: Object.keys(jobCheckpoints).length ? jobCheckpoints : undefined,
     });
     if (!created.ok) return sendErr(res, created.status || 500, created.error), true;
-    const lowered = store.capsLowered(body.caps);
+    const lowered = capsLowered(body.caps);
     return sendOk(res, 201, {
       job: created.data,
       ...(lowered.length ? { capsLowered: lowered, capsNote: `These limits were lowered to the most an import may use: ${lowered.join(', ')}.` } : {}),

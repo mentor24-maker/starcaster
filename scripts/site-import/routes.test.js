@@ -65,7 +65,7 @@ function makeReq({ authed = true, projectId = 'proj_1', body } = {}) {
     url: '/',
     headers: { host: 'test.local' },
     socket: { remoteAddress: '127.0.0.1' },
-    authUser: authed ? { id: 'user_1' } : null,
+    authUser: authed ? { id: 'user_1', role: 'owner' } : null,
     projectContext: projectId ? { project: { id: projectId }, projects: [{ id: projectId }] } : undefined,
     _parsedJsonBody: body ?? {},
   };
