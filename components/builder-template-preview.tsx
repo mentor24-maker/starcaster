@@ -13197,7 +13197,7 @@ function NavigationModulePreview({
   const moduleBackgroundStyle = getBuilderBackgroundStyle(getModuleBackgroundSettings(module.settings)) ?? {};
   const nudgeTransform = getModuleNudgeTransform(module.settings);
   const showsArrow = showsNavDropdownArrow(module.settings);
-  const rawAlignment = module.settings.navAlignment ?? "center";
+  const rawAlignment = module.settings.navAlignment ?? "left";
   const flexAlign = rawAlignment === "left" ? "flex-start" : rawAlignment === "right" ? "flex-end" : "center";
   const isVertical = module.settings.navDirection === "vertical";
   const navLevels = Number.parseInt(module.settings.navLevels ?? "2", 10) || 2;
@@ -13239,7 +13239,7 @@ function NavigationModulePreview({
           // it is a real declaration, not a variable, so it lands last.
           ...moduleBackgroundStyle,
           ...(isVertical ? { alignItems: flexAlign } : {}),
-          ...(isVertical ? {} : { justifyContent: flexAlign }),
+          ...(isVertical ? {} : { justifyContent: flexAlign, "--site-nav-justify": flexAlign }),
           ...(nudgeTransform ? { transform: nudgeTransform } : {})
         } as CSSProperties
       }
