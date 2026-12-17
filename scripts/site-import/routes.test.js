@@ -33,6 +33,12 @@ function loadRoute(overrides = {}) {
     getJob: async (id, projectId) => { calls.push(['getJob', id, projectId]); return { ok: true, status: 200, data: { ...JOB } }; },
     listAssets: async (jobId) => { calls.push(['listAssets', jobId]); return { ok: true, status: 200, data: [] }; },
     updateJob: async (id, patch) => { calls.push(['updateJob', id, patch]); return { ok: true, status: 200, data: { ...JOB, ...patch } }; },
+    // Like the real one: read the row as it is now, change only the named keys.
+    mergeCheckpoints: async (id, change) => {
+      const checkpoints = { ...JOB.checkpoints, ...(change(JOB.checkpoints) || {}) };
+      calls.push(['updateJob', id, { checkpoints }]);
+      return { ok: true, status: 200, data: { ...JOB, checkpoints } };
+    },
     ...overrides,
   };
   const original = require.cache[storePath];
