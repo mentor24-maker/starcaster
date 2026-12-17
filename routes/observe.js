@@ -2,6 +2,9 @@
 
 const { sendOk, sendErr } = require('./http');
 const { getProviderValues } = require('../lib/apiSettings');
+const { buildYoutubePingUrl } = require('../lib/youtubePing');
+const { isPlatformAdmin } = require('../lib/platformRole');
+const { checkEndpointLimit } = require('../lib/rateLimiter');
 
 const manifest = {
   id: 'observe',
@@ -10,7 +13,7 @@ const manifest = {
 };
 
 /**
- * Perform a minimal 1-token fetch (maxResults=1) to check YouTube Data API Quota.
+ * Check the YouTube key with a 1-unit videos.list call (never search: 100 units).
  */
 async function pingYoutube(req, res) {
   const youtubeEnvKey = String(process.env.YOUTUBE_API_KEY || '').trim();
@@ -21,14 +24,10 @@ async function pingYoutube(req, res) {
     return sendErr(res, 400, 'YouTube API key is not configured.', { code: 'NOT_CONFIGURED' });
   }
 
-  const url = new URL('https://www.googleapis.com/youtube/v3/search');
-  url.searchParams.set('part', 'snippet');
-  url.searchParams.set('maxResults', '1');
-  url.searchParams.set('q', 'test');
-  url.searchParams.set('key', apiKey);
+  const url = buildYoutubePingUrl(apiKey);
 
   try {
-    const response = await fetch(url.toString(), {
+    const response = await fetch(url, {
       headers: { accept: 'application/json', 'user-agent': 'APH-ObservePing/1.0' },
       signal: AbortSignal.timeout(10000),
     });
@@ -285,6 +284,10 @@ async function handle(req, res, pathname, method) {
 
   if (method === 'POST') {
     if (pathname === '/api/observe/ping-youtube') {
+      if (!isPlatformAdmin(req)) {
+        return sendErr(res, 403, 'Only a StarCaster owner or admin can check the YouTube key, because it spends the shared daily allowance.', { code: 'PLATFORM_ADMIN_REQUIRED' }), true;
+      }
+      if (checkEndpointLimit(req, res, 'observe.pingYoutube')) return true;
       await pingYoutube(req, res);
       return true;
     }
