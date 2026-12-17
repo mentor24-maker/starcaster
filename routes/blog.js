@@ -198,7 +198,7 @@ async function handle(req, res, pathname, method) {
     if (body.publishedAt          !== undefined) patch.publishedAt          = body.publishedAt || null;
     if (body.categoryIds          !== undefined) patch.categoryIds          = Array.isArray(body.categoryIds) ? body.categoryIds : [];
     // The editor sends the updatedAt it loaded; a save from an older copy is
-    // refused unless it says overwrite. No date means the caller never read it.
+    // refused unless it says overwrite. A missing date is refused too.
     const updated = await updatePost(id, patch, requestScope(req), {
       reportRefusal: true,
       expectedUpdatedAt: String(body.expectedUpdatedAt || body.updatedAt || '').trim(),

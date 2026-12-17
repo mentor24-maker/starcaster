@@ -4815,6 +4815,14 @@ function BlogPostCreatePreview({ settings }: { settings: Record<string, string> 
   // save's response, or the editor's own second save would collide with its first.
   const loadedUpdatedAtRef = useRef("");
   // Set when the server refused a stale save; offers Reload / Overwrite.
+  // Explicit colours so a client theme's button styling cannot blank these out.
+  const conflictButtonStyle: CSSProperties = {
+    border: "1px solid #991b1b",
+    borderRadius: 6,
+    padding: "0.35rem 0.9rem",
+    fontWeight: 600,
+    cursor: "pointer"
+  };
   const [saveConflict, setSaveConflict] = useState<"published" | "draft" | null>(null);
 
   // ── Categories / Tags / Related Posts ────────────────────────────────────
@@ -5192,8 +5200,19 @@ function BlogPostCreatePreview({ settings }: { settings: Record<string, string> 
           {errorMsg}
           {saveConflict ? (
             <div style={{ marginTop: "0.5rem", display: "flex", gap: "0.5rem" }}>
-              <button type="button" onClick={() => window.location.reload()}>Reload</button>
-              <button type="button" disabled={submitting} onClick={() => void submitPost(saveConflict, true)}>
+              <button
+                type="button"
+                style={{ ...conflictButtonStyle, background: "#991b1b", color: "#ffffff" }}
+                onClick={() => window.location.reload()}
+              >
+                Reload
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                style={{ ...conflictButtonStyle, background: "#ffffff", color: "#991b1b" }}
+                onClick={() => void submitPost(saveConflict, true)}
+              >
                 Overwrite
               </button>
             </div>
