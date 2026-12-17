@@ -111,6 +111,21 @@ test('several feeds merge newest first and are capped at the count', async () =>
   assert.deepEqual(capped.items.map((i) => i.title), ['Newest story', 'Atom middle story']);
 });
 
+test('the same story from a repeating feed or two overlapping feeds shows once, newest kept', async () => {
+  const repeat = RSS.replace('</channel>', `<item><title>Newest story again</title><link>https://news.example.com/newest</link><pubDate>Tue, 15 Dec 2026 09:30:00 GMT</pubDate></item></channel>`);
+  const fetchImpl = fakeFetch({
+    'https://a.example.com/rss': repeat,
+    'https://b.example.com/rss': RSS,
+  });
+  const out = await feeds.loadHeadlines(
+    [{ url: 'https://a.example.com/rss', source: 'A' }, { url: 'https://b.example.com/rss', source: 'B' }], 6,
+    { fetchImpl, lookup: PUBLIC_LOOKUP }
+  );
+  const links = out.items.map((i) => i.link);
+  assert.equal(new Set(links).size, links.length, 'no link appears twice');
+  assert.deepEqual(links.sort(), ['https://news.example.com/newest', 'https://news.example.com/older']);
+});
+
 test('a story dated in the future is shown as of now, not as the newest by days', async () => {
   const future = RSS.replace('Tue, 15 Dec 2026 09:30:00 GMT', 'Tue, 22 Dec 2026 09:30:00 GMT');
   const fetchImpl = fakeFetch({ 'https://future.example.com/rss': future });
@@ -210,17 +225,20 @@ test('the saved feed list is cleaned: bad addresses dropped, source falls back t
 
 // ── The two doors ──────────────────────────────────────────────────────────
 
-function loadRoute({ page, bindOk = true } = {}) {
+function loadRoute({ page, draft = page, snapshot = page, bindOk = true } = {}) {
   const resolveFrom = (p) => require.resolve(`../../${p}`);
   const stubs = {
     [resolveFrom('lib/publicSiteHostBinding.js')]: {
       resolvePublicProjectForRequest: async (_req, claimed) => (bindOk ? { ok: true, projectId: String(claimed) } : { ok: false, status: 403, error: 'no', code: 'X' }),
     },
     [resolveFrom('lib/publishedPageRead.js')]: {
-      getPublishedPageById: async (projectId, pageId) => (page && String(page.id) === String(pageId) && page.projectId === projectId ? page : null),
+      getPublishedPageById: async (projectId, pageId) => (snapshot && String(snapshot.id) === String(pageId) && snapshot.projectId === projectId ? snapshot : null),
     },
     [resolveFrom('lib/builderPagesStore.js')]: {
-      getPage: async () => ({ ok: false, status: 404, error: 'Page not found' }),
+      getPublishedPageById: async (projectId, pageId) => ({
+        ok: true, status: 200,
+        data: draft && String(draft.id) === String(pageId) && draft.projectId === projectId ? draft : null,
+      }),
     },
   };
   const saved = {};
@@ -294,4 +312,28 @@ test('the door is registered ahead of builder and publicSite', () => {
   assert.ok(at > 0, 'newsHeadlines is in ROUTE_MODULES');
   assert.ok(at < index.indexOf('  builder,\n'), 'ahead of builder');
   assert.ok(at < index.indexOf('  publicSite,\n'), 'ahead of publicSite');
+});
+
+test('an unpublished or private page is not served even though a snapshot of it is still kept', async () => {
+  // The drafts read finds no public page (unpublished / private); a snapshot survives.
+  const { route, restore } = loadRoute({ page: PAGE, draft: null, snapshot: PAGE });
+  try {
+    assert.equal(await route.readPublishedPage('p1', '7'), null);
+    const res = fakeRes();
+    const req = { method: 'GET', url: '/api/public/news-headlines?projectId=p1&pageId=7&moduleId=m-news', headers: { host: 'localhost' }, socket: { remoteAddress: '203.0.113.10' } };
+    await route.handle(req, res, '/api/public/news-headlines', 'GET');
+    assert.equal(res.statusCode, 404);
+  } finally { restore(); }
+});
+
+test('with no snapshot the module is read from the draft page as served (live header/footer swapped in)', async () => {
+  const served = { id: 7, projectId: 'p1', layoutSections: [{ id: 'hdr', modules: [
+    { id: 'm-head', type: 'news-headlines', settings: { feeds: '[]' } },
+  ] }] };
+  const { route, restore } = loadRoute({ page: PAGE, draft: served, snapshot: null });
+  try {
+    const page = await route.readPublishedPage('p1', '7');
+    assert.equal(route.findModule(page, 'm-head').id, 'm-head');
+    assert.equal(route.findModule(page, 'm-news'), null, 'the stale stored copy is not consulted');
+  } finally { restore(); }
 });

@@ -103,8 +103,8 @@ export function NewsHeadlinesModule({ moduleId, settings, projectId = "", pageId
       {load.state === "ready" && !feeds.length ? (
         <BuilderOnlyNote liveSite={liveSite}>Add a news feed address in this module&apos;s settings to show headlines.</BuilderOnlyNote>
       ) : null}
-      {load.state === "ready" ? load.problems.map((problem) => (
-        <BuilderOnlyNote key={problem.url} liveSite={liveSite}>{`${problem.source}: ${problem.reason}`}</BuilderOnlyNote>
+      {load.state === "ready" ? load.problems.map((problem, index) => (
+        <BuilderOnlyNote key={`${index}|${problem.url}`} liveSite={liveSite}>{`${problem.source}: ${problem.reason}`}</BuilderOnlyNote>
       )) : null}
       {items.length > 0 ? (
         <ul className="builder-news-headlines-list" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>

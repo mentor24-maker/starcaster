@@ -32,10 +32,15 @@ const RENDERS_VIA = "NewsHeadlinesModule (builder-news-headlines-module.tsx)";
 export function BuilderNewsHeadlinesModuleSettings({ module, onUpdateModule }: Props) {
   const feeds = parseNewsFeeds(module.settings.feeds);
 
-  const setFeeds = (next: NewsFeed[]) =>
-    onUpdateModule((current) => ({ ...current, settings: { ...current.settings, feeds: serializeNewsFeeds(next) } }));
+  // Build the next list from the module as the updater receives it, not from
+  // the list captured at render, so two quick edits cannot undo each other.
+  const changeFeeds = (change: (list: NewsFeed[]) => NewsFeed[]) =>
+    onUpdateModule((current) => ({
+      ...current,
+      settings: { ...current.settings, feeds: serializeNewsFeeds(change(parseNewsFeeds(current.settings.feeds))) }
+    }));
   const editFeed = (index: number, patch: Partial<NewsFeed>) =>
-    setFeeds(feeds.map((feed, i) => (i === index ? { ...feed, ...patch } : feed)));
+    changeFeeds((list) => list.map((feed, i) => (i === index ? { ...feed, ...patch } : feed)));
 
   const show = (key: string, label: string) => ({
     key,
@@ -77,7 +82,7 @@ export function BuilderNewsHeadlinesModuleSettings({ module, onUpdateModule }: P
                             <button
                               type="button"
                               className="builder-icon-button builder-icon-button-danger"
-                              onClick={() => setFeeds(feeds.filter((_, i) => i !== index))}
+                              onClick={() => changeFeeds((list) => list.filter((_, i) => i !== index))}
                               aria-label={`Remove feed ${index + 1}`}
                               title="Remove"
                             >
@@ -119,7 +124,7 @@ export function BuilderNewsHeadlinesModuleSettings({ module, onUpdateModule }: P
                     type="button"
                     className="secondary-button"
                     disabled={feeds.length >= NEWS_MAX_FEEDS}
-                    onClick={() => setFeeds([...feeds, { url: "", source: "", topic: "" }])}
+                    onClick={() => changeFeeds((list) => [...list, { url: "", source: "", topic: "" }])}
                   >
                     Add Feed
                   </button>
@@ -148,7 +153,7 @@ export function BuilderNewsHeadlinesModuleSettings({ module, onUpdateModule }: P
               label: "Columns",
               width: "select-sm",
               control: "select",
-              fallback: "1",
+              fallback: "3",
               options: [1, 2, 3, 4].map((n) => ({ value: String(n), label: String(n) })),
               rendersVia: RENDERS_VIA
             }

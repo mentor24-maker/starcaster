@@ -65,26 +65,22 @@ function findModule(page, moduleId) {
 }
 
 /**
- * The page a visitor is being served: the published snapshot if there is one,
- * else the draft of a page that is published and not private (the same
- * fallback /api/public/page uses). Returns null when there is no such page.
- * Throws when the database could not be read, which is not "no such page".
+ * The page a visitor is being served. The draft row decides whether the page is
+ * public at all (published, not private, this project) BEFORE any snapshot is
+ * read: snapshots survive an unpublish or a switch to private, so they cannot
+ * vote. With a snapshot, the module is looked up there (that is what visitors
+ * get); without one, on the draft with the LIVE shared header/footer swapped in
+ * (what the public page route serves). Returns null when there is no such
+ * public page. Throws when the database could not be read.
  */
-async function readPublishedPage(projectId, pageId) {
-  const { getPublishedPageById } = require('../lib/publishedPageRead');
-  const built = await getPublishedPageById(projectId, pageId);
-  if (built) return built;
-
-  const { getPage } = require('../lib/builderPagesStore');
-  const found = await getPage(pageId, { projectId, userId: '' });
-  if (!found.ok) {
-    if (found.status === 404 || found.status === 400) return null;
-    throw new Error(found.error || 'could not read the page');
-  }
-  const page = found.data;
-  if (!page || page.isPublished === false || page.isPrivate === true) return null;
-  if (String(page.projectId || page.project_id || projectId) !== String(projectId)) return null;
-  return page;
+async function readPublishedPage(projectId, pageId, deps = {}) {
+  const getDraft = deps.getPublishedPageById || require('../lib/builderPagesStore').getPublishedPageById;
+  const getSnapshot = deps.getSnapshot || require('../lib/publishedPageRead').getPublishedPageById;
+  const draft = await getDraft(projectId, pageId);
+  if (!draft || !draft.ok) throw new Error((draft && draft.error) || 'could not read the page');
+  if (!draft.data) return null;
+  const built = await getSnapshot(projectId, pageId);
+  return built || draft.data;
 }
 
 async function handlePublic(req, res) {

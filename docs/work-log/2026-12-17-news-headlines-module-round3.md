@@ -1,0 +1,3 @@
+## 2026-12-17 — News Headlines module, review round 2 (#1269)
+
+The same story no longer shows twice: when two feeds overlap, or one feed repeats an item, only the newest copy is kept, before the headline count is applied. The live-site address for the module now checks that the page is still published and not private before it answers, so an unpublished page's snapshot cannot keep serving its feeds. For a module in a shared header or footer, it now looks in the page as visitors are served it, with the current saved header. Small fixes: the Columns box defaults to 3 like the module, quick edits to the feed list no longer overwrite one another, and two notes for the same address no longer collide.
