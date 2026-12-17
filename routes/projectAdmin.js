@@ -29,7 +29,8 @@ const { resolvePublicProjectForRequest } = require('../lib/publicSiteHostBinding
 const { getPublicProjectById, resolveCurrentProject } = require('../lib/projectsStore');
 const { isPlatformAdmin } = require('../lib/platformRole');
 const { sendEmail } = require('../lib/mailer');
-const { checkEndpointLimit } = require('../lib/rateLimiter');
+const { checkEndpointLimit, clientIp } = require('../lib/rateLimiter');
+const loginGuard = require('../lib/authLoginGuard');
 const PROJECTS_TABLE = 'app_projects';
 
 // Shown for both "code sent" and "no such account" so the public
@@ -194,7 +195,7 @@ async function handle(req, res, pathname, method) {
   // POST /api/admin/auth/login
   if (pathname === '/api/admin/auth/login' && method === 'POST') {
     const body = await parseJsonBody(req);
-    const projectId = String(body.projectId || '').trim();
+    let projectId = String(body.projectId || '').trim();
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
 
@@ -202,8 +203,22 @@ async function handle(req, res, pathname, method) {
       return sendErr(res, 400, 'projectId, email, and password are required', { code: 'ADMIN_LOGIN_INVALID' }), true;
     }
 
+    // The project must be the one this address belongs to: project ids are
+    // public, so otherwise one caller could try a password against every
+    // client's admin area from anywhere.
+    const bind = await resolvePublicProjectForRequest(req, projectId);
+    if (!bind.ok) return sendErr(res, bind.status || 403, bind.error, { code: bind.code }), true;
+    projectId = bind.projectId;
+
+    const attempt = { surface: 'admin.login', projectId, email, address: clientIp(req) };
+    if ((await loginGuard.check(attempt)).locked) {
+      await loginGuard.recordFailure({ ...attempt, locked: true });
+      return sendErr(res, 429, loginGuard.LOCKED_MESSAGE, { code: 'ADMIN_LOGIN_LOCKED' }), true;
+    }
+
     const auth = await authenticateAdminUser({ projectId, email, password });
     if (!auth.ok) {
+      if (auth.status === 401) await loginGuard.recordFailure(attempt);
       return sendErr(res, auth.status || 401, auth.error || 'Invalid credentials', { code: 'ADMIN_AUTH_FAILED' }), true;
     }
 

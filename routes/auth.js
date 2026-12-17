@@ -18,7 +18,8 @@ const {
   AuthCheckUnavailableError
 } = require('../lib/authStore');
 const { createPasswordResetCode, consumePasswordResetCode } = require('../lib/authPasswordReset');
-const { checkEndpointLimit } = require('../lib/rateLimiter');
+const { checkEndpointLimit, clientIp } = require('../lib/rateLimiter');
+const loginGuard = require('../lib/authLoginGuard');
 
 const { sendEmail } = require('../lib/mailer');
 const { linkAuthUserByEmail } = require('../lib/authPersonLink');
@@ -234,8 +235,17 @@ async function handle(req, res, pathname, method) {
     const email = normalizeEmail(body.email);
     const password = String(body.password || '');
 
+    const attempt = { surface: 'auth.login', email, address: clientIp(req) };
+    if ((await loginGuard.check(attempt)).locked) {
+      await loginGuard.recordFailure({ ...attempt, locked: true });
+      return sendErr(res, 429, loginGuard.LOCKED_MESSAGE, { code: 'LOGIN_LOCKED' }), true;
+    }
+
     const matched = await authenticateUser({ email, password });
-    if (!matched.ok) return sendErr(res, matched.status || 401, matched.error || 'Invalid login', { code: 'LOGIN_FAILED' }), true;
+    if (!matched.ok) {
+      if (matched.status === 401) await loginGuard.recordFailure(attempt);
+      return sendErr(res, matched.status || 401, matched.error || 'Invalid login', { code: 'LOGIN_FAILED' }), true;
+    }
 
     const session = await createSession(matched.data.id);
     if (!session.ok) return sendErr(res, session.status || 500, session.error || 'Unable to create session', { code: 'SESSION_FAILED' }), true;
