@@ -1,7 +1,6 @@
 [
   "lib/acquire/YoutubeVideosStore.js",
   "lib/acquireMirror.js",
-  "lib/activityLog.js",
   "lib/appInvitationsStore.js",
   "lib/authPersonLink.js",
   "lib/authStore.js",

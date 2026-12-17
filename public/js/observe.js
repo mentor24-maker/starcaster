@@ -13,7 +13,7 @@ App.observe.manifest = {
   id: 'observe',
   label: 'Observe',
   pageId: 'observeQuotasPage',
-  secondaryPages: ['observeDashboardPage', 'activityPage']
+  secondaryPages: ['observeDashboardPage', 'activityLogPage']
 };
 
 App.observe.onPageActivated = function(pageId) {
@@ -23,7 +23,7 @@ App.observe.onPageActivated = function(pageId) {
   if (pageId === 'observeDashboardPage') {
     App.loadObserveReports();
   }
-  if (pageId === 'activityPage') {
+  if (pageId === 'activityLogPage') {
     if (typeof App.observe.loadPageViews === 'function') {
        App.observe.loadPageViews();
     }

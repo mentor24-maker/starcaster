@@ -25,6 +25,7 @@ const {
   alertSubjectFor,
   flattenSubmittedAnswers,
 } = require('../lib/crmFormHandling');
+const { mayReadFullForm } = require('../lib/crmFormVisibility');
 const { sendVisitorConfirmation } = require('../lib/crmFormConfirmation');
 const { findFormRedirectPage } = require('../lib/crmFormRedirectPage');
 const { clientIp, checkEndpointLimit } = require('../lib/rateLimiter');
@@ -520,14 +521,16 @@ async function handle(req, res, pathname, method) {
     if (!found) return sendErr(res, 404, 'CRM form not found', { code: 'NOT_FOUND' }), true;
     // Anyone can read a form by id — a published page has to. The team's alert
     // addresses are not theirs to read, so a request with no signed-in user
-    // gets only where the form sends visitors (task 86bcx188j).
+    // gets only where the form sends visitors (task 86bcx188j). So does a
+    // signed-in account from another project: only the owning project's
+    // members and platform owners/admins get the full record.
     // "Go to a page" is resolved to the page's current address here too, and
     // the editor is told when that page has been deleted (task 86bcxmq23).
     const target = await findFormRedirectPage(found, found.projectId);
     // The list's id is internal too: a visitor's submit names the form and the
     // server works the list out from it (SC-1025).
     const { crmConfigId: _listId, ...publicFound } = found;
-    const form = req.authUser
+    const form = mayReadFullForm(req, found)
       ? { ...found, redirectPageMissing: target.missing }
       : { ...publicFound, handling: publicFormHandling(found.handling, target.page) };
     return sendOk(res, 200, form, { form }), true;
