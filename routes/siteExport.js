@@ -22,23 +22,49 @@ const { sendOk, sendErr } = require('./http');
 const { requestProjectScope } = require('../lib/requestProjectScope');
 const { checkEndpointLimit } = require('../lib/rateLimiter');
 const { listPages } = require('../lib/builderPagesStore');
-const { listPosts } = require('../lib/blogPostsStore');
+const { listPostsResult, countPosts } = require('../lib/blogPostsStore');
 const { buildWordPressExport } = require('../lib/wordpressExport');
 const { streamWpressExport } = require('../lib/wpressExport');
 
 const PREFIX = '/api/site-export';
 
-// listPosts caps a page at 100; walk until a short page. The ceiling is a
-// guard against a store that ignores `page`, not a real limit.
+// listPostsResult caps a batch at 100; walk until a short batch. The ceiling is
+// a guard against a store that ignores `afterId`, not a real limit. A failed read
+// stops the export (SC-1111): it used to look like "no more posts", so the
+// file downloaded with posts quietly missing. The posts found are then
+// compared with the database's own count.
 async function listAllPosts(scope) {
   const all = [];
-  for (let page = 1; page <= 100; page += 1) {
-    const batch = await listPosts({ page, limit: 100 }, scope);
-    const rows = Array.isArray(batch) ? batch : [];
+  // Read in id order, each batch starting after the last id seen, so a post
+  // deleted mid-export cannot shift a later batch past one that is still there.
+  let afterId = '';
+  for (let batchNo = 1; batchNo <= 100; batchNo += 1) {
+    const batch = await listPostsResult({ limit: 100, afterId }, scope);
+    if (!batch.ok) {
+      return { ok: false, status: batch.status || 500, error: `Could not read all the blog posts (${batch.error || 'the database refused'}). Nothing was exported.` };
+    }
+    const rows = Array.isArray(batch.data) ? batch.data : [];
     all.push(...rows);
     if (rows.length < 100) break;
+    afterId = String(rows[rows.length - 1].id);
   }
-  return all;
+  const total = await countPosts({}, scope);
+  if (!total.ok) {
+    return { ok: false, status: total.status || 500, error: `Could not check how many blog posts there are (${total.error}). Nothing was exported.` };
+  }
+  const distinct = new Set(all.map((p) => p && p.id)).size;
+  if (distinct < total.count) {
+    return { ok: false, status: 502, error: `Only ${distinct} of ${total.count} blog posts could be read. Nothing was exported; please try again.` };
+  }
+  if (distinct > total.count) {
+    // A post was deleted after it was read (the count is taken last).
+    return { ok: false, status: 502, error: 'The blog posts changed while the export ran. Nothing was exported; please try again.' };
+  }
+  // Back to newest first, the order the file has always had.
+  const unique = Array.from(new Map(all.map((p) => [p.id, p])).values());
+  const when = (p) => new Date(p.publishedAt || p.createdAt || 0).getTime();
+  unique.sort((a, b) => (when(b) - when(a)) || (String(a.id) < String(b.id) ? -1 : 1));
+  return { ok: true, posts: unique };
 }
 
 function requestOrigin(req) {
@@ -62,7 +88,9 @@ async function exportInputFor(req) {
   const scope = requestProjectScope(req);
   const pagesRes = await listPages(5000, { projectId: scope.projectId, userId: scope.userId });
   if (!pagesRes.ok) return { error: pagesRes.error || 'Could not read the pages', status: pagesRes.status || 500 };
-  const posts = await listAllPosts({ projectId: scope.projectId, userId: scope.userId });
+  const postsRes = await listAllPosts({ projectId: scope.projectId, userId: scope.userId });
+  if (!postsRes.ok) return { error: postsRes.error, status: postsRes.status };
+  const posts = postsRes.posts;
   const project = scope.project || {};
   const origin = requestOrigin(req);
   const logo = String(project.logoDataUrl || '');
@@ -173,4 +201,5 @@ module.exports = {
   manifest: { id: 'siteExport', label: 'Site Export', prefixes: [PREFIX] },
   // exported for tests
   siteUrlFor,
+  listAllPosts,
 };
