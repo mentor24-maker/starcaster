@@ -208,7 +208,7 @@ App.assetAssociations = (function assetAssociationsModule() {
     const category = String(activeAsset.category || '').trim() || '-';
     const thumb = assetThumbUrl(activeAsset);
     const thumbHtml = thumb
-      ? `<img class="asset-associations-thumb" src="${App.escHtml(App.safeUrl(thumb))}" alt="" />`
+      ? `<img class="asset-associations-thumb" src="${App.escHtml(App.safeImgUrl(thumb))}" alt="" />`
       : '<div class="asset-associations-thumb asset-associations-thumb--empty">No Preview</div>';
 
     els.assetPanel.innerHTML = `

@@ -701,7 +701,7 @@
       
       let imgHtml = '';
       if (ref.location && (ref.location.includes('http') || ref.location.startsWith('data:image'))) {
-          imgHtml = `<img src="${App.escHtml(App.safeUrl(ref.location))}" style="width: 60px; height: 60px; min-width: 60px; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border);" />`;
+          imgHtml = `<img src="${App.escHtml(App.safeImgUrl(ref.location))}" style="width: 60px; height: 60px; min-width: 60px; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border);" />`;
       } else {
           imgHtml = `<div style="width: 60px; height: 60px; min-width: 60px; display:flex; align-items:center; justify-content:center; background: var(--bg-alt); border: 1px dashed var(--border); border-radius: var(--radius); font-size: 0.70rem; color: var(--subtext); text-align: center;">No Preview</div>`;
       }

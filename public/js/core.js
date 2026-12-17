@@ -26,6 +26,38 @@ App.safeUrl = App.safeUrl || function safeUrl(value) {
   if (u.charAt(0) === '/' && u.charAt(1) !== '/' && u.charAt(1) !== '\\') return u;
   return '';
 };
+// Like safeUrl, for an <img src> only: also lets a pasted-in data: picture show
+// (png, jpeg, gif, webp). Never svg or html, which can carry script.
+App.safeImgUrl = App.safeImgUrl || function safeImgUrl(value) {
+  const u = String(value == null ? '' : value).trim();
+  if (/^data:image\/(?:png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/i.test(u)) return u;
+  return App.safeUrl(u);
+};
+// Take markup built from page content (which a client's editor can type into) and
+// remove everything that can run: script/frame/object/embed/base tags, every on*
+// attribute, and href/src/action values that start javascript:, vbscript: or a
+// data: page. Works on a parsed document, so it also catches names split across
+// quotes. Returns the cleaned <body> markup as text.
+App.stripActiveContent = App.stripActiveContent || function stripActiveContent(root) {
+  const nodes = root.querySelectorAll('*');
+  const bad = /^(?:script|iframe|frame|frameset|object|embed|base|applet)$/i;
+  const urlAttr = /^(?:href|src|action|formaction|xlink:href|srcset|poster|data)$/i;
+  Array.prototype.forEach.call(nodes, (node) => {
+    if (bad.test(node.nodeName)) { node.remove(); return; }
+    Array.prototype.slice.call(node.attributes).forEach((a) => {
+      const name = a.name;
+      const val = String(a.value || '').replace(/[\u0000-\u0020]+/g, '');
+      if (/^on/i.test(name)) node.removeAttribute(name);
+      else if (urlAttr.test(name) && /^(?:javascript|vbscript|data:text|data:application)/i.test(val)) node.removeAttribute(name);
+    });
+  });
+  return root;
+};
+App.sanitizeMarkup = App.sanitizeMarkup || function sanitizeMarkup(html) {
+  const doc = new DOMParser().parseFromString(String(html == null ? '' : html), 'text/html');
+  App.stripActiveContent(doc.body);
+  return doc.body.innerHTML;
+};
 // A record id for use inside an inline handler: letters, digits, - and _ only.
 App.safeId = App.safeId || function safeId(value) {
   return String(value == null ? '' : value).replace(/[^A-Za-z0-9_-]/g, '');

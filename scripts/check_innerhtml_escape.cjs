@@ -22,6 +22,7 @@
  *
  *   node scripts/check_innerhtml_escape.cjs
  *   node scripts/check_innerhtml_escape.cjs --write-baseline
+ *   node scripts/check_innerhtml_escape.cjs --list     every remaining hit, file:line and expression
  */
 
 const fs = require('fs');
@@ -51,6 +52,7 @@ const SAFE_WHOLE = [
   /^App\.ACTION_ICONS\.\w+$/,
   /^[\w.]*\.length$/,
   /^-?\d+(?:\.\d+)?$/,
+  /^\[\s*\]$/,
   /^[\w.]*(?:Html|HTML|Markup)$/,
   /^(?:index|idx|i|n|count)$/,
 ];
@@ -98,7 +100,7 @@ function scan(file) {
   // Sinks: .innerHTML / .outerHTML assignment, insertAdjacentHTML(pos, expr), and
   // any variable named *Html / *HTML / *Markup being built (those names are
   // trusted at the point of use, so what is put into them is what gets checked).
-  const re = /\.(?:inner|outer)HTML\s*\+?=(?!=)|\binsertAdjacentHTML\(\s*(?:'[^']*'|"[^"]*")\s*,|(?<![.\w])\w*(?:Html|HTML|Markup)\s*\+?=(?!=)/g;
+  const re = /\.(?:inner|outer)HTML\s*\+?=(?!=)|\binsertAdjacentHTML\(\s*[^,()]+,|(?<![.\w])\w*(?:Html|HTML|Markup)\s*\+?=(?!=)|\b\w*(?:Html|HTML|Markup)\.push\(/g;
   let m;
   while ((m = re.exec(src))) {
     let i = m.index + m[0].length;
@@ -124,11 +126,16 @@ function scan(file) {
     // Bare identifiers joined with + outside any string: 'a' + name + 'b'.
     for (const part of outside.split('+')) {
       const t = part.trim();
-      // `x.map(...).join('')` is a container: the templates inside it are judged on their own.
-      if (/\.join\(\s*S?\s*\)$/.test(t)) continue;
+      // `x.map(...).join('')` / `[a, b].join('')` is a container: the templates inside it are judged on their own.
+      if (/[)\]]\s*\.join\(\s*S?\s*\)$/.test(t)) continue;
+      // `rowsHtml.join('')` is trusted by its name (its build site is scanned). Any OTHER
+      // `name.join('')` hides where it was built, so it counts as unescaped: rename it
+      // to end in Html so the build site gets checked.
+      if (/^[\w.$]*(?:Html|HTML|Markup)\.join\(\s*S?\s*\)$/.test(t)) continue;
       if (t && t !== 'S' && !/^S\s*$/.test(t)) exprs.push(t.replace(/\bS\b/g, '').trim());
     }
     const line = src.slice(0, m.index).split('\n').length;
+    // `partsHtml.push(\`...\`)` ends at the closing paren, leaving the template in exprs.
     const flat = [];
     const expand = (list) => {
       for (const e of list) {
@@ -152,6 +159,12 @@ function scan(file) {
 }
 
 function main() {
+  if (process.argv.includes('--list')) {
+    for (const f of fs.readdirSync(DIR).filter((n) => n.endsWith('.js') && !SKIP.has(n)).sort()) {
+      for (const h of scan(path.join(DIR, f))) console.log(`${f}:${h.line}\t${h.expr}`);
+    }
+    return 0;
+  }
   const counts = {};
   const detail = {};
   for (const f of fs.readdirSync(DIR).filter((n) => n.endsWith('.js') && !SKIP.has(n)).sort()) {

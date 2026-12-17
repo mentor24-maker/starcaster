@@ -29,6 +29,11 @@ test('escHtml / safeUrl / safeId neutralise hostile input', () => {
   assert.strictEqual(App.safeUrl('data:text/html,<script>'), '');
   assert.strictEqual(App.safeUrl('https://ok.example/a.png'), 'https://ok.example/a.png');
   assert.strictEqual(App.safeUrl('/uploads/a.png'), '/uploads/a.png');
+  assert.strictEqual(App.safeImgUrl('data:image/png;base64,iVBORw0KGgo='), 'data:image/png;base64,iVBORw0KGgo=');
+  assert.strictEqual(App.safeImgUrl('data:image/svg+xml;base64,PHN2Zz4='), '');
+  assert.strictEqual(App.safeImgUrl('data:text/html;base64,PHNjcmlwdD4='), '');
+  assert.strictEqual(App.safeImgUrl('javascript:alert(1)'), '');
+  assert.strictEqual(App.safeUrl('data:image/png;base64,iVBORw0KGgo='), '', 'plain links still refuse data:');
   assert.strictEqual(App.safeId(`1'); alert(1);//`), '1alert1');
 });
 
@@ -151,6 +156,25 @@ function openFormHtml(w, src) {
   return w.document.getElementById('crmContactFormFields');
 }
 
+test('landing-page preview markup loses every way to run script, and keeps the text', () => {
+  const { dom, App } = helpers();
+  const src = read('core.js');
+  const a = src.indexOf('// Take markup built from page content');
+  const b = src.indexOf('// A record id for use inside');
+  assert.ok(a > 0 && b > a, 'cleaner found in core.js');
+  dom.window.eval(src.slice(a, b));
+  const out = App.sanitizeMarkup(
+    '<h1 onclick="x()">Hello</h1><img src=x onerror="window.__pwned=1"><script>window.__pwned=2</script>' +
+    '<a href="  java\tscript:alert(1)">go</a><iframe src="/x"></iframe><a href="/ok">ok</a><p>keep me</p>',
+  );
+  assert.ok(!/onerror|onclick|<script|<iframe|javascript/i.test(out.replace(/\s+/g, '')), out);
+  assert.ok(out.includes('Hello') && out.includes('keep me') && out.includes('href="/ok"'), out);
+  const host = dom.window.document.createElement('div');
+  dom.window.document.body.appendChild(host);
+  host.innerHTML = out;
+  assert.strictEqual(dom.window.__pwned, undefined);
+});
+
 test('the guard sees values built into *Html variables and insertAdjacentHTML', () => {
   const { scan } = require('../check_innerhtml_escape.cjs');
   const os = require('os');
@@ -160,6 +184,14 @@ test('the guard sees values built into *Html variables and insertAdjacentHTML', 
   assert.ok(probe('el.insertAdjacentHTML("beforeend", `<b>${asset.assetName}</b>`);') > 0, 'insertAdjacentHTML');
   assert.ok(probe('el.outerHTML = `<b>${asset.assetName}</b>`;') > 0, 'outerHTML');
   assert.ok(probe('let rowHtml = ""; rowHtml += `<b>${a.name}</b>`;') > 0, 'concatenated build');
+  assert.ok(probe('const parts = []; parts.push(`<b>${asset.assetName}</b>`); el.innerHTML = parts.join("");') > 0, 'push into a plain array, then join');
+  assert.ok(probe('const rows = list.map((a) => `<b>${a.assetName}</b>`); el.innerHTML = rows.join("");') > 0, 'map into a variable, then join');
+  assert.ok(probe('const pos = "beforeend"; el.insertAdjacentHTML(pos, `<b>${asset.assetName}</b>`);') > 0, 'insertAdjacentHTML with a variable position');
+  assert.ok(probe('const partsHtml = []; partsHtml.push(`<b>${asset.assetName}</b>`); el.innerHTML = partsHtml.join("");') > 0, 'push into an Html array');
+  assert.ok(probe('const rowsHtml = list.map((a) => `<b>${a.assetName}</b>`); el.innerHTML = rowsHtml.join("");') > 0, 'map into an Html variable');
+  assert.strictEqual(probe('const partsHtml = []; partsHtml.push(`<b>${App.escHtml(a.name)}</b>`); el.innerHTML = partsHtml.join("");'), 0, 'escaped push is fine');
+  assert.strictEqual(probe('el.innerHTML = list.map((a) => `<b>${App.escHtml(a.name)}</b>`).join("");'), 0, 'escaped inline map is fine');
+  assert.strictEqual(probe('const pos = "beforeend"; el.insertAdjacentHTML(pos, `<b>${App.escHtml(a.name)}</b>`);'), 0, 'escaped insertAdjacentHTML is fine');
   assert.strictEqual(probe('const rowHtml = `<b>${App.escHtml(asset.assetName)}</b>`; el.innerHTML = rowHtml;'), 0, 'escaped is fine');
 });
 

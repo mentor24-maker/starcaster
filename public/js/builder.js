@@ -7591,10 +7591,10 @@ App.builder = (function () {
                   return `<div style="margin-bottom: 0.5rem;">
                     <div style="display:flex;justify-content:space-between;font-size:0.85rem;margin-bottom:0.2rem;">
                       <span>${escapeHtml(r.option)}</span>
-                      <span>${r.percentage}% (${r.count})</span>
+                      <span>${Number(r.percentage) || 0}% (${Number(r.count) || 0})</span>
                     </div>
                     <div style="width:100%;height:6px;background:rgba(0,0,0,0.1);border-radius:3px;overflow:hidden;">
-                      <div style="width:${r.percentage}%;height:100%;background:#0b82d4;border-radius:3px;"></div>
+                      <div style="width:${Number(r.percentage) || 0}%;height:100%;background:#0b82d4;border-radius:3px;"></div>
                     </div>
                   </div>`;
                 }).join('');
@@ -8575,6 +8575,7 @@ App.builder = (function () {
     if (modeBtn) modeBtn.disabled = false;
     const parser = new DOMParser();
     const doc = parser.parseFromString(buildLandingPageMarkup(record), 'text/html');
+    App.stripActiveContent(doc.body);
     host.textContent = '';
     Array.from(doc.body.childNodes).forEach(n => host.appendChild(n.cloneNode(true)));
     bindLandingImageFallbacks(host);
@@ -8687,6 +8688,7 @@ App.builder = (function () {
       </div>
     `, 'text/html');
     host.textContent = '';
+    App.stripActiveContent(tDoc.body);
     Array.from(tDoc.body.childNodes).forEach(n => host.appendChild(n.cloneNode(true)));
     bindLandingImageFallbacks(host);
   }
@@ -8788,6 +8790,7 @@ App.builder = (function () {
     syncLandingVisualChrome(record);
     const vParser = new DOMParser();
     const vDoc = vParser.parseFromString(buildLandingPageMarkup(record, { interactive: landingPageVisualEditMode }), 'text/html');
+    App.stripActiveContent(vDoc.body);
     host.textContent = '';
     Array.from(vDoc.body.childNodes).forEach(n => host.appendChild(n.cloneNode(true)));
     bindLandingImageFallbacks(host);
@@ -9345,7 +9348,7 @@ App.builder = (function () {
 
   function buildFormTemplatePreviewMarkup(template) {
     const fields = Array.isArray(template?.fields) ? template.fields : [];
-    const fieldMarkup = fields.map((field) => `<input type="${safeText(field.type) || 'text'}" placeholder="${safeText(field.label) || 'Field'}${field.required ? ' *' : ''}" />`).join('');
+    const fieldMarkup = fields.map((field) => `<input type="${App.escHtml(safeText(field.type) || 'text')}" placeholder="${App.escHtml(safeText(field.label) || 'Field')}${field.required ? ' *' : ''}" />`).join('');
     return `
       <div class="builder-form-preview">
         <h3>${safeText(template?.defaultHeading) || 'Form Template'}</h3>
@@ -9384,16 +9387,16 @@ App.builder = (function () {
             ? loremButton
             : loremParagraph)) : blockText;
       if (block.type === 'eyebrow') {
-        return `<div class="builder-template-eyebrow">${displayText || 'Email Template'}</div>`;
+        return `<div class="builder-template-eyebrow">${App.escHtml(displayText || 'Email Template')}</div>`;
       }
       if (block.type === 'heading') {
-        return `<h3>${displayText || 'Heading'}</h3>`;
+        return `<h3>${App.escHtml(displayText || 'Heading')}</h3>`;
       }
       if (block.type === 'paragraph') {
-        return `<p>${displayText || ''}</p>`;
+        return `<p>${App.escHtml(displayText || '')}</p>`;
       }
       if (block.type === 'button') {
-        return `<button type="button">${displayText || 'Open'}</button>`;
+        return `<button type="button">${App.escHtml(displayText || 'Open')}</button>`;
       }
       if (block.type === 'image') {
         const src = resolveEmailTemplateImageSource(block);
@@ -9403,7 +9406,7 @@ App.builder = (function () {
             : '';
         }
         const alt = safeText(block.alt) || 'Email image';
-        return `<div class="builder-email-template-image-wrap"><img src="${src}" alt="${alt}" class="builder-email-template-image" /></div>`;
+        return `<div class="builder-email-template-image-wrap"><img src="${App.escHtml(src)}" alt="${App.escHtml(alt)}" class="builder-email-template-image" /></div>`;
       }
       if (block.type === 'divider') {
         return '<hr style="margin:0.8rem 0;border:none;border-top:1px solid rgba(15,79,143,0.2);" />';
@@ -12322,7 +12325,7 @@ App.builder = (function () {
         const modules = getModularSectionModulesForColumn(section, columnId);
       return renderColumn(
           modules,
-          `builder-modular-page-column builder-modular-page-column-${columnId}`,
+          `builder-modular-page-column builder-modular-page-column-${App.escHtml(columnId)}`,
           getSectionContainerSettings(section, columnId)
         );
       }).join('');
@@ -12338,7 +12341,7 @@ App.builder = (function () {
   function openModularPageTemplatePreviewModal(template) {
     if (!template) return;
     const title = safeText(template.name) || 'Modular Page Template Preview';
-    const pageMarkup = buildModularLandingPageMarkup(template, { skipTemplateMerge: true });
+    const pageMarkup = App.sanitizeMarkup(buildModularLandingPageMarkup(template, { skipTemplateMerge: true }));
     const html = `<!DOCTYPE html>
 <html lang="en">
   <head>
@@ -14878,7 +14881,7 @@ App.builder = (function () {
       if (!tbody) return;
       tbody.innerHTML = '';
       if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="${emptyColspan}" style="color:#999;font-style:italic;">None</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${App.escHtml(emptyColspan)}" style="color:#999;font-style:italic;">None</td></tr>`;
         return;
       }
       for (const row of rows) {
