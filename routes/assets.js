@@ -42,9 +42,11 @@ const {
   deleteAssetTag,
   rowToTag: rowToAssetTag,
 } = require('../lib/assetTagsStore');
-const { listAssets, createAsset, updateAsset, deleteAsset, getAssetById, rowToAsset } = require('../lib/assetsStore');
+const { listAssets, createAsset, updateAsset, deleteAsset, getAssetById, assetOwnsDriveFile, rowToAsset } = require('../lib/assetsStore');
+const { serveDriveFile, driveAddressRefusal, assetAddressValues } = require('../lib/driveFileAccess');
+const { sendSafeFile } = require('../lib/safeFileResponse');
 const { storeGeneratedVideo } = require('../lib/generatedVideoStorage');
-const { fetchAssetImageBuffer } = require('../lib/assetImageBytes');
+const { fetchAssetImageBuffer, extractDriveId } = require('../lib/assetImageBytes');
 const {
   listAssociationsForAsset,
   createAssociation,
@@ -325,6 +327,10 @@ async function handle(req, res, pathname, method) {
     const source = normalizeAssetSource(body.source);
 
     if (!assetName) return sendErr(res, 400, 'assetName is required', { code: 'VALIDATION_ERROR' }), true;
+    if (req.authUser?.isProjectAdmin) {
+      const refusal = await driveAddressRefusal({ values: assetAddressValues(body), extractDriveId, ownsFile: assetOwnsDriveFile, scope });
+      if (refusal) return sendErr(res, 403, refusal, { code: 'FORBIDDEN' }), true;
+    }
     if (!ASSET_TYPES.has(assetType)) {
       return sendErr(
         res,
@@ -431,11 +437,12 @@ async function handle(req, res, pathname, method) {
       return sendErr(res, media.status || 500, media.error || 'Could not load image', { code: 'SOURCE_MEDIA_FAILED' }), true;
     }
 
-    res.statusCode = 200;
-    res.setHeader('Content-Type', media.data.contentType || 'application/octet-stream');
-    res.setHeader('Content-Length', String(media.data.buffer.length || 0));
-    res.setHeader('Cache-Control', 'private, no-store');
-    res.end(media.data.buffer);
+    sendSafeFile(res, {
+      contentType: media.data.contentType,
+      buffer: media.data.buffer,
+      filename: asset?.assetName || `asset-${assetId}`,
+      cacheControl: 'private, no-store',
+    });
     return true;
   }
 
@@ -501,6 +508,10 @@ async function handle(req, res, pathname, method) {
       }
     }
 
+    if (req.authUser?.isProjectAdmin) {
+      const refusal = await driveAddressRefusal({ values: assetAddressValues(body), extractDriveId, ownsFile: assetOwnsDriveFile, scope });
+      if (refusal) return sendErr(res, 403, refusal, { code: 'FORBIDDEN' }), true;
+    }
     let patch = body;
     if (!isPlatformAdmin(req)) {
       const touched = VIDEO_CONTROL_FIELDS.filter((k) => body && body[k] !== undefined);
@@ -1213,20 +1224,15 @@ async function handle(req, res, pathname, method) {
     const fileId = decodeURIComponent(driveFileMatch[1] || '').trim();
     if (!fileId) return sendErr(res, 400, 'fileId is required', { code: 'VALIDATION_ERROR' }), true;
 
-    const media = await fetchDriveFileMedia(fileId, {
-      range: String(req.headers.range || '').trim(),
+    await serveDriveFile({
+      req,
+      res,
+      fileId,
+      scope,
+      ownsFile: assetOwnsDriveFile,
+      fetchMedia: fetchDriveFileMedia,
+      sendErr,
     });
-    if (!media.ok) return sendErr(res, media.status || 500, media.error), true;
-
-    res.statusCode = media.status || 200;
-    res.setHeader('Content-Type', media.data.contentType || 'application/octet-stream');
-    res.setHeader('Content-Length', String(media.data.contentLength || media.data.buffer.length || 0));
-    res.setHeader('Cache-Control', 'private, max-age=300');
-    res.setHeader('Accept-Ranges', media.data.acceptRanges || 'bytes');
-    if (media.data.contentRange) {
-      res.setHeader('Content-Range', media.data.contentRange);
-    }
-    res.end(media.data.buffer);
     return true;
   }
 

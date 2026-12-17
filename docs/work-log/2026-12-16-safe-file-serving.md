@@ -1,0 +1,5 @@
+## 2026-12-16 — Serve only real pictures, video and audio as downloads from three admin addresses
+
+Three addresses on the admin app used to send back files somebody else had chosen, with whatever file type came with them. They now send only real picture, video and audio files, check that the file's first bytes match its stated type, and always attach headers that stop a browser from running the file as a page. The Drive pass-through now answers only for files that belong to the caller's own project, and a project's favicon is sent from our server instead of redirecting to an outside address. An SVG favicon falls back to the default icon.
+
+Review follow-up: Safari starts every video by asking for its first two bytes, and the new check refused that tiny answer because it was too short to read the file's opening, so Drive videos would not start in Safari. A short opening slice of an allowed picture, video or audio type is now sent like any other slice; an untyped or web-page slice is still refused. Also, a client's site admin can no longer save or change an asset so that it points at a Google Drive file the project does not already have.
