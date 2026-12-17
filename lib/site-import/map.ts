@@ -335,6 +335,11 @@ export type MapReport = {
     notRecorded?: { links: number; why: string };
   };
   /**
+   * Pictures inside imported text blocks that have no saved copy and so still
+   * point at the original site (SC-1115). One entry per page and address.
+   */
+  textPictures: { page: string; src: string; why: string }[];
+  /**
    * The menus --apply will build, in counts and plain words, so the dry run
    * and the Imports screen can say what is coming — and, when a part is
    * missing, why (task 86bchydp6).
@@ -1868,6 +1873,7 @@ export function mapSite(sourceIr: SiteIR, opts: MapOptions): MapOutput {
     placeholderPatterns: [],
     forms: { rebuilt: [], pictures: [] },
     jumpLinks: { linked: 0, skipLinks: 0, unresolved: [] },
+    textPictures: [],
     menus: { top: null, footer: null, notes: [] },
   };
   for (const repeat of repeatCaptures) {
@@ -2079,7 +2085,52 @@ export function mapSite(sourceIr: SiteIR, opts: MapOptions): MapOutput {
         }
         const classes = new Set(sig);
         if (reps >= CARD_MIN_GROUPS && classes.has("heading") && classes.has("image")) {
-          if (!best || reps * size > best.reps * best.size) best = { start: i, size, reps };
+          // A section's own link ("Explore all articles") sitting just before
+          // the cards lets the same row be read one element early: every card
+          // then starts with ITS NEIGHBOUR's link and the last card's own link
+          // is left over (SC-1115). Both readings cover the same elements, so
+          // when this one puts a card's link before its heading, take the
+          // first shifted reading that is just as long and puts it after.
+          let start = i;
+          const linkBeforeHeading = (at: number) => {
+            const group = els.slice(at, at + size).map((e) => e.class);
+            const l = group.indexOf("link");
+            return l !== -1 && l < group.indexOf("heading");
+          };
+          if (linkBeforeHeading(i)) {
+            for (let shift = 1; shift < size; shift++) {
+              const at = i + shift;
+              if (at + size * reps > els.length) break;
+              const rotated = els.slice(at, at + size).map((e) => e.class);
+              let repeats = true;
+              for (let g = 1; g < reps && repeats; g++) {
+                repeats = els.slice(at + g * size, at + (g + 1) * size).every((e, k) => e.class === rotated[k]);
+              }
+              if (repeats && rotated.includes("heading") && rotated.includes("image") && !linkBeforeHeading(at)) {
+                // Both readings fit the same shape, so the shape cannot say
+                // which is right: a row of [link, picture, heading, text]
+                // cards followed by a "See all" link reads both ways. The
+                // words can: the odd one out is the section's own link. Shift
+                // only when the link being dropped from the front is worded
+                // unlike the other cards' links and the link being taken
+                // from after the run is worded like them. Otherwise keep the
+                // reading as it was.
+                const linkLabel = (from: number) => {
+                  const l = els.slice(from, from + size).find((e) => e.class === "link");
+                  return l ? collapse(l.textContent).toLowerCase() : "";
+                };
+                const inside = new Set<string>();
+                for (let g = 0; g < reps - 1; g++) inside.add(linkLabel(at + g * size));
+                const lead = linkLabel(i);
+                const trailing = linkLabel(at + (reps - 1) * size);
+                if (!inside.has(lead) && inside.has(trailing)) {
+                  start = at;
+                  break;
+                }
+              }
+            }
+          }
+          if (!best || reps * size > best.reps * best.size) best = { start, size, reps };
           i = j;
         } else {
           i++;
@@ -3157,6 +3208,54 @@ export function mapSite(sourceIr: SiteIR, opts: MapOptions): MapOutput {
     return { href: fallback };
   };
 
+  /** The stored copy of a picture the import downloaded, else null. */
+  const storedCopyOf = (src: string, baseUrl: string): string | null => {
+    const raw = String(src || "").trim().replace(/&amp;/g, "&");
+    if (!raw || raw.startsWith("data:")) return null;
+    let asset = assetByUrl.get(raw);
+    if (!asset) {
+      try {
+        asset = assetByUrl.get(new URL(raw, baseUrl || ir.sourceUrl).href);
+      } catch {
+        /* not an address */
+      }
+    }
+    if (!asset || asset.status !== "downloaded" || !asset.storageUrl) return null;
+    promoteAsset(asset.id);
+    return asset.storageUrl;
+  };
+  const textPicturesSeen = new Set<string>();
+  const localizeTextPictures = (html: string, baseUrl: string, onPage: string): string =>
+    html.replace(/<img\b[^>]*>/gi, (tag) => {
+      let out = tag;
+      const src = /\ssrc="([^"]*)"/i.exec(tag)?.[1];
+      if (src) {
+        const copy = storedCopyOf(src, baseUrl);
+        if (copy) {
+          out = out.replace(/(\s)src="[^"]*"/i, `$1src="${copy}"`);
+        } else if (!/^data:/i.test(src) && !textPicturesSeen.has(`${onPage}\u0000${src}`)) {
+          textPicturesSeen.add(`${onPage}\u0000${src}`);
+          report.textPictures.push({ page: onPage, src, why: "no copy of this picture was saved, so it still points at its original address" });
+        }
+      }
+      return out.replace(/(\s)srcset="([^"]*)"/i, (whole, sp, list) => {
+        // Entries are split on a comma followed by whitespace only: a comma
+        // inside an address ("w_300,h_200") is part of it. The list is left
+        // as written unless an entry really has a stored copy.
+        let changed = false;
+        const rewritten = String(list)
+          .split(/,\s+/)
+          .map((entry) => {
+            const [url, ...rest] = entry.trim().split(/\s+/);
+            const copy = url ? storedCopyOf(url, baseUrl) : null;
+            if (copy) changed = true;
+            return [copy || url, ...rest].filter(Boolean).join(" ");
+          })
+          .join(", ");
+        return changed ? `${sp}srcset="${rewritten}"` : whole;
+      });
+    });
+
   /** Marks an href the whole-<a> pass already rewrote, so the plain pass
    *  below leaves it alone; stripped before the text is stored. */
   const DONE = "\u0001";
@@ -3196,6 +3295,28 @@ export function mapSite(sourceIr: SiteIR, opts: MapOptions): MapOutput {
         if (module.type === "image" && module.settings.linkUrl) {
           const next = localizeLink(module.settings.linkUrl, baseUrl, module.settings.alt || "", onPage);
           module.settings.linkUrl = next.drop ? "" : next.href;
+        }
+        // Feature Cards keep their links in one JSON setting; they get the
+        // same rewrite as every other link, so a card never sends a visitor
+        // back to the old site (SC-1115).
+        if (module.type === "feature-cards" && module.settings.cards) {
+          try {
+            const cards = JSON.parse(String(module.settings.cards)) as BuilderCardSeed[];
+            for (const card of cards) {
+              if (!card.linkUrl) continue;
+              const next = localizeLink(card.linkUrl, baseUrl, card.linkLabel || card.title || "", onPage);
+              card.linkUrl = next.drop ? "" : next.href;
+            }
+            module.settings.cards = JSON.stringify(cards);
+          } catch {
+            /* not our JSON: leave it exactly as it was */
+          }
+        }
+        // A picture inside a text block shows our copy of the file. Our page
+        // cleaner removes pictures from addresses it does not know, so one
+        // left on the old site vanishes for visitors (SC-1115).
+        if (module.type === "text" && /<img\b/i.test(module.text)) {
+          module.text = localizeTextPictures(module.text, baseUrl, onPage);
         }
       }
     }
