@@ -38,6 +38,18 @@ test('stale post save is refused; current and repeat saves succeed', async (t) =
   // Explicit overwrite and a caller that never read the post both go through.
   const over = await store.updatePost(created.id, { body: 'forced' }, null, { expectedUpdatedAt: opened, overwrite: true });
   assert.equal(over.body, 'forced');
-  const blind = await store.updatePost(created.id, { tags: ['x'] }, null);
+  const blind = await store.updatePost(created.id, { tags: ['x'] }, null, { unread: true });
   assert.deepEqual(blind.tags, ['x']);
+
+  // Leaving the date out is not "no opinion": with no date, no overwrite and no
+  // unread flag the save is refused and nothing is written.
+  await assert.rejects(
+    store.updatePost(created.id, { body: 'no date' }, null),
+    (e) => e instanceof store.BlogStaleError && e.status === 409 && e.code === 'STALE_EDITOR'
+  );
+  await assert.rejects(
+    store.updatePost(created.id, { body: 'blank date' }, null, { expectedUpdatedAt: '' }),
+    (e) => e instanceof store.BlogStaleError
+  );
+  assert.equal((await store.getPost(created.id, null)).body, 'forced');
 });

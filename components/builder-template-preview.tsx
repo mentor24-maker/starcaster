@@ -4982,6 +4982,11 @@ function BlogPostCreatePreview({ settings }: { settings: Record<string, string> 
       setErrorMsg("Title is required.");
       return;
     }
+    // An edit never goes out without the date it loaded: the server would refuse it.
+    if (isEditMode && !overwrite && !loadedUpdatedAtRef.current) {
+      setErrorMsg("This post's last-saved date did not load, so it cannot be saved safely. Reload the page and try again.");
+      return;
+    }
     setErrorMsg("");
     setStatusMsg("");
     setSaveConflict(null);
