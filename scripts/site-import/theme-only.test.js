@@ -153,7 +153,7 @@ function boundTheme(store) {
 function makeReq(body = {}) {
   return {
     method: 'GET', url: '/', headers: { host: 'test.local' }, socket: { remoteAddress: '127.0.0.9' },
-    authUser: { id: 'user_1' },
+    authUser: { id: 'user_1', role: 'owner' },
     projectContext: { project: { id: 'proj_1' }, projects: [{ id: 'proj_1' }] },
     _parsedJsonBody: body,
   };
