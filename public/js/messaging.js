@@ -5442,7 +5442,8 @@ App.messaging = (function () {
       payload.prompt_id = promptId;
       payload.feedback = cleanText(overrides.feedback != null ? overrides.feedback : formData.get('feedback'));
       if (schema.fields.includes('author')) payload.author = cleanText(formData.get('author'));
-      if (schema.fields.includes('subject')) payload.subject = cleanText(overrides.subject != null ? overrides.subject : formData.get('subject'));
+      // Subject is deliberately NOT sent: the Emails store has no subject column, so
+      // sending it reported success and threw it away. It stays a hint for AI suggestions.
       if (schema.fields.includes('url')) payload.url = cleanText(formData.get('url'));
       if (schema.fields.includes('image')) payload.image_asset_id = cleanText(formData.get('image_asset_id'));
       return payload;
