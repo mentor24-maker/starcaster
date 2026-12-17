@@ -1,4 +1,4 @@
-## 2026-12-16 — Moving Messaging items to a new topic no longer wipes their ratings and notes (#PR)
+## 2026-12-16 — Moving Messaging items to a new topic no longer wipes their ratings and notes (#1264)
 
 Saving an item on the Messaging screens (headlines, taglines, emails and the other formats) now changes only the fields that were sent. Before, moving a batch of items to a new topic also reset their star ratings, notes and linked prompt, because the save rewrote every field and filled the ones it was not given with blanks.
 
