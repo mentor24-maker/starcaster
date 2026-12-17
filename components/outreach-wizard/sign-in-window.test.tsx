@@ -211,6 +211,7 @@ describe("the window always says why it closed", () => {
     ["browser-gone", "browser-gone"],
     ["refused", "error"],
     ["already-open", "error"],
+    ["too-many", "error"],
     ["error", "error"],
     ["something-new", "error"],
   ])("door reason %s is shown and recorded as %s", async (doorReason, logged) => {

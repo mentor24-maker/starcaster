@@ -9,9 +9,12 @@
  *   POST /api/browser-view/:id/close         { reason } -> record how that window ended
  *   GET  /api/browser-view/sessions          this project's windows, newest first
  *
- * PROJECT ADMINS ONLY. The window shows a project's own signed-in browser, so
- * only a member whose role on THIS project is `owner` or `admin` may open one,
- * close one or read the log; anybody else gets 403 before anything is written
+ * PROJECT ADMINS ONLY, AND ONLY A PLATFORM OWNER OR ADMIN MAY OPEN ONE. The
+ * window shows a project's own signed-in browser, so only a member whose role
+ * on THIS project is `owner` or `admin` may open one, close one or read the
+ * log. Opening one also starts a browser on our own machine, and any account
+ * becomes a project's owner by creating a project, so that role alone is not
+ * enough to open it (SC-1098). Anybody else gets 403 before anything is written
  * or sent. A tenant site's admin login never reaches here at all —
  * `/api/browser-view` is on the deny list in lib/projectAdminApiAuth.js.
  *
@@ -34,6 +37,7 @@ const { sendOk, sendErr, parseJsonBody, normalizeApiPathname } = require('./http
 const store = require('../lib/browserViewStore');
 const doorClient = require('../lib/browserDoorClient');
 const { checkEndpointLimit } = require('../lib/rateLimiter');
+const { isPlatformAdmin } = require('../lib/platformRole');
 
 const PREFIX = '/api/browser-view';
 const ADMIN_ROLES = new Set(['owner', 'admin']);
@@ -65,6 +69,10 @@ function fail(res, result, fallbackStatus = 500) {
 }
 
 async function handleOpen(req, res) {
+  if (!isPlatformAdmin(req)) {
+    sendErr(res, 403, 'Only a StarCaster owner or admin can open a sign-in window. Ask yours to connect this account.', { code: 'PLATFORM_ADMIN_REQUIRED' });
+    return true;
+  }
   if (checkEndpointLimit(req, res, 'browserView.open')) return true;
   const body = await parseJsonBody(req).catch(() => ({}));
   const scope = scopeFor(req);

@@ -230,8 +230,18 @@ plan keeps it to the least possible:
 
 ## 4. Who may open it
 
-* **Only a signed-in Starcaster user who administers that project.** The
-  Starcaster server checks this before anything else happens.
+* **Only a StarCaster owner or admin who also administers that project.** The
+  Starcaster server checks this before anything else happens. Administering the
+  project is not enough by itself, because any account that creates a project
+  becomes its owner (SC-1098, 2026-12-16).
+* **It stays on the sign-in sites.** The window, every page embedded in it and
+  every tab it opens can load only Google, YouTube, Substack, Reddit and
+  Apple's sign-in page, and nothing at all on the Mini, the home network or the
+  tailnet. Anything else shows "This page was not opened" with a way back, and
+  is logged by host. Embedded pages (a "prove you are human" puzzle) may come
+  from any public address. The list is `SIGN_IN_HOSTS` in
+  `workers/browser-door/door.js`; how it is held is `workers/browser-door/fence.js`.
+* **At most four windows at once**, across every project (`MAX_WINDOWS`).
 * **A one-time pass.** The server makes a random pass (32 random bytes), tells
   the door keeper "pass P may open project X's profile for site S", and gives
   P to the browser. The pass is single-use and must be used within 60 seconds.
