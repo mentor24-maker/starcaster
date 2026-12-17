@@ -101,6 +101,7 @@ function withRoute() {
   return { db, route, store, passes, clock, doorState, restore };
 }
 
+/** Runs the platform, as every account that opens a window must (SC-1098). `platformRole` says otherwise. */
 async function call(route, who, { method = 'POST', path: urlPath = '/api/browser-view/open', body = null } = {}) {
   const req = {
     method,
@@ -110,7 +111,7 @@ async function call(route, who, { method = 'POST', path: urlPath = '/api/browser
     projectContext: who.projectId
       ? { project: { id: who.projectId }, membership: who.role ? { projectId: who.projectId, userId: who.userId, role: who.role } : null }
       : null,
-    authUser: who.userId ? { id: who.userId, email: `${who.userId}@example.com` } : null,
+    authUser: who.userId ? { id: who.userId, email: `${who.userId}@example.com`, role: who.platformRole || 'owner', isProjectAdmin: who.isProjectAdmin } : null,
   };
   const written = { status: 0, payload: null, headers: {} };
   const res = {
@@ -189,6 +190,23 @@ test('a non-admin gets 403, and nothing is written or sent to the Mini', async (
     }
     assert.equal((await readRows(db, 'proj_a')).length, 0);
     assert.equal(doorState.calls.length, 0);
+  } finally {
+    restore();
+  }
+});
+
+test("owning a project is not enough to open a window: a plain account is refused, and nothing is written or sent", async () => {
+  const { route, db, doorState, restore } = withRoute();
+  try {
+    // Creating a project makes any account its owner.
+    for (const who of [{ ...ADMIN_A, platformRole: 'user' }, { ...ADMIN_A, platformRole: 'admin', isProjectAdmin: true }]) {
+      const opened = await call(route, who, { body: { site: 'youtube' } });
+      assert.equal(opened.status, 403);
+      assert.match(opened.payload.error.message, /Only a StarCaster owner or admin/);
+    }
+    assert.equal((await readRows(db, 'proj_a')).length, 0);
+    assert.equal(doorState.calls.length, 0);
+    assert.equal((await call(route, { ...ADMIN_A, platformRole: 'admin' }, { body: { site: 'youtube' } })).status, 201);
   } finally {
     restore();
   }
