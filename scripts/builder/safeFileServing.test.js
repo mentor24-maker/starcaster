@@ -4,9 +4,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { vetMedia, sendSafeFile } = require('../../lib/safeFileResponse');
-const { serveDriveFile, rowsMentionDriveId } = require('../../lib/driveFileAccess');
+const { serveDriveFile, rowsMentionDriveId, driveAddressRefusal } = require('../../lib/driveFileAccess');
 const { writeProjectFaviconResponse } = require('../../lib/projectFavicon');
-const { fetchFromSourceUrl } = require('../../lib/assetImageBytes');
+const { fetchFromSourceUrl, extractDriveId } = require('../../lib/assetImageBytes');
 
 const PNG = Buffer.concat([Buffer.from([0x89]), Buffer.from('PNG\r\n\x1a\n'), Buffer.alloc(16)]);
 const HTML = Buffer.from('<html><script>alert(1)</script></html>');
@@ -97,6 +97,29 @@ test('a Drive file the caller owns is sent with the safe headers', async () => {
   assert.equal(res.headers['x-content-type-options'], 'nosniff');
 });
 
+test('Safari\'s first two-byte video request (bytes=0-1) is sent, not refused', async () => {
+  const { deps } = driveDeps({
+    req: { headers: { range: 'bytes=0-1' } },
+    fetchMedia: async () => ({ ok: true, status: 206, data: { contentType: 'video/mp4', buffer: Buffer.from([0, 0]), contentRange: 'bytes 0-1/5000' } }),
+  });
+  const res = fakeRes();
+  await serveDriveFile({ ...deps, res });
+  assert.equal(res.statusCode, 206);
+  assert.equal(res.headers['content-range'], 'bytes 0-1/5000');
+});
+
+test('a two-byte opening slice of a web page or an untyped file is still refused', async () => {
+  for (const contentType of ['text/html', 'application/octet-stream']) {
+    const { deps } = driveDeps({
+      req: { headers: { range: 'bytes=0-1' } },
+      fetchMedia: async () => ({ ok: true, status: 206, data: { contentType, buffer: Buffer.from('<h'), contentRange: 'bytes 0-1/5000' } }),
+    });
+    const res = fakeRes();
+    await serveDriveFile({ ...deps, res });
+    assert.equal(res.statusCode, 415, contentType);
+  }
+});
+
 test('rowsMentionDriveId matches only the id named, in either address style', () => {
   assert.equal(rowsMentionDriveId([{ location: `/api/assets/drive-file/${DRIVE_ID}` }], DRIVE_ID), true);
   assert.equal(rowsMentionDriveId([{ location: 'https://x/y.png' }], DRIVE_ID), false);
@@ -137,4 +160,16 @@ test('source media refuses private addresses, web pages and SVG', async () => {
   }
   const good = await fetchFromSourceUrl('https://example.test/a.png', { fetchPublicImpl: async () => asRes('image/png', PNG) });
   assert.equal(good.ok, true);
+});
+
+test('a site admin cannot save an asset pointing at a Drive file the project does not have', async () => {
+  const mine = 'A'.repeat(20);
+  const other = 'B'.repeat(20);
+  const ownsFile = async (id) => id === mine;
+  const args = { extractDriveId, ownsFile, scope: { projectId: 'p1' } };
+  assert.match(await driveAddressRefusal({ ...args, values: [`https://drive.google.com/file/d/${other}/view`] }), /Drive file/);
+  assert.match(await driveAddressRefusal({ ...args, values: ['', `/api/assets/drive-file/${other}`] }), /Drive file/);
+  assert.equal(await driveAddressRefusal({ ...args, values: [`/api/assets/drive-file/${mine}`] }), '');
+  assert.equal(await driveAddressRefusal({ ...args, values: ['https://example.com/a.png', undefined] }), '');
+  assert.match(await driveAddressRefusal({ ...args, ownsFile: async () => { throw new Error('db'); }, values: [`/api/assets/drive-file/${mine}`] }), /Drive file/);
 });
