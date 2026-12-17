@@ -13,6 +13,7 @@ const {
   recordPublicSubmission,
   listSubmissions,
   countSubmissionsByForm,
+  deleteSubmissionsByForm,
   formForSubmission,
   contactSourceForForm,
 } = require('../lib/crmFormSubmissionsStore');
@@ -606,7 +607,40 @@ async function handle(req, res, pathname, method) {
 
   if (formMatch && method === 'DELETE') {
     const id = decodeURIComponent(formMatch[1]);
-    const deleted = await deleteForm(id, requestScope(req));
+    const scope = requestScope(req);
+    // A form's submissions are only readable through the form, so deleting a
+    // form that holds some would leave them in the database where nobody can
+    // open them. Refuse instead, and say how many (SC-1088). A count that
+    // could not be read refuses too: "could not tell" is not "none".
+    const existingForm = await getForm(id, scope);
+    if (!existingForm || (existingForm.projectId && existingForm.projectId !== scope.projectId)) {
+      return sendErr(res, 404, 'CRM form not found', { code: 'NOT_FOUND' }), true;
+    }
+    if (!scope.projectId) {
+      return sendErr(res, 400, 'Pick a project before deleting a form.', { code: 'PROJECT_REQUIRED' }), true;
+    }
+    const held = await countSubmissionsByForm([id], scope).catch((err) => ({ ok: false, error: err?.message }));
+    if (!held.ok) {
+      return sendErr(res, 503, `This form was not deleted, because its submissions could not be counted: ${held.error || 'unknown error'}. Try again in a moment.`, { code: 'CRM_SUBMISSIONS_COUNT_FAILED' }), true;
+    }
+    const submissionCount = held.data[id] ?? 0;
+    if (submissionCount > 0) {
+      const noun = submissionCount === 1 ? 'submission' : 'submissions';
+      const withSubmissions = new URL(req.url, 'http://localhost').searchParams.get('withSubmissions') === '1';
+      // The Submissions screen lists up to 500, which is also all it can
+      // download, so a bigger pile is never deleted unseen.
+      if (!withSubmissions || submissionCount > 500) {
+        const how = submissionCount > 500
+          ? 'It holds more than the 500 that can be downloaded at once, so it was not deleted.'
+          : 'Download them from its Submissions screen first, then delete the form and its submissions together.';
+        return sendErr(res, 409, `This form has ${submissionCount} ${noun}, and they can only be read through the form, so it was not deleted. ${how}`, { code: 'CRM_FORM_HAS_SUBMISSIONS', details: [`submissionCount: ${submissionCount}`] }), true;
+      }
+      const removed = await deleteSubmissionsByForm(id, scope);
+      if (!removed.ok) {
+        return sendErr(res, 503, `This form was not deleted, because its submissions could not be removed: ${removed.error}.`, { code: 'CRM_SUBMISSIONS_DELETE_FAILED' }), true;
+      }
+    }
+    const deleted = await deleteForm(id, scope);
     if (!deleted) return sendErr(res, 404, 'CRM form not found', { code: 'NOT_FOUND' }), true;
     logActivity({ action: 'crm_form.deleted', entityType: 'crm_form', entityId: id, summary: `CRM form deleted: ${id}` });
     return sendOk(res, 200, { deleted: true, id }, { deleted: true }), true;
