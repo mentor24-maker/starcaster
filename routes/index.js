@@ -21,6 +21,8 @@
  *   for expensive operations (acquire, openclaw, import).
  */
 
+const { runWithScope } = require('../lib/requestScopeContext');
+const { isCrossSiteWrite } = require('../lib/crossSiteGuard');
 const { sendJson, sendErr, setCors, getUrlObj, normalizeApiPathname, getClientHost, sendAuthCheckUnavailable } = require('./http');
 const { isSystemHost } = require('../lib/publicSiteHosts');
 const clientDomainApiFence = require('../lib/clientDomainApiFence');
@@ -287,6 +289,15 @@ async function handleRequest(req, res) {
   const urlObjEarly = getUrlObj(req);
   const pathnameEarly = normalizeApiPathname(urlObjEarly.pathname);
   const methodEarly = String(req.method || '').toUpperCase();
+
+  // A write another website made this browser send is refused before any
+  // routing or sign-in (SC-1075). lib/crossSiteGuard.js holds the rule.
+  if (pathnameEarly.startsWith('/api/') && isCrossSiteWrite(req, pathnameEarly)) {
+    return sendJson(res, 403, {
+      ok: false,
+      error: { message: 'This request came from another website and was refused.', code: 'CROSS_SITE_REQUEST' },
+    });
+  }
 
   if (pathnameEarly === '/api/ping' && methodEarly === 'GET') {
     return sendJson(res, 200, {
@@ -696,8 +707,12 @@ async function handleRequest(req, res) {
       }
     }
 
+    const requestScope = {
+      projectId: String(req.projectContext?.project?.id || '').trim(),
+      userId: String(authUser?.id || '').trim(),
+    };
     for (const mod of ROUTE_MODULES) {
-      const handled = await mod.handle(req, res, pathname, method);
+      const handled = await runWithScope(requestScope, () => mod.handle(req, res, pathname, method));
       if (handled) return;
     }
     sendErr(res, 404, `API route not found: ${method} ${pathname}`, { code: 'NOT_FOUND' });
@@ -706,6 +721,10 @@ async function handleRequest(req, res) {
     // A store that refused a write says so with its own status (lib/missingTable.js).
     if (err && err.name === 'StoreWriteError') {
       sendErr(res, err.status || 500, err.message, { code: 'SAVE_FAILED' });
+      return;
+    }
+    if (err && err.statusCode === 415) {
+      sendErr(res, 415, err.message, { code: 'NOT_JSON' });
       return;
     }
     sendErr(res, 500, err.message || 'Internal server error', { code: 'INTERNAL_ERROR' });

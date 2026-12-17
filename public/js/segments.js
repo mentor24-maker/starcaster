@@ -402,7 +402,7 @@ App.segments = (function () {
       });
       
     } catch (e) {
-      els.segmentsTableBody.innerHTML = `<tr><td colspan="100%">Failed to load audience: ${e.message}</td></tr>`;
+      els.segmentsTableBody.innerHTML = `<tr><td colspan="100%">Failed to load audience: ${App.escHtml(e.message)}</td></tr>`;
     }
   }
 

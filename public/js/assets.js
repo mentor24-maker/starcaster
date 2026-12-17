@@ -1701,9 +1701,9 @@ App.assets = (function () {
       els.bulkResizeImageList.innerHTML = selected.map((asset) => {
         const thumb = assetImageUrl(asset, { preferThumbnail: true });
         const imgTag = thumb
-          ? `<img src="${thumb}" alt="" class="bulk-resize-image-thumb" />`
+          ? `<img src="${App.escHtml(App.safeImgUrl(thumb))}" alt="" class="bulk-resize-image-thumb" />`
           : `<span class="bulk-resize-image-thumb bulk-resize-image-thumb--empty"></span>`;
-        return `<div class="bulk-resize-image-item">${imgTag}<span class="bulk-resize-image-name">${String(asset.assetName || '').trim() || '(unnamed)'}</span></div>`;
+        return `<div class="bulk-resize-image-item">${imgTag}<span class="bulk-resize-image-name">${App.escHtml(String(asset.assetName || '').trim() || '(unnamed)')}</span></div>`;
       }).join('');
     }
     els.assetsBulkResizePanel.classList.remove('hidden');

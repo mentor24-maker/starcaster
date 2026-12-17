@@ -58,9 +58,9 @@ function load() {
 }
 
 let ip = 1;
-async function call(route, method, url, { body, authUser } = {}) {
+async function call(route, method, url, { body, authUser, projectContext } = {}) {
   const res = { statusCode: 0, body: '', headers: {}, setHeader(k, v) { this.headers[k] = v; }, getHeader() {}, end(c) { this.body = c || ''; } };
-  const req = { method, url, headers: { host: DOMAIN, 'user-agent': 't' }, socket: { remoteAddress: `198.51.100.${ip++}` }, body, authUser };
+  const req = { method, url, headers: { host: DOMAIN, 'user-agent': 't' }, socket: { remoteAddress: `198.51.100.${ip++}` }, body, authUser, projectContext };
   await route.handle(req, res, url, method);
   let payload = null;
   try { payload = JSON.parse(res.body); } catch (_) { /* */ }
@@ -76,9 +76,17 @@ test('public GET of a form carries no crmConfigId; a signed-in editor still gets
     assert.equal(open.status, 200);
     assert.equal(open.payload?.data?.id, 'form_1');
     assert.doesNotMatch(open.raw, /crmConfigId|cfg_1/);
-    const editor = await call(route, 'GET', '/api/crm/forms/form_1', { authUser: { id: 'u1' } });
+    const editor = await call(route, 'GET', '/api/crm/forms/form_1', {
+      authUser: { id: 'u1' }, projectContext: { project: { id: PROJECT_ID }, projects: [{ id: PROJECT_ID }] },
+    });
     assert.equal(editor.status, 200);
     assert.equal(editor.payload?.data?.crmConfigId, 'cfg_1');
+    // Signed in, but a member of some other project: the public view (SC-1080).
+    const stranger = await call(route, 'GET', '/api/crm/forms/form_1', {
+      authUser: { id: 'u2' }, projectContext: { project: { id: 'other' }, projects: [{ id: 'other' }] },
+    });
+    assert.equal(stranger.status, 200);
+    assert.doesNotMatch(stranger.raw, /crmConfigId|cfg_1/);
   } finally { restore(); }
 });
 

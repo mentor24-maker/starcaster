@@ -658,8 +658,8 @@ App.settings = (function () {
         row.className = 'settings-project-list-item';
         row.classList.toggle('is-active', id === String(state.currentProjectId || ''));
         row.innerHTML = `
-          <div class="settings-project-list-item-name">${String(project?.name || project?.slug || id || 'Untitled')}</div>
-          <div class="settings-project-list-item-meta">${String(project?.membership?.role || 'member')} • ${String(project?.slug || id)}</div>
+          <div class="settings-project-list-item-name">${App.escHtml(String(project?.name || project?.slug || id || 'Untitled'))}</div>
+          <div class="settings-project-list-item-meta">${App.escHtml(String(project?.membership?.role || 'member'))} • ${App.escHtml(String(project?.slug || id))}</div>
         `;
         row.addEventListener('click', () => {
           selectProjectForSession(id, { keepView: false }).then((ok) => {
@@ -902,7 +902,7 @@ App.settings = (function () {
         tbody.appendChild(tr);
       });
     } catch (err) {
-      tbody.innerHTML = `<tr><td colspan="4" class="meta" style="color:var(--color-error,#c00);">${String(err.message || 'Could not load members')}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="4" class="meta" style="color:var(--color-error,#c00);">${App.escHtml(String(err.message || 'Could not load members'))}</td></tr>`;
     }
 
     if (isOwner) {
@@ -1044,10 +1044,10 @@ App.settings = (function () {
       return;
     }
     listEl.innerHTML = clusters.map((c) => `
-      <div class="cluster-row" data-cluster-id="${c.id}">
-        <span class="cluster-name">${c.name.replace(/</g, '&lt;')}</span>
-        <button class="btn btn-ghost btn-xs cluster-visibility-btn" data-cluster-id="${c.id}" data-is-private="${c.is_private ? '1' : '0'}" aria-label="Toggle cluster visibility">${c.is_private ? 'Private' : 'Public'}</button>
-        <button class="btn btn-ghost btn-xs cluster-delete-btn" data-cluster-id="${c.id}" aria-label="Delete cluster">&#x2715;</button>
+      <div class="cluster-row" data-cluster-id="${App.escHtml(c.id)}">
+        <span class="cluster-name">${App.escHtml(c.name)}</span>
+        <button class="btn btn-ghost btn-xs cluster-visibility-btn" data-cluster-id="${App.escHtml(c.id)}" data-is-private="${c.is_private ? '1' : '0'}" aria-label="Toggle cluster visibility">${c.is_private ? 'Private' : 'Public'}</button>
+        <button class="btn btn-ghost btn-xs cluster-delete-btn" data-cluster-id="${App.escHtml(c.id)}" aria-label="Delete cluster">&#x2715;</button>
       </div>`).join('');
   }
 
@@ -1074,7 +1074,7 @@ App.settings = (function () {
       <div class="admin-user-row" data-id="${String(u.id || '').replace(/"/g, '')}">
         <div class="admin-user-info">
           <span class="admin-user-email">${String(u.email || '').replace(/</g, '&lt;')}</span>
-          <span class="admin-user-role">${String(u.role || 'editor')}</span>
+          <span class="admin-user-role">${App.escHtml(String(u.role || 'editor'))}</span>
         </div>
         <button type="button" class="btn btn-ghost btn-sm admin-user-delete-btn" data-id="${String(u.id || '').replace(/"/g, '')}" aria-label="Remove ${String(u.email || '').replace(/"/g, '')}">Remove</button>
       </div>
@@ -2046,11 +2046,11 @@ App.settings = (function () {
         </div></div>`
       : '';
     wrap.innerHTML = `
-      <div><strong>Readiness</strong><br><span class="${badgeClass}">${String(level).toUpperCase()} (${score})</span></div>
+      <div><strong>Readiness</strong><br><span class="${badgeClass}">${App.escHtml(String(level).toUpperCase())} (${score})</span></div>
       <div><strong>Required Fields</strong><br>${readiness.reqPct || 0}%</div>
       <div><strong>Human Gates</strong><br>${readiness.completedGates || 0}/${readiness.totalGates || 0}</div>
-      <div><strong>Next Action</strong><br>${String(data.nextAction || '-')}</div>
-      <div><strong>Latest Attempt</strong><br>${latestAttempt ? `${formatStatus(latestAttempt.status)} · ${formatDateTime(latestAttempt.createdAt)}` : 'No attempts logged'}</div>
+      <div><strong>Next Action</strong><br>${App.escHtml(String(data.nextAction || '-'))}</div>
+      <div><strong>Latest Attempt</strong><br>${latestAttempt ? `${App.escHtml(formatStatus(latestAttempt.status))} · ${App.escHtml(formatDateTime(latestAttempt.createdAt))}` : 'No attempts logged'}</div>
       ${facebookOAuthBlock}
       <div><strong>Quick Test</strong><br>${supportsTest ? '<button id="connectionOpsRunTestBtn" type="button" class="btn btn-connection-ops-quick-test">Run Test</button>' : '-'}</div>
     `;
@@ -2218,7 +2218,7 @@ App.settings = (function () {
       host.innerHTML = '';
       return;
     }
-    host.innerHTML = `<strong>Setup Links:</strong> ${dedup.map((item) => `<a href="${item.url}" target="_blank" rel="noopener">${item.label}</a>`).join(' | ')}`;
+    host.innerHTML = `<strong>Setup Links:</strong> ${dedup.map((item) => `<a href="${App.escHtml(item.url)}" target="_blank" rel="noopener">${App.escHtml(item.label)}</a>`).join(' | ')}`;
   }
 
   function renderConnectionOpsGates(data) {
@@ -2267,13 +2267,13 @@ App.settings = (function () {
     }
     items.forEach((item) => {
       const tr = document.createElement('tr');
-      const fixes = Array.isArray(item.fixSteps) ? item.fixSteps.map((step) => `<div>${step}</div>`).join('') : '-';
+      const fixes = Array.isArray(item.fixSteps) ? item.fixSteps.map((step) => `<div>${App.escHtml(step)}</div>`).join('') : '-';
       const portal = String(item.portalUrl || '').trim()
-        ? `<a href="${item.portalUrl}" target="_blank" rel="noopener">Open</a>`
+        ? `<a href="${App.escHtml(App.safeUrl(item.portalUrl))}" target="_blank" rel="noopener">Open</a>`
         : '-';
       tr.innerHTML = `
-        <td><code>${String(item.code || '-')}</code></td>
-        <td>${String(item.likelyCause || '-')}</td>
+        <td><code>${App.escHtml(String(item.code || '-'))}</code></td>
+        <td>${App.escHtml(String(item.likelyCause || '-'))}</td>
         <td>${fixes}</td>
         <td>${portal}</td>
       `;
@@ -2295,9 +2295,9 @@ App.settings = (function () {
     attempts.slice(0, 30).forEach((attempt) => {
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td>${formatDateTime(attempt.createdAt)}</td>
-        <td>${formatStatus(attempt.status)}</td>
-        <td>${String(attempt.blockerCode || '-')}</td>
+        <td>${App.escHtml(formatDateTime(attempt.createdAt))}</td>
+        <td>${App.escHtml(formatStatus(attempt.status))}</td>
+        <td>${App.escHtml(String(attempt.blockerCode || '-'))}</td>
         <td title="${String(attempt.details || '').replace(/"/g, '&quot;')}">${String(attempt.summary || '-')}</td>
       `;
       body.appendChild(tr);
@@ -2459,7 +2459,7 @@ App.settings = (function () {
     state.promoFields.forEach((field) => {
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td>${field.key}</td><td>${field.label || '-'}</td><td>${field.type || 'text'}</td>
+        <td>${App.escHtml(field.key)}</td><td>${App.escHtml(field.label || '-')}</td><td>${App.escHtml(field.type || 'text')}</td>
         <td>${field.required ? 'yes' : 'no'}</td><td>${field.is_active === false ? 'no' : 'yes'}</td>
       `;
       els.databaseFieldsTable.appendChild(tr);
@@ -2635,6 +2635,9 @@ App.settings = (function () {
     const settingsProjectDetailsSaveBtn = byId('settingsProjectDetailsSaveBtn');
     if (settingsProjectDetailsSaveBtn) {
       settingsProjectDetailsSaveBtn.addEventListener('click', async () => {
+        // Errors stay up until dismissed, so clear the last attempt's: otherwise
+        // an old refusal sits beside "Project saved" and reads as "not saved".
+        App.components.Toast.dismiss();
         const activeId = getSettingsDetailProjectId();
         if (!activeId) return notify('Select a project first', true);
         const name = String(els.settingsProjectDetailsName?.value || '').trim();
@@ -2647,20 +2650,22 @@ App.settings = (function () {
         const supportPhone = String(els.settingsProjectSupportPhone?.value || '').trim();
         if (!name) return notify('Project name is required', true);
         if (!slug) return notify('Project slug is required', true);
-        if (!projectUrl) return notify('Default URL is required', true);
         if (supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail)) {
           return notify('Support Email must be a valid email address (or blank)', true);
         }
         if (domain && !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(domain)) {
           return notify('Custom domain must be a valid hostname (e.g. benvin.org)', true);
         }
-        try {
-          const parsed = new URL(projectUrl);
-          if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-            return notify('Default URL must start with http:// or https://', true);
+        // Blank is allowed: it removes the Default URL (SC-1093).
+        if (projectUrl) {
+          try {
+            const parsed = new URL(projectUrl);
+            if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+              return notify('Default URL must start with http:// or https://', true);
+            }
+          } catch {
+            return notify('Default URL must be a valid URL', true);
           }
-        } catch {
-          return notify('Default URL must be a valid URL', true);
         }
         try {
           try {

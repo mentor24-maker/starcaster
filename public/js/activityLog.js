@@ -134,7 +134,7 @@ App.activityLog = (function () {
                  : [];
       updateGrid();
     } catch (err) {
-      Toast.error(`Activity log unavailable: ${err.message}`);
+      Toast.error(`Could not read the activity log: ${err.message}`);
       allEntries = [];
       updateGrid();
     } finally {
@@ -160,7 +160,7 @@ App.activityLog = (function () {
 
   // Called by app.js on every global refresh
   async function refresh() {
-    const page = el('activityPage');
+    const page = el('activityLogPage');
     if (page && page.classList.contains('active')) {
       await loadLog();
     }
@@ -172,7 +172,7 @@ App.activityLog = (function () {
   }
 
   return {
-    manifest: { id: 'activityLog', label: 'Activity', pageId: 'activityPage' },
+    manifest: { id: 'activityLog', label: 'Activity', pageId: 'activityLogPage' },
     init,
     refresh,
     onPageActivated,

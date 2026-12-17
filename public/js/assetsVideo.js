@@ -195,7 +195,7 @@
       
     } catch (err) {
       console.error(err);
-      UI.playerContainer().innerHTML = `<div class="viewer-placeholder"><p style="color:var(--danger)">Error: ${err.message}</p></div>`;
+      UI.playerContainer().innerHTML = `<div class="viewer-placeholder"><p style="color:var(--danger)">Error: ${App.escHtml(err.message)}</p></div>`;
     }
   }
 
@@ -231,7 +231,7 @@
     
     const activeVideo = state.videos[state.currentIndex];
     const vidUrl = activeVideo.video_url || `https://www.youtube.com/watch?v=${activeVideo.video_id}`;
-    UI.title().innerHTML = `<a href="${vidUrl}" target="_blank" style="color: inherit;">${activeVideo.title || 'Untitled'}</a>`;
+    UI.title().innerHTML = `<a href="${App.escHtml(App.safeUrl(vidUrl))}" target="_blank" style="color: inherit;">${App.escHtml(activeVideo.title || 'Untitled')}</a>`;
     UI.channel().innerText = activeVideo.channel_name || 'Unknown Channel';
     
     const container = UI.playerContainer();
@@ -241,7 +241,7 @@
         width="100%"
         height="100%"
         style="width: 100%; height: 100%; border: none;"
-        src="https://www.youtube-nocookie.com/embed/${activeVideo.video_id}?enablejsapi=1&origin=${window.location.origin}&rel=0" 
+        src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(activeVideo.video_id)}?enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}&rel=0" 
         allow="encrypted-media" 
         allowfullscreen>
       </iframe>`;
@@ -588,7 +588,7 @@
                      App.assetsVideo.openGenerationBlob(a.id);
                  };
              } else {
-                 lnk.href = a.location;
+                 lnk.href = App.safeUrl(a.location) || '#';
                  lnk.target = '_blank';
              }
              lnk.style.color = 'var(--primary-color)';
@@ -701,7 +701,7 @@
       
       let imgHtml = '';
       if (ref.location && (ref.location.includes('http') || ref.location.startsWith('data:image'))) {
-          imgHtml = `<img src="${ref.location}" style="width: 60px; height: 60px; min-width: 60px; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border);" />`;
+          imgHtml = `<img src="${App.escHtml(App.safeImgUrl(ref.location))}" style="width: 60px; height: 60px; min-width: 60px; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border);" />`;
       } else {
           imgHtml = `<div style="width: 60px; height: 60px; min-width: 60px; display:flex; align-items:center; justify-content:center; background: var(--bg-alt); border: 1px dashed var(--border); border-radius: var(--radius); font-size: 0.70rem; color: var(--subtext); text-align: center;">No Preview</div>`;
       }
@@ -717,17 +717,17 @@
             <div>
                <strong style="display: block; font-size: 1rem;">
                   ${(() => {
-                     if (!ref.location) return `<span style="color: var(--primary-color);">${ref.assetName || 'Untitled Asset'}</span>`;
+                     if (!ref.location) return `<span style="color: var(--primary-color);">${App.escHtml(ref.assetName || 'Untitled Asset')}</span>`;
                      window.__genCache = window.__genCache || {};
                      window.__genCache[ref.id] = ref;
                      if (ref.location.startsWith('{')) {
-                         return `<a href="#" onclick="App.assetsVideo.openGenerationBlob('${ref.id}'); return false;" style="color: var(--primary-color); text-decoration: none;">${ref.assetName || 'Untitled Asset'}</a>`;
+                         return `<a href="#" onclick="App.assetsVideo.openGenerationBlob('${App.safeId(ref.id)}'); return false;" style="color: var(--primary-color); text-decoration: none;">${App.escHtml(ref.assetName || 'Untitled Asset')}</a>`;
                      } else {
-                         return `<a href="${ref.location}" target="_blank" style="color: var(--primary-color); text-decoration: none;">${ref.assetName || 'Untitled Asset'}</a>`;
+                         return `<a href="${App.escHtml(App.safeUrl(ref.location))}" target="_blank" style="color: var(--primary-color); text-decoration: none;">${App.escHtml(ref.assetName || 'Untitled Asset')}</a>`;
                      }
                   })()}
                </strong>
-               <span class="muted" style="font-size: 0.85rem; display: block; margin-top: 2px;">Format: ${ref.assetType || '-'} | Category: ${ref.category || '-'} | Topic: ${ref.topic || '-'}</span>
+               <span class="muted" style="font-size: 0.85rem; display: block; margin-top: 2px;">Format: ${App.escHtml(ref.assetType || '-')} | Category: ${App.escHtml(ref.category || '-')} | Topic: ${App.escHtml(ref.topic || '-')}</span>
             </div>
          </div>
       `;
@@ -835,18 +835,18 @@
       tbody.innerHTML = '';
       generated.reverse().forEach(asset => {
          const row = document.createElement('tr');
-         row.id = `gen-row-${asset.id}`;
+         row.id = `gen-row-${App.safeId(asset.id)}`;
          
          const statusColor = asset.generationStatus === 'completed' ? 'limegreen' : (asset.generationStatus === 'processing' ? 'var(--primary-color)' : 'tomato');
          
          let actionHTML = '';
           if (asset.generationStatus === 'completed' && asset.location) {
-             let viewAction = `window.open('${asset.location}', '_blank')`;
+             let viewAction = `window.open(${App.escHtml(JSON.stringify(App.safeUrl(asset.location)))}, '_blank')`;
              if (asset.location.startsWith('{')) {
-                 viewAction = `App.assetsVideo.openGenerationBlob('${asset.id}')`;
+                 viewAction = `App.assetsVideo.openGenerationBlob('${App.safeId(asset.id)}')`;
              }
              actionHTML = `<button type="button" class="white-btn tiny-btn" onclick="${viewAction}" style="margin-right: 8px;">View Resource</button>`;
-             actionHTML += `<button type="button" class="tiny-btn icon-btn icon-btn-danger" title="Delete" onclick="App.assetsVideo.deleteGeneration('${asset.id}')"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.trash}</svg></span></button>`;
+             actionHTML += `<button type="button" class="tiny-btn icon-btn icon-btn-danger" title="Delete" onclick="App.assetsVideo.deleteGeneration('${App.safeId(asset.id)}')"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.trash}</svg></span></button>`;
          } else if (asset.generationStatus === 'processing') {
              let isExtending = false;
              if (Array.isArray(asset.tags)) {
@@ -860,8 +860,8 @@
                  <span class="loader-spinner" style="border: 2px solid var(--border); border-top: 2px solid var(--primary-color); border-radius: 50%; width: 12px; height: 12px; animation: spin 1s linear infinite;"></span>
                  <span>${renderingLabel}</span>
                </span>
-               <button type="button" class="tiny-btn icon-btn" title="Cancel Job" onclick="App.assetsVideo.cancelGeneration('${asset.id}')"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg></span></button>
-               <button type="button" class="tiny-btn icon-btn icon-btn-danger" title="Delete" onclick="App.assetsVideo.deleteGeneration('${asset.id}')" style="margin-left: 4px;"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.trash}</svg></span></button>
+               <button type="button" class="tiny-btn icon-btn" title="Cancel Job" onclick="App.assetsVideo.cancelGeneration('${App.safeId(asset.id)}')"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg></span></button>
+               <button type="button" class="tiny-btn icon-btn icon-btn-danger" title="Delete" onclick="App.assetsVideo.deleteGeneration('${App.safeId(asset.id)}')" style="margin-left: 4px;"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.trash}</svg></span></button>
              `;
              
              // CRITICAL: Restart tracker organically out of schema caching loop!
@@ -929,14 +929,14 @@
              }
          } else if (asset.generationStatus === 'failed') {
              const errorReason = asset.comments || 'Unknown error occurred.';
-             actionHTML = `<div class="muted" style="color:tomato; font-size: 0.8rem; margin-right: 8px; max-width: 200px; white-space: normal;">${errorReason}</div>`;
-             actionHTML += `<button type="button" class="tiny-btn icon-btn icon-btn-danger" title="Delete" onclick="App.assetsVideo.deleteGeneration('${asset.id}')"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.trash}</svg></span></button>`;
+             actionHTML = `<div class="muted" style="color:tomato; font-size: 0.8rem; margin-right: 8px; max-width: 200px; white-space: normal;">${App.escHtml(errorReason)}</div>`;
+             actionHTML += `<button type="button" class="tiny-btn icon-btn icon-btn-danger" title="Delete" onclick="App.assetsVideo.deleteGeneration('${App.safeId(asset.id)}')"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.trash}</svg></span></button>`;
          } else {
              actionHTML = `<span class="muted" style="color:tomato; margin-right: 8px;">Unknown Status</span>`;
-             actionHTML += `<button type="button" class="tiny-btn icon-btn icon-btn-danger" title="Delete" onclick="App.assetsVideo.deleteGeneration('${asset.id}')"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.trash}</svg></span></button>`;
+             actionHTML += `<button type="button" class="tiny-btn icon-btn icon-btn-danger" title="Delete" onclick="App.assetsVideo.deleteGeneration('${App.safeId(asset.id)}')"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.trash}</svg></span></button>`;
          }
          
-         actionHTML += ` <button type="button" class="tiny-btn icon-btn" title="Clone" onclick="App.assetsVideo.cloneGeneration('${asset.id}')" style="margin-left:4px;"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.clone}</svg></span></button>`;
+         actionHTML += ` <button type="button" class="tiny-btn icon-btn" title="Clone" onclick="App.assetsVideo.cloneGeneration('${App.safeId(asset.id)}')" style="margin-left:4px;"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.clone}</svg></span></button>`;
 
          window.__genCache = window.__genCache || {};
          window.__genCache[asset.id] = asset;
@@ -956,7 +956,7 @@
          let initialElapsed = '-';
          if (asset.generationStatus === 'processing') {
              const seconds = Math.floor((Date.now() - rawDate) / 1000);
-             initialElapsed = `<span id="elapsed-time-${asset.id}">${seconds}s</span>`;
+             initialElapsed = `<span id="elapsed-time-${App.safeId(asset.id)}">${seconds}s</span>`;
          } else if (asset.generationStatus === 'completed') {
              if (endTime && rawDate) {
                  const diff = Math.floor((endTime - rawDate) / 1000);
@@ -968,24 +968,24 @@
              }
          }
 
-         let titleHTML = `<span style="font-weight: 600;">${asset.assetName || 'Untitled LRO'}</span>`;
+         let titleHTML = `<span style="font-weight: 600;">${App.escHtml(asset.assetName || 'Untitled LRO')}</span>`;
          if (asset.location) {
              if (asset.location.startsWith('{')) {
-                 titleHTML = `<a href="#" onclick="App.assetsVideo.openGenerationBlob('${asset.id}'); return false;" style="font-weight: 600; color: inherit;">${asset.assetName || 'Untitled LRO'}</a>`;
+                 titleHTML = `<a href="#" onclick="App.assetsVideo.openGenerationBlob('${App.safeId(asset.id)}'); return false;" style="font-weight: 600; color: inherit;">${App.escHtml(asset.assetName || 'Untitled LRO')}</a>`;
              } else {
-                 titleHTML = `<a href="${asset.location}" target="_blank" style="font-weight: 600; color: inherit;">${asset.assetName || 'Untitled LRO'}</a>`;
+                 titleHTML = `<a href="${App.escHtml(App.safeUrl(asset.location))}" target="_blank" style="font-weight: 600; color: inherit;">${App.escHtml(asset.assetName || 'Untitled LRO')}</a>`;
              }
          }
 
-         const safeName = (asset.assetName || 'Untitled LRO').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+         const safeName = App.escHtml(JSON.stringify(asset.assetName || 'Untitled LRO'));
          row.innerHTML = `
-           <td style="text-align: center;"><input type="checkbox" name="genItem" value="${asset.id}" onchange="App.assetsVideo.updateBulkActionsGenerations()" /></td>
+           <td style="text-align: center;"><input type="checkbox" name="genItem" value="${App.safeId(asset.id)}" onchange="App.assetsVideo.updateBulkActionsGenerations()" /></td>
            <td>
               ${titleHTML}
-              <button type="button" class="tiny-btn icon-btn" title="Edit Name" onclick="App.assetsVideo.editGenerationName('${asset.id}', '${safeName}')" style="margin-left:8px; border:none; background:transparent;"><span class="icon-btn-glyph" style="opacity: 0.6;"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.edit}</svg></span></button>
+              <button type="button" class="tiny-btn icon-btn" title="Edit Name" onclick="App.assetsVideo.editGenerationName('${App.safeId(asset.id)}', ${safeName})" style="margin-left:8px; border:none; background:transparent;"><span class="icon-btn-glyph" style="opacity: 0.6;"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.edit}</svg></span></button>
            </td>
-           <td style="font-size:0.85rem;" class="muted">${asset.topic || '-'}</td>
-           <td><strong style="color:${statusColor}; text-transform:uppercase; font-size:0.85rem;">${asset.generationStatus || 'unknown'}</strong></td>
+           <td style="font-size:0.85rem;" class="muted">${App.escHtml(asset.topic || '-')}</td>
+           <td><strong style="color:${statusColor}; text-transform:uppercase; font-size:0.85rem;">${App.escHtml(asset.generationStatus || 'unknown')}</strong></td>
            <td style="font-size:0.85rem;">${dateString}</td>
            <td style="font-size:0.85rem;" class="muted">${initialElapsed}</td>
            <td>${actionHTML}</td>

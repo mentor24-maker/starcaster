@@ -18,7 +18,8 @@ const {
   AuthCheckUnavailableError
 } = require('../lib/authStore');
 const { createPasswordResetCode, consumePasswordResetCode } = require('../lib/authPasswordReset');
-const { checkEndpointLimit } = require('../lib/rateLimiter');
+const { checkEndpointLimit, clientIp } = require('../lib/rateLimiter');
+const loginGuard = require('../lib/authLoginGuard');
 
 const { sendEmail } = require('../lib/mailer');
 const { linkAuthUserByEmail } = require('../lib/authPersonLink');
@@ -54,8 +55,12 @@ async function isRegistrationInviteOnly() {
   if (override === 'false' || override === '0' || override === 'off') return false;
   if (override === 'true' || override === '1' || override === 'on') return true;
 
+  // Only a confirmed "the invitations table does not exist" means open. A read
+  // that failed or timed out says nothing about the table, so it is `null`
+  // (could not check) and callers treat it as closed.
   const ready = await invitationsReady();
-  return Boolean(ready.ok && ready.ready);
+  if (!ready.ok) return null;
+  return Boolean(ready.ready);
 }
 
 function isSecureRequest(req) {
@@ -95,9 +100,9 @@ function buildSessionCookieHeader(token, req, { clear = false } = {}) {
     parts.push(`Max-Age=${SESSION_MAX_AGE_SECONDS}`);
     parts.push(`Expires=${new Date(Date.now() + SESSION_MAX_AGE_SECONDS * 1000).toUTCString()}`);
   }
-  // Secure + SameSite=None only on HTTPS; http://localhost must omit Secure or browsers drop the cookie.
+  // Secure only on HTTPS (SameSite=Lax always, SC-1075); http://localhost must omit Secure or browsers drop the cookie.
   if (secure) {
-    parts.push('SameSite=None', 'Secure');
+    parts.push('SameSite=Lax', 'Secure');
   } else {
     parts.push('SameSite=Lax');
   }
@@ -133,7 +138,9 @@ async function handle(req, res, pathname, method) {
   // reveals only whether sign-up is open, which the form's presence shows
   // anyway.
   if (pathname === '/api/auth/registration-mode' && method === 'GET') {
-    const inviteOnly = await isRegistrationInviteOnly();
+    const mode = await isRegistrationInviteOnly();
+    // "Could not check" reads as closed, so the form is not offered.
+    const inviteOnly = mode !== false;
     return sendOk(res, 200, { inviteOnly }, { inviteOnly }), true;
   }
 
@@ -146,6 +153,15 @@ async function handle(req, res, pathname, method) {
 
     const inviteOnly = await isRegistrationInviteOnly();
     let invitation = null;
+
+    if (inviteOnly === null) {
+      return sendErr(
+        res,
+        503,
+        'Sign-up could not be checked just now. Please try again in a moment.',
+        { code: 'REGISTRATION_CHECK_UNAVAILABLE' }
+      ), true;
+    }
 
     if (inviteOnly) {
       if (!inviteToken) {
@@ -219,8 +235,20 @@ async function handle(req, res, pathname, method) {
     const email = normalizeEmail(body.email);
     const password = String(body.password || '');
 
+    const attempt = { surface: 'auth.login', email, address: clientIp(req) };
+    const begun = await loginGuard.beginAttempt(attempt);
+    if (begun.locked) {
+      if (begun.firstRefusal) await loginGuard.recordFailure({ ...attempt, locked: true });
+      return sendErr(res, 429, loginGuard.LOCKED_MESSAGE, { code: 'LOGIN_LOCKED' }), true;
+    }
+
     const matched = await authenticateUser({ email, password });
-    if (!matched.ok) return sendErr(res, matched.status || 401, matched.error || 'Invalid login', { code: 'LOGIN_FAILED' }), true;
+    if (!matched.ok) {
+      if (matched.status === 401) await loginGuard.recordFailure(attempt);
+      else await loginGuard.refundAttempt(attempt, begun); // a lookup problem is not a wrong password
+      return sendErr(res, matched.status || 401, matched.error || 'Invalid login', { code: 'LOGIN_FAILED' }), true;
+    }
+    await loginGuard.recordSuccess(attempt, begun);
 
     const session = await createSession(matched.data.id);
     if (!session.ok) return sendErr(res, session.status || 500, session.error || 'Unable to create session', { code: 'SESSION_FAILED' }), true;

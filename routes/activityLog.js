@@ -7,11 +7,13 @@
  * #9 — Standardized API Response Envelope: sendOk() / sendErr() throughout.
  *
  * GET  /api/activity-log   → list entries (paginated, filterable)
- * POST /api/activity-log   → write an entry (internal/manual use)
+ * Entries are written only by the server (lib/activityLog.js). There is no
+ * browser write: a caller could record an entry under anyone's name.
  */
 
-const { sendOk, sendErr, parseJsonBody } = require('./http');
-const { logActivity, listActivityLog }   = require('../lib/activityLog');
+const { sendOk, sendErr } = require('./http');
+const { listActivityLog } = require('../lib/activityLog');
+const { isPlatformAdmin } = require('../lib/platformRole');
 
 const PREFIX = '/api/activity-log';
 
@@ -32,26 +34,16 @@ async function handle(req, res, pathname, method) {
     const entityType = url.searchParams.get('entity_type') || undefined;
     const action     = url.searchParams.get('action')      || undefined;
 
-    const result = await listActivityLog({ limit, offset, entityType, action });
+    const result = await listActivityLog({
+      limit, offset, entityType, action,
+      projectId: req?.projectContext?.project?.id || '',
+      all: isPlatformAdmin(req),
+    });
+    if (!result.ok) {
+      return sendErr(res, 500, `Could not read the activity log: ${result.error}`, { code: 'ACTIVITY_LOG_READ_FAILED' }), true;
+    }
     const entries = result.entries || [];
     return sendOk(res, 200, entries, { entries }, { total: result.total || entries.length }), true;
-  }
-
-  // POST /api/activity-log
-  if (method === 'POST' && pathname === PREFIX) {
-    const body = await parseJsonBody(req);
-    if (!body.action || !body.summary) {
-      return sendErr(res, 400, '"action" and "summary" are required', { code: 'VALIDATION_ERROR' }), true;
-    }
-    await logActivity({
-      action:     body.action,
-      actor:      body.actor,
-      entityType: body.entityType || body.entity_type,
-      entityId:   body.entityId   || body.entity_id,
-      summary:    body.summary,
-      meta:       body.meta,
-    });
-    return sendOk(res, 201, { logged: true }, { logged: true }), true;
   }
 
   return false;
