@@ -69,7 +69,6 @@ const seoAltText  = require('./seoAltText');
 const communityAssets = require('./communityAssets');
 const observe     = require('./observe');
 const aiQuota     = require('./aiQuota');
-const personas    = require('./personas');
 const tasks       = require('./tasks');
 const polls       = require('./polls');
 const platformScreenshots = require('./platformScreenshots');
@@ -185,7 +184,6 @@ const ROUTE_MODULES = [
   aiQuota,
   config,
   platformScreenshots,
-  personas,
   tasks,
   polls,
   crm,

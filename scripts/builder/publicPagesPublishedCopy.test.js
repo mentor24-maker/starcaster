@@ -15,11 +15,16 @@ const real = require(supabasePath);
 let drafts = [];
 let snapshots = [];
 let snapshotsFail = false;
+let failPagesAtOffset = -1;
 
 function fakeSbQuery({ table, query }) {
   if (table === 'pages_t') {
     const pub = drafts.filter((r) => r.is_private === false && r.is_published !== false);
-    return { ok: true, status: 200, data: pub };
+    const lim = /(?:^|&)limit=(\d+)/.exec(query);
+    const off = /(?:^|&)offset=(\d+)/.exec(query);
+    const start = off ? Number(off[1]) : 0;
+    if (start === failPagesAtOffset) return { ok: false, status: 500, error: 'boom' };
+    return { ok: true, status: 200, data: lim ? pub.slice(start, start + Number(lim[1])) : pub };
   }
   if (table === 'published_t') {
     if (snapshotsFail) return { ok: false, status: 500, error: 'boom' };
@@ -106,13 +111,30 @@ test('a snapshot of an unpublished or private page is not listed', async () => {
   assert.deepEqual(list.data.map((p) => String(p.id)), ['1']);
 });
 
-test('a list that hit the cap says so', async () => {
-  const many = Array.from({ length: store.PUBLIC_PAGE_LIST_LIMIT }, (_, i) => draft(i + 10, `p${i}`, 't'));
+test('a site with more pages than one batch still lists every page (SC-1108)', async () => {
+  const many = Array.from({ length: 250 }, (_, i) => draft(i + 10, `p${i}`, 't'));
   reset(many, []);
   const full = await reader.listVisitorPagesForProject('p1');
-  assert.equal(full.truncated, true);
-  reset([draft(1, '', 'home')], []);
-  assert.equal((await reader.listVisitorPagesForProject('p1')).truncated, false);
+  assert.equal(full.data.length, 250);
+  assert.equal(full.truncated, false);
+  assert.ok(full.data.some((p) => p.slug === 'p0'), 'the oldest page is listed');
+});
+
+test('the oldest page of a 250-page site is addressed, mapped and publishable (SC-1108)', async () => {
+  const many = Array.from({ length: 250 }, (_, i) => draft(i + 10, `p${i}`, 't'));
+  reset(many, []);
+  assert.equal(await store.resolvePublicPageIdForSlug('p1', 'p249'), '259');
+  assert.equal((await store.listPublicPageAddressesForProject('p1')).data.length, 250);
+  assert.equal((await store.listPublishedPagesForProject('p1')).data.length, 250);
+});
+
+test('a batch that fails fails the whole list, never a half list (SC-1108)', async () => {
+  reset(Array.from({ length: 250 }, (_, i) => draft(i + 10, `p${i}`, 't')), []);
+  failPagesAtOffset = 200;
+  const list = await store.listPublishedPagesForProject('p1');
+  assert.equal(list.ok, false);
+  assert.equal(await store.resolvePublicPageIdForSlug('p1', 'p0'), null);
+  failPagesAtOffset = -1;
 });
 
 test('publishing still photographs the drafts, and the public list route uses the visitor list', () => {
