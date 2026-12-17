@@ -226,7 +226,14 @@ App.settings = (function () {
         const parts = [];
         if (res.purge.assetsDeleted) parts.push(`${res.purge.assetsDeleted} asset(s)`);
         if (res.purge.peopleDeleted) parts.push(`${res.purge.peopleDeleted} global person record(s)`);
+        if (Array.isArray(res.purge.tablesCleared) && res.purge.tablesCleared.length) {
+          const rows = res.purge.tablesCleared.reduce((n, t) => n + (Number(t?.rows) || 0), 0);
+          parts.push(`${rows} record(s) from ${res.purge.tablesCleared.length} kind(s) of data`);
+        }
         if (parts.length) msg += ` Removed ${parts.join(' and ')}.`;
+        if (Array.isArray(res.purge.tablesKept) && res.purge.tablesKept.length) {
+          msg += ` Kept on purpose: ${res.purge.tablesKept.length} platform record type(s) such as AI spend history.`;
+        }
         if (res.purge.assetsSkippedShared) {
           msg += ` ${res.purge.assetsSkippedShared} asset(s) were kept because they are used outside this project.`;
         }

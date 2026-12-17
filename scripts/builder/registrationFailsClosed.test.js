@@ -9,10 +9,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Readable } = require('node:stream');
 
-// dotenv's banner on stdout can corrupt the test runner's own channel when the
-// whole suite runs in parallel ("Unable to deserialize cloned data").
-process.env.DOTENV_CONFIG_QUIET = 'true';
-
 const ROOT = '../../';
 
 function load(invitationsRead) {

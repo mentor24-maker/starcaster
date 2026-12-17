@@ -1869,8 +1869,8 @@ async function handle(req, res, pathname, method) {
     // Grab the content model (may be null — pages will be created without extraction)
     const model = contentModelId ? getContentDisplayModel(contentModelId) : null;
 
-    // Load user-defined content transform handlers (global pool)
-    const userHandlers = model ? await listContentHandlers().catch(() => []) : [];
+    // Load this project's content transform rules (its own + shared ones only)
+    const userHandlers = model ? await listContentHandlers(scope).catch(() => []) : [];
 
     // Helper: find best-matching crawled page for a builder page name
     const findCrawledPage = (name) => {
