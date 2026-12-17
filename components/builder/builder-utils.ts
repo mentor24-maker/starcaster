@@ -317,6 +317,14 @@ export function getSectionHorizontalMarginStyle(section: BuilderTemplateSection)
   const left = Number(normalizeSpacingValue(section.marginLeft, "0", 0, 160));
   const right = Number(normalizeSpacingValue(section.marginRight, "0", 0, 160));
 
+  if (section.widthMode === "boxed") {
+    const inset = "max(0px, (100% - var(--bx-content-width, 100%)) / 2)";
+    return {
+      marginLeft: `calc(${inset} + ${left}px)`,
+      marginRight: `calc(${inset} + ${right}px)`
+    };
+  }
+
   if (!left && !right) return {};
 
   const isFullWidth = section.widthMode === "full-width";
@@ -458,7 +466,7 @@ export function getSectionOffsetStyle(section: BuilderTemplateSection): CSSPrope
  * width.
  */
 export function getSectionWidthStyle(section: BuilderTemplateSection): CSSProperties {
-  if (section.widthMode === "full-width") {
+  if (section.widthMode === "full-width" || section.widthMode === "boxed") {
     return {};
   }
 

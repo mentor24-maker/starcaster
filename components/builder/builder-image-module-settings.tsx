@@ -2,7 +2,7 @@ import { BuilderProjectDataPicker } from "./builder-project-data-picker";
 import { isPageLink } from "@/lib/page-link";
 import type { BuilderTemplateModule } from "@/lib/builder-template";
 import { normalizeBuilderAssetUrl } from "@/lib/builder-template";
-import { IMAGE_SHAPE_KEY, IMAGE_SHAPE_OPTIONS, IMAGE_SHAPE_RADII_KEY, normalizeImageShape } from "@/lib/image-shape";
+import { IMAGE_CROP_KEY, IMAGE_CROP_OPTIONS, IMAGE_SHAPE_KEY, IMAGE_SHAPE_OPTIONS, IMAGE_SHAPE_RADII_KEY, normalizeImageShape } from "@/lib/image-shape";
 import {
   DEFAULT_IMAGE_EFFECT_BOUNCE_HEIGHT,
   DEFAULT_IMAGE_EFFECT_DELAY,
@@ -393,6 +393,17 @@ export function BuilderImageModuleSettings({
               control: "select",
               fallback: "",
               options: IMAGE_SHAPE_OPTIONS,
+              rendersVia: "getImageModuleStyle"
+            },
+            {
+              // A Circle is square already, so it has nothing to crop.
+              key: IMAGE_CROP_KEY,
+              label: "Crop",
+              width: "select-sm",
+              control: "select",
+              fallback: "",
+              options: IMAGE_CROP_OPTIONS,
+              visibleWhen: (settings) => normalizeImageShape(settings[IMAGE_SHAPE_KEY]) !== "circle",
               rendersVia: "getImageModuleStyle"
             }
           ],

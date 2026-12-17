@@ -1610,6 +1610,100 @@ export const RENDER_CONTRACTS = [
     },
   },
   {
+    id: 'feature-card-edge-to-edge-picture-touches-the-card-sides',
+    why:
+      'Press Play\'s home page needed cards whose picture runs to the card\'s edges (SC-1096); Feature ' +
+      'Cards could only inset it. The first cut padded the words without border-box, so they ran out ' +
+      'of the right side of the card. This measures both: the picture fills the card, the words stay in.',
+    section: {
+      layout: 'single',
+      modules: [{
+        type: 'feature-cards',
+        settings: {
+          imageFit: 'edge', textStyle: 'plain', cardAlign: 'left', showIcons: 'false',
+          cards: JSON.stringify([
+            { id: 'a', eyebrow: 'Daily knowledge', title: 'A title long enough to reach the far side of its card', body: 'Words long enough to wrap, so a box wider than the card would show past its right-hand side.', imageUrl: '/images/Gemini_Generated_starcaster_banner.png' },
+          ]),
+        },
+      }],
+    },
+    selector: '.builder-preview-feature-card-eyebrow',
+    read: ['display'],
+    probes: {
+      picture: { subject: '.builder-preview-feature-card-media', against: '.builder-preview-feature-card' },
+      words: { subject: '.builder-preview-feature-card-copy', against: '.builder-preview-feature-card' },
+    },
+    expect(sample) {
+      for (const name of ['picture', 'words']) {
+        const probe = sample.probes?.[name];
+        if (!probe) return `no ${name} probe was taken, so nothing was measured.`;
+        if (probe.missing) return `the ${name} probe could not find \`${probe.missing}\`.`;
+      }
+      const { picture, words } = sample.probes;
+      const gap = (picture.subjectBox.left - picture.againstBox.left) + (picture.againstBox.right - picture.subjectBox.right);
+      if (gap > 4) return `the edge-to-edge picture leaves ${Math.round(gap)}px of card beside it.`;
+      const over = words.subjectBox.right - words.againstBox.right;
+      return over > 1 ? `the card's words run ${Math.round(over)}px past its right side.` : null;
+    },
+  },
+  {
+    id: 'button-beside-previous-shares-its-line',
+    why:
+      'Two buttons in one column always stacked, so a hero\'s pair of buttons could not sit side by ' +
+      'side (SC-1096). The second is ticked "Same Line"; the third is not, and must ' +
+      'still start its own line.',
+    section: {
+      layout: 'single',
+      modules: [
+        { type: 'button', text: 'First', settings: { href: '/first', alignment: 'left' } },
+        { type: 'button', text: 'Second', settings: { href: '/second', alignment: 'left', besidePrevious: 'true' } },
+        { type: 'button', text: 'Third', settings: { href: '/third', alignment: 'left' } },
+      ],
+    },
+    selector: '.builder-preview-button',
+    read: ['display'],
+    probes: {
+      beside: { subject: '.builder-preview-button[href*="second"]', against: '.builder-preview-button[href*="first"]' },
+      below: { subject: '.builder-preview-button[href*="third"]', against: '.builder-preview-button[href*="first"]' },
+    },
+    expect(sample) {
+      for (const name of ['beside', 'below']) {
+        const probe = sample.probes?.[name];
+        if (!probe) return `no ${name} probe was taken, so nothing was measured.`;
+        if (probe.missing) return `the ${name} probe could not find \`${probe.missing}\`.`;
+      }
+      const { beside, below } = sample.probes;
+      if (beside.subjectBox.left < beside.againstBox.right || Math.abs(beside.subjectBox.top - beside.againstBox.top) > 2) {
+        return 'the button ticked "Same Line" is not on the same line as the one before it.';
+      }
+      return below.subjectBox.top >= below.againstBox.bottom ? null : 'an unticked button joined the line above it.';
+    },
+  },
+  {
+    id: 'image-crop-sets-the-picture-frame-proportions',
+    why:
+      'Press Play\'s hero shows a wide photo cropped nearly square, and the Image module could only ' +
+      'show a picture at its own proportions (SC-1096). Crop 1:1 on a wide banner must measure square.',
+    section: {
+      layout: 'single',
+      modules: [{ type: 'image', settings: { url: '/images/Gemini_Generated_starcaster_banner.png', size: '50', imageCrop: '1-1', borderThickness: '0' } }],
+    },
+    selector: 'figure.builder-preview-image',
+    read: ['display'],
+    probes: { frame: { subject: 'figure.builder-preview-image img', against: 'figure.builder-preview-image' } },
+    expect(sample) {
+      const probe = sample.probes?.frame;
+      if (!probe) return 'no probe was taken, so nothing was measured.';
+      if (probe.missing) return `the probe could not find \`${probe.missing}\`.`;
+      for (const [what, box] of [['picture', probe.subjectBox], ['frame', probe.againstBox]]) {
+        const w = box.right - box.left, h = box.bottom - box.top;
+        if (w < 50) return `the ${what} is ${Math.round(w)}px wide, too small to measure.`;
+        if (Math.abs(w - h) > 2) return `Crop 1:1 drew the ${what} ${Math.round(w)} by ${Math.round(h)}.`;
+      }
+      return null;
+    },
+  },
+  {
     id: 'menu-link-to-a-named-section-lands-on-it',
     why:
       'On baysidepartners.com the menu\'s About Us, Services and Contact Us did nothing: they were ' +
