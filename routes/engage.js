@@ -118,6 +118,7 @@ const {
 const { postYoutubeComment } = require('../lib/acquire/YoutubeCommentPost');
 const { getAccessToken, config: getGoogleDriveConfig } = require('../lib/googleDrive');
 const { PUBLISH_NOW_CHANNELS, postTextProblem } = require('../lib/socialPostRules');
+const oauthBinding = require('../lib/oauthBrowserBinding');
 
 function safeText(value) {
   return String(value || '').trim();
@@ -2236,13 +2237,16 @@ async function handle(req, res, pathname, method) {
     if (!facebookAdapter.isConfigured()) {
       return sendErr(res, 400, 'Meta app_id and app_secret are required (Vercel env or Settings > APIs > Meta)', { code: 'META_APP_NOT_CONFIGURED' }), true;
     }
+    const bound = oauthBinding.startHost(req);
     const start = facebookAdapter.authorizeUrl({
       projectId: scope.projectId,
       userId: scope.userId,
+      bound,
     });
     if (!start.ok) {
       return sendErr(res, start.status || 400, start.error || 'Could not start Facebook OAuth', { code: 'FACEBOOK_OAUTH_START_FAILED' }), true;
     }
+    if (bound) oauthBinding.issueBinding(req, res, start.data?.authorizeUrl || start.data?.url || '');
     return sendOk(res, 200, start.data, start.data), true;
   }
 
@@ -2306,6 +2310,19 @@ async function handle(req, res, pathname, method) {
       })), true;
     }
 
+    const xBindingHop = oauthBinding.bounceHost(req, stateRes.data);
+    if (xBindingHop && await oauthBinding.bounceAllowed(xBindingHop, stateRes.data.projectId)) {
+      return sendRedirect(res, oauthBinding.bounceUrl(req, xBindingHop)), true;
+    }
+    const xBinding = oauthBinding.checkBinding(req, stateRes.data);
+    if (!xBinding.ok) {
+      return sendRedirect(res, connectionsReturnUrl(origin, {
+        connect_oauth: 'error',
+        connect_provider: 'x',
+        connect_error: xBinding.error,
+      })), true;
+    }
+
     const code = safeText(urlObj.searchParams.get('code'));
     if (!code) {
       return sendRedirect(res, connectionsReturnUrl(origin, {
@@ -2358,6 +2375,18 @@ async function handle(req, res, pathname, method) {
       return sendRedirect(res, settingsOAuthReturnUrl(origin, {
         fb_oauth: 'error',
         fb_error: stateRes.error || 'Invalid OAuth state',
+      })), true;
+    }
+
+    const metaBindingHop = oauthBinding.bounceHost(req, stateRes.data);
+    if (metaBindingHop && await oauthBinding.bounceAllowed(metaBindingHop, stateRes.data.projectId)) {
+      return sendRedirect(res, oauthBinding.bounceUrl(req, metaBindingHop)), true;
+    }
+    const metaBinding = oauthBinding.checkBinding(req, stateRes.data);
+    if (!metaBinding.ok) {
+      return sendRedirect(res, settingsOAuthReturnUrl(origin, {
+        fb_oauth: 'error',
+        fb_error: metaBinding.error,
       })), true;
     }
 

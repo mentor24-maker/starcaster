@@ -148,7 +148,7 @@ function buildAdminSessionCookieHeader(token, req, { clear = false } = {}) {
     parts.push(`Expires=${new Date(Date.now() + ADMIN_SESSION_MAX_AGE_SECONDS * 1000).toUTCString()}`);
   }
   if (secure) {
-    parts.push('SameSite=None', 'Secure');
+    parts.push('SameSite=Lax', 'Secure');
   } else {
     parts.push('SameSite=Lax');
   }
@@ -164,7 +164,7 @@ function buildAdminNavCookieHeader(req) {
     `Expires=${new Date(Date.now() + ADMIN_NAV_COOKIE_MAX_AGE_SECONDS * 1000).toUTCString()}`,
   ];
   if (secure) {
-    parts.push('SameSite=None', 'Secure');
+    parts.push('SameSite=Lax', 'Secure');
   } else {
     parts.push('SameSite=Lax');
   }

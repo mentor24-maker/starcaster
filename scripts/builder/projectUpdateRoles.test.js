@@ -18,7 +18,7 @@ function loadStore(role, projectRow) {
       writes.push(body);
       return { ok: true, status: 200, data: [{ id: 'mine', name: body.name || 'Mine', slug: 'mine', domain: body.domain ?? '', description: body.description || '', timezone: body.timezone || 'UTC' }] };
     }
-    if (/select=\*&id=eq\.mine/.test(query)) return { ok: true, status: 200, data: [projectRow || { id: 'mine', name: 'Mine', slug: 'mine' }] };
+    if (/select=(\*|id,site_settings)&id=eq\.mine/.test(query)) return { ok: true, status: 200, data: [projectRow || { id: 'mine', name: 'Mine', slug: 'mine' }] };
     return { ok: true, status: 200, data: [] };
   };
   return { store: require('../../lib/projectsStore'), writes };

@@ -172,6 +172,7 @@ try {
 
 // Required after env so lib/supabase.js sees the credentials.
 const store = require('./lib/siteImportStore.js');
+const { fetchPublic } = require('./lib/safeFetchUrl.js');
 const { processBuildRequests, mapScriptArgs, failureReason } = require('./lib/siteImportBuild.js');
 const { uploadBufferToBlobAtPath } = require('./lib/blobStorage.js');
 const { normalizeSite, computeSourceId, pageKeyCounter } = require('./lib/site-import/dist/normalize.js');
@@ -195,11 +196,23 @@ function must(res, what) {
   return res.data;
 }
 
+// Our own stored files (capture JSON in blob storage): not a stranger's address.
 async function fetchText(url) {
   const res = await fetch(url, {
     headers: { 'user-agent': DEFAULT_USER_AGENT },
     signal: AbortSignal.timeout(15000),
     redirect: 'follow',
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.text();
+}
+
+// A file on the site being imported (robots.txt, sitemaps): public addresses
+// only, every redirect hop checked before it is requested.
+async function fetchSiteText(url) {
+  const res = await fetchPublic(url, {
+    headers: { 'user-agent': DEFAULT_USER_AGENT },
+    timeoutMs: 15000,
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.text();
@@ -261,7 +274,7 @@ async function runCaptureStage(job, opts) {
   let robots = parseRobots('');
   try {
     const origin = new URL(seed).origin;
-    robots = parseRobots(await fetchText(`${origin}/robots.txt`));
+    robots = parseRobots(await fetchSiteText(`${origin}/robots.txt`));
   } catch {
     /* no robots.txt → everything allowed */
   }
@@ -281,7 +294,7 @@ async function runCaptureStage(job, opts) {
   }
 
   const queue = new CrawlQueue({ seedUrl: seed, maxPages: caps.maxPages, maxDepth: caps.maxDepth });
-  const sitemapUrls = await fetchSitemapUrls(fetchText, seed, {
+  const sitemapUrls = await fetchSitemapUrls(fetchSiteText, seed, {
     limit: caps.maxPages * 2,
     robotsSitemaps: robots.sitemaps,
   });
@@ -483,10 +496,11 @@ async function runAssetsStage(job) {
       continue;
     }
     try {
-      const res = await fetch(asset.originalUrl, {
+      // The address came out of the page's own markup: public addresses only,
+      // every redirect hop checked. A refusal lands on the row as the failure.
+      const res = await fetchPublic(asset.originalUrl, {
         headers: { 'user-agent': DEFAULT_USER_AGENT },
-        signal: AbortSignal.timeout(30000),
-        redirect: 'follow',
+        timeoutMs: 30000,
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const buffer = Buffer.from(await res.arrayBuffer());

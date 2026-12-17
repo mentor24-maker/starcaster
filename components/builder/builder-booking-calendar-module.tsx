@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useState, type CSSProperties, type FormEvent } from "react";
+import { createFormVisitStamp } from "@/lib/form-visit-stamp";
 import { resolveSessionProjectId } from "@/lib/adapters/starcaster-app";
 import {
   addMonths,
@@ -83,6 +84,12 @@ export function BookingCalendarModule({ settings, projectId = "", liveSite = fal
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [confirmation, setConfirmation] = useState("");
+  const [visitStamp] = useState(createFormVisitStamp);
+
+  // Only a real visit is stamped (SC-1069); the canvas sends none.
+  useEffect(() => {
+    if (liveSite) visitStamp.prime();
+  }, [liveSite, visitStamp]);
 
   useEffect(() => {
     let cancelled = false;
@@ -198,21 +205,27 @@ export function BookingCalendarModule({ settings, projectId = "", liveSite = fal
     setSubmitting(true);
     setFormError("");
     try {
-      const response = await fetch("/api/public/booking/book", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          projectId: project,
-          calendarId: data.calendar.id,
-          startsAt: slot.startsAt,
-          // So the visitor's confirmation email shows THEIR time (SC-912).
-          timeZone: zone,
-          ...form,
-          _trap: trap,
-        }),
+      const { response, data: body } = await visitStamp.send(async (stamp) => {
+        const response = await fetch("/api/public/booking/book", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            projectId: project,
+            calendarId: data.calendar.id,
+            startsAt: slot.startsAt,
+            // So the visitor's confirmation email shows THEIR time (SC-912).
+            timeZone: zone,
+            ...form,
+            _trap: trap,
+            _stamp: stamp,
+          }),
+        });
+        const parsed = await response.json().catch(() => null);
+        // The server says "expired" as an error code; the stamp helper reads a flag.
+        const expired = (parsed as { error?: { code?: string } } | null)?.error?.code === "STAMP_EXPIRED";
+        return { response, data: { ...(parsed as object | null), ...(expired ? { stampExpired: true } : {}) } };
       });
-      const body = await response.json().catch(() => null);
       if (!response.ok) {
         const message = readError(body, "The booking could not be made. Please try again.");
         if (response.status === 409) {

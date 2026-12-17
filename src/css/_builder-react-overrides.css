@@ -10613,6 +10613,18 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   flex-wrap: wrap;
 }
 
+/* How many posts the list holds, by status (SC-1084): a list that looks short
+   can be checked against a number, and a read that was cut short says so. */
+.builder-react-root .builder-blog-post-manager-count {
+  margin: 0 0 10px;
+  color: var(--admin-table-ink, #18324a);
+  font-size: var(--text-sm);
+}
+
+.builder-react-root .builder-blog-post-manager-count[data-complete="false"] {
+  font-weight: 600;
+}
+
 .builder-react-root .builder-blog-import-btn {
   flex: 0 0 auto;
   padding: 6px 12px;

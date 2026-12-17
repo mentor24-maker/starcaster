@@ -55,6 +55,7 @@ import {
   buildModuleDeviceCss
 } from "@/components/builder/builder-module-device-css";
 import { BLOG_FEED_PAGE_SIZE, readAllPages } from "@/components/builder/blog-feed-paging";
+import { managerCountLabel, managerPostStatus, readAllManagerPosts } from "@/components/builder/blog-manager-list";
 import {
   latestPostsEmptyReason,
   resolveLatestPostsSettings,
@@ -5920,19 +5921,42 @@ function BlogPostManagerPreview({ settings }: { settings: Record<string, string>
   };
   const [posts, setPosts] = useState<PostRow[]>([]);
   const [loading, setLoading] = useState(true);
+  // "Could not load" and "there are none" are different screens. A failed read
+  // used to fall through to "No posts yet", which told a client with sixty
+  // posts that the blog was empty.
+  const [loadFailed, setLoadFailed] = useState(false);
+  // False when a page after the first could not be read: the list is then a
+  // part of the blog, and the count line says so.
+  const [listComplete, setListComplete] = useState(true);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [cloningId, setCloningId] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
 
+  /*
+   * EVERY post, drafts first (SC-1084). This asked for `limit=50` once. The
+   * store sorts undated posts last, so once a blog had fifty dated posts every
+   * undated draft was past the end of the only screen that lists posts: saved,
+   * and impossible to find. The paging and the order are
+   * components/builder/blog-manager-list.ts, tested there.
+   */
   function loadPosts() {
     setLoading(true);
-    fetch("/api/blog/posts?limit=50", {
-      credentials: "include",
-      headers: getCrmProjectHeaders()
+    setLoadFailed(false);
+    readAllManagerPosts<PostRow>(async (page, limit) => {
+      const r = await fetch(`/api/blog/posts?limit=${limit}&page=${page}`, {
+        credentials: "include",
+        headers: getCrmProjectHeaders()
+      });
+      if (!r.ok) throw new Error(`blog posts page ${page}: ${r.status}`);
+      const body = await r.json();
+      if (!Array.isArray(body?.posts)) throw new Error(`blog posts page ${page}: no list in the answer`);
+      return body.posts as PostRow[];
     })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setPosts(Array.isArray(d?.posts) ? (d.posts as PostRow[]) : []))
-      .catch(() => {})
+      .then((read) => {
+        setPosts(read.items);
+        setListComplete(read.complete);
+      })
+      .catch(() => setLoadFailed(true))
       .finally(() => setLoading(false));
   }
 
@@ -5993,7 +6017,7 @@ function BlogPostManagerPreview({ settings }: { settings: Record<string, string>
 
   const listHeading = (
     <div className="builder-blog-post-manager-heading">
-      <h3 className="builder-admin-data-table-title">Published Blog Posts</h3>
+      <h3 className="builder-admin-data-table-title">Blog Posts</h3>
       <button
         type="button"
         className="builder-blog-import-btn builder-blog-import-open"
@@ -6021,6 +6045,19 @@ function BlogPostManagerPreview({ settings }: { settings: Record<string, string>
     );
   }
 
+  if (loadFailed) {
+    return (
+      <div className="builder-blog-post-manager-module builder-admin-data-table-module">
+        {listHeading}
+        {importPanel}
+        <div className="builder-blog-post-manager-stub" role="alert">
+          The posts could not be loaded, so this is not a list of your blog. Your posts are still saved.{" "}
+          <button type="button" className="builder-blog-import-btn" onClick={loadPosts}>Try again</button>
+        </div>
+      </div>
+    );
+  }
+
   if (!posts.length) {
     return (
       <div className="builder-blog-post-manager-module builder-admin-data-table-module">
@@ -6037,6 +6074,13 @@ function BlogPostManagerPreview({ settings }: { settings: Record<string, string>
     <div className="builder-blog-post-manager-module builder-admin-data-table-module">
       {listHeading}
       {importPanel}
+      <p
+        className="builder-blog-post-manager-count"
+        data-complete={listComplete ? "true" : "false"}
+        role={listComplete ? undefined : "alert"}
+      >
+        {managerCountLabel(posts, listComplete)}
+      </p>
       <div className="builder-blog-post-manager-list">
         {posts.map((post) => {
           const editHref = buildBlogPostEditHref(editBaseUrl, post.id);
@@ -6069,9 +6113,9 @@ function BlogPostManagerPreview({ settings }: { settings: Record<string, string>
                   {showStatus ? (
                     <span
                       className="builder-blog-post-manager-status"
-                      style={{ color: statusColor(post.status), background: statusBg(post.status) }}
+                      style={{ color: statusColor(managerPostStatus(post)), background: statusBg(managerPostStatus(post)) }}
                     >
-                      {post.status ?? "draft"}
+                      {managerPostStatus(post)}
                     </span>
                   ) : null}
                   {showDate ? (

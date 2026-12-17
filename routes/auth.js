@@ -95,9 +95,9 @@ function buildSessionCookieHeader(token, req, { clear = false } = {}) {
     parts.push(`Max-Age=${SESSION_MAX_AGE_SECONDS}`);
     parts.push(`Expires=${new Date(Date.now() + SESSION_MAX_AGE_SECONDS * 1000).toUTCString()}`);
   }
-  // Secure + SameSite=None only on HTTPS; http://localhost must omit Secure or browsers drop the cookie.
+  // Secure only on HTTPS (SameSite=Lax always, SC-1075); http://localhost must omit Secure or browsers drop the cookie.
   if (secure) {
-    parts.push('SameSite=None', 'Secure');
+    parts.push('SameSite=Lax', 'Secure');
   } else {
     parts.push('SameSite=Lax');
   }
