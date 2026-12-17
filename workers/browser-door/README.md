@@ -2,7 +2,7 @@
 
 A small program on the Mac Mini that opens **one project's own Chrome**, sends a
 live picture of it, and passes clicks and keys back — so Dane (or another
-project admin) can sign in to YouTube, Substack or Reddit in a window inside
+StarCaster admin) can sign in to YouTube, Substack or Reddit in a window inside
 Starcaster, and the Mini keeps the sign-in for posting.
 
 This is slice 1 of the sign-in window (Outreach wizard 3/19, ticket
@@ -29,6 +29,18 @@ is a separate Tailscale Funnel path (slice 3); the Starcaster screen is slice 4.
 * **One profile per project**, in `~/.starcaster/browsers/<project-id>/`, named
   by id so renaming a project cannot point at someone else's sign-ins. One
   Chrome per open window; a second window on the same project is refused.
+* **It stays on the sign-in sites** (`door.js` `checkAddress`, `fence.js`). The
+  window, the pages embedded in it and the tabs it opens load only Google,
+  YouTube, Substack, Reddit and Apple's sign-in page. Nothing in it may reach a
+  loopback, home-network or tailnet address. A refused page shows "This page was
+  not opened" and is logged as `page-blocked` with its host, never its full
+  address. If a site's sign-in ever needs another address, that log line names
+  it and `SIGN_IN_HOSTS` is where it goes.
+* **No hidden tabs.** A middle-click is dropped, and a click or Enter is sent
+  without Command, Ctrl or Shift, because each opens a tab nobody can see.
+* **At most four windows at once**, across every project.
+* **A profile nobody signed in to is removed** when its window closes. One that
+  holds a sign-in, was there before the window, or could not be read is kept.
 * **Dane's project attaches** to the Chrome OpenClaw already runs (set
   `BROWSER_DOOR_ATTACH=<project-id>=18800`), opening its own tab and closing
   only that tab.

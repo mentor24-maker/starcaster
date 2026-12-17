@@ -49,6 +49,7 @@ const { WebSocketServer } = require('ws');
 
 const door = require('./door.js');
 const chrome = require('./chrome.js');
+const { fenceTab } = require('./fence.js');
 
 const HOST = '127.0.0.1';
 const HELLO_TIMEOUT_MS = 5000;
@@ -62,6 +63,7 @@ const CLOSE_MESSAGES = {
   'time-limit': 'Window closed: 15 minutes is the most one window stays open. Click Connect to open it again.',
   refused: 'This pass is not valid. Click Connect to get a new one.',
   'already-open': "This project's browser is already open in another window. Close that one first.",
+  'too-many': 'Too many sign-in windows are open on the Mini. Close one, or try again in a few minutes.',
   'browser-gone': 'The browser on the Mini stopped. Click Connect to open it again.',
   error: 'The window could not be opened on the Mini.',
 };
@@ -111,6 +113,8 @@ function createDoor({
   sites = door.SITES,
   chromePath,
   openBrowser = chrome.openBrowser,
+  checkAddress = door.checkAddress,
+  maxWindows = door.MAX_WINDOWS,
   pageStepTimeoutMs = PAGE_STEP_TIMEOUT_MS,
   now = Date.now,
   setTimer = setTimeout,
@@ -232,6 +236,11 @@ function createDoor({
         bye(ws, 'already-open');
         return;
       }
+      if (windows.size >= maxWindows) {
+        log('window-refused', { why: 'too-many', projectId: spent.projectId });
+        bye(ws, 'too-many');
+        return;
+      }
       openWindow(ws, spent.projectId, spent.site);
     });
   }
@@ -253,6 +262,9 @@ function createDoor({
       throttle: null,
       clock: null,
       closing: null,
+      fence: null,
+      // A profile folder this window made, so nothing was signed in there before it.
+      newProfile: null,
     };
     windows.set(projectId, win);
     const buffered = [];
@@ -266,6 +278,7 @@ function createDoor({
         target = { kind: 'attach', port: attach.get(projectId) };
       } else {
         const profileDir = door.profileDirFor(projectId, profilesRoot);
+        if (!fs.existsSync(profileDir)) win.newProfile = profileDir;
         fs.mkdirSync(profileDir, { recursive: true });
         door.writeNoPasswordPrefs(profileDir);
         target = { kind: 'launch', chromePath, profileDir };
@@ -305,6 +318,15 @@ function createDoor({
       // window until the 3-minute close (review round 3).
       const step = (method, params) => chrome.withTimeout(win.browser.page(method, params), pageStepTimeoutMs, method, win.abort.signal);
       await step('Page.enable');
+      win.fence = await fenceTab(win.browser, {
+        check: checkAddress,
+        blockedPage: (refused) => door.blockedPage(refused, sites[site]),
+        // The host only: a full address can carry a sign-in code.
+        onBlocked: ({ why, host }) => log('page-blocked', { windowId: id, projectId, site, why, host }),
+        ownBrowser: target.kind === 'launch',
+        timeoutMs: pageStepTimeoutMs,
+        signal: win.abort.signal,
+      });
       const loaded = new Promise((resolve) => {
         const off = win.browser.cdp.on((msg) => {
           if (msg.sessionId === win.browser.sessionId && msg.method === 'Page.loadEventFired') {
@@ -347,6 +369,31 @@ function createDoor({
     });
   }
 
+  /**
+   * A profile folder is kept for the sign-in in it. One this window made and
+   * nobody signed in to is removed, or every Connect somebody opened and shut
+   * would leave a folder behind for good. A folder that was already there is
+   * never touched, and neither is one whose cookies could not be read.
+   */
+  async function wantsProfile(win, browser) {
+    if (!win.newProfile || !browser) return false;
+    try {
+      const { cookies } = await chrome.withTimeout(browser.cdp.send('Storage.getCookies'), 3000, 'Storage.getCookies');
+      return door.holdsSignIn(cookies);
+    } catch {
+      return true;
+    }
+  }
+
+  async function removeProfile(win) {
+    try {
+      await fs.promises.rm(win.newProfile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      log('profile-removed', { windowId: win.id, projectId: win.projectId });
+    } catch (err) {
+      log('profile-not-removed', { windowId: win.id, projectId: win.projectId, why: String((err && err.code) || err).slice(0, 80) });
+    }
+  }
+
   function closeWindow(win, ws, reason) {
     if (win.closing) return win.closing;
     win.closing = (async () => {
@@ -358,7 +405,10 @@ function createDoor({
       // so neither a shutdown nor a viewer leaving mid-launch strands a Chrome
       // on the project's profile. Review round 2, ticket 86bcrmbb4.
       const browser = win.browser || (win.opening ? await win.opening.catch(() => null) : null);
+      const keep = await wantsProfile(win, browser);
+      if (win.fence) await win.fence.close().catch(() => {});
       if (browser) await browser.close().catch(() => {});
+      if (win.newProfile && !keep) await removeProfile(win);
       if (windows.get(win.projectId) === win) windows.delete(win.projectId);
       log('window-closed', {
         windowId: win.id,
