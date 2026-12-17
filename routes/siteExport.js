@@ -22,23 +22,36 @@ const { sendOk, sendErr } = require('./http');
 const { requestProjectScope } = require('../lib/requestProjectScope');
 const { checkEndpointLimit } = require('../lib/rateLimiter');
 const { listPages } = require('../lib/builderPagesStore');
-const { listPosts } = require('../lib/blogPostsStore');
+const { listPostsResult, countPosts } = require('../lib/blogPostsStore');
 const { buildWordPressExport } = require('../lib/wordpressExport');
 const { streamWpressExport } = require('../lib/wpressExport');
 
 const PREFIX = '/api/site-export';
 
-// listPosts caps a page at 100; walk until a short page. The ceiling is a
-// guard against a store that ignores `page`, not a real limit.
+// listPostsResult caps a page at 100; walk until a short page. The ceiling is a
+// guard against a store that ignores `page`, not a real limit. A failed read
+// stops the export (SC-1111): it used to look like "no more posts", so the
+// file downloaded with posts quietly missing. The posts found are then
+// compared with the database's own count.
 async function listAllPosts(scope) {
   const all = [];
   for (let page = 1; page <= 100; page += 1) {
-    const batch = await listPosts({ page, limit: 100 }, scope);
-    const rows = Array.isArray(batch) ? batch : [];
+    const batch = await listPostsResult({ page, limit: 100 }, scope);
+    if (!batch.ok) {
+      return { ok: false, status: batch.status || 500, error: `Could not read all the blog posts (${batch.error || 'the database refused'}). Nothing was exported.` };
+    }
+    const rows = Array.isArray(batch.data) ? batch.data : [];
     all.push(...rows);
     if (rows.length < 100) break;
   }
-  return all;
+  const total = await countPosts({}, scope);
+  if (!total.ok) {
+    return { ok: false, status: total.status || 500, error: `Could not check how many blog posts there are (${total.error}). Nothing was exported.` };
+  }
+  if (all.length !== total.count) {
+    return { ok: false, status: 502, error: `Only ${all.length} of ${total.count} blog posts could be read. Nothing was exported.` };
+  }
+  return { ok: true, posts: all };
 }
 
 function requestOrigin(req) {
@@ -62,7 +75,9 @@ async function exportInputFor(req) {
   const scope = requestProjectScope(req);
   const pagesRes = await listPages(5000, { projectId: scope.projectId, userId: scope.userId });
   if (!pagesRes.ok) return { error: pagesRes.error || 'Could not read the pages', status: pagesRes.status || 500 };
-  const posts = await listAllPosts({ projectId: scope.projectId, userId: scope.userId });
+  const postsRes = await listAllPosts({ projectId: scope.projectId, userId: scope.userId });
+  if (!postsRes.ok) return { error: postsRes.error, status: postsRes.status };
+  const posts = postsRes.posts;
   const project = scope.project || {};
   const origin = requestOrigin(req);
   const logo = String(project.logoDataUrl || '');
@@ -173,4 +188,5 @@ module.exports = {
   manifest: { id: 'siteExport', label: 'Site Export', prefixes: [PREFIX] },
   // exported for tests
   siteUrlFor,
+  listAllPosts,
 };
