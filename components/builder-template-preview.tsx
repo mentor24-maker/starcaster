@@ -108,6 +108,7 @@ import { BugReportModule, type SiteWideBugReport } from "./builder/builder-bug-r
 import { SpiralityTasksModule } from "./builder/builder-spirality-tasks-module";
 import { BookingManagerModule } from "./builder/builder-booking-manager-module";
 import { BookingCalendarModule } from "./builder/builder-booking-calendar-module";
+import { NewsHeadlinesModule } from "./builder/builder-news-headlines-module";
 import { BuilderOnlyNote } from "./builder/builder-only-note";
 import {
   parseRelatedPosts as parseManualRelatedRows,
@@ -284,6 +285,8 @@ type BuilderTemplatePreviewProps = {
   liveSite?: boolean;
   /** Project ID for contact form submissions on live landing pages. */
   projectId?: string;
+  /** The published page's id, for modules that ask the server about themselves (News Headlines). */
+  pageId?: string;
   /** When false, page margins are applied by an outer public-site wrapper instead. */
   applyThemePageMargins?: boolean;
   /** When true, shell background is rendered by BuilderViewportShellLayout (or similar). */
@@ -320,6 +323,7 @@ type BuilderTemplatePreviewProps = {
  * handed it, and no module can forget to resolve.
  */
 const PageAddressContext = createContext<PageAddressMap | null>(null);
+const PageIdContext = createContext<string>("");
 
 /**
  * True when a site-wide Bug Report is showing on this live page (SC-804). A
@@ -2083,6 +2087,7 @@ export function BuilderTemplatePreview({
   previewMode = false,
   liveSite = false,
   projectId = "",
+  pageId = "",
   applyThemePageMargins = true,
   suppressShellBackground = false,
   pageAddresses = null,
@@ -2289,6 +2294,7 @@ export function BuilderTemplatePreview({
 
   return (
     <PageAddressContext.Provider value={pageAddresses}>
+    <PageIdContext.Provider value={pageId}>
     <SiteWideBugReportContext.Provider value={siteWideBugReportActive}>
     <HeadingAnchorContext.Provider value={headingAnchorPlan}>
     <div
@@ -2349,6 +2355,7 @@ export function BuilderTemplatePreview({
     </div>
     </HeadingAnchorContext.Provider>
     </SiteWideBugReportContext.Provider>
+    </PageIdContext.Provider>
     </PageAddressContext.Provider>
   );
 }
@@ -3220,6 +3227,12 @@ function buildBuilderColumnStyle(section: BuilderTemplateSection, columnKey: str
   return columnStyle;
 }
 
+/** News Headlines, told which published page it sits on (SC-1113). */
+function NewsHeadlinesLive({ module, projectId, liveSite }: { module: import("@/lib/builder-template").BuilderTemplateModule; projectId: string; liveSite: boolean }) {
+  const pageId = useContext(PageIdContext);
+  return <NewsHeadlinesModule moduleId={module.id} settings={module.settings} projectId={projectId} pageId={pageId} liveSite={liveSite} />;
+}
+
 /**
  * Every module renders through here, so this is the one place a page link
  * stored by reference (`page:<id>|<fallback>`) becomes the page's current
@@ -3717,6 +3730,10 @@ function BuilderModulePreviewBody({
 
   if (module.type === "admin-related-articles") {
     return <AdminRelatedArticlesPreview settings={module.settings} projectId={projectId} />;
+  }
+
+  if (module.type === "news-headlines") {
+    return <NewsHeadlinesLive module={module} projectId={projectId} liveSite={liveSite} />;
   }
 
   if (module.type === "booking-calendar") {

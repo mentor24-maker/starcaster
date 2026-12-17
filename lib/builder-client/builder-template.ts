@@ -162,6 +162,7 @@ export const BUILDER_MODULE_TYPES = [
   "admin-related-articles",
   "admin-booking-manager",
   "booking-calendar",
+  "news-headlines",
   "bug-report",
   "spirality-tasks"
 ] as const;
@@ -2690,6 +2691,7 @@ export function normalizeModuleType(value: unknown): BuilderTemplateModuleType {
     type === "admin-related-articles" ||
     type === "admin-booking-manager" ||
     type === "booking-calendar" ||
+    type === "news-headlines" ||
     type === "bug-report" ||
     type === "spirality-tasks"
   ) {
@@ -4605,6 +4607,18 @@ export function createEmptyModule(
                             // Defaults are the admin scaffold's own slugs.
                             managerPageUrl: "/admin-blog-manager",
                             postViewUrl: "/blog-post-view"
+                          }
+                      : type === "news-headlines"
+                        ? {
+                            // News Headlines (SC-1113). `feeds` is a JSON list
+                            // of { url, source, topic }; see news-headlines.ts.
+                            feeds: "[]",
+                            count: "6",
+                            columns: "3",
+                            showSource: "true",
+                            showTime: "true",
+                            showTopic: "true",
+                            showExcerpt: "true"
                           }
                       : type === "booking-calendar"
                         ? {

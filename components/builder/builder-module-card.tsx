@@ -147,6 +147,8 @@ import { BuilderAdminRelatedArticlesModuleSettings } from "./builder-admin-relat
 import { BuilderBookingManagerModuleSettings } from "./builder-booking-manager-module-settings";
 import { BuilderBookingCalendarModuleSettings } from "./builder-booking-calendar-module-settings";
 import { BookingCalendarSample } from "./builder-booking-calendar-module";
+import { BuilderNewsHeadlinesModuleSettings } from "./builder-news-headlines-module-settings";
+import { NewsHeadlinesModule } from "./builder-news-headlines-module";
 import { BuilderAdminSupportFormModuleSettings } from "./builder-admin-support-form-module-settings";
 import { BuilderCurrentPollModuleSettings } from "./builder-current-poll-module-settings";
 import { BuilderSocialModuleSettings } from "./builder-social-module-settings";
@@ -2498,6 +2500,12 @@ function renderModulePreview(module: BuilderTemplateModule) {
     );
   }
 
+  if (module.type === "news-headlines") {
+    // The owner sees the real headlines (and a note per broken feed) while
+    // building; with no feed yet the module says so itself.
+    return <NewsHeadlinesModule moduleId={module.id} settings={module.settings} />;
+  }
+
   if (module.type === "booking-calendar") {
     return <BookingCalendarSample settings={module.settings} />;
   }
@@ -3449,6 +3457,7 @@ export function BuilderModuleCard({
     const isAdminRelatedArticlesModule = module.type === "admin-related-articles";
     const isAdminBookingManagerModule = module.type === "admin-booking-manager";
     const isBookingCalendarModule = module.type === "booking-calendar";
+    const isNewsHeadlinesModule = module.type === "news-headlines";
     const isPollRuntimeModule = isCurrentPollModule || module.type === "previous-results";
     // The rich-text editor left the shared chrome on 2026-08-15: its
     // Background / Alignment / margins / Width now live on the D8 axes in
@@ -3519,7 +3528,8 @@ export function BuilderModuleCard({
       isAdminBlogLinksModule ||
       isAdminRelatedArticlesModule ||
       isAdminBookingManagerModule ||
-      isBookingCalendarModule;
+      isBookingCalendarModule ||
+      isNewsHeadlinesModule;
 
     /**
      * The module's internal name. Rendered in ONE of two places and never
@@ -3812,6 +3822,8 @@ export function BuilderModuleCard({
               <BuilderAdminBlogLinksModuleSettings module={module} onUpdateModule={onUpdateModule} />
             ) : isAdminRelatedArticlesModule ? (
               <BuilderAdminRelatedArticlesModuleSettings module={module} onUpdateModule={onUpdateModule} />
+            ) : isNewsHeadlinesModule ? (
+              <BuilderNewsHeadlinesModuleSettings module={module} onUpdateModule={onUpdateModule} />
             ) : isBookingCalendarModule ? (
               <BuilderBookingCalendarModuleSettings module={module} themeColors={themeColors} onUpdateModule={onUpdateModule} />
             ) : isAdminBookingManagerModule ? (
@@ -4425,6 +4437,7 @@ export function BuilderModuleCard({
           module.type !== "spirality-tasks" &&
           // The booking calendar draws from settings and live free times alone (E7).
           module.type !== "booking-calendar" &&
+          module.type !== "news-headlines" &&
           module.type !== "player-portal" &&
           module.type !== "table" &&
           module.type !== "social" &&
