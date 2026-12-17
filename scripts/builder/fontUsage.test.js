@@ -197,6 +197,11 @@ function loadStoreWith(tables, { fail = '' } = {}) {
         if (/or=\(is_published\.eq\.true,is_published\.is\.null\)/.test(query)) {
           rows = rows.filter((r) => r.is_published !== false);
         }
+        const only = query.match(/project_id=(?:eq\.|in\.\()([^&)]+)/);
+        if (only) {
+          const wanted = decodeURIComponent(only[1]).replace(/"/g, '').split(',');
+          rows = rows.filter((r) => wanted.includes(r.project_id));
+        }
         const offset = Number((query.match(/offset=(\d+)/) || [])[1] || 0);
         rows = rows.slice(offset, offset + 200);
       }
@@ -288,4 +293,40 @@ test('route: GET /api/fonts/:id/usage answers through the store; other verbs 405
   assert.equal(sent[0].body.data.font.id, 'font_orb');
   assert.equal(await route.handle(req, res, '/api/fonts/font_orb/usage', 'POST', deps), true);
   assert.equal(sent[1].code, 405);
+});
+
+test('scope: a site admin asking about a shared font is limited to their own project (SC-1112)', () => {
+  assert.deepEqual(usageProjectIds(ORBITRON, 'p', { ownSiteOnly: true }), ['p']);
+  assert.equal(usageProjectIds(ORBITRON, 'p', {}), null);
+});
+
+test('store: a site admin sees no other project; staff still see every site (SC-1112)', async () => {
+  const data = fixture();
+  data.builder_landing_page.push(page('other-home', { project_id: 'rival', slug: 'home', name: 'Home' }));
+  data.app_projects.push({ id: 'rival', name: 'Rival Co', domain: 'rival.example' });
+  const { store, restore } = loadStoreWith(data);
+  try {
+    const scope = { projectId: 'strands', userId: 'u' };
+    const staff = await store.getFontUsage('font_orb', scope);
+    assert.deepEqual(staff.data.sites.map((s) => s.name).sort(), ['Rival Co', 'Strands']);
+    const admin = await store.getFontUsage('font_orb', scope, { ownSiteOnly: true });
+    assert.deepEqual(admin.data.sites.map((s) => s.name), ['Strands']);
+    assert.ok(!JSON.stringify(admin.data).includes('Rival'));
+  } finally {
+    restore();
+  }
+});
+
+test('route: a project-admin session asks the store for its own site only (SC-1112)', async () => {
+  const routePath = require.resolve('../../routes/fonts.js');
+  delete require.cache[routePath];
+  const route = require(routePath);
+  const seen = [];
+  const res = { statusCode: 0, setHeader() {}, writeHead(c) { this.statusCode = c; }, end() {} };
+  const deps = { getFontUsage: async (id, scope, options) => { seen.push(options); return { ok: true, status: 200, data: {} }; } };
+  const base = { headers: {}, projectContext: { project: { id: 'strands' } }, session: { userId: 'u' } };
+  await route.handle({ ...base, authUser: { isProjectAdmin: true } }, res, '/api/fonts/font_orb/usage', 'GET', deps);
+  await route.handle({ ...base, authUser: { id: 'staff' } }, res, '/api/fonts/font_orb/usage', 'GET', deps);
+  assert.equal(seen[0].ownSiteOnly, true);
+  assert.equal(seen[1].ownSiteOnly, false);
 });

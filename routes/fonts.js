@@ -95,7 +95,9 @@ async function handle(req, res, pathname, method, deps = {}) {
 
   if (usageMatch) {
     if (verb !== 'GET') return sendErr(res, 405, `${verb} is not supported on ${path}`), true;
-    const result = await (deps.getFontUsage || getFontUsage)(decodeURIComponent(usageMatch[1]), scope);
+    const result = await (deps.getFontUsage || getFontUsage)(decodeURIComponent(usageMatch[1]), scope, {
+      ownSiteOnly: Boolean(req.authUser?.isProjectAdmin),
+    });
     if (!result.ok) return fail(res, result, 'Could not read which sites use this font');
     return sendOk(res, 200, result.data), true;
   }
