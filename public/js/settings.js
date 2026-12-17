@@ -2635,6 +2635,9 @@ App.settings = (function () {
     const settingsProjectDetailsSaveBtn = byId('settingsProjectDetailsSaveBtn');
     if (settingsProjectDetailsSaveBtn) {
       settingsProjectDetailsSaveBtn.addEventListener('click', async () => {
+        // Errors stay up until dismissed, so clear the last attempt's: otherwise
+        // an old refusal sits beside "Project saved" and reads as "not saved".
+        App.components.Toast.dismiss();
         const activeId = getSettingsDetailProjectId();
         if (!activeId) return notify('Select a project first', true);
         const name = String(els.settingsProjectDetailsName?.value || '').trim();
@@ -2647,20 +2650,22 @@ App.settings = (function () {
         const supportPhone = String(els.settingsProjectSupportPhone?.value || '').trim();
         if (!name) return notify('Project name is required', true);
         if (!slug) return notify('Project slug is required', true);
-        if (!projectUrl) return notify('Default URL is required', true);
         if (supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail)) {
           return notify('Support Email must be a valid email address (or blank)', true);
         }
         if (domain && !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(domain)) {
           return notify('Custom domain must be a valid hostname (e.g. benvin.org)', true);
         }
-        try {
-          const parsed = new URL(projectUrl);
-          if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-            return notify('Default URL must start with http:// or https://', true);
+        // Blank is allowed: it removes the Default URL (SC-1093).
+        if (projectUrl) {
+          try {
+            const parsed = new URL(projectUrl);
+            if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+              return notify('Default URL must start with http:// or https://', true);
+            }
+          } catch {
+            return notify('Default URL must be a valid URL', true);
           }
-        } catch {
-          return notify('Default URL must be a valid URL', true);
         }
         try {
           try {
