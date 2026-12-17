@@ -16,6 +16,7 @@ const CONFIGS = [
 ];
 let writes;
 let COUNT;
+let DELSUB;
 const FORMS = [{ id: 'f_full', projectId: 'proj_a' }, { id: 'f_empty', projectId: 'proj_a' }, { id: 'f_b', projectId: 'proj_b' }];
 let emails;
 const inScope = (row, scope) => !scope?.projectId || row.projectId === scope.projectId;
@@ -46,6 +47,7 @@ stub('lib/crmFormSubmissionsStore.js', {
   formForSubmission: async () => null,
   contactSourceForForm: () => 'form',
   recordPublicSubmission: async () => { writes.push(['submission']); },
+  deleteSubmissionsByForm: async (id) => { writes.push(['delete-submissions', id]); return DELSUB(); },
 });
 stub('lib/publicSiteHostBinding.js', {
   // The site this request arrives on is always project A.
@@ -83,6 +85,7 @@ async function call(method, url, projectId, body) {
 }
 const reset = () => {
   writes = [];
+  DELSUB = () => ({ ok: true });
   COUNT = (ids) => ({ ok: true, data: { f_full: 3, f_empty: 0, f_b: 0 } });
 };
 
@@ -92,7 +95,38 @@ test('a form with submissions is not deleted, and the answer says how many', asy
   assert.equal(r.status, 409);
   assert.equal(r.parsed?.error?.code, 'CRM_FORM_HAS_SUBMISSIONS');
   assert.match(r.parsed.error.message, /3 submissions/);
+  assert.match(r.parsed.error.message, /Download them/);
   assert.deepEqual(writes, []);
+});
+
+test('confirmed, the form goes together with its submissions', async () => {
+  reset();
+  const r = await call('DELETE', '/api/crm/forms/f_full?withSubmissions=1', 'proj_a');
+  assert.equal(r.status, 200);
+  assert.deepEqual(writes, [['delete-submissions', 'f_full'], ['delete', 'f_full']]);
+});
+
+test('if the submissions cannot be removed the form stays', async () => {
+  reset();
+  DELSUB = () => ({ ok: false, error: 'db down' });
+  const r = await call('DELETE', '/api/crm/forms/f_full?withSubmissions=1', 'proj_a');
+  assert.equal(r.status, 503);
+  assert.deepEqual(writes, [['delete-submissions', 'f_full']]);
+});
+
+test('more submissions than can be downloaded are never deleted unseen', async () => {
+  reset();
+  COUNT = () => ({ ok: true, data: { f_full: 501 } });
+  const r = await call('DELETE', '/api/crm/forms/f_full?withSubmissions=1', 'proj_a');
+  assert.equal(r.status, 409);
+  assert.deepEqual(writes, []);
+});
+
+test('no project says so instead of "could not be counted"', async () => {
+  reset();
+  const r = await call('DELETE', '/api/crm/forms/f_full', null);
+  assert.ok([400, 404].includes(r.status));
+  assert.notEqual(r.parsed?.error?.code, 'CRM_SUBMISSIONS_COUNT_FAILED');
 });
 
 test('a form with no submissions still deletes', async () => {
