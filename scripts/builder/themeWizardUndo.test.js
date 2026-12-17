@@ -22,14 +22,25 @@ const P = {
   route: require.resolve('../../routes/themeWizard.js'),
 };
 
-const LOOK = { primaryColor: '#111111', typography: { colors: { text: '#111111' }, scale: { baseSize: 18 } } };
+const LOOK = {
+  primaryColor: '#111111',
+  typography: {
+    colors: { text: '#111111' },
+    scale: { baseSize: 18 },
+    elements: { h1: { color: '#111111' }, p: { color: '#222222' } },
+  },
+};
 const clone = (value) => JSON.parse(JSON.stringify(value));
+
+const reversed = (value) => (value && typeof value === 'object' && !Array.isArray(value)
+  ? Object.fromEntries(Object.entries(value).reverse().map(([key, inner]) => [key, reversed(inner)]))
+  : value);
 
 /** What the database hands back: normalised, with stored keys rearranged. */
 function storedTheme(theme) {
   const row = { layout_sections: writeLayoutSectionsToRow({ theme, layoutSections: [] }) };
   const read = readLayoutSectionsFromRow(row).theme;
-  return { typography: Object.fromEntries(Object.entries(read.typography).reverse()) };
+  return { typography: reversed(read.typography) };
 }
 
 function page(id, name, text, typography = {}) {
