@@ -54,8 +54,12 @@ async function isRegistrationInviteOnly() {
   if (override === 'false' || override === '0' || override === 'off') return false;
   if (override === 'true' || override === '1' || override === 'on') return true;
 
+  // Only a confirmed "the invitations table does not exist" means open. A read
+  // that failed or timed out says nothing about the table, so it is `null`
+  // (could not check) and callers treat it as closed.
   const ready = await invitationsReady();
-  return Boolean(ready.ok && ready.ready);
+  if (!ready.ok) return null;
+  return Boolean(ready.ready);
 }
 
 function isSecureRequest(req) {
@@ -133,7 +137,9 @@ async function handle(req, res, pathname, method) {
   // reveals only whether sign-up is open, which the form's presence shows
   // anyway.
   if (pathname === '/api/auth/registration-mode' && method === 'GET') {
-    const inviteOnly = await isRegistrationInviteOnly();
+    const mode = await isRegistrationInviteOnly();
+    // "Could not check" reads as closed, so the form is not offered.
+    const inviteOnly = mode !== false;
     return sendOk(res, 200, { inviteOnly }, { inviteOnly }), true;
   }
 
@@ -146,6 +152,15 @@ async function handle(req, res, pathname, method) {
 
     const inviteOnly = await isRegistrationInviteOnly();
     let invitation = null;
+
+    if (inviteOnly === null) {
+      return sendErr(
+        res,
+        503,
+        'Sign-up could not be checked just now. Please try again in a moment.',
+        { code: 'REGISTRATION_CHECK_UNAVAILABLE' }
+      ), true;
+    }
 
     if (inviteOnly) {
       if (!inviteToken) {
