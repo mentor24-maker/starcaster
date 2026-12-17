@@ -117,3 +117,18 @@ test('a form: only its own project (or a platform admin) gets the full record', 
   assert.equal(mayReadFullForm(req('/', { id: 'a', role: 'admin', isProjectAdmin: true }, 'proj_a'), form), false);
   assert.equal(mayReadFullForm(req('/', { id: 'u', role: 'user' }, 'proj_b'), { id: 'f' }), false);
 });
+
+test('the Activity screen scripts name a page id that exists in the admin app', () => {
+  const fs = require('node:fs');
+  const root = path.join(__dirname, '..', '..');
+  const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+  const section = read('src/pages/observe.html');
+  const menu = read('src/layout.html');
+  assert.match(section, /<section id="activityLogPage"/);
+  assert.match(menu, /data-page="activityLogPage"/);
+  for (const file of ['public/js/activityLog.js', 'public/js/observe.js']) {
+    const src = read(file);
+    assert.ok(!src.includes("'activityPage'"), `${file} still names the page id that does not exist`);
+    assert.ok(src.includes("'activityLogPage'"), `${file} must name activityLogPage`);
+  }
+});
