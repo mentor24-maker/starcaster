@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { vetMedia, sendSafeFile } = require('../../lib/safeFileResponse');
-const { serveDriveFile, rowsMentionDriveId, driveAddressRefusal } = require('../../lib/driveFileAccess');
+const { serveDriveFile, rowsMentionDriveId, driveAddressRefusal, assetAddressValues } = require('../../lib/driveFileAccess');
 const { writeProjectFaviconResponse } = require('../../lib/projectFavicon');
 const { fetchFromSourceUrl, extractDriveId } = require('../../lib/assetImageBytes');
 
@@ -172,4 +172,14 @@ test('a site admin cannot save an asset pointing at a Drive file the project doe
   assert.equal(await driveAddressRefusal({ ...args, values: [`/api/assets/drive-file/${mine}`] }), '');
   assert.equal(await driveAddressRefusal({ ...args, values: ['https://example.com/a.png', undefined] }), '');
   assert.match(await driveAddressRefusal({ ...args, ownsFile: async () => { throw new Error('db'); }, values: [`/api/assets/drive-file/${mine}`] }), /Drive file/);
+});
+
+test('the site-admin Drive guard reads every name the store accepts for an asset address', async () => {
+  const other = 'C'.repeat(20);
+  const args = { extractDriveId, ownsFile: async () => false, scope: { projectId: 'p1' } };
+  const url = `https://drive.google.com/file/d/${other}/view`;
+  for (const key of ['location', 'thumbnailLocation', 'thumbnail_location', 'thumbnailUrl', 'thumbnail_url']) {
+    assert.match(await driveAddressRefusal({ ...args, values: assetAddressValues({ [key]: url }) }), /Drive file/, key);
+  }
+  assert.equal(await driveAddressRefusal({ ...args, values: assetAddressValues({ assetName: 'x' }) }), '');
 });

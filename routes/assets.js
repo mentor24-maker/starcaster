@@ -43,7 +43,7 @@ const {
   rowToTag: rowToAssetTag,
 } = require('../lib/assetTagsStore');
 const { listAssets, createAsset, updateAsset, deleteAsset, getAssetById, assetOwnsDriveFile, rowToAsset } = require('../lib/assetsStore');
-const { serveDriveFile, driveAddressRefusal } = require('../lib/driveFileAccess');
+const { serveDriveFile, driveAddressRefusal, assetAddressValues } = require('../lib/driveFileAccess');
 const { sendSafeFile } = require('../lib/safeFileResponse');
 const { storeGeneratedVideo } = require('../lib/generatedVideoStorage');
 const { fetchAssetImageBuffer, extractDriveId } = require('../lib/assetImageBytes');
@@ -328,7 +328,7 @@ async function handle(req, res, pathname, method) {
 
     if (!assetName) return sendErr(res, 400, 'assetName is required', { code: 'VALIDATION_ERROR' }), true;
     if (req.authUser?.isProjectAdmin) {
-      const refusal = await driveAddressRefusal({ values: [body.location, body.thumbnailLocation, body.thumbnail_location], extractDriveId, ownsFile: assetOwnsDriveFile, scope });
+      const refusal = await driveAddressRefusal({ values: assetAddressValues(body), extractDriveId, ownsFile: assetOwnsDriveFile, scope });
       if (refusal) return sendErr(res, 403, refusal, { code: 'FORBIDDEN' }), true;
     }
     if (!ASSET_TYPES.has(assetType)) {
@@ -509,7 +509,7 @@ async function handle(req, res, pathname, method) {
     }
 
     if (req.authUser?.isProjectAdmin) {
-      const refusal = await driveAddressRefusal({ values: [body.location, body.thumbnailLocation, body.thumbnail_location], extractDriveId, ownsFile: assetOwnsDriveFile, scope });
+      const refusal = await driveAddressRefusal({ values: assetAddressValues(body), extractDriveId, ownsFile: assetOwnsDriveFile, scope });
       if (refusal) return sendErr(res, 403, refusal, { code: 'FORBIDDEN' }), true;
     }
     let patch = body;
