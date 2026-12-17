@@ -97,6 +97,7 @@ const siteExport  = require('./siteExport');
 const themeWizard = require('./themeWizard');
 const themeUsage  = require('./themeUsage');
 const builderPageLinks = require('./builderPageLinks');
+const newsHeadlines = require('./newsHeadlines');
 const fonts       = require('./fonts');
 const context     = require('./context');
 const publicSite  = require('./publicSite');
@@ -168,6 +169,9 @@ const ROUTE_MODULES = [
   themeUsage,
   // Ahead of `builder` for the same reason: it owns '/api/builder/page-links/'.
   builderPageLinks,
+  // Ahead of `builder` (it owns '/api/builder/news-headlines') and of
+  // `publicSite` (it owns '/api/public/news-headlines'), which would answer 404.
+  newsHeadlines,
   builder,
   siteImport,
   siteExport,

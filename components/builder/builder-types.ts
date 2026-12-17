@@ -129,6 +129,7 @@ export const modulePaletteGroups: Array<{
   { value: "contact-form", label: "Contact Forms", icon: "CF", description: "Lead capture forms with simple presets." },
   { value: "crm-form", label: "CRM", icon: "CRM", description: "CRM lead-capture forms linked to the project's contact table." },
   { value: "booking-calendar", label: "Booking", icon: "📅", description: "A calendar visitors use to book a meeting with you; each booking lands in the project CRM." },
+  { value: "news-headlines", label: "News Headlines", icon: "📰", description: "The newest headlines from news feeds you choose, kept current on their own." },
   { value: "bug-report", label: "Bug Report", icon: "🐞", description: "A small floating icon visitors click to report a problem on the page." },
   { value: "spirality-tasks", label: "Spirality Tasks", icon: "✓", description: "Your team signs in to Spirality here to see a project's tasks, reply, and submit new ones." },
   { value: "player-portal", label: "Player Portal", icon: "PP", description: "Player login and registration on any page." },
@@ -1286,6 +1287,17 @@ export const modulePaletteItems: ModulePaletteItem[] = [
     label: "Bug Report",
     icon: "🐞",
     description: "Floats a small bug icon in a page corner; clicking opens a popup where a visitor describes the problem and attaches screenshots. Visibility can be limited to signed-in clients or staff.",
+    name: "",
+    text: "",
+    settings: {}
+  },
+  {
+    id: "news-headlines-default",
+    type: "news-headlines",
+    group: "news-headlines",
+    label: "News Headlines",
+    icon: "📰",
+    description: "Shows the newest headlines from news feeds you choose, with source, time, topic and a short excerpt, each linking to the original story. It updates itself, so the section never goes stale.",
     name: "",
     text: "",
     settings: {}

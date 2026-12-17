@@ -56,6 +56,7 @@ const GROUP_POPULARITY_ORDER: ModulePaletteGroup[] = [
   "crm-form",
   "bug-report",
   "spirality-tasks",
+  "news-headlines",
   "social-share",
   "carousel",
   "speech-bubble",
