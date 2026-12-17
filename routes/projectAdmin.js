@@ -203,15 +203,18 @@ async function handle(req, res, pathname, method) {
       return sendErr(res, 400, 'projectId, email, and password are required', { code: 'ADMIN_LOGIN_INVALID' }), true;
     }
 
-    // The project must be the one this address belongs to: project ids are
-    // public, so otherwise one caller could try a password against every
-    // client's admin area from anywhere.
+    // On a client's own domain the project must be the one that domain belongs
+    // to. On a system host (starcaster.pro, localhost, previews) any REAL
+    // project id is accepted on purpose (see resolvePublicProjectForRequest),
+    // so there the limits below — per account and per address — are the brake,
+    // not the binding.
     const bind = await resolvePublicProjectForRequest(req, projectId);
     if (!bind.ok) return sendErr(res, bind.status || 403, bind.error, { code: bind.code }), true;
     projectId = bind.projectId;
 
     const attempt = { surface: 'admin.login', projectId, email, address: clientIp(req) };
-    if ((await loginGuard.check(attempt)).locked) {
+    const begun = await loginGuard.beginAttempt(attempt);
+    if (begun.locked) {
       await loginGuard.recordFailure({ ...attempt, locked: true });
       return sendErr(res, 429, loginGuard.LOCKED_MESSAGE, { code: 'ADMIN_LOGIN_LOCKED' }), true;
     }
@@ -219,9 +222,11 @@ async function handle(req, res, pathname, method) {
     const auth = await authenticateAdminUser({ projectId, email, password });
     if (!auth.ok) {
       if (auth.status === 401) await loginGuard.recordFailure(attempt);
+      else await loginGuard.refundAttempt(attempt, begun.count); // a lookup problem is not a wrong password
       return sendErr(res, auth.status || 401, auth.error || 'Invalid credentials', { code: 'ADMIN_AUTH_FAILED' }), true;
     }
 
+    await loginGuard.recordSuccess(attempt);
     const session = await createAdminSession(auth.data.id, projectId);
     if (!session.ok) {
       return sendErr(res, session.status || 500, session.error || 'Unable to create session', { code: 'ADMIN_SESSION_FAILED' }), true;
