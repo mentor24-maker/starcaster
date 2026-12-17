@@ -52,7 +52,9 @@ const PATH_REWRITES: Array<[RegExp, string, string]> = [
   // The booking calendar (SC-909). The server serves it at /api/booking, not
   // /api/admin/booking: server-side, an /api/admin path skips project
   // resolution (routes/index.js), so it would have no tenant to filter by.
-  [/^\/api\/admin\/booking(\/|$)/, '/api/booking$1', 'booking']
+  [/^\/api\/admin\/booking(\/|$)/, '/api/booking$1', 'booking'],
+  // News Headlines preview (SC-1113): reads the feeds in unsaved settings.
+  [/^\/api\/admin\/news-headlines$/, '/api/builder/news-headlines', 'news-headlines']
 ];
 
 function jsonResponse(body: JsonObject, status = 200): Response {

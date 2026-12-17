@@ -72,6 +72,8 @@ const RENDER_FILES = [
   'components/builder/builder-spirality-tasks-module.tsx',
   // The visitor's booking calendar (SC-911).
   'components/builder/builder-booking-calendar-module.tsx',
+  // News Headlines (SC-1113).
+  'components/builder/builder-news-headlines-module.tsx',
 ];
 
 const ADVICE =

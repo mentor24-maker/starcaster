@@ -172,7 +172,9 @@ const NEVER_INDEXED_MODULE_TYPES = new Set([
   "confetti",
   // A sign-in and a person's own tasks, fetched live: nothing in its settings
   // is page prose a visitor would search for (86bczt5t4).
-  "spirality-tasks"
+  "spirality-tasks",
+  // Headlines come from other sites' feeds at view time, not this page's prose (SC-1113).
+  "news-headlines"
 ]);
 
 /**
