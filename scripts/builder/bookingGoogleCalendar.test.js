@@ -702,8 +702,14 @@ test('Connect keeps the page it started from only when that page is on the reque
       ...asOperator, headers: { host: 'client.example.com', origin: 'https://client.example.com' },
     });
     assert.equal(stateOf(foreign).returnTo, '', 'another site is never a place to send the browser');
-    const noOrigin = await call(ctx.adminRoute, 'POST', '/api/booking/google/connect', { returnTo: page }, asOperator);
+    const noOrigin = await call(ctx.adminRoute, 'POST', '/api/booking/google/connect', { returnTo: page }, { ...asOperator, headers: {} });
     assert.equal(stateOf(noOrigin).returnTo, '');
+    // A script can put any Origin header on a request; the address the request
+    // actually arrived at is what counts.
+    const forged = await call(ctx.adminRoute, 'POST', '/api/booking/google/connect', { returnTo: 'https://evil.example/x' }, {
+      ...asOperator, headers: { host: 'client.example.com', origin: 'https://evil.example' },
+    });
+    assert.equal(stateOf(forged).returnTo, '', 'a forged Origin header buys nothing');
   } finally {
     ctx.restore();
   }

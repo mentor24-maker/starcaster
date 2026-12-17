@@ -215,12 +215,22 @@ test('webhooks, cron, OAuth callbacks and invitation checks are not on the clien
   for (const [method, path] of [
     ['POST', '/api/tasks/webhook'],
     ['GET', '/api/invitations/verify'],
-    ['GET', '/api/promote/social/facebook/oauth/callback'],
+    ['POST', '/api/promote/social/facebook/oauth/callback'],
+    ['GET', '/api/promote/social/facebook/oauth/start'],
     ['POST', '/api/email/inbound'],
     ['GET', '/api/auth/me'],
     ['GET', '/api/debug-routes'],
   ]) {
     assert.equal(fence.isApiPathAllowedOnClientDomain(path, method, { headers: {} }), false, `${method} ${path}`);
+  }
+});
+
+test('a provider sign-in may FINISH on the client address it started on (GET only), so the starting browser can be checked', () => {
+  delete require.cache[fencePath];
+  const fence = require(fencePath);
+  for (const path of ['/api/promote/social/facebook/oauth/callback', '/api/connections/google_calendar/callback']) {
+    assert.equal(fence.isApiPathAllowedOnClientDomain(path, 'GET', { headers: {} }), true, path);
+    assert.equal(fence.isApiPathAllowedOnClientDomain(path, 'POST', { headers: {} }), false, `POST ${path}`);
   }
 });
 
