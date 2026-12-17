@@ -359,15 +359,56 @@ export function createWizardClient(api: ApiFn = defaultApi) {
       };
     },
 
-    async revert(sessionId: string) {
-      return (await post(api, `${BASE}/sessions/${encodeURIComponent(sessionId)}/revert`)) as {
-        restored: number;
-        failed: number;
-        failures: Array<{ id: string; name: string; error: string }>;
-        sessionStatus: string;
-      };
+    /**
+     * Puts each page's type settings back to what they were before the look was
+     * applied. A page whose settings were changed since comes back in `changed`,
+     * untouched, until `decided` says what to do with it.
+     */
+    async revert(sessionId: string, decided: { restoreChanged?: string[]; keepChanged?: string[] } = {}) {
+      return (await post(api, `${BASE}/sessions/${encodeURIComponent(sessionId)}/revert`, {
+        restoreChanged: decided.restoreChanged || [],
+        keepChanged: decided.keepChanged || []
+      })) as ThemeWizardUndoResult;
     }
   };
+}
+
+export type ThemeWizardUndoResult = {
+  restored: number;
+  failed: number;
+  failures: Array<{ id: string; name: string; error: string }>;
+  /** Type settings changed after the look was applied: left alone, waiting on an answer. */
+  changed: Array<{ id: string; name: string }>;
+  /** Changed since, and left that way because the operator said so. */
+  kept: Array<{ id: string; name: string }>;
+  /** In the snapshot, deleted since: nothing to put back. */
+  gone: Array<{ id: string; name: string }>;
+  themeRemoved: { id: string; name: string } | null;
+  themeKept: { id: string; name: string; reason: string } | null;
+  themeProblem: string;
+  sessionStatus: string;
+};
+
+/** What Undo did, in a sentence or three, for the screen it returns to. */
+export function describeUndo(result: ThemeWizardUndoResult): string {
+  const names = (pages: Array<{ id: string; name: string }>) => pages.map((p) => p.name || p.id).join(", ");
+  const parts = [result.kept.length
+    ? `Undone. The pages have their earlier type settings back, except the ones you left as they are: ${names(result.kept)}.`
+    : "Undone. Every page has its earlier type settings back."];
+  parts.push("Nothing else on any page was touched.");
+  if (result.gone.length) {
+    parts.push(`Deleted since, so skipped: ${names(result.gone)}.`);
+  }
+  if (result.themeRemoved) parts.push(`The theme “${result.themeRemoved.name}” was removed from Themes.`);
+  else if (result.themeKept) {
+    parts.push(`The theme “${result.themeKept.name}” is still in Themes, because ${result.themeKept.reason}.`);
+  } else if (result.themeProblem) {
+    parts.push("The theme this look saved may still be in Themes: the list could not be read.");
+  } else {
+    // Deleted by hand already, or applied before Undo could find it again.
+    parts.push("If the theme this look saved is still in Themes, you can delete it there.");
+  }
+  return parts.join(" ");
 }
 
 export type ThemeWizardClient = ReturnType<typeof createWizardClient>;

@@ -22,8 +22,9 @@ const { parseJsonBody, sendOk, sendErr } = require('./http');
 const { requestProjectScope } = require('../lib/requestProjectScope');
 const { checkEndpointLimit } = require('../lib/rateLimiter');
 const { listPages, updatePage } = require('../lib/builderPagesStore');
-const { createTheme } = require('../lib/builderThemesStore');
+const { createTheme, listThemes, deleteTheme } = require('../lib/builderThemesStore');
 const store = require('../lib/themeWizardStore');
+const { planPageUndo, appliedThemeId, themeRemovalVerdict } = require('../lib/themeWizardUndo');
 const {
   buildStyleBrief,
   buildStyleBriefFromText,
@@ -371,6 +372,8 @@ async function handleApply(req, res, candidateId, scope) {
   const themeResult = await createTheme({
     name: themeName,
     ...themePatch,
+    // Named after the snapshot, so Undo can find this theme again.
+    id: appliedThemeId(snapshot.data?.id),
     // The banner this look was keyed to travels with the theme, so the site's
     // top band can wear it (and the hero overlay) everywhere the theme goes.
     ...(themePatch.heroBannerUrl ? { heroBanner: { url: String(themePatch.heroBannerUrl) } } : {}),
@@ -411,7 +414,40 @@ async function handleApply(req, res, candidateId, scope) {
   }), true;
 }
 
+function pageIdList(value) {
+  return (Array.isArray(value) ? value : []).map((id) => String(id || '').trim()).filter(Boolean);
+}
+
+/** Remove the theme Apply saved, or say why it is staying. Never throws the
+ * Undo away: the pages are already back by the time this runs. */
+async function tidyAppliedTheme(snapshotId, currentPages, scope) {
+  const themes = await listThemes(5000, scope);
+  if (!themes.ok) return { removed: null, kept: null, problem: 'could not read the Themes list' };
+  const { theme, reason } = themeRemovalVerdict({
+    themeId: appliedThemeId(snapshotId),
+    themes: themes.data,
+    currentPages,
+  });
+  // Already deleted by hand, or applied before themes were named this way.
+  if (!theme) return { removed: null, kept: null, problem: '' };
+  const named = { id: theme.id, name: theme.name };
+  if (reason) return { removed: null, kept: { ...named, reason }, problem: '' };
+  const deleted = await deleteTheme(theme.id, scope);
+  if (!deleted.ok) return { removed: null, kept: { ...named, reason: 'it could not be removed' }, problem: '' };
+  return { removed: named, kept: null, problem: '' };
+}
+
+/**
+ * Undo an Apply: put back each page's type settings, and nothing else.
+ *
+ * A page whose type settings were changed after the Apply is named in
+ * `changed` and left alone until the operator decides. Their answer comes back
+ * in the body: `restoreChanged` and `keepChanged`, each a list of page ids. An
+ * absent or empty list means nothing was decided, never "all of them".
+ */
 async function handleRevert(req, res, sessionId, scope) {
+  const body = await parseJsonBody(req);
+
   const sessionResult = await store.getSession(sessionId, scope);
   if (!sessionResult.ok) return sendErr(res, sessionResult.status || 404, sessionResult.error || 'Session not found'), true;
   const session = sessionResult.data;
@@ -427,32 +463,73 @@ async function handleRevert(req, res, sessionId, scope) {
     return sendErr(res, 409, 'The snapshot for this session is empty; nothing was restored', { code: 'EMPTY_SNAPSHOT' }), true;
   }
 
-  const results = await Promise.all(snapshotPages.map(async (snapPage) => {
-    const pageId = String(snapPage?.id || '');
-    if (!pageId) return { id: '', name: snapPage?.name || '', ok: false, error: 'missing id' };
-    const restored = await updatePage(pageId, snapPage, scope);
-    return { id: pageId, name: snapPage?.name || '', ok: restored.ok, error: restored.error || null };
+  // What Apply wrote is what tells an untouched page from one changed since,
+  // so without it nothing may be written.
+  const candidateResult = await store.getCandidate(session.appliedCandidateId, scope);
+  if (!candidateResult.ok) {
+    return sendErr(res, candidateResult.status || 500,
+      `Nothing was changed: the look that was applied could not be read (${candidateResult.error || 'unknown error'})`,
+      { code: 'APPLIED_LOOK_UNREADABLE' }), true;
+  }
+  const pagesResult = await listPages(5000, scope);
+  if (!pagesResult.ok) {
+    return sendErr(res, pagesResult.status || 500,
+      `Nothing was changed: the pages could not be read (${pagesResult.error || 'unknown error'})`,
+      { code: 'PAGES_UNREADABLE' }), true;
+  }
+  const currentPages = Array.isArray(pagesResult.data) ? pagesResult.data : [];
+
+  const typography = candidateResult.data?.themePatch?.typography;
+  const plan = planPageUndo({
+    snapshotPages,
+    currentPages,
+    appliedTypography: typography && typeof typography === 'object' ? typography : null,
+    restoreChanged: pageIdList(body?.restoreChanged),
+    keepChanged: pageIdList(body?.keepChanged),
+  });
+
+  // The type settings share one column with the page's sections and background,
+  // so those are sent back exactly as they were read a moment ago, and
+  // expectedUpdatedAt refuses the write if somebody has saved the page since.
+  const results = await Promise.all(plan.restore.map(async ({ id, name, page, theme }) => {
+    const restored = await updatePage(id, {
+      layoutSections: page.layoutSections,
+      pageBackground: page.pageBackground,
+      ...(page.pageOptions ? { pageOptions: page.pageOptions } : {}),
+      theme,
+    }, scope, { expectedUpdatedAt: page.updatedAt });
+    return { id, name, ok: restored.ok, error: restored.error || null };
   }));
 
   const restored = results.filter((r) => r.ok).length;
   const failed = results.filter((r) => !r.ok);
 
-  // Only stand the session back up if everything came back. A partial restore
-  // that reports 'active' would invite a second apply on top of a half-reverted
-  // site.
-  if (!failed.length) {
-    await store.updateSession(sessionId, {
+  // Only stand the session back up once no page is left part-way. A partial
+  // restore that reports 'active' would invite a second apply on top of a
+  // half-reverted site, and would throw away the snapshot the rest still needs.
+  let sessionStatus = 'applied';
+  let themeResult = { removed: null, kept: null, problem: '' };
+  if (!failed.length && !plan.changed.length) {
+    themeResult = await tidyAppliedTheme(session.applySnapshotId, currentPages, scope);
+    const closed = await store.updateSession(sessionId, {
       status: 'active',
       appliedCandidateId: '',
       applySnapshotId: '',
     }, scope);
+    if (closed.ok) sessionStatus = 'active';
   }
 
   return sendOk(res, 200, {
     restored,
     failed: failed.length,
     failures: failed.map((r) => ({ id: r.id, name: r.name, error: r.error })),
-    sessionStatus: failed.length ? 'applied' : 'active',
+    changed: plan.changed,
+    kept: plan.kept,
+    gone: plan.gone,
+    themeRemoved: themeResult.removed,
+    themeKept: themeResult.kept,
+    themeProblem: themeResult.problem,
+    sessionStatus,
   }), true;
 }
 

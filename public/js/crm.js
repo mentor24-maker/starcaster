@@ -1419,6 +1419,7 @@ App.crm = (function () {
       return;
     }
     body.innerHTML = `
+      <p style="margin:0 0 0.75rem;"><button type="button" class="btn" id="crmFormSubmissionsCsvBtn">Download CSV (${rows.length})</button></p>
       <div class="table-wrap">
         <table class="data-table">
           <thead><tr><th>Date</th><th>Email</th><th>Page</th><th>Fields</th></tr></thead>
@@ -1433,6 +1434,32 @@ App.crm = (function () {
           </tbody>
         </table>
       </div>`;
+    const csvBtn = el('crmFormSubmissionsCsvBtn');
+    if (csvBtn) csvBtn.onclick = () => downloadSubmissionsCsv(form, rows);
+  }
+
+  // Everything the screen lists, as a spreadsheet file (SC-1088).
+  function csvCell(value) {
+    const t = String(value ?? '');
+    // A leading = + - @ would run as a formula in a spreadsheet.
+    const safe = /^[=+\-@\t\r]/.test(t) ? `'${t}` : t;
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  function downloadSubmissionsCsv(form, rows) {
+    const keys = [];
+    rows.forEach((row) => Object.keys(row.data || {}).forEach((k) => { if (!keys.includes(k)) keys.push(k); }));
+    const labels = new Map((form.fields || []).map((f) => [f.key, f.label || f.key]));
+    const head = ['Date', 'Email', 'Page', ...keys.map((k) => labels.get(k) || k)];
+    const lines = [head, ...rows.map((row) => [row.createdAt, row.email || '', row.pageUrl || '', ...keys.map((k) => (row.data || {})[k] ?? '')])];
+    const csv = lines.map((line) => line.map(csvCell).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${String(form.name || 'form').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'form'}-submissions.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   // ── After submit: show the message or go to a page (86bcwy44f) ──────────────
@@ -2154,9 +2181,27 @@ ${fieldHtml}
   }
 
   async function deleteForm(id) {
-    if (!confirm('Delete this form? This cannot be undone.')) return;
+    const form = currentForms.find((f) => f.id === id);
+    const held = Number(form?.submissionCount);
+    let withSubmissions = false;
+    if (held > 500) {
+      notify(`This form has ${held} submissions, more than the 500 that can be downloaded at once, so it cannot be deleted.`, true);
+      return;
+    }
+    if (held > 0) {
+      // SC-1088: submissions can only be read through the form, so they go
+      // with it. Say so, and point at the download first.
+      const noun = held === 1 ? 'submission' : 'submissions';
+      if (!confirm(`This form has ${held} ${noun}. Deleting the form deletes them too, and this cannot be undone.\n\nPress Cancel, open Submissions and use Download CSV first if you want a copy.\n\nDelete the form and its ${held} ${noun}?`)) return;
+      withSubmissions = true;
+    } else {
+      const countNote = form && form.submissionCount === null
+        ? ' Its submissions could not be counted just now; the server will refuse if it holds any.'
+        : '';
+      if (!confirm(`Delete this form? It has no submissions. This cannot be undone.${countNote}`)) return;
+    }
     try {
-      await api(`/api/crm/forms/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      await api(`/api/crm/forms/${encodeURIComponent(id)}${withSubmissions ? '?withSubmissions=1' : ''}`, { method: 'DELETE' });
       notify('Form deleted.');
       await openFormsView();
     } catch (err) {

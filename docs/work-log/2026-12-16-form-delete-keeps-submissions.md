@@ -1,0 +1,3 @@
+## 2026-12-16 — Deleting a contact form no longer strands the messages sent through it (#1261)
+
+A form's submissions can only be read through the form, so deleting a form that held messages used to leave them where nobody could open them. Now the Submissions screen has a Download CSV button, and deleting a form that holds submissions asks first, saying how many will go with it and pointing at the download. The server refuses the delete unless that confirmation came with it, deletes the submissions before the form, and keeps the form if they cannot be removed. A form with more than 500 submissions (more than can be downloaded at once) is never deleted. A request with no project now says so instead of "could not be counted". A form with no submissions deletes as before.

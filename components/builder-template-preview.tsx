@@ -4810,6 +4810,20 @@ function BlogPostCreatePreview({ settings }: { settings: Record<string, string> 
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  // The post's updatedAt as of the copy on screen. Sent with every save so the
+  // server can refuse to write over somebody else's change; refreshed from each
+  // save's response, or the editor's own second save would collide with its first.
+  const loadedUpdatedAtRef = useRef("");
+  // Set when the server refused a stale save; offers Reload / Overwrite.
+  // Explicit colours so a client theme's button styling cannot blank these out.
+  const conflictButtonStyle: CSSProperties = {
+    border: "1px solid #991b1b",
+    borderRadius: 6,
+    padding: "0.35rem 0.9rem",
+    fontWeight: 600,
+    cursor: "pointer"
+  };
+  const [saveConflict, setSaveConflict] = useState<"published" | "draft" | null>(null);
 
   // ── Categories / Tags / Related Posts ────────────────────────────────────
   // Collapsed by default: the three of them together are longer than the rest
@@ -4853,6 +4867,8 @@ function BlogPostCreatePreview({ settings }: { settings: Record<string, string> 
             seoTitle: String(post.seoTitle ?? post.seo_title ?? ""),
             seoDescription: String(post.seoDescription ?? post.seo_description ?? ""),
           });
+          loadedUpdatedAtRef.current = String(post.updatedAt ?? post.updated_at ?? "");
+          setSaveConflict(null);
           const storedPublishedAt = String(post.publishedAt ?? post.published_at ?? "") || null;
           setLoadedPublishedAt(storedPublishedAt);
           setPostDate(publishedAtToDateInput(storedPublishedAt));
@@ -4969,18 +4985,26 @@ function BlogPostCreatePreview({ settings }: { settings: Record<string, string> 
     ? typedCategorySlugs.filter((slug) => !matchCategory(slug))
     : [];
 
-  async function submitPost(status: "published" | "draft") {
+  async function submitPost(status: "published" | "draft", overwrite = false) {
     if (!values.title?.trim()) {
       setErrorMsg("Title is required.");
       return;
     }
+    // An edit never goes out without the date it loaded: the server would refuse it.
+    if (isEditMode && !overwrite && !loadedUpdatedAtRef.current) {
+      setErrorMsg("This post's last-saved date did not load, so it cannot be saved safely. Reload the page and try again.");
+      return;
+    }
     setErrorMsg("");
     setStatusMsg("");
+    setSaveConflict(null);
     setSubmitting(true);
     try {
       const payload: Record<string, unknown> = {
         ...values,
         status,
+        ...(isEditMode && loadedUpdatedAtRef.current ? { expectedUpdatedAt: loadedUpdatedAtRef.current } : {}),
+        ...(isEditMode && overwrite ? { overwrite: true } : {}),
         tags: values.tags
           ? values.tags.split(",").map((t) => t.trim()).filter(Boolean)
           : []
@@ -5008,8 +5032,9 @@ function BlogPostCreatePreview({ settings }: { settings: Record<string, string> 
         headers: { "Content-Type": "application/json", ...getCrmProjectHeaders() },
         body: JSON.stringify(payload)
       });
-      const data = (await res.json()) as { error?: { message?: string } | string };
+      const data = (await res.json()) as { error?: { message?: string; code?: string } | string };
       if (!res.ok) {
+        if (typeof data.error === "object" && data.error?.code === "STALE_EDITOR") setSaveConflict(status);
         const errMsg =
           typeof data.error === "string"
             ? data.error
@@ -5025,6 +5050,7 @@ function BlogPostCreatePreview({ settings }: { settings: Record<string, string> 
         // The stored stamp and address may differ from what was sent (the
         // store fills a date in at publish time and normalises the slug), so
         // the link and the next save's comparison follow the RESPONSE.
+        loadedUpdatedAtRef.current = String(savedRecord.updatedAt ?? savedRecord.updated_at ?? "") || loadedUpdatedAtRef.current;
         const storedNow = String(savedRecord.publishedAt ?? savedRecord.published_at ?? "") || null;
         setLoadedPublishedAt(storedNow);
         setPostDate(publishedAtToDateInput(storedNow));
@@ -5172,6 +5198,25 @@ function BlogPostCreatePreview({ settings }: { settings: Record<string, string> 
           }}
         >
           {errorMsg}
+          {saveConflict ? (
+            <div style={{ marginTop: "0.5rem", display: "flex", gap: "0.5rem" }}>
+              <button
+                type="button"
+                style={{ ...conflictButtonStyle, background: "#991b1b", color: "#ffffff" }}
+                onClick={() => window.location.reload()}
+              >
+                Reload
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                style={{ ...conflictButtonStyle, background: "#ffffff", color: "#991b1b" }}
+                onClick={() => void submitPost(saveConflict, true)}
+              >
+                Overwrite
+              </button>
+            </div>
+          ) : null}
         </div>
       ) : null}
 

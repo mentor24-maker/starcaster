@@ -2,7 +2,7 @@
 
 const { sendOk, sendErr, parseJsonBody, getUrlObj, sendAuthCheckUnavailable } = require('./http');
 const { listCategories, getCategory, getCategoryBySlug, createCategory, updateCategory, deleteCategory } = require('../lib/blogCategoriesStore');
-const { BlogSaveError, listPosts, getPost, getPostBySlug, createPost, updatePost, deletePost } = require('../lib/blogPostsStore');
+const { BlogSaveError, BlogStaleError, listPosts, getPost, getPostBySlug, createPost, updatePost, deletePost } = require('../lib/blogPostsStore');
 const { getCardTemplate, saveCardTemplate } = require('../lib/blogCardTemplateStore');
 const { listTags, listPostsWithTag, renameTag, removeTag } = require('../lib/blogTagsStore');
 const { listCandidates: listAutoTagCandidates, runBatch: runAutoTagBatch, describeRun: describeAutoTagRun, undoRun: undoAutoTagRun } = require('../lib/blogAutoTagRun');
@@ -22,6 +22,10 @@ const { logActivity } = require('../lib/activityLog');
 const SAVE_REFUSED = Symbol('save-refused');
 function saveRefusal(res) {
   return (error) => {
+    if (error instanceof BlogStaleError) {
+      sendErr(res, 409, error.message, { code: 'STALE_EDITOR' });
+      return SAVE_REFUSED;
+    }
     if (!(error instanceof BlogSaveError)) throw error;
     sendErr(res, error.status, error.message, { code: 'SAVE_FAILED' });
     return SAVE_REFUSED;
@@ -193,7 +197,13 @@ async function handle(req, res, pathname, method) {
     if (body.readingTimeMinutes   !== undefined) patch.readingTimeMinutes   = body.readingTimeMinutes != null ? Number(body.readingTimeMinutes) : null;
     if (body.publishedAt          !== undefined) patch.publishedAt          = body.publishedAt || null;
     if (body.categoryIds          !== undefined) patch.categoryIds          = Array.isArray(body.categoryIds) ? body.categoryIds : [];
-    const updated = await updatePost(id, patch, requestScope(req), { reportRefusal: true }).catch(saveRefusal(res));
+    // The editor sends the updatedAt it loaded; a save from an older copy is
+    // refused unless it says overwrite. A missing date is refused too.
+    const updated = await updatePost(id, patch, requestScope(req), {
+      reportRefusal: true,
+      expectedUpdatedAt: String(body.expectedUpdatedAt || body.updatedAt || '').trim(),
+      overwrite: body.overwrite === true,
+    }).catch(saveRefusal(res));
     if (updated === SAVE_REFUSED) return true;
     if (!updated) return sendErr(res, 404, 'Post not found', { code: 'NOT_FOUND' }), true;
     logActivity({ action: 'blog_post.updated', entityType: 'blog_post', entityId: id, summary: `Blog post updated: "${updated.title}"` });
