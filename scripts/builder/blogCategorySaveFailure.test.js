@@ -69,7 +69,7 @@ function joinFile() {
 }
 
 const SCOPE = { projectId: 'p1', userId: 'u1' };
-const OPT = { reportRefusal: true };
+const OPT = { reportRefusal: true, unread: true };
 const isSaveError = (re) => (e) => e.name === 'BlogSaveError' && re.test(e.message);
 
 test('create: a refused category insert says the post WAS created, and writes no file', async () => {

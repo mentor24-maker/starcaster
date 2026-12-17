@@ -84,11 +84,19 @@ So Apply now works like this:
 2. **It waits for every page to finish writing.** The old bug was code that
    fired off the writes and stopped watching. This one watches.
 3. **If some pages fail, it names them.** Not "3 pages failed" — which page.
-4. **Undo restores from the photograph.** And if the undo itself only partly
-   works, the site is *not* marked as reverted — because that would invite you
-   to apply another theme on top of a half-restored site.
+4. **Undo puts back the type settings, and nothing else.** Those are the only
+   thing Apply changes on a page, so your edits to text and pictures, a page's
+   address, and whether it is published or private stay as they are now. (Until
+   December 16 Undo wrote whole pages back, which wiped later edits.)
+5. **A page you restyled since is left alone and named.** You choose: leave it
+   as it is, or put it back too.
+6. **The theme the look saved goes as well**, unless a page uses it, it is the
+   site's default, or it has been edited since. Then Undo says so and keeps it.
+7. **A part-finished undo is never called finished.** The run stays marked as
+   applied, because calling it undone would invite you to apply another theme on
+   top of a half-restored site. Press Undo again to finish it.
 
-Six automated tests hold those rules in place. They'll fail loudly if someone
+Automated tests hold those rules in place. They'll fail loudly if someone
 later changes the code in a way that breaks any of them.
 
 ---

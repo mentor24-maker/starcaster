@@ -5,6 +5,7 @@ import { BuilderImagePickerField } from "@/components/builder/builder-image-pick
 import { sortPagesByName } from "../../public/shared/pageSort.js";
 import {
   createWizardClient,
+  describeUndo,
   splitThemePatch,
   lockableValuesFrom,
   type ThemeWizardCandidate,
@@ -188,6 +189,10 @@ export function BuilderThemeWizard({ onClose }: { onClose?: () => void }) {
   const [warnings, setWarnings] = useState<string[]>([]);
   const [isBusy, setIsBusy] = useState(false);
   const [applyResult, setApplyResult] = useState<{ applied: number; failed: number } | null>(null);
+  // Pages Undo left alone because their type settings were changed after the
+  // look was applied. Not empty means it is waiting for an answer.
+  const [undoChanged, setUndoChanged] = useState<Array<{ id: string; name: string }>>([]);
+  const [undoNote, setUndoNote] = useState("");
   const [confirmingApply, setConfirmingApply] = useState<ThemeWizardCandidate | null>(null);
   const [expanded, setExpanded] = useState<ThemeWizardCandidate | null>(null);
   const [pastSessions, setPastSessions] = useState<ThemeWizardSession[]>([]);
@@ -335,6 +340,8 @@ export function BuilderThemeWizard({ onClose }: { onClose?: () => void }) {
       setRanks(savedRanks);
       setNotes(savedNotes);
       setApplyResult(null);
+      setUndoNote("");
+      setUndoChanged([]);
       if (fresh.session.status === "applied") {
         setStep("applied");
       } else if (fresh.candidates.length) {
@@ -442,6 +449,8 @@ export function BuilderThemeWizard({ onClose }: { onClose?: () => void }) {
   async function handleApply(candidate: ThemeWizardCandidate) {
     setIsBusy(true);
     setError("");
+    setUndoNote("");
+    setUndoChanged([]);
     try {
       const result = await client.apply(candidate.id);
       setApplyResult({ applied: result.applied, failed: result.failed });
@@ -465,21 +474,28 @@ export function BuilderThemeWizard({ onClose }: { onClose?: () => void }) {
     }
   }
 
-  async function handleUndo() {
+  async function handleUndo(decided: { restoreChanged?: string[]; keepChanged?: string[] } = {}) {
     if (!session) return;
     setIsBusy(true);
     setError("");
     try {
-      const result = await client.revert(session.id);
+      const result = await client.revert(session.id, decided);
+      setUndoChanged(result.changed);
       if (result.failed > 0) {
         setError(
           `Undo restored ${result.restored} page${result.restored === 1 ? "" : "s"} but `
           + `${result.failed} did not come back: ${result.failures.map((f) => f.name || f.id).join(", ")}. `
-          + "The site is part-way between the two themes — do not apply another until this is sorted."
+          + "The site is part-way between the two looks. Press Undo again, and do not apply another until this is sorted."
         );
         return;
       }
+      if (result.changed.length) return;
+      if (result.sessionStatus !== "active") {
+        setError("Every page is back, but this run could not be marked as undone. Press Undo again to finish.");
+        return;
+      }
       setApplyResult(null);
+      setUndoNote(describeUndo(result));
       setStep("compare");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not undo.");
@@ -541,6 +557,7 @@ export function BuilderThemeWizard({ onClose }: { onClose?: () => void }) {
       </header>
 
       {error ? <div className="tw-error" role="alert">{error}</div> : null}
+      {undoNote && step === "compare" ? <div className="tw-panel" role="status">{undoNote}</div> : null}
 
       {step === "start" ? (
         <section className="tw-panel">
@@ -920,8 +937,9 @@ export function BuilderThemeWizard({ onClose }: { onClose?: () => void }) {
               {pages.length === 1 ? "" : "s"}</strong> in this project.
             </p>
             <p>
-              A snapshot is taken first, so you can undo it in one click. If the snapshot
-              fails, nothing is changed at all.
+              A snapshot is taken first, so you can undo it later. Undo puts back the type
+              settings only, so any other edits you make are safe. If the snapshot fails,
+              nothing is changed at all.
             </p>
             <div className="tw-actions">
               <button type="button" className="tw-primary" onClick={() => handleApply(confirmingApply)} disabled={isBusy}>
@@ -946,10 +964,45 @@ export function BuilderThemeWizard({ onClose }: { onClose?: () => void }) {
               : "This run's theme is applied to the site."}
             {" "}The theme is saved in Themes, so you can keep editing it there.
           </p>
+          {undoChanged.length ? (
+            <div className="tw-error" role="alert">
+              <p>
+                {undoChanged.length === 1 ? "One page was" : `${undoChanged.length} pages were`} left
+                alone, because {undoChanged.length === 1 ? "its" : "their"} type settings were changed
+                after this look was applied: <strong>{undoChanged.map((p) => p.name || p.id).join(", ")}</strong>.
+                Every other page is back as it was.
+              </p>
+              <div className="tw-actions">
+                <button
+                  type="button"
+                  className="tw-secondary"
+                  onClick={() => handleUndo({ keepChanged: undoChanged.map((p) => p.id) })}
+                  disabled={isBusy}
+                >
+                  Leave {undoChanged.length === 1 ? "it as it is" : "them as they are"}
+                </button>
+                <button
+                  type="button"
+                  className="tw-secondary"
+                  onClick={() => handleUndo({ restoreChanged: undoChanged.map((p) => p.id) })}
+                  disabled={isBusy}
+                >
+                  Put {undoChanged.length === 1 ? "it" : "them"} back too
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="tw-muted">
+              Undo puts back each page&apos;s type settings. Text, pictures, addresses and whether a
+              page is published or private stay as they are now.
+            </p>
+          )}
           <div className="tw-actions">
-            <button type="button" className="tw-secondary" onClick={handleUndo} disabled={isBusy}>
-              {isBusy ? "Undoing…" : "Undo — put every page back"}
-            </button>
+            {undoChanged.length ? null : (
+              <button type="button" className="tw-secondary" onClick={() => handleUndo()} disabled={isBusy}>
+                {isBusy ? "Undoing…" : "Undo this look"}
+              </button>
+            )}
             {roundCandidates.length ? (
               <button type="button" className="tw-link" onClick={() => setStep("compare")} disabled={isBusy}>
                 See this run&apos;s looks
