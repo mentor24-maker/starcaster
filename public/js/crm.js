@@ -2154,7 +2154,17 @@ ${fieldHtml}
   }
 
   async function deleteForm(id) {
-    if (!confirm('Delete this form? This cannot be undone.')) return;
+    const form = currentForms.find((f) => f.id === id);
+    const held = Number(form?.submissionCount);
+    if (held > 0) {
+      // The server refuses too; saying so here spares a round trip (SC-1088).
+      notify(`This form has ${held} submission${held === 1 ? '' : 's'}, and they can only be read through the form, so it cannot be deleted. Open Submissions to copy what you need.`, true);
+      return;
+    }
+    const countNote = form && form.submissionCount === null
+      ? ' Its submissions could not be counted just now; the server will refuse if it holds any.'
+      : '';
+    if (!confirm(`Delete this form? It has no submissions. This cannot be undone.${countNote}`)) return;
     try {
       await api(`/api/crm/forms/${encodeURIComponent(id)}`, { method: 'DELETE' });
       notify('Form deleted.');
