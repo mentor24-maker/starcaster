@@ -47,6 +47,8 @@ type SiteThemeShell = ThemeShellBackgroundSource & BuilderThemeStyles & { typogr
 type SitePage = {
   name: string;
   slug: string;
+  /** The page's id; News Headlines asks the server for its own headlines by it (SC-1113). */
+  id?: string;
   pageBackground: ReturnType<typeof createDefaultBackgroundSettings>;
   theme: ReturnType<typeof normalizeBuilderDocument>["theme"];
   layoutSections: ReturnType<typeof normalizeBuilderDocument>["layoutSections"];
@@ -82,6 +84,7 @@ function mapSitePageRecord(page: Record<string, unknown>): SitePage {
   const doc = normalizeBuilderDocument(page);
   const themeShellRaw = page.themeShell;
   return {
+    id: String(page.id ?? "").trim(),
     name: String(page.name ?? "").trim(),
     slug: String(page.slug ?? "").trim(),
     pageBackground: doc.pageBackground,
@@ -546,6 +549,7 @@ export function BuilderPublicSitePage({ projectId }: Props) {
           applyThemePageMargins={false}
           suppressShellBackground
           projectId={projectId}
+          pageId={page.id}
           pageAddresses={page.pageAddresses}
           siteWideBugReport={page.siteWideBugReport ?? null}
           skipLinkTarget={skipLinkTarget}

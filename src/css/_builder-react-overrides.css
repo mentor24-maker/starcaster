@@ -14123,3 +14123,21 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   flex-basis: 100%;
   color: var(--btn-danger-flat);
 }
+
+/* ── News Headlines (news-headlines, SC-1113) ───────────────────────────────
+   Structural rules live in the base ruleset, not inside a breakpoint. */
+.builder-news-headlines { display: block; width: 100%; }
+.builder-news-headlines-list { display: grid; gap: 20px; list-style: none; margin: 0; padding: 0; }
+.builder-news-headlines-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.builder-news-headlines-title { font-weight: 700; line-height: 1.3; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+.builder-news-headlines-title:hover { text-decoration: underline; }
+.builder-news-headlines-topic { font-size: 0.75em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; }
+.builder-news-headlines-meta { font-size: 0.85em; opacity: 0.7; }
+.builder-news-headlines-excerpt { margin: 0; line-height: 1.5; }
+.builder-news-headlines--sample { display: flex; flex-direction: column; gap: 10px; }
+@media (max-width: 700px) {
+  .builder-news-headlines-list { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+.builder-news-headlines-settings { display: flex; flex-direction: column; gap: 12px; }
+.builder-news-headlines-settings__hint { margin: 0; font-size: var(--text-xs); opacity: 0.75; }

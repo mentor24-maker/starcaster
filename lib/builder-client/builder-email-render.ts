@@ -139,7 +139,10 @@ function renderEmailModule(module: BuilderTemplateModule): string {
     // Standard 11, decided 2026-11-24 (SC-911): skipped. The booking calendar
     // fetches live free times and books through a form; an email can do
     // neither, and a still picture of times would be out of date on arrival.
-    module.type === "booking-calendar"
+    module.type === "booking-calendar" ||
+    // Standard 11, decided 2026-12-17 (SC-1113): skipped. Headlines are read
+    // live from news feeds; a still copy in an email would be old on arrival.
+    module.type === "news-headlines"
   ) {
     return "";
   }

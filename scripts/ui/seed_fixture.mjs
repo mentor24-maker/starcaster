@@ -1301,6 +1301,27 @@ const buildPanelCheckSection = (ids) => {
         },
       };
     })(),
+    // News Headlines (SC-1113 review): TWO feeds, so the per-feed strip
+    // (address, source, topic, remove) is measured more than once, plus the
+    // count / columns / four-switch strip. The first review's panel passed
+    // every gate because no fixture module existed to measure.
+    (() => {
+      const base = createEmptyModule('news-headlines', 'main');
+      return {
+        ...base,
+        id: 'module-panel-check-news-headlines',
+        name: 'News Headlines',
+        settings: {
+          ...base.settings,
+          feeds: JSON.stringify([
+            { url: 'https://feeds.bbci.co.uk/news/rss.xml', source: 'BBC', topic: 'World' },
+            { url: 'https://www.espn.com/espn/rss/news', source: 'ESPN', topic: 'Sports' },
+          ]),
+          count: '6',
+          columns: '2',
+        },
+      };
+    })(),
     // A SECOND carousel, in the cards format. `format` decides which controls
     // exist — Card Width appears, Transition and the whole Captions group
     // vanish — so the slideshow module above can only ever measure half of

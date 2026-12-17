@@ -148,6 +148,13 @@ export const MODULE_GROUP_ICONS: Partial<Record<ModulePaletteGroup, ReactNode>> 
       <path d="M7 9.5l1.6 1.6L11.5 8M13.5 9.5H17M7 15h10" />
     </Icon>
   ),
+  // A newspaper: a masthead block over text lines.
+  "news-headlines": (
+    <Icon>
+      <rect x="3.5" y="4" width="17" height="16" rx="2" />
+      <path d="M7 8.5h5M7 12h10M7 15.5h10" />
+    </Icon>
+  ),
   // A contact record: person on a card.
   "crm-form": (
     <Icon>
