@@ -33,6 +33,15 @@ const PROJECTS = {
   bare: { id: 'bare', name: 'No domain' },
 };
 
+// Every project a route names is treated as existing; the store checks that
+// the project row is still there (SC-1089) and this fake has no projects table.
+const withProjects = (db) => async (opts) => {
+  if (opts && opts.table === 'app_projects') {
+    const ids = (decodeURIComponent(String(opts.query || '')).match(/"([^"]+)"/g) || []).map((s) => s.replace(/"/g, ''));
+    return { ok: true, status: 200, data: ids.map((id) => ({ id })) };
+  }
+  return db.sbQuery(opts);
+};
 function memberships(userId) {
   if (userId === 'dane') {
     return [
@@ -50,7 +59,7 @@ function world({ routes = [], deliveries = [] } = {}) {
   const db = createFakeDb(parseSchemaText(sql));
   require.cache[supabasePath] = {
     id: supabasePath, filename: supabasePath, loaded: true,
-    exports: { isConfigured: () => true, tableConfig: () => ({}), sbQuery: db.sbQuery },
+    exports: { isConfigured: () => true, tableConfig: () => ({}), sbQuery: withProjects(db) },
   };
   delete require.cache[storePath];
   delete require.cache[routePath];

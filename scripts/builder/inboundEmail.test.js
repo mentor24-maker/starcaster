@@ -68,12 +68,21 @@ function registerTests() {
   const supabasePath = require.resolve('../../lib/supabase.js');
   const storePath = require.resolve('../../lib/inboundEmailStore.js');
 
+  // Every project a route names is treated as existing; the store checks that
+  // the project row is still there (SC-1089) and this fake has no projects table.
+  const withProjects = (db) => async (opts) => {
+    if (opts && opts.table === 'app_projects') {
+      const ids = (decodeURIComponent(String(opts.query || '')).match(/"([^"]+)"/g) || []).map((s) => s.replace(/"/g, ''));
+      return { ok: true, status: 200, data: ids.map((id) => ({ id })) };
+    }
+    return db.sbQuery(opts);
+  };
   function withWorld({ routes = [], sendFails = 0, resendDown = false } = {}) {
     const sql = fs.readFileSync(path.join(ROOT, 'docs', 'SQL', 'inbound_email_setup.sql'), 'utf8');
     const db = createFakeDb(parseSchemaText(sql));
     require.cache[supabasePath] = {
       id: supabasePath, filename: supabasePath, loaded: true,
-      exports: { isConfigured: () => true, tableConfig: () => ({}), sbQuery: db.sbQuery },
+      exports: { isConfigured: () => true, tableConfig: () => ({}), sbQuery: withProjects(db) },
     };
     delete require.cache[storePath];
     const store = require('../../lib/inboundEmailStore.js');

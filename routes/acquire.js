@@ -1344,9 +1344,9 @@ async function handle(req, res, pathname, method) {
     return sendOk(res, 200, analysis, analysis), true;
   }
 
-  // GET  /api/acquire/content-handlers — list global content transform handlers
+  // GET  /api/acquire/content-handlers — list the content transform rules this project can see (its own + shared)
   if (pathname === '/api/acquire/content-handlers' && method === 'GET') {
-    const handlers = await listContentHandlers().catch(() => []);
+    const handlers = await listContentHandlers(requestProjectScope(req)).catch(() => []);
     return sendOk(res, 200, handlers, { handlers }), true;
   }
 
@@ -1355,8 +1355,9 @@ async function handle(req, res, pathname, method) {
     const body = await parseJsonBody(req).catch(() => ({}));
     if (!String(body.name || '').trim()) return sendErr(res, 400, 'name is required'), true;
     if (!String(body.type || '').trim()) return sendErr(res, 400, 'type is required'), true;
-    const handler = await createContentHandler(body).catch((e) => { throw e; });
-    return sendOk(res, 201, handler, { handler }), true;
+    const made = await createContentHandler(body, { scope: requestProjectScope(req), platformAdmin: isPlatformAdmin(req) });
+    if (!made.ok) return sendErr(res, made.status, made.error, { code: made.code }), true;
+    return sendOk(res, 201, made.handler, { handler: made.handler }), true;
   }
 
   // POST /api/acquire/content-handlers/generate — AI-assisted handler creation
@@ -1375,14 +1376,16 @@ async function handle(req, res, pathname, method) {
   // DELETE /api/acquire/content-handlers/:id
   const handlerIdMatch = pathname.match(/^\/api\/acquire\/content-handlers\/([^/]+)$/);
   if (handlerIdMatch && method === 'DELETE') {
-    await deleteContentHandler(decodeURIComponent(handlerIdMatch[1])).catch(() => {});
+    const done = await deleteContentHandler(decodeURIComponent(handlerIdMatch[1]), { scope: requestProjectScope(req), platformAdmin: isPlatformAdmin(req) });
+    if (!done.ok) return sendErr(res, done.status, done.error, { code: done.code }), true;
     return sendOk(res, 200, { ok: true }), true;
   }
 
   // PATCH /api/acquire/content-handlers/:id — toggle enabled
   if (handlerIdMatch && method === 'PATCH') {
     const body = await parseJsonBody(req).catch(() => ({}));
-    await toggleContentHandler(decodeURIComponent(handlerIdMatch[1]), body.enabled !== false).catch(() => {});
+    const done = await toggleContentHandler(decodeURIComponent(handlerIdMatch[1]), body.enabled !== false, { scope: requestProjectScope(req), platformAdmin: isPlatformAdmin(req) });
+    if (!done.ok) return sendErr(res, done.status, done.error, { code: done.code }), true;
     return sendOk(res, 200, { ok: true }), true;
   }
 
