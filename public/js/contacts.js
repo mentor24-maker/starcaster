@@ -3756,15 +3756,15 @@ App.contacts = (function () {
         const selectedContacts = (state.contacts || []).filter(c => checkedValues.includes(String(c.id)));
         selectedContacts.forEach(c => {
            let linkHtml = '';
-           if (c.youtube) linkHtml = `<a href="${safeText(c.youtube)}" target="_blank" style="margin-left: 0.5rem; font-size: 0.85em; text-decoration: underline;">[YouTube]</a>`;
-           else if (c.instagram) linkHtml = `<a href="${safeText(c.instagram)}" target="_blank" style="margin-left: 0.5rem; font-size: 0.85em; text-decoration: underline;">[Instagram]</a>`;
-           else if (c.tiktok) linkHtml = `<a href="${safeText(c.tiktok)}" target="_blank" style="margin-left: 0.5rem; font-size: 0.85em; text-decoration: underline;">[TikTok]</a>`;
-           else if (c.x) linkHtml = `<a href="${safeText(c.x)}" target="_blank" style="margin-left: 0.5rem; font-size: 0.85em; text-decoration: underline;">[X]</a>`;
-           else if (c.linkedin) linkHtml = `<a href="${safeText(c.linkedin)}" target="_blank" style="margin-left: 0.5rem; font-size: 0.85em; text-decoration: underline;">[LinkedIn]</a>`;
+           if (c.youtube) linkHtml = `<a href="${escapeHtml(App.safeUrl(c.youtube))}" target="_blank" style="margin-left: 0.5rem; font-size: 0.85em; text-decoration: underline;">[YouTube]</a>`;
+           else if (c.instagram) linkHtml = `<a href="${escapeHtml(App.safeUrl(c.instagram))}" target="_blank" style="margin-left: 0.5rem; font-size: 0.85em; text-decoration: underline;">[Instagram]</a>`;
+           else if (c.tiktok) linkHtml = `<a href="${escapeHtml(App.safeUrl(c.tiktok))}" target="_blank" style="margin-left: 0.5rem; font-size: 0.85em; text-decoration: underline;">[TikTok]</a>`;
+           else if (c.x) linkHtml = `<a href="${escapeHtml(App.safeUrl(c.x))}" target="_blank" style="margin-left: 0.5rem; font-size: 0.85em; text-decoration: underline;">[X]</a>`;
+           else if (c.linkedin) linkHtml = `<a href="${escapeHtml(App.safeUrl(c.linkedin))}" target="_blank" style="margin-left: 0.5rem; font-size: 0.85em; text-decoration: underline;">[LinkedIn]</a>`;
            
            const name = ((c.first_name || c.firstName || '') + ' ' + (c.middle_name || c.middleName || '') + ' ' + (c.last_name || c.lastName || '')).replace(/\s+/g, ' ').trim();
            const display = name.trim() ? name.trim() : (c.company || c.email || 'Unknown Contact');
-           contactsHtml += `<div style="padding: 0.3rem 0; border-bottom: 1px dotted var(--border-color);">${safeText(display)}${linkHtml}</div>`;
+           contactsHtml += `<div style="padding: 0.3rem 0; border-bottom: 1px dotted var(--border-color);">${escapeHtml(display)}${linkHtml}</div>`;
         });
         
         const mashupContainer = document.getElementById('mashupSelectedContacts');

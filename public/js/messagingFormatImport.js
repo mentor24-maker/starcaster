@@ -67,7 +67,7 @@ App.messagingFormatImport = (function () {
       if (activeSlug === 'tweets') {
         hint.innerHTML = 'Upload a CSV with <strong>One-Line Question</strong> (or <strong>Tweet</strong> / <strong>Content</strong>) plus <strong>Category</strong> and/or <strong>Topic</strong>.';
       } else {
-        hint.innerHTML = `Upload a CSV with a primary text column for <strong>${activeLabel}</strong>, plus optional <strong>Topic</strong> and <strong>Category</strong>.`;
+        hint.innerHTML = `Upload a CSV with a primary text column for <strong>${App.escHtml(activeLabel)}</strong>, plus optional <strong>Topic</strong> and <strong>Category</strong>.`;
       }
     }
   }
