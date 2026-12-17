@@ -147,10 +147,11 @@ const server = http.createServer(async (req, res) => {
     // robots.txt and sitemap.xml carry an extension but are built per site by
     // the page handler, not read from public/ (SC-946). lib/nonApiRequestRoute.js.
     if (nonApiRequestRoute(host, pagePath, isSystemHost) === 'page') {
-      // Mirror the edge middleware's previous-site redirects, so a local run
-      // against a tenant host behaves the way production does.
-      // The project's rows in site_redirects win; a host with none yet falls
-      // back to the code table. A failing read never blocks the page (SC-957).
+      // Previous-site redirects. THIS is the live path: Vercel runs server.js
+      // as the entry point, so middleware.mjs never sees a live request
+      // (SC-946). The project's rows in site_redirects win; a host with none
+      // yet falls back to the code table. A failing read never blocks the page
+      // (SC-957). scripts/builder/liveRedirectsPath.test.js pins this call.
       const { resolveRedirect } = require('./lib/siteRedirectsStore');
       const moved = await resolveRedirect(host, pagePath);
       if (moved) {
