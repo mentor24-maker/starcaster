@@ -47,7 +47,7 @@ function fileSnapshot() {
 
 const NEW_POST = { title: 'Hello', status: 'draft' };
 const SCOPE = { projectId: 'p1', userId: 'u1' };
-const OPT = { reportRefusal: true };
+const OPT = { reportRefusal: true, unread: true };
 
 test('create answers a failure, not success, when the database says PGRST002, and writes no file', async () => {
   const before = fileSnapshot();
@@ -68,7 +68,7 @@ test('batch callers (no option) still get null on a refusal, and still no file',
   const before = fileSnapshot();
   const { store } = loadStore(() => PGRST002);
   assert.equal(await store.createPost(NEW_POST, SCOPE), null);
-  assert.equal(await store.updatePost('bpost1', { title: 'x' }, SCOPE), null);
+  assert.equal(await store.updatePost('bpost1', { title: 'x' }, SCOPE, { unread: true }), null);
   assert.equal(await store.deletePost('bpost1', SCOPE), null);
   assert.equal(fileSnapshot(), before);
 });
