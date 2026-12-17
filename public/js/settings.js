@@ -226,8 +226,9 @@ App.settings = (function () {
         const parts = [];
         if (res.purge.assetsDeleted) parts.push(`${res.purge.assetsDeleted} asset(s)`);
         if (res.purge.peopleDeleted) parts.push(`${res.purge.peopleDeleted} global person record(s)`);
-        if (Array.isArray(res.purge.tablesCleared)) {
-          parts.push(`its records from ${res.purge.tablesCleared.length} data table(s)`);
+        if (Array.isArray(res.purge.tablesCleared) && res.purge.tablesCleared.length) {
+          const rows = res.purge.tablesCleared.reduce((n, t) => n + (Number(t?.rows) || 0), 0);
+          parts.push(`${rows} record(s) from ${res.purge.tablesCleared.length} kind(s) of data`);
         }
         if (parts.length) msg += ` Removed ${parts.join(' and ')}.`;
         if (Array.isArray(res.purge.tablesKept) && res.purge.tablesKept.length) {

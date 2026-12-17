@@ -61,7 +61,7 @@ test('every kept table has a written reason, and nothing is both cleared and kep
   }
 });
 
-function loadWithFakeDatabase({ routes = [], projects = [] } = {}) {
+function loadWithFakeDatabase({ routes = [], projects = [], heldRows = null } = {}) {
   const supabasePath = require.resolve('../../lib/supabase.js');
   const storePath = require.resolve('../../lib/projectDeleteStore.js');
   const inboundPath = require.resolve('../../lib/inboundEmailStore.js');
@@ -78,7 +78,16 @@ function loadWithFakeDatabase({ routes = [], projects = [] } = {}) {
     sbQuery: async ({ method, table, query }) => {
       if (method === 'DELETE') {
         deletes.push({ table, query });
-        return { ok: true, status: 204, data: [] };
+        // Only blog_posts holds a row; every other table is empty.
+        return { ok: true, status: 200, data: table === 'blog_posts' ? [{ id: 1 }, { id: 2 }] : [] };
+      }
+      if (method === 'POST' && table === 'inbound_email_routes') {
+        const gone = heldRows && deletes.some((d) => d.table === 'inbound_email_routes');
+        if (heldRows && !gone) return { ok: false, status: 409, error: 'duplicate key' };
+        return { ok: true, status: 201, data: [{ project_id: 'proj_x', owner_user_id: 'user_1' }] };
+      }
+      if (heldRows && table === 'inbound_email_routes' && /address=eq/.test(query)) {
+        return { ok: true, status: 200, data: heldRows };
       }
       if (table === 'app_projects') {
         const ids = String(decodeURIComponent(query)).match(/"([^"]+)"/g) || [];
@@ -112,7 +121,11 @@ test('deleting a project with its data removes its blog posts, contacts and emai
         `${table} was not cleared for the deleted project`,
       );
     }
-    assert.ok(res.data.purge.tablesCleared.includes('blog_posts'));
+    assert.deepEqual(
+      res.data.purge.tablesCleared,
+      [{ table: 'blog_posts', rows: 2 }],
+      'the answer lists only tables that actually held rows, with the count',
+    );
     assert.ok(res.data.purge.tablesKept.length > 0, 'the answer must say what was kept');
   } finally {
     env.restore();
@@ -129,6 +142,52 @@ test('the inbound email webhook does not find a route whose project has been del
     const res = await env.inbound.findRoutes(['a@x.com', 'b@x.com']);
     assert.equal(res.ok, true);
     assert.deepEqual(res.data.map((r) => r.address), ['b@x.com']);
+  } finally {
+    env.restore();
+  }
+});
+
+test('email routes are removed on EVERY delete, even with the data box unticked', async () => {
+  const env = loadWithFakeDatabase();
+  try {
+    const res = await env.store.deleteProjectForUser('proj_x', 'user_1', { purgeAssociated: false });
+    assert.equal(res.ok, true);
+    for (const table of ['inbound_email_deliveries', 'inbound_email_routes']) {
+      assert.ok(
+        env.deletes.some((d) => d.table === table && d.query === 'project_id=eq.proj_x'),
+        `${table} was not cleared when the box was unticked`,
+      );
+    }
+    assert.ok(!env.deletes.some((d) => d.table === 'blog_posts'), 'unticked must still keep the other data');
+  } finally {
+    env.restore();
+  }
+});
+
+test('adding an address held only by a deleted project clears the leftover and succeeds', async () => {
+  const env = loadWithFakeDatabase({ projects: ['proj_x'], heldRows: [{ id: 7, project_id: 'proj_gone' }] });
+  try {
+    const res = await env.inbound.addRoute(
+      { address: 'a@x.com', forwardTo: 'me@y.com' },
+      { projectId: 'proj_x', userId: 'user_1' },
+    );
+    assert.equal(res.ok, true, JSON.stringify(res));
+    assert.ok(env.deletes.some((d) => d.table === 'inbound_email_routes' && d.query === 'id=eq.7'));
+  } finally {
+    env.restore();
+  }
+});
+
+test('adding an address held by a LIVE project is still refused and nothing is deleted', async () => {
+  const env = loadWithFakeDatabase({ projects: ['proj_other'], heldRows: [{ id: 8, project_id: 'proj_other' }] });
+  try {
+    const res = await env.inbound.addRoute(
+      { address: 'a@x.com', forwardTo: 'me@y.com' },
+      { projectId: 'proj_x', userId: 'user_1' },
+    );
+    assert.equal(res.ok, false);
+    assert.equal(res.status, 409);
+    assert.equal(env.deletes.length, 0);
   } finally {
     env.restore();
   }
