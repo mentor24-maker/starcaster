@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { resolveSessionProjectId } from "@/lib/adapters/starcaster-app";
 import { builderAdminFetch } from "@/lib/builder-admin-fetch";
 import {
@@ -61,6 +61,9 @@ export function NewsHeadlinesModule({ moduleId, settings, projectId = "", pageId
   const [topicFilter, setTopicFilter] = useState("");
   const [speakingKey, setSpeakingKey] = useState("");
   const [canSpeak, setCanSpeak] = useState(false);
+  // The utterance being read now. Events from any other (one just cancelled,
+  // reporting late) must not touch the button of the one that replaced it.
+  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   useEffect(() => {
     setCanSpeak(speechAvailable());
     return () => { try { window.speechSynthesis?.cancel(); } catch { /* no speech */ } };
@@ -108,19 +111,46 @@ export function NewsHeadlinesModule({ moduleId, settings, projectId = "", pageId
   const activeTopic = topics.includes(topicFilter) ? topicFilter : "";
   const items = filterHeadlines(loaded, showSearch ? query : "", showTopicMenu ? activeTopic : "");
 
+  const stopSpeaking = () => {
+    utteranceRef.current = null;
+    try { window.speechSynthesis?.cancel(); } catch { /* no speech */ }
+    setSpeakingKey("");
+  };
+
+  // A headline that leaves the list (search or topic hid it) takes its Stop
+  // button with it, so the voice must stop too rather than read on unseen.
+  const visibleKeys = items.map((item) => `${item.link}|${item.source}`).join("\n");
+  useEffect(() => {
+    if (speakingKey && !visibleKeys.split("\n").includes(speakingKey)) stopSpeaking();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visibleKeys, speakingKey]);
+
   const listen = (item: NewsHeadline, key: string) => {
+    if (speakingKey === key) { stopSpeaking(); return; }
     try {
       const synth = window.speechSynthesis;
       synth.cancel();
-      if (speakingKey === key) { setSpeakingKey(""); return; }
       const utterance = new SpeechSynthesisUtterance(speechText(item));
-      utterance.onend = () => setSpeakingKey((now) => (now === key ? "" : now));
-      utterance.onerror = utterance.onend;
+      const finished = () => {
+        if (utteranceRef.current !== utterance) return;
+        utteranceRef.current = null;
+        setSpeakingKey("");
+      };
+      utterance.onend = finished;
+      utterance.onerror = finished;
+      utteranceRef.current = utterance;
       setSpeakingKey(key);
       synth.speak(utterance);
     } catch {
-      setSpeakingKey("");
+      stopSpeaking();
     }
+  };
+
+  // In the Builder the module sits inside a card that opens its settings when
+  // clicked; the search box, menu and Listen buttons must not trigger that.
+  const keepInside = {
+    onClick: (event: { stopPropagation: () => void }) => event.stopPropagation(),
+    onKeyDown: (event: { stopPropagation: () => void }) => event.stopPropagation()
   };
 
   // A live page shows the module or nothing: no loading text, no notes.
@@ -141,7 +171,7 @@ export function NewsHeadlinesModule({ moduleId, settings, projectId = "", pageId
         <BuilderOnlyNote key={`${index}|${problem.url}`} liveSite={liveSite}>{`${problem.source}: ${problem.reason}`}</BuilderOnlyNote>
       )) : null}
       {loaded.length > 0 && (showSearch || (showTopicMenu && topics.length > 0)) ? (
-        <div className="builder-news-headlines-controls">
+        <div className="builder-news-headlines-controls" {...keepInside}>
           {showSearch ? (
             <input
               type="search"
@@ -184,7 +214,13 @@ export function NewsHeadlinesModule({ moduleId, settings, projectId = "", pageId
                 {meta ? <span className="builder-news-headlines-meta">{meta}</span> : null}
                 {showExcerpt && item.excerpt ? <p className="builder-news-headlines-excerpt">{item.excerpt}</p> : null}
                 {showListen && canSpeak ? (
-                  <button type="button" className="builder-news-headlines-listen" aria-pressed={speaking} onClick={() => listen(item, itemKey)}>
+                  <button
+                    type="button"
+                    className="builder-news-headlines-listen"
+                    aria-label={`${speaking ? "Stop reading" : "Listen to"}: ${item.title}`}
+                    onKeyDown={keepInside.onKeyDown}
+                    onClick={(event) => { event.stopPropagation(); listen(item, itemKey); }}
+                  >
                     {speaking ? "Stop" : "Listen"}
                   </button>
                 ) : null}
