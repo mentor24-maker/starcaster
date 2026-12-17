@@ -13,6 +13,24 @@
 
 window.App = window.App || {};
 
+// Escape a value before it is placed into innerHTML text or a quoted attribute.
+App.escHtml = App.escHtml || function escHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+};
+// An address safe to put in href/src: http(s) or one of our own paths, else ''.
+App.safeUrl = App.safeUrl || function safeUrl(value) {
+  const u = String(value == null ? '' : value).trim();
+  if (/^https?:\/\//i.test(u)) return u;
+  if (u.charAt(0) === '/' && u.charAt(1) !== '/' && u.charAt(1) !== '\\') return u;
+  return '';
+};
+// A record id for use inside an inline handler: letters, digits, - and _ only.
+App.safeId = App.safeId || function safeId(value) {
+  return String(value == null ? '' : value).replace(/[^A-Za-z0-9_-]/g, '');
+};
+
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------

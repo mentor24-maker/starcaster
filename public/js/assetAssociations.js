@@ -208,15 +208,15 @@ App.assetAssociations = (function assetAssociationsModule() {
     const category = String(activeAsset.category || '').trim() || '-';
     const thumb = assetThumbUrl(activeAsset);
     const thumbHtml = thumb
-      ? `<img class="asset-associations-thumb" src="${thumb}" alt="" />`
+      ? `<img class="asset-associations-thumb" src="${App.escHtml(App.safeUrl(thumb))}" alt="" />`
       : '<div class="asset-associations-thumb asset-associations-thumb--empty">No Preview</div>';
 
     els.assetPanel.innerHTML = `
       ${thumbHtml}
-      <h3 class="asset-associations-asset-name">${name}</h3>
+      <h3 class="asset-associations-asset-name">${App.escHtml(name)}</h3>
       <dl class="asset-associations-meta">
-        <dt>Type</dt><dd>${type}</dd>
-        <dt>Category</dt><dd>${category}</dd>
+        <dt>Type</dt><dd>${App.escHtml(type)}</dd>
+        <dt>Category</dt><dd>${App.escHtml(category)}</dd>
       </dl>
     `;
     renderLinkedAssociations();

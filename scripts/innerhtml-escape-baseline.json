@@ -1,0 +1,19 @@
+{
+  "acquire.js": 29,
+  "assets.js": 1,
+  "assetsVideo.js": 9,
+  "builder.js": 6,
+  "components.js": 2,
+  "contacts.js": 2,
+  "core.js": 1,
+  "crm.js": 18,
+  "envConfig.js": 1,
+  "messaging.js": 4,
+  "messagingFormatImport.js": 1,
+  "observe.js": 7,
+  "personas.js": 6,
+  "promoLeads.js": 5,
+  "segments.js": 1,
+  "settings.js": 66,
+  "training.js": 1
+}

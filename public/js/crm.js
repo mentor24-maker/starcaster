@@ -1183,7 +1183,7 @@ App.crm = (function () {
     const fields = allConfigFields(currentConfig);
 
     head.innerHTML = `<tr>
-      ${fields.slice(0, 6).map((f) => `<th>${f.label}</th>`).join('')}
+      ${fields.slice(0, 6).map((f) => `<th>${escHtml(f.label)}</th>`).join('')}
       <th>Source</th>
       <th>Added</th>
       <th>Actions</th>
@@ -1237,9 +1237,9 @@ App.crm = (function () {
           ? escHtml(contact?.email || '')
           : escHtml(String(contact?.data?.[f.key] || ''));
         const inputHtml = f.type === 'textarea'
-          ? `<textarea id="crmCtField_${f.key}" name="${f.key}" rows="3">${val}</textarea>`
-          : `<input id="crmCtField_${f.key}" name="${f.key}" type="${f.type}" value="${val}" />`;
-        return `<label>${f.label}</label>${inputHtml}`;
+          ? `<textarea id="crmCtField_${escHtml(f.key)}" name="${escHtml(f.key)}" rows="3">${val}</textarea>`
+          : `<input id="crmCtField_${escHtml(f.key)}" name="${escHtml(f.key)}" type="${escHtml(f.type)}" value="${val}" />`;
+        return `<label>${escHtml(f.label)}</label>${inputHtml}`;
       }).join('');
     }
 
