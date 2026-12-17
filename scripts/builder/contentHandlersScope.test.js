@@ -128,3 +128,17 @@ test('only a missing-column error reads as "run the SQL"', async () => {
   supabase.sbQuery = origin;
   assert.notEqual(r.code, 'MIGRATION_PENDING');
 });
+
+test('several fast rules over 2,000 blocks: every block gets every rule', () => {
+  const handlers = ['cat1', 'cat2', 'cat3', 'cat4'].map((p, i) => ({
+    enabled: true, type: 'find-replace', pattern: p, replacement: `dog${i + 1}`, flags: 'g',
+  }));
+  for (let i = 0; i < 2000; i++) {
+    const out = store.applyHandlers('<p>cat1 cat2 cat3 cat4</p>', handlers);
+    assert.equal(out, '<p>dog1 dog2 dog3 dog4</p>', `block ${i}`);
+  }
+});
+
+test('a digit-run runaway pattern is refused when saved', () => {
+  assert.match(store.validateHandlerInput({ type: 'delete', pattern: '^(\\d+)+$' }), /too slow/);
+});
