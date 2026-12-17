@@ -95,7 +95,10 @@ function readString(s, i, exprs) {
 function scan(file) {
   const src = fs.readFileSync(file, 'utf8');
   const found = [];
-  const re = /\.innerHTML\s*(?:\+)?=(?!=)/g;
+  // Sinks: .innerHTML / .outerHTML assignment, insertAdjacentHTML(pos, expr), and
+  // any variable named *Html / *HTML / *Markup being built (those names are
+  // trusted at the point of use, so what is put into them is what gets checked).
+  const re = /\.(?:inner|outer)HTML\s*\+?=(?!=)|\binsertAdjacentHTML\(\s*(?:'[^']*'|"[^"]*")\s*,|(?<![.\w])\w*(?:Html|HTML|Markup)\s*\+?=(?!=)/g;
   let m;
   while ((m = re.exec(src))) {
     let i = m.index + m[0].length;
@@ -180,4 +183,5 @@ function main() {
   return 0;
 }
 
-process.exit(main());
+if (require.main === module) process.exit(main());
+module.exports = { scan };

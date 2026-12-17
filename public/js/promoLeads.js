@@ -193,7 +193,7 @@ App.promoLeads = (function () {
     state.promoFields.forEach((field) => {
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td>${field.key}</td><td>${field.label || '-'}</td><td>${field.type || 'text'}</td>
+        <td>${App.escHtml(field.key)}</td><td>${App.escHtml(field.label || '-')}</td><td>${App.escHtml(field.type || 'text')}</td>
         <td>${field.required ? 'yes' : 'no'}</td><td>${field.is_active === false ? 'no' : 'yes'}</td>
       `;
       els.promoFieldsTable.appendChild(tr);

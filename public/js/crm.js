@@ -1205,8 +1205,8 @@ App.crm = (function () {
         <td>${escHtml(c.source || '')}</td>
         <td>${added}</td>
         <td>
-          <button class="btn" data-edit-contact="${c.id}" style="padding:0.2rem 0.5rem; font-size:0.8rem; margin-right:0.25rem;">Edit</button>
-          <button class="btn" data-delete-contact="${c.id}" style="padding:0.2rem 0.5rem; font-size:0.8rem;">Delete</button>
+          <button class="btn" data-edit-contact="${escHtml(c.id)}" style="padding:0.2rem 0.5rem; font-size:0.8rem; margin-right:0.25rem;">Edit</button>
+          <button class="btn" data-delete-contact="${escHtml(c.id)}" style="padding:0.2rem 0.5rem; font-size:0.8rem;">Delete</button>
         </td>
       </tr>`;
     }).join('');
@@ -1337,10 +1337,10 @@ App.crm = (function () {
             <div class="meta" style="margin-top:0.2rem;">${f.fields.length} field${f.fields.length !== 1 ? 's' : ''} · Submit: "${escHtml(f.submitLabel)}" · ${escHtml(submissionCountLabel(f.submissionCount))}</div>
           </div>
           <div style="display:flex; gap:0.5rem; flex-shrink:0;">
-            <button class="btn" data-view-submissions="${f.id}" style="padding:0.25rem 0.6rem; font-size:0.8rem;">Submissions</button>
-            <button class="btn" data-view-embed="${f.id}" style="padding:0.25rem 0.6rem; font-size:0.8rem;">Embed Code</button>
-            <button class="btn" data-edit-form="${f.id}" style="padding:0.25rem 0.6rem; font-size:0.8rem;">Edit</button>
-            <button class="btn" data-delete-form="${f.id}" style="padding:0.25rem 0.6rem; font-size:0.8rem;">Delete</button>
+            <button class="btn" data-view-submissions="${escHtml(f.id)}" style="padding:0.25rem 0.6rem; font-size:0.8rem;">Submissions</button>
+            <button class="btn" data-view-embed="${escHtml(f.id)}" style="padding:0.25rem 0.6rem; font-size:0.8rem;">Embed Code</button>
+            <button class="btn" data-edit-form="${escHtml(f.id)}" style="padding:0.25rem 0.6rem; font-size:0.8rem;">Edit</button>
+            <button class="btn" data-delete-form="${escHtml(f.id)}" style="padding:0.25rem 0.6rem; font-size:0.8rem;">Delete</button>
           </div>
         </div>
       </div>

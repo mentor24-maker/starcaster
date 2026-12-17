@@ -60,13 +60,107 @@ test('Generation history shows a hostile asset name as text and runs nothing', a
   assert.strictEqual(w.__pwned, undefined);
 });
 
-test('Associations panel, bulk resize and CRM wrap the typed values', () => {
-  assert.match(read('assetAssociations.js'), /asset-associations-asset-name">\$\{App\.escHtml\(name\)\}/);
-  assert.match(read('assetAssociations.js'), /<dd>\$\{App\.escHtml\(category\)\}/);
-  assert.match(read('assets.js'), /bulk-resize-image-name">\$\{App\.escHtml\(/);
-  assert.match(read('crm.js'), /<th>\$\{escHtml\(f\.label\)\}<\/th>/);
-  assert.match(read('crm.js'), /<label>\$\{escHtml\(f\.label\)\}<\/label>/);
-  assert.match(read('crm.js'), /name="\$\{escHtml\(f\.key\)\}" type="\$\{escHtml\(f\.type\)\}"/);
+// Pull one named function out of a module's source so the REAL code renders in jsdom.
+function extractFn(src, name) {
+  const start = src.indexOf(`function ${name}(`);
+  assert.ok(start >= 0, `${name} found`);
+  let i = src.indexOf('{', src.indexOf(')', start));
+  let depth = 0;
+  for (; i < src.length; i += 1) {
+    if (src[i] === '{') depth += 1;
+    else if (src[i] === '}') { depth -= 1; if (depth === 0) return src.slice(start, i + 1); }
+  }
+  throw new Error(`${name} not closed`);
+}
+function domWithHelpers(html) {
+  const dom = new JSDOM(`<!doctype html><body>${html}</body>`, { runScripts: 'outside-only' });
+  const core = read('core.js');
+  const start = core.indexOf('// Escape a value before');
+  dom.window.eval('window.App = {};' + core.slice(start, core.indexOf('// ----', start)));
+  return dom.window;
+}
+
+test('Associations panel shows a hostile asset name, category and thumbnail address as text', () => {
+  const w = domWithHelpers('<div id="p"></div>');
+  w.eval(`
+    var els = { assetPanel: document.getElementById('p') };
+    var activeAsset = { assetName: ${JSON.stringify(PAYLOAD)}, category: ${JSON.stringify(PAYLOAD)}, assetType: 'Image' };
+    function displayAssetType(t) { return t; }
+    function assetThumbUrl() { return 'javascript:window.__pwned=1'; }
+    function renderLinkedAssociations() {}
+    ${extractFn(read('assetAssociations.js'), 'renderAssetPanel')}
+    renderAssetPanel();
+  `);
+  const p = w.document.getElementById('p');
+  assert.strictEqual(p.querySelectorAll('img[onerror]').length, 0, 'no element made from the name');
+  assert.ok(p.textContent.includes(PAYLOAD), 'name shown as text');
+  assert.ok(!/javascript:/i.test(p.innerHTML));
+  assert.strictEqual(w.__pwned, undefined);
+});
+
+test('Bulk resize list shows a hostile asset name as text', () => {
+  const w = domWithHelpers('<div id="l"></div><div id="panel" class="hidden"></div>');
+  w.Element.prototype.scrollIntoView = function () {};
+  w.eval(`
+    var els = { assetsBulkResizePanel: document.getElementById('panel'), bulkResizeImageList: document.getElementById('l') };
+    function getSelectedAssets() { return [{ assetType: 'Image', assetName: ${JSON.stringify(PAYLOAD)} }]; }
+    function assetImageUrl() { return 'javascript:window.__pwned=1'; }
+    ${extractFn(read('assets.js'), 'openBulkResizePanel')}
+    openBulkResizePanel();
+  `);
+  const l = w.document.getElementById('l');
+  assert.strictEqual(l.querySelectorAll('img[onerror]').length, 0);
+  assert.ok(l.textContent.includes(PAYLOAD));
+  assert.ok(!/javascript:/i.test(l.innerHTML));
+  assert.strictEqual(w.__pwned, undefined);
+});
+
+test('CRM table heading and contact form show a hostile field label, key and type as text', () => {
+  const w = domWithHelpers('<table><thead id="crmContactsTableHead"></thead><tbody id="crmContactsTableBody"></tbody></table><div id="crmContactFormFields"></div>');
+  const src = read('crm.js');
+  w.eval(`
+    var escHtml = App.escHtml;
+    function el(id) { return document.getElementById(id); }
+    var fields = [{ key: ${JSON.stringify('k"><img src=x onerror=window.__pwned=1>')}, label: ${JSON.stringify(PAYLOAD)}, type: ${JSON.stringify('text"><img src=x onerror=window.__pwned=1>')} }];
+    function allConfigFields() { return fields; }
+    var currentConfig = {};
+    var currentContacts = [{ id: ${JSON.stringify('1"><img src=x onerror=window.__pwned=1>')}, email: 'a@b.c', data: {}, source: ${JSON.stringify(PAYLOAD)} }];
+    var editingContactId = null;
+    function openAddEditContact() {} function deleteContact() {}
+    ${extractFn(src, 'renderContactsTable')}
+    renderContactsTable();
+  `);
+  const t = w.document.querySelector('table');
+  assert.strictEqual(t.querySelectorAll('img').length, 0, 'no element made from a label or id');
+  assert.ok(t.querySelector('th').textContent.includes(PAYLOAD));
+
+  const form = openFormHtml(w, src);
+  assert.strictEqual(form.querySelectorAll('img').length, 0);
+  assert.ok(form.querySelector('label').textContent.includes(PAYLOAD));
+  assert.strictEqual(w.__pwned, undefined);
+});
+
+function openFormHtml(w, src) {
+  // openAddEditContact fills crmContactFormFields from the config; run the real function.
+  w.eval(`
+    var titleEl = null;
+    function el(id) { return document.getElementById(id); }
+    ${extractFn(src, 'openAddEditContact').replace(/\n\s*const cancelBtn[\s\S]*$/, '\n}')}
+    openAddEditContact(null);
+  `);
+  return w.document.getElementById('crmContactFormFields');
+}
+
+test('the guard sees values built into *Html variables and insertAdjacentHTML', () => {
+  const { scan } = require('../check_innerhtml_escape.cjs');
+  const os = require('os');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'escsink-'));
+  const probe = (code) => { const f = path.join(tmp, 'p.js'); fs.writeFileSync(f, code); return scan(f).length; };
+  assert.ok(probe('const rowHtml = `<b>${asset.assetName}</b>`; el.innerHTML = rowHtml;') > 0, 'variable build');
+  assert.ok(probe('el.insertAdjacentHTML("beforeend", `<b>${asset.assetName}</b>`);') > 0, 'insertAdjacentHTML');
+  assert.ok(probe('el.outerHTML = `<b>${asset.assetName}</b>`;') > 0, 'outerHTML');
+  assert.ok(probe('let rowHtml = ""; rowHtml += `<b>${a.name}</b>`;') > 0, 'concatenated build');
+  assert.strictEqual(probe('const rowHtml = `<b>${App.escHtml(asset.assetName)}</b>`; el.innerHTML = rowHtml;'), 0, 'escaped is fine');
 });
 
 test('no new unescaped innerHTML values (ratchet)', () => {

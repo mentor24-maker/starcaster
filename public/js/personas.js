@@ -34,15 +34,15 @@ App.personas = (function() {
 
       const sources = Array.isArray(p.primary_sources) ? p.primary_sources : [];
       let sourcesHtml = sources.length === 0 ? '<span class="muted">-</span>' : sources.map(s => {
-          return `<a href="${s}" target="_blank" style="font-size: 0.8rem; text-decoration: none; color: var(--primary-color);">[Source Link]</a>`;
+          return `<a href="${App.escHtml(App.safeUrl(s))}" target="_blank" style="font-size: 0.8rem; text-decoration: none; color: var(--primary-color);">[Source Link]</a>`;
       }).join(' ');
 
       tr.innerHTML = `
-        <td style="font-weight: 500;">${p.base_name || 'Unknown'}</td>
-        <td class="muted">${p.clone_handle || '-'}</td>
-        <td class="muted">${p.agent_email || '-'}</td>
+        <td style="font-weight: 500;">${App.escHtml(p.base_name || 'Unknown')}</td>
+        <td class="muted">${App.escHtml(p.clone_handle || '-')}</td>
+        <td class="muted">${App.escHtml(p.agent_email || '-')}</td>
         <td>${sourcesHtml}</td>
-        <td style="font-weight: 500; color: ${statusColor};">${p.status || 'Unknown'}</td>
+        <td style="font-weight: 500; color: ${statusColor};">${App.escHtml(p.status || 'Unknown')}</td>
       `;
       
       const actTd = document.createElement('td');

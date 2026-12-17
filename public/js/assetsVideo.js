@@ -195,7 +195,7 @@
       
     } catch (err) {
       console.error(err);
-      UI.playerContainer().innerHTML = `<div class="viewer-placeholder"><p style="color:var(--danger)">Error: ${err.message}</p></div>`;
+      UI.playerContainer().innerHTML = `<div class="viewer-placeholder"><p style="color:var(--danger)">Error: ${App.escHtml(err.message)}</p></div>`;
     }
   }
 
@@ -231,7 +231,7 @@
     
     const activeVideo = state.videos[state.currentIndex];
     const vidUrl = activeVideo.video_url || `https://www.youtube.com/watch?v=${activeVideo.video_id}`;
-    UI.title().innerHTML = `<a href="${vidUrl}" target="_blank" style="color: inherit;">${activeVideo.title || 'Untitled'}</a>`;
+    UI.title().innerHTML = `<a href="${App.escHtml(App.safeUrl(vidUrl))}" target="_blank" style="color: inherit;">${App.escHtml(activeVideo.title || 'Untitled')}</a>`;
     UI.channel().innerText = activeVideo.channel_name || 'Unknown Channel';
     
     const container = UI.playerContainer();
@@ -241,7 +241,7 @@
         width="100%"
         height="100%"
         style="width: 100%; height: 100%; border: none;"
-        src="https://www.youtube-nocookie.com/embed/${activeVideo.video_id}?enablejsapi=1&origin=${window.location.origin}&rel=0" 
+        src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(activeVideo.video_id)}?enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}&rel=0" 
         allow="encrypted-media" 
         allowfullscreen>
       </iframe>`;
@@ -701,7 +701,7 @@
       
       let imgHtml = '';
       if (ref.location && (ref.location.includes('http') || ref.location.startsWith('data:image'))) {
-          imgHtml = `<img src="${ref.location}" style="width: 60px; height: 60px; min-width: 60px; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border);" />`;
+          imgHtml = `<img src="${App.escHtml(App.safeUrl(ref.location))}" style="width: 60px; height: 60px; min-width: 60px; object-fit: cover; border-radius: var(--radius); border: 1px solid var(--border);" />`;
       } else {
           imgHtml = `<div style="width: 60px; height: 60px; min-width: 60px; display:flex; align-items:center; justify-content:center; background: var(--bg-alt); border: 1px dashed var(--border); border-radius: var(--radius); font-size: 0.70rem; color: var(--subtext); text-align: center;">No Preview</div>`;
       }
@@ -727,7 +727,7 @@
                      }
                   })()}
                </strong>
-               <span class="muted" style="font-size: 0.85rem; display: block; margin-top: 2px;">Format: ${ref.assetType || '-'} | Category: ${ref.category || '-'} | Topic: ${ref.topic || '-'}</span>
+               <span class="muted" style="font-size: 0.85rem; display: block; margin-top: 2px;">Format: ${App.escHtml(ref.assetType || '-')} | Category: ${App.escHtml(ref.category || '-')} | Topic: ${App.escHtml(ref.topic || '-')}</span>
             </div>
          </div>
       `;
