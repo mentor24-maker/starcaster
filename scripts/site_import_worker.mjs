@@ -284,7 +284,7 @@ async function runCaptureStage(job, opts) {
         'import, re-run with --client-authorized "<client name or deal reference>".'
       );
     }
-    log(`robots.txt override active (${seedVerdict.rule}) — authorized by: ${override}`);
+    log(`robots.txt override active (${seedVerdict.rule}) — authorized by: ${override}${job.checkpoints?.crawlRuleOverride ? ` (given by ${job.checkpoints.crawlRuleOverride.email || job.checkpoints.crawlRuleOverride.userId})` : ''}`);
   }
   if (opts.clientAuthorized && opts.clientAuthorized !== job.clientAuthorization) {
     job = must(await store.updateJob(job.id, { client_authorization: opts.clientAuthorized }), 'stamp authorization');

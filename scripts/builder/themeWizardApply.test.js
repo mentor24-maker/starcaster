@@ -111,7 +111,7 @@ function loadRoute(overrides = {}) {
   };
 }
 
-function fakeReq() { return { authUser: { id: 'user_1' }, headers: {} }; }
+function fakeReq() { return { authUser: { id: 'user_1', role: 'owner' }, headers: {} }; }
 
 test('a failed snapshot aborts the apply before any page is written', async () => {
   const h = loadRoute({ snapshotFails: true });

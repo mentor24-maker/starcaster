@@ -134,7 +134,7 @@ function site(options = {}) {
       delete require.cache[P.route];
       s.body = body || {};
       s.writes = [];
-      await require(P.route).handle({ headers: {}, authUser: { id: 'u' } }, {}, pathname, 'POST');
+      await require(P.route).handle({ headers: {}, authUser: { id: 'u', role: 'owner' } }, {}, pathname, 'POST');
       return s.answer;
     } finally {
       for (const [path, mod] of saved) { if (mod) require.cache[path] = mod; else delete require.cache[path]; }

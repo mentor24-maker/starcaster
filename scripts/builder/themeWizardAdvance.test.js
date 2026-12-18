@@ -116,7 +116,7 @@ function loadRoute(overrides = {}) {
     route, calls, sent, job, session, candidates,
     async advance() {
       sent.ok = undefined; sent.err = undefined;
-      await route.handle({ authUser: { id: 'u1' }, headers: {} }, {}, '/api/builder/theme-wizard/jobs/twjob_1/advance', 'POST');
+      await route.handle({ authUser: { id: 'u1', role: 'owner' }, headers: {} }, {}, '/api/builder/theme-wizard/jobs/twjob_1/advance', 'POST');
       return { ok: sent.ok, err: sent.err };
     },
     restore() { for (const [p, mod] of saved) { if (mod) require.cache[p] = mod; else delete require.cache[p]; } },
@@ -160,7 +160,7 @@ test('a site already read skips straight past the brief step', async () => {
   const h = loadRoute({ styleBrief: { sector: 'already known' } });
   try {
     // The route only skips at queue time, so drive generate first.
-    await h.route.handle({ authUser: { id: 'u1' }, headers: {} }, {}, '/api/builder/theme-wizard/sessions/twiz_1/generate', 'POST');
+    await h.route.handle({ authUser: { id: 'u1', role: 'owner' }, headers: {} }, {}, '/api/builder/theme-wizard/sessions/twiz_1/generate', 'POST');
     assert.equal(h.sent.ok.data.progress.step, 'directions',
       'the brief describes the site, not the round — re-reading it every round is wasted money');
   } finally { h.restore(); }
