@@ -14179,8 +14179,8 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
 
 /* ── Questions and answers (faq, SC-1122) + the fold it is built on ─────────
    The button takes the page's own text colour, so it reads on any theme. The
-   closed panel is `hidden` (still in the page for search), never display:none
-   written here, so the browser's own rule decides. */
+   closed panel carries the `hidden` attribute (still in the page for search);
+   the rule below only makes sure no author style on the panel overrides it. */
 .builder-faq { display: flex; flex-direction: column; width: 100%; }
 .builder-fold { border-bottom: 1px solid currentColor; }
 .builder-fold-button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 4px; font: inherit; font-weight: 700; text-align: left; color: inherit; background: transparent; border: 0; cursor: pointer; }

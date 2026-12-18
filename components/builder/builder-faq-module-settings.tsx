@@ -35,8 +35,10 @@ export function BuilderFaqModuleSettings({ module, onUpdateModule }: Props) {
       ...current,
       settings: { ...current.settings, items: serializeFaqItems(edit(parseFaqItems(current.settings.items))) }
     }));
-  const editItem = (index: number, patch: Partial<FaqItem>) =>
-    change((list) => list.map((item, i) => (i === index ? { ...item, ...patch } : item)));
+  // By id, never by position: a late editor change after a reorder or delete
+  // must not land on the neighbouring question.
+  const editItem = (id: string, patch: Partial<FaqItem>) =>
+    change((list) => list.map((item) => (item.id === id ? { ...item, ...patch } : item)));
   const move = (index: number, by: number) =>
     change((list) => {
       const to = index + by;
@@ -84,7 +86,7 @@ export function BuilderFaqModuleSettings({ module, onUpdateModule }: Props) {
                               aria-label={`Question ${index + 1} text`}
                               placeholder="The question"
                               value={item.question}
-                              onChange={(event) => editItem(index, { question: event.target.value })}
+                              onChange={(event) => editItem(item.id, { question: event.target.value })}
                             />
                           </BuilderModuleField>
                           {/* A div, never a label: a label would press the editor's first toolbar button. */}
@@ -93,7 +95,7 @@ export function BuilderFaqModuleSettings({ module, onUpdateModule }: Props) {
                             <BuilderRichTextEditor
                               value={item.answer}
                               placeholder="The answer"
-                              onChange={(html: string) => editItem(index, { answer: html })}
+                              onChange={(html: string) => editItem(item.id, { answer: html })}
                             />
                           </div>
                         </Fragment>

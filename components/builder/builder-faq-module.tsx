@@ -19,7 +19,15 @@ type Props = {
   liveSite?: boolean;
 };
 
-export function FaqModule({ settings, liveSite = false }: Props) {
+export function FaqModule(props: Props) {
+  // The open list is seeded once per mount. In the Builder canvas the module
+  // stays mounted while its settings change, so the two switches are part of
+  // the key: flipping either remounts it with a fresh open list.
+  const { settings } = props;
+  return <FaqList key={`${faqFlag(settings.firstOpen)}-${faqFlag(settings.onlyOneOpen)}`} {...props} />;
+}
+
+function FaqList({ settings, liveSite = false }: Props) {
   const all = parseFaqItems(settings.items);
   const items = shownFaqItems(all);
   const single = faqFlag(settings.onlyOneOpen);

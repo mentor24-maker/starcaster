@@ -32,14 +32,17 @@ export function parseFaqItems(raw: unknown): FaqItem[] {
     try { list = JSON.parse(list); } catch { list = []; }
   }
   if (!Array.isArray(list)) return [];
+  const seen = new Set<string>();
   return list
     .filter((row): row is Record<string, unknown> => !!row && typeof row === "object")
     .slice(0, FAQ_MAX_ITEMS)
-    .map((row, index) => ({
-      id: String(row.id ?? "") || `f-${index}`,
-      question: String(row.question ?? ""),
-      answer: String(row.answer ?? "")
-    }));
+    .map((row, index) => {
+      // Two items sharing an id would open together, so a repeat gets a fresh one.
+      let id = String(row.id ?? "") || `f-${index}`;
+      if (seen.has(id)) id = newId();
+      seen.add(id);
+      return { id, question: String(row.question ?? ""), answer: String(row.answer ?? "") };
+    });
 }
 
 export function serializeFaqItems(items: FaqItem[]): string {

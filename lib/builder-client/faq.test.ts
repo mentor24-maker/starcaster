@@ -30,4 +30,12 @@ describe("faq items", () => {
     expect(faqFlag("false")).toBe(false);
     expect(faqFlag(undefined)).toBe(false);
   });
+  it("gives a repeated id a fresh one so two items never open together", () => {
+    const rows = parseFaqItems(JSON.stringify([
+      { id: "x", question: "A", answer: "" },
+      { id: "x", question: "B", answer: "" }
+    ]));
+    expect(rows[0].id).toBe("x");
+    expect(rows[1].id).not.toBe("x");
+  });
 });
