@@ -70,3 +70,11 @@ describe("applyUploadedBackgroundMedia", () => {
     expect(next.videoLoop).toBe(false);
   });
 });
+
+import { applyUploadedBackgroundMedia as applyAudioGuard } from "./background-uploaded-media";
+describe("a sound file is never a background (SC-1125)", () => {
+  it("leaves the background untouched", () => {
+    const current = { mode: "image", imageUrl: "a.jpg" } as never;
+    expect(applyAudioGuard(current, { path: "https://x/a.mp3", kind: "audio" })).toBe(current);
+  });
+});

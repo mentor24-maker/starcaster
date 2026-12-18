@@ -172,8 +172,15 @@ export function useGalleryMediaLibrary(options?: {
    * first page really is the top of the sort — not just the loaded page reshuffled.
    */
   listSort?: GalleryMediaListSort | null;
+  /**
+   * Sound files are listed only for a picker that asks for them (SC-1125).
+   * Every other picker would otherwise offer an .mp3 as a picture or a
+   * background, which saves it as an image address and shows a broken image.
+   */
+  includeAudio?: boolean;
 }) {
   const enabled = options?.enabled ?? true;
+  const includeAudio = options?.includeAudio ?? false;
   const source = options?.source ?? 'project';
   // Depend on the primitives, not the object, so a caller passing a fresh
   // object literal each render doesn't re-run the load loop forever.
@@ -204,7 +211,7 @@ export function useGalleryMediaLibrary(options?: {
           const assets = unwrapEnvelope<StarcasterAsset[]>(body, 'assets') ?? [];
           allItemsRef.current = assets
             .map(assetToAdminMediaItem)
-            .filter((item): item is AdminMediaItem => Boolean(item));
+            .filter((item): item is AdminMediaItem => Boolean(item) && (includeAudio || item?.kind !== 'audio'));
           setAllMedia(allItemsRef.current);
         }
 
@@ -233,7 +240,7 @@ export function useGalleryMediaLibrary(options?: {
         setIsLoading(false);
       }
     },
-    [debouncedFilename, enabled, filters, listSortDir, listSortKey, options?.listQueryFilters, source]
+    [debouncedFilename, enabled, filters, includeAudio, listSortDir, listSortKey, options?.listQueryFilters, source]
   );
 
   useEffect(() => {
@@ -241,7 +248,7 @@ export function useGalleryMediaLibrary(options?: {
     setMedia([]);
     setAllMedia([]);
     setTotal(0);
-  }, [source]);
+  }, [source, includeAudio]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {

@@ -27,3 +27,13 @@ describe("audio in Media", () => {
     expect(isAudioFile({ name: "clip.ogg", type: "video/ogg" })).toBe(false);
   });
 });
+
+describe("audio stays out of other pickers (SC-1125 send-back)", () => {
+  it("refuses sound types the server would refuse, and accepts the ones it allows", () => {
+    expect(isAudioFile({ name: "a.opus", type: "audio/opus" })).toBe(false);
+    expect(isAudioFile({ name: "a.weba", type: "audio/webm" })).toBe(false);
+    expect(isAudioFile({ name: "cover.jpg", type: "image/jpeg" })).toBe(false);
+    expect(isAudioFile({ name: "a.mp3", type: "audio/mpeg" })).toBe(true);
+    expect(isAudioFile({ name: "a.m4a", type: "" })).toBe(true);
+  });
+});

@@ -73,10 +73,25 @@ export async function uploadToBlob(file: File, options: BlobUploadOptions = {}):
   return url;
 }
 
-/** A sound file (SC-1125). `.ogg` is left to isVideoFile, as it always was. */
+/**
+ * The sound formats Media accepts (SC-1125). The server's Blob token
+ * (routes/assets.js, assetType 'Audio') allows these same types; a type outside
+ * this list is refused here in plain words rather than by the storage service.
+ */
+export const AUDIO_UPLOAD_TYPES = [
+  "audio/mpeg", "audio/mp3", "audio/x-mpeg", "audio/mp4", "audio/x-m4a",
+  "audio/aac", "audio/x-aac", "audio/wav", "audio/x-wav", "audio/wave",
+  "audio/flac", "audio/x-flac"
+] as const;
+export const AUDIO_ACCEPT = ".mp3,.m4a,.wav,.aac,.flac";
+export const AUDIO_FORMATS_TEXT = ".mp3, .m4a, .wav, .aac or .flac";
+
+/** A sound file Media can store. `.ogg` is left to isVideoFile, as it always was. */
 export function isAudioFile(file: { type?: string; name?: string }): boolean {
   if (isVideoFile(file)) return false;
-  return /^audio\//i.test(String(file.type || "")) || /\.(mp3|m4a|wav|aac|flac)$/i.test(String(file.name || ""));
+  const type = String(file.type || "").toLowerCase();
+  if ((AUDIO_UPLOAD_TYPES as readonly string[]).includes(type)) return true;
+  return !type.startsWith("audio/") && /\.(mp3|m4a|wav|aac|flac)$/i.test(String(file.name || ""));
 }
 
 /** Put one media file in Blob through the Assets endpoint and return its public url. */

@@ -15,6 +15,7 @@ import {
   type GalleryMediaListSort,
   type GalleryMediaListSortKey
 } from "@/lib/gallery-media-list-sort";
+import { AUDIO_ACCEPT, AUDIO_FORMATS_TEXT, isAudioFile } from "@/lib/media-blob-upload";
 import { useGalleryMediaLibrary, type GalleryMediaSource } from "@/lib/use-gallery-media-library";
 import type { AdminMediaItem, AdminMediaKind } from "@/lib/admin-media-shared";
 
@@ -133,6 +134,7 @@ export function BuilderGalleryModal({
   } = useGalleryMediaLibrary({
     source: mediaSource,
     syncOnFirstLoad: false,
+    includeAudio: initialKind === "audio",
     // The hook sorts every matching asset before it slices off a page, so the
     // column sort spans the whole library rather than the loaded page.
     listSort: viewMode === "list" ? listSort : null
@@ -263,6 +265,10 @@ export function BuilderGalleryModal({
       return;
     }
 
+    if (initialKind === "audio" && !isAudioFile(file)) {
+      window.alert(`${file.name} is not a sound file we can play. Use ${AUDIO_FORMATS_TEXT}.`);
+      return;
+    }
     await onUploadImage(file);
     await loadMedia();
   }
@@ -355,10 +361,10 @@ export function BuilderGalleryModal({
               <label className="secondary-button builder-gallery-button builder-upload-button">
                 <span>{isUploading ? "Uploading..." : "Add to Gallery"}</span>
                 <input
-                  accept="image/*,video/*,audio/*"
+                  accept={initialKind === "audio" ? AUDIO_ACCEPT : "image/*,video/*"}
                   className="builder-upload-input"
                   disabled={isUploading}
-                  multiple
+                  multiple={initialKind !== "audio"}
                   type="file"
                   onChange={(event) => {
                     const files = event.target.files;
@@ -488,7 +494,13 @@ export function BuilderGalleryModal({
                         src={getGalleryMediaThumbnailUrl(image.path)}
                       />
                     ) : image.kind === "audio" ? (
-                      <audio className="builder-gallery-video" controls preload="metadata" src={image.path} />
+                      <audio
+                        className="builder-gallery-video"
+                        controls
+                        preload="metadata"
+                        src={image.path}
+                        onClick={(event) => event.stopPropagation()}
+                      />
                     ) : (
                       <video className="builder-gallery-video" controls preload="metadata" src={image.path} />
                     )}

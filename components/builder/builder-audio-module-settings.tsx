@@ -6,6 +6,7 @@ import { normalizeBuilderAssetUrl } from "@/lib/builder-template";
 import { readAdminJson } from "@/lib/admin-fetch";
 import { builderAdminFetch } from "@/lib/builder-admin-fetch";
 import { BuilderRichTextEditor } from "../builder-rich-text-editor";
+import { AUDIO_FORMATS_TEXT, isAudioFile } from "@/lib/media-blob-upload";
 import { BuilderGalleryModal } from "./builder-gallery-modal";
 import { BuilderSchemaModuleSettings, type BuilderSettingsSchema } from "./builder-settings-schema";
 
@@ -35,6 +36,10 @@ export function BuilderAudioModuleSettings({ module, onUpdateModule }: Props) {
   const upload = useCallback(
     async (file: File | null) => {
       if (!file) return;
+      if (!isAudioFile(file)) {
+        window.alert(`${file.name} is not a sound file we can play. Use ${AUDIO_FORMATS_TEXT}.`);
+        return;
+      }
       setIsUploading(true);
       try {
         const formData = new FormData();
