@@ -37,9 +37,13 @@ export function parseFaqItems(raw: unknown): FaqItem[] {
     .filter((row): row is Record<string, unknown> => !!row && typeof row === "object")
     .slice(0, FAQ_MAX_ITEMS)
     .map((row, index) => {
-      // Two items sharing an id would open together, so a repeat gets a fresh one.
-      let id = String(row.id ?? "") || `f-${index}`;
-      if (seen.has(id)) id = newId();
+      // Two items sharing an id would open together, so a repeat gets another.
+      // The replacement depends only on the input (never a clock or counter):
+      // the page re-parses on every render, and an id that changed each time
+      // would leave the item unable to stay open.
+      const given = String(row.id ?? "") || `f-${index}`;
+      let id = given;
+      for (let n = 1; seen.has(id); n += 1) id = `${given}-${index}${n > 1 ? `-${n}` : ""}`;
       seen.add(id);
       return { id, question: String(row.question ?? ""), answer: String(row.answer ?? "") };
     });

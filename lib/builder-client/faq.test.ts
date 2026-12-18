@@ -37,5 +37,14 @@ describe("faq items", () => {
     ]));
     expect(rows[0].id).toBe("x");
     expect(rows[1].id).not.toBe("x");
+    // The page re-parses on every render, so the replacement must not change.
+    const raw = JSON.stringify([
+      { id: "a", question: "A", answer: "" },
+      { id: "a", question: "B", answer: "" },
+      { id: "c", question: "C", answer: "" }
+    ]);
+    const first = parseFaqItems(raw).map((i) => i.id);
+    expect(parseFaqItems(raw).map((i) => i.id)).toEqual(first);
+    expect(new Set(first).size).toBe(3);
   });
 });
