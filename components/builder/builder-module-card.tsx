@@ -153,6 +153,8 @@ import { BuilderQuizModuleSettings } from "./builder-quiz-module-settings";
 import { QuizModule } from "./builder-quiz-module";
 import { BuilderFaqModuleSettings } from "./builder-faq-module-settings";
 import { FaqModule } from "./builder-faq-module";
+import { BuilderAudioModuleSettings } from "./builder-audio-module-settings";
+import { AudioModule } from "./builder-audio-module";
 import { BuilderAdminSupportFormModuleSettings } from "./builder-admin-support-form-module-settings";
 import { BuilderCurrentPollModuleSettings } from "./builder-current-poll-module-settings";
 import { BuilderSocialModuleSettings } from "./builder-social-module-settings";
@@ -2510,6 +2512,11 @@ function renderModulePreview(module: BuilderTemplateModule) {
     return <NewsHeadlinesModule moduleId={module.id} settings={module.settings} />;
   }
 
+  if (module.type === "audio") {
+    // Plays while building, so the owner can hear it as a visitor will.
+    return <AudioModule settings={module.settings} />;
+  }
+
   if (module.type === "faq") {
     // Folds open while building, so the owner can try it as a visitor will.
     return <FaqModule settings={module.settings} />;
@@ -3474,6 +3481,7 @@ export function BuilderModuleCard({
     const isNewsHeadlinesModule = module.type === "news-headlines";
     const isQuizModule = module.type === "quiz";
     const isFaqModule = module.type === "faq";
+    const isAudioModule = module.type === "audio";
     const isPollRuntimeModule = isCurrentPollModule || module.type === "previous-results";
     // The rich-text editor left the shared chrome on 2026-08-15: its
     // Background / Alignment / margins / Width now live on the D8 axes in
@@ -3547,7 +3555,8 @@ export function BuilderModuleCard({
       isBookingCalendarModule ||
       isNewsHeadlinesModule ||
       isQuizModule ||
-      isFaqModule;
+      isFaqModule ||
+      isAudioModule;
 
     /**
      * The module's internal name. Rendered in ONE of two places and never
@@ -3842,6 +3851,8 @@ export function BuilderModuleCard({
               <BuilderAdminRelatedArticlesModuleSettings module={module} onUpdateModule={onUpdateModule} />
             ) : isNewsHeadlinesModule ? (
               <BuilderNewsHeadlinesModuleSettings module={module} onUpdateModule={onUpdateModule} />
+            ) : isAudioModule ? (
+              <BuilderAudioModuleSettings module={module} onUpdateModule={onUpdateModule} />
             ) : isFaqModule ? (
               <BuilderFaqModuleSettings module={module} onUpdateModule={onUpdateModule} />
             ) : isQuizModule ? (
@@ -4464,6 +4475,8 @@ export function BuilderModuleCard({
           module.type !== "quiz" &&
           // Questions and answers draw from settings alone (E7).
           module.type !== "faq" &&
+          // The audio player draws from settings alone (E7).
+          module.type !== "audio" &&
           module.type !== "player-portal" &&
           module.type !== "table" &&
           module.type !== "social" &&

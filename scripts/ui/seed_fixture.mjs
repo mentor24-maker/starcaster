@@ -1340,6 +1340,21 @@ const buildPanelCheckSection = (ids) => {
         },
       };
     })(),
+    // Audio player (SC-1125): a file, a title and a transcript, so every field of the panel is measured.
+    (() => {
+      const base = createEmptyModule('audio', 'main');
+      return {
+        ...base,
+        id: 'module-panel-check-audio',
+        name: 'Audio player',
+        settings: {
+          ...base.settings,
+          audioUrl: 'https://example.com/recording.mp3',
+          title: 'Listen to the article',
+          transcript: '<p>The words spoken in the recording.</p>',
+        },
+      };
+    })(),
     // Quiz (SC-1121): TWO questions with different answer counts, so the
     // per-question strip (text, answers with a right-answer tick, explanation,
     // source label and address) is measured more than once.

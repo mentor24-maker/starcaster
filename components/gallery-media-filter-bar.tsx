@@ -317,6 +317,7 @@ export function GalleryMediaFilterBar({
           <option value="">All</option>
           <option value="image">Image</option>
           <option value="video">Video</option>
+          <option value="audio">Audio</option>
         </select>
       </GalleryFilterField>
       <GalleryFilterField

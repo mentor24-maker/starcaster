@@ -168,6 +168,12 @@ export const MODULE_GROUP_ICONS: Partial<Record<ModulePaletteGroup, ReactNode>> 
       <path d="M4 6h16M4 10h16M4 14h16M4 18h10" />
     </Icon>
   ),
+  // A speaker with sound waves.
+  audio: (
+    <Icon>
+      <path d="M4 10v4h3l4 3V7l-4 3H4zM15 9.5a3.5 3.5 0 0 1 0 5M17.5 7a7 7 0 0 1 0 10" />
+    </Icon>
+  ),
   // A contact record: person on a card.
   "crm-form": (
     <Icon>

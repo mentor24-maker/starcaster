@@ -64,6 +64,10 @@ export function applyUploadedBackgroundMedia(
     getMediaKind(mediaExtension(media.extension, media.path)) ??
     (current.mode === "video" ? "video" : current.mode === "image" ? "image" : null);
 
+  // A sound file is never a background; a picker should not offer one, and if one
+  // arrives anyway it changes nothing rather than becoming a broken image.
+  if ((kind as string | null) === "audio") return current;
+
   if (kind === "video") {
     /*
      * The size travels WITH the url in a single write, for the same reason the

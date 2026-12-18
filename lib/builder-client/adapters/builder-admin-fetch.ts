@@ -8,7 +8,7 @@
 import type { AdminMediaItem } from '../admin-media-shared';
 import { starcasterScopedHeaders } from './starcaster-app';
 import { assetToAdminMediaItem } from './use-gallery-media-library';
-import { isVideoFile, uploadFileToBlob } from '../media-blob-upload';
+import { isAudioFile, isVideoFile, uploadFileToBlob } from '../media-blob-upload';
 
 type JsonObject = Record<string, unknown>;
 
@@ -131,6 +131,7 @@ async function uploadMedia(init: RequestInit): Promise<Response> {
   const aspect = String(formData.get('aspect') ?? '');
 
   if (isVideoFile(file)) return uploadVideoMedia(file, category);
+  if (isAudioFile(file)) return uploadVideoMedia(file, category, 'Audio');
 
   const fileBase64 = await readFileAsBase64(file);
   const response = await fetch('/api/assets/import-image', {
@@ -168,10 +169,10 @@ async function uploadMedia(init: RequestInit): Promise<Response> {
  * only accepts image files" (task 86bbwe98a). The size is recorded so the
  * background-video size warning applies to an uploaded clip too.
  */
-async function uploadVideoMedia(file: File, category: string): Promise<Response> {
+async function uploadVideoMedia(file: File, category: string, assetType: 'Video' | 'Audio' = 'Video'): Promise<Response> {
   let location = '';
   try {
-    location = await uploadFileToBlob(file, 'Video');
+    location = await uploadFileToBlob(file, assetType);
   } catch (error) {
     return jsonResponse({ error: `Could not upload ${file.name}: ${error instanceof Error ? error.message : 'storage refused it'}` }, 502);
   }
@@ -179,7 +180,7 @@ async function uploadVideoMedia(file: File, category: string): Promise<Response>
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...starcasterScopedHeaders() },
     credentials: 'include',
-    body: JSON.stringify({ assetName: file.name, assetType: 'Video', category, location, size: Number(file.size || 0) })
+    body: JSON.stringify({ assetName: file.name, assetType, category, location, size: Number(file.size || 0) })
   });
   const body = (await response.json().catch(() => ({}))) as JsonObject;
   if (!response.ok) {
@@ -188,7 +189,7 @@ async function uploadVideoMedia(file: File, category: string): Promise<Response>
   const asset = (body.asset ?? body.data ?? null) as Record<string, unknown> | null;
   const media = asset ? assetToAdminMediaItem(asset) : null;
   if (!media) {
-    return jsonResponse({ error: `${file.name} was stored but could not be read back as a video.` }, 500);
+    return jsonResponse({ error: `${file.name} was stored but could not be read back as ${assetType === 'Audio' ? 'a sound file' : 'a video'}.` }, 500);
   }
   return jsonResponse({ media }, 201);
 }

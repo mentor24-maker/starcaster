@@ -147,7 +147,9 @@ function renderEmailModule(module: BuilderTemplateModule): string {
     // as the reader clicks; an email cannot run that.
     module.type === "quiz" ||
     // Standard 11, decided 2026-12-17 (SC-1122): skipped. Folding needs a script an email cannot run.
-    module.type === "faq"
+    module.type === "faq" ||
+    // Standard 11, decided 2026-12-18 (SC-1125): skipped. An email cannot play audio or fold a transcript.
+    module.type === "audio"
   ) {
     return "";
   }

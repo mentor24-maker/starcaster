@@ -59,6 +59,7 @@ const GROUP_POPULARITY_ORDER: ModulePaletteGroup[] = [
   "news-headlines",
   "quiz",
   "faq",
+  "audio",
   "social-share",
   "carousel",
   "speech-bubble",

@@ -111,6 +111,7 @@ import { BookingCalendarModule } from "./builder/builder-booking-calendar-module
 import { NewsHeadlinesModule } from "./builder/builder-news-headlines-module";
 import { QuizModule } from "./builder/builder-quiz-module";
 import { FaqModule } from "./builder/builder-faq-module";
+import { AudioModule } from "./builder/builder-audio-module";
 import { BuilderOnlyNote } from "./builder/builder-only-note";
 import {
   parseRelatedPosts as parseManualRelatedRows,
@@ -3736,6 +3737,10 @@ function BuilderModulePreviewBody({
 
   if (module.type === "faq") {
     return <FaqModule settings={module.settings} liveSite={liveSite} />;
+  }
+
+  if (module.type === "audio") {
+    return <AudioModule settings={module.settings} liveSite={liveSite} />;
   }
 
   if (module.type === "quiz") {
