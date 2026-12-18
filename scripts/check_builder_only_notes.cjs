@@ -76,6 +76,8 @@ const RENDER_FILES = [
   'components/builder/builder-news-headlines-module.tsx',
   // Questions and answers (SC-1122).
   'components/builder/builder-faq-module.tsx',
+  // Audio player (SC-1125).
+  'components/builder/builder-audio-module.tsx',
 ];
 
 const ADVICE =

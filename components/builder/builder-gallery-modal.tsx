@@ -40,7 +40,7 @@ type BuilderGalleryModalProps = {
    */
   initialMediaCategory?: string;
   /**
-   * File kind the picker opens filtered to — `"video"` or `"image"`.
+   * File kind the picker opens filtered to — `"video"`, `"audio"` or `"image"`.
    *
    * Distinct from `initialMediaCategory`, and the distinction is the whole
    * reason this exists. `mediaCategory` is the TOPICAL category ("Article
@@ -355,7 +355,7 @@ export function BuilderGalleryModal({
               <label className="secondary-button builder-gallery-button builder-upload-button">
                 <span>{isUploading ? "Uploading..." : "Add to Gallery"}</span>
                 <input
-                  accept="image/*,video/*"
+                  accept="image/*,video/*,audio/*"
                   className="builder-upload-input"
                   disabled={isUploading}
                   multiple
@@ -438,7 +438,7 @@ export function BuilderGalleryModal({
                               src={getGalleryMediaThumbnailUrl(image.path)}
                             />
                           ) : (
-                            <span className="builder-gallery-table-video-tag">Video</span>
+                            <span className="builder-gallery-table-video-tag">{image.kind === "audio" ? "Audio" : "Video"}</span>
                           )}
                         </span>
                       </td>
@@ -487,6 +487,8 @@ export function BuilderGalleryModal({
                         sizes="180px"
                         src={getGalleryMediaThumbnailUrl(image.path)}
                       />
+                    ) : image.kind === "audio" ? (
+                      <audio className="builder-gallery-video" controls preload="metadata" src={image.path} />
                     ) : (
                       <video className="builder-gallery-video" controls preload="metadata" src={image.path} />
                     )}
@@ -533,6 +535,8 @@ export function BuilderGalleryModal({
                   }
                 }}
               />
+            ) : previewItem.kind === "audio" ? (
+              <audio controls preload="metadata" src={previewItem.path} />
             ) : (
               <video controls preload="metadata" src={previewItem.path} />
             )}

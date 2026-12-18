@@ -77,7 +77,7 @@ export function parseGalleryMediaQueryParams(searchParams: URLSearchParams): Gal
     : "name_asc";
 
   const kindParam = searchParams.get("kind")?.trim() ?? "";
-  const kind: GalleryMediaKindFilter = kindParam === "image" || kindParam === "video" ? kindParam : "";
+  const kind: GalleryMediaKindFilter = kindParam === "image" || kindParam === "video" || kindParam === "audio" ? kindParam : "";
 
   const badgeParam = searchParams.get("badge")?.trim().toLowerCase() ?? "";
   const badge: GalleryMediaBadgeFilter =

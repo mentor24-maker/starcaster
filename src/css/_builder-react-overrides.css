@@ -14197,3 +14197,16 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
 .builder-faq-settings__hint { margin: 0; font-size: var(--text-xs); opacity: 0.75; }
 .builder-faq-settings__answer { display: flex; flex-direction: column; gap: 4px; grid-column: 1 / -1; }
 .builder-faq-settings__answer-label { font-size: var(--text-xs); opacity: 0.85; }
+
+/* ── Audio player (audio, SC-1125). The fold itself is styled with Questions and answers above. ── */
+.builder-audio { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.builder-audio-title { margin: 0; font-weight: 700; }
+.builder-audio-player { display: block; width: 100%; }
+.builder-audio-transcript-body > :first-child { margin-top: 0; }
+.builder-audio-transcript-body > :last-child { margin-bottom: 0; }
+
+.builder-audio-settings { display: flex; flex-direction: column; gap: 12px; }
+.builder-audio-settings__hint { margin: 0; font-size: var(--text-xs); opacity: 0.75; overflow-wrap: anywhere; }
+.builder-audio-settings__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.builder-audio-settings__transcript { display: flex; flex-direction: column; gap: 4px; grid-column: 1 / -1; }
+.builder-audio-settings__label { font-size: var(--text-xs); opacity: 0.85; }

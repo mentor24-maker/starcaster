@@ -165,6 +165,7 @@ export const BUILDER_MODULE_TYPES = [
   "news-headlines",
   "quiz",
   "faq",
+  "audio",
   "bug-report",
   "spirality-tasks"
 ] as const;
@@ -2696,6 +2697,7 @@ export function normalizeModuleType(value: unknown): BuilderTemplateModuleType {
     type === "news-headlines" ||
     type === "quiz" ||
     type === "faq" ||
+    type === "audio" ||
     type === "bug-report" ||
     type === "spirality-tasks"
   ) {
@@ -4611,6 +4613,13 @@ export function createEmptyModule(
                             // Defaults are the admin scaffold's own slugs.
                             managerPageUrl: "/admin-blog-manager",
                             postViewUrl: "/blog-post-view"
+                          }
+                      : type === "audio"
+                        ? {
+                            // Audio player (SC-1125): a file from Media, an optional title and transcript.
+                            audioUrl: "",
+                            title: "",
+                            transcript: ""
                           }
                       : type === "faq"
                         ? {

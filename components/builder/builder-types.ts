@@ -132,6 +132,7 @@ export const modulePaletteGroups: Array<{
   { value: "news-headlines", label: "News Headlines", icon: "📰", description: "The newest headlines from news feeds you choose, kept current on their own." },
   { value: "quiz", label: "Quiz", icon: "?", description: "Multiple-choice questions a visitor answers one at a time, with the right answer marked, an explanation and a score at the end." },
   { value: "faq", label: "Questions and answers", icon: "▾", description: "A list of questions whose answers fold open and shut, usable by keyboard." },
+  { value: "audio", label: "Audio player", icon: "♪", description: "A recording from Media that plays right on the page, with an optional transcript folded under it." },
   { value: "bug-report", label: "Bug Report", icon: "🐞", description: "A small floating icon visitors click to report a problem on the page." },
   { value: "spirality-tasks", label: "Spirality Tasks", icon: "✓", description: "Your team signs in to Spirality here to see a project's tasks, reply, and submit new ones." },
   { value: "player-portal", label: "Player Portal", icon: "PP", description: "Player login and registration on any page." },
@@ -1322,6 +1323,17 @@ export const modulePaletteItems: ModulePaletteItem[] = [
     label: "Questions and answers",
     icon: "?",
     description: "A list of questions. Each one opens and closes its answer when a visitor clicks it or presses Enter or Space.",
+    name: "",
+    text: "",
+    settings: {}
+  },
+  {
+    id: "audio-default",
+    type: "audio",
+    group: "audio",
+    label: "Audio player",
+    icon: "♪",
+    description: "Plays an audio file chosen from Media on the page. No autoplay. An optional transcript folds open under it.",
     name: "",
     text: "",
     settings: {}

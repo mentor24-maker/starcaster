@@ -5,6 +5,7 @@
 export type { AdminMediaItem, AdminMediaKind } from '../admin-media-shared';
 export {
   GALLERY_FILTER_EXTENSIONS,
+  GALLERY_AUDIO_EXTENSIONS,
   GALLERY_IMAGE_EXTENSIONS,
   GALLERY_VIDEO_EXTENSIONS,
   getMediaKind

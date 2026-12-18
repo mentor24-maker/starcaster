@@ -1782,6 +1782,68 @@ export const RENDER_CONTRACTS = [
       return null;
     },
   })),
+  // Audio player (SC-1125)
+  ...[
+    { id: 'audio-plays-in-place-with-controls-and-no-autoplay', clicks: [], expect: { player: true, expanded: 'false', shown: false } },
+    { id: 'audio-transcript-opens-when-its-control-is-pressed', clicks: [0], expect: { player: true, expanded: 'true', shown: true } },
+    { id: 'audio-transcript-closes-when-pressed-again', clicks: [0, 0], expect: { player: true, expanded: 'false', shown: false } },
+  ].map(({ id, clicks, expect: want }) => ({
+    id,
+    why:
+      'SC-1125: the chosen recording plays on the page in the browser\'s own player (controls, no autoplay, ' +
+      'metadata only), and the transcript sits folded under a "Show transcript" button that opens and closes it.',
+    module: {
+      id: 'audio-contract',
+      type: 'audio',
+      settings: { audioUrl: '/media/contract.mp3', title: 'Listen to this', transcript: '<p>The words spoken.</p>' },
+    },
+    emulate: { liveSite: true },
+    click: clicks.map(() => '.builder-audio .builder-fold-button'),
+    selector: '.builder-audio',
+    read: ['display'],
+    series: {
+      count: 1, everyMs: 0, read: ['display'],
+      selectors: {
+        root: '.builder-audio',
+        player: '.builder-audio audio.builder-audio-player',
+        button: '.builder-audio .builder-fold-button',
+        panel: '.builder-audio .builder-fold-panel',
+      },
+      attrs: ['controls', 'autoplay', 'preload', 'src', 'aria-expanded', 'hidden'],
+    },
+    expect(sample) {
+      const f = sample.series?.[0];
+      if (!f || !f.root) return 'the audio module did not render, so nothing was measured.';
+      if (!f.player) return 'no <audio> player rendered, so the recording cannot play on the page.';
+      if (f.player.controls == null) return 'the player has no controls.';
+      if (f.player.autoplay != null) return 'the player autoplays; it must wait for the visitor.';
+      if (!String(f.player.src || '').includes('contract.mp3')) return `the player points at "${f.player.src}", not the chosen file.`;
+      if (!f.button) return 'no "Show transcript" control rendered.';
+      if (f.button['aria-expanded'] !== want.expanded) return `aria-expanded reads ${f.button['aria-expanded']}, expected ${want.expanded}.`;
+      const shown = Boolean(f.panel) && f.panel.display !== 'none';
+      if (shown !== want.shown) return `the transcript is ${shown ? 'visible' : 'hidden'}, expected ${want.shown ? 'visible' : 'hidden'}.`;
+      return null;
+    },
+  })),
+  {
+    id: 'audio-with-no-file-shows-nothing-on-a-live-site',
+    why: 'SC-1125 (landmine 16): with no file chosen, the live page must not show an empty box or a builder-facing note.',
+    module: { id: 'audio-empty-contract', type: 'audio', settings: { audioUrl: '', title: '', transcript: '' } },
+    emulate: { liveSite: true },
+    selector: '.builder-audio, .builder-only-note',
+    absent: true,
+  },
+  {
+    id: 'audio-with-no-file-tells-the-builder-to-pick-one',
+    why: 'SC-1125 (landmine 17): the same empty module in the Builder says why nothing plays.',
+    module: { id: 'audio-empty-builder-contract', type: 'audio', settings: { audioUrl: '' } },
+    selector: '.builder-only-note',
+    read: ['display'],
+    expect(sample) {
+      if (!/Pick an audio file/.test(sample.text)) return `the Builder note reads "${sample.text.slice(0, 80)}".`;
+      return null;
+    },
+  },
   ...[
     { id: 'quiz-wrong-pick-marks-both-answers-and-shows-the-explanation', picks: [2], expectState: 'answered', wrong: true },
     { id: 'quiz-playing-to-the-end-shows-the-score', picks: [0, 'next', 0, 'next', 0, 'next'], expectState: 'done' },

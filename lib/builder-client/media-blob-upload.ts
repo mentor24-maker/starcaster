@@ -73,8 +73,14 @@ export async function uploadToBlob(file: File, options: BlobUploadOptions = {}):
   return url;
 }
 
+/** A sound file (SC-1125). `.ogg` is left to isVideoFile, as it always was. */
+export function isAudioFile(file: { type?: string; name?: string }): boolean {
+  if (isVideoFile(file)) return false;
+  return /^audio\//i.test(String(file.type || "")) || /\.(mp3|m4a|wav|aac|flac)$/i.test(String(file.name || ""));
+}
+
 /** Put one media file in Blob through the Assets endpoint and return its public url. */
-export async function uploadFileToBlob(file: File, assetType: "Video" | "Image"): Promise<string> {
+export async function uploadFileToBlob(file: File, assetType: "Video" | "Image" | "Audio"): Promise<string> {
   return uploadToBlob(file, {
     handleUploadUrl: "/api/assets/blob-upload",
     clientPayload: { fileName: file.name, assetType, assetName: file.name }

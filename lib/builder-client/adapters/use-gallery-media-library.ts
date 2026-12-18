@@ -48,6 +48,7 @@ function extensionFromLocation(location: string): string {
 function assetKind(asset: StarcasterAsset, extension: string): AdminMediaKind | null {
   const type = String(asset.assetType ?? '').toLowerCase();
   if (type.includes('video')) return 'video';
+  if (type.includes('audio') || type.includes('music')) return 'audio';
   if (type.includes('image') || type.includes('photo')) return 'image';
   return getMediaKind(extension);
 }
