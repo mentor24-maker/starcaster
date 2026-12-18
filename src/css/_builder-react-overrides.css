@@ -14210,3 +14210,34 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
 .builder-audio-settings__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .builder-audio-settings__transcript { display: flex; flex-direction: column; gap: 4px; grid-column: 1 / -1; }
 .builder-audio-settings__label { font-size: var(--text-xs); opacity: 0.85; }
+
+/* A yes/no question on a CRM form (SC-1123). The generic rule above styles every
+ * input as a full-width text box, so a tick box became a big empty square under
+ * its label. Here the field is one row: a native-size box at the left, its
+ * sentence beside it. Works with labels beside, labels above and on a phone. */
+.builder-react-root .builder-crm-form .builder-contact-form-field.builder-crm-form-boolean-field {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.builder-react-root .builder-crm-form .builder-contact-form-field.builder-crm-form-boolean-field > span:first-child {
+  order: 2;
+  grid-column: auto;
+  align-self: center;
+}
+
+.builder-react-root .builder-crm-form .builder-contact-form-field.builder-crm-form-boolean-field input {
+  order: 1;
+  flex: 0 0 auto;
+  grid-column: auto;
+  width: 18px;
+  min-width: 0;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}

@@ -1169,7 +1169,7 @@ function CrmFormPreview({
               );
             }
             return (
-              <label className={fieldClass("builder-contact-form-field", field)} key={field.key}>
+              <label className={fieldClass(field.type === "boolean" ? "builder-contact-form-field builder-crm-form-boolean-field" : "builder-contact-form-field", field)} key={field.key}>
                 <span style={labelStyle}>{labelText(field)}</span>
                 {control}
               </label>

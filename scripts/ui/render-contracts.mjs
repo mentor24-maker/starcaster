@@ -1370,6 +1370,75 @@ export const RENDER_CONTRACTS = [
       return null;
     },
   })),
+  ...[
+    { width: 1280, phone: false },
+    { width: 420, phone: true },
+  ].map(({ width, phone }) => ({
+    id: phone ? 'crm-form-yes-no-tick-box-sits-beside-its-label-on-a-phone' : 'crm-form-yes-no-tick-box-sits-beside-its-label',
+    why:
+      'A yes/no question on a CRM form (task SC-1123) was drawn as a full-width text box: a big empty ' +
+      'square in the middle of the form, far from its sentence, so a visitor took it for a stray box. ' +
+      'Only a browser can say where the box sits, so this measures it: native size, at the form\'s ' +
+      'left edge, level with its label text — on desktop and at phone width. Served from a fixture, ' +
+      'so it needs no database.',
+    section: {
+      layout: 'single',
+      modules: [{ type: 'crm-form', text: '', settings: { crmFormId: 'form_contract_yesno' } }],
+    },
+    serve: [{
+      url: /\/api\/crm\/forms\/form_contract_yesno/,
+      json: {
+        ok: true,
+        data: {
+          id: 'form_contract_yesno',
+          heading: '',
+          submitLabel: 'Send',
+          successMessage: 'Thanks',
+          errorMessage: 'Sorry',
+          crmConfigId: 'crm_contract',
+          fields: [
+            { key: 'email', label: 'Email', type: 'email', required: true },
+            { key: 'consent', label: 'I have read the privacy notice.', type: 'boolean', required: false },
+          ],
+        },
+      },
+    }],
+    emulate: { liveSite: true, viewport: { width, height: 900 } },
+    selector: 'form.builder-crm-form',
+    read: ['display'],
+    series: {
+      count: 1,
+      everyMs: 0,
+      read: ['display'],
+      selectors: {
+        edge: 'label:has(> input[name="email"]) > span',
+        email: 'input[name="email"]',
+        box: 'input[name="consent"]',
+        text: 'label:has(> input[name="consent"]) > span',
+      },
+    },
+    expect(sample) {
+      if (!sample.found) return 'no CRM form rendered — the fixture form was not served or the module drew nothing.';
+      const f = sample.series?.[0];
+      if (!f) return 'no series frame was taken — the contract measured nothing.';
+      if (!f.box || !f.text || !f.email || !f.edge) return 'the yes/no question did not render its box and its label.';
+      if (f.box.width > 24 || f.box.height > 24) {
+        return `the tick box is ${Math.round(f.box.width)}x${Math.round(f.box.height)}px — it should be a normal-size box (24px or less), not a text-box-sized square.`;
+      }
+      if (f.box.left - f.edge.left > 6) {
+        return `the tick box starts ${Math.round(f.box.left - f.edge.left)}px right of the form's left content edge (the Email label's) — it should sit at the left.`;
+      }
+      if (!(f.text.left >= f.box.left + f.box.width - 1) || f.text.left - (f.box.left + f.box.width) > 24) {
+        return `the label (left ${Math.round(f.text.left)}) is not right beside the box (right ${Math.round(f.box.left + f.box.width)}).`;
+      }
+      const boxMid = f.box.top + f.box.height / 2;
+      const textMid = f.text.top + f.text.height / 2;
+      if (Math.abs(boxMid - textMid) > 8) {
+        return `the box (centre ${Math.round(boxMid)}) is not level with its label (centre ${Math.round(textMid)}).`;
+      }
+      return null;
+    },
+  })),
   {
     id: 'crm-form-labels-above-thank-you-takes-the-whole-row-on-a-phone',
     why:
