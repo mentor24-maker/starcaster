@@ -8,6 +8,7 @@
   "githubRepo": "mentor24-maker/starcaster",
   "dopplerProject": "starcaster",
   "dopplerConfig": "dev",
+  "dopplerLaneTokenFile": "~/.config/spirality/starcaster-lanes.doppler-token",
   "launchdPrefix": "com.starcaster",
   "logDir": "~/loop-logs",
   "mergePhrases": [
