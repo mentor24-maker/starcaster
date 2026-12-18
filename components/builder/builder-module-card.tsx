@@ -149,6 +149,8 @@ import { BuilderBookingCalendarModuleSettings } from "./builder-booking-calendar
 import { BookingCalendarSample } from "./builder-booking-calendar-module";
 import { BuilderNewsHeadlinesModuleSettings } from "./builder-news-headlines-module-settings";
 import { NewsHeadlinesModule } from "./builder-news-headlines-module";
+import { BuilderQuizModuleSettings } from "./builder-quiz-module-settings";
+import { QuizModule } from "./builder-quiz-module";
 import { BuilderAdminSupportFormModuleSettings } from "./builder-admin-support-form-module-settings";
 import { BuilderCurrentPollModuleSettings } from "./builder-current-poll-module-settings";
 import { BuilderSocialModuleSettings } from "./builder-social-module-settings";
@@ -2506,6 +2508,11 @@ function renderModulePreview(module: BuilderTemplateModule) {
     return <NewsHeadlinesModule moduleId={module.id} settings={module.settings} />;
   }
 
+  if (module.type === "quiz") {
+    // Playable while building, so the owner can try it exactly as a visitor will.
+    return <QuizModule settings={module.settings} />;
+  }
+
   if (module.type === "booking-calendar") {
     return <BookingCalendarSample settings={module.settings} />;
   }
@@ -3458,6 +3465,7 @@ export function BuilderModuleCard({
     const isAdminBookingManagerModule = module.type === "admin-booking-manager";
     const isBookingCalendarModule = module.type === "booking-calendar";
     const isNewsHeadlinesModule = module.type === "news-headlines";
+    const isQuizModule = module.type === "quiz";
     const isPollRuntimeModule = isCurrentPollModule || module.type === "previous-results";
     // The rich-text editor left the shared chrome on 2026-08-15: its
     // Background / Alignment / margins / Width now live on the D8 axes in
@@ -3529,7 +3537,8 @@ export function BuilderModuleCard({
       isAdminRelatedArticlesModule ||
       isAdminBookingManagerModule ||
       isBookingCalendarModule ||
-      isNewsHeadlinesModule;
+      isNewsHeadlinesModule ||
+      isQuizModule;
 
     /**
      * The module's internal name. Rendered in ONE of two places and never
@@ -3824,6 +3833,8 @@ export function BuilderModuleCard({
               <BuilderAdminRelatedArticlesModuleSettings module={module} onUpdateModule={onUpdateModule} />
             ) : isNewsHeadlinesModule ? (
               <BuilderNewsHeadlinesModuleSettings module={module} onUpdateModule={onUpdateModule} />
+            ) : isQuizModule ? (
+              <BuilderQuizModuleSettings module={module} onUpdateModule={onUpdateModule} />
             ) : isBookingCalendarModule ? (
               <BuilderBookingCalendarModuleSettings module={module} themeColors={themeColors} onUpdateModule={onUpdateModule} />
             ) : isAdminBookingManagerModule ? (
@@ -4438,6 +4449,8 @@ export function BuilderModuleCard({
           // The booking calendar draws from settings and live free times alone (E7).
           module.type !== "booking-calendar" &&
           module.type !== "news-headlines" &&
+          // The quiz draws from its settings alone (E7).
+          module.type !== "quiz" &&
           module.type !== "player-portal" &&
           module.type !== "table" &&
           module.type !== "social" &&

@@ -14147,3 +14147,32 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
 
 .builder-news-headlines-settings { display: flex; flex-direction: column; gap: 12px; }
 .builder-news-headlines-settings__hint { margin: 0; font-size: var(--text-xs); opacity: 0.75; }
+
+/* ── Quiz (quiz, SC-1121) ───────────────────────────────────────────────────
+   Right/wrong carry a word and a symbol too (the .builder-quiz-flag), never
+   colour alone. Marked answers set their own text AND background so they read
+   on any theme. */
+.builder-quiz { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.builder-quiz-title { margin: 0; }
+.builder-quiz-progress { margin: 0; font-size: 0.85em; opacity: 0.75; }
+.builder-quiz-question { margin: 0; font-weight: 700; line-height: 1.35; }
+.builder-quiz-answers { display: flex; flex-direction: column; gap: 8px; }
+.builder-quiz-answer { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 10px 14px; font: inherit; text-align: left; color: inherit; background: transparent; border: 2px solid currentColor; border-radius: 6px; cursor: pointer; }
+.builder-quiz-answer:hover { background: rgba(127, 127, 127, 0.14); }
+.builder-quiz-answer:focus-visible, .builder-quiz-button:focus-visible { outline: 3px solid var(--focus-ring-color); outline-offset: 2px; }
+.builder-quiz-answer[aria-disabled="true"] { cursor: default; }
+.builder-quiz-answer[aria-disabled="true"]:hover { background: transparent; }
+.builder-quiz-answer.is-right, .builder-quiz-answer.is-right:hover { color: var(--quiz-right-ink); background: var(--quiz-right-bg); border-color: var(--quiz-right-border); }
+.builder-quiz-answer.is-wrong, .builder-quiz-answer.is-wrong:hover { color: var(--quiz-wrong-ink); background: var(--quiz-wrong-bg); border-color: var(--quiz-wrong-border); }
+.builder-quiz-answer-text { min-width: 0; overflow-wrap: anywhere; }
+.builder-quiz-flag { flex: none; font-size: 0.85em; font-weight: 700; }
+.builder-quiz-after { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.builder-quiz-explanation, .builder-quiz-source { margin: 0; line-height: 1.5; }
+.builder-quiz-button { align-self: flex-start; padding: 8px 18px; font: inherit; font-weight: 700; cursor: pointer; color: inherit; background: transparent; border: 2px solid currentColor; border-radius: 6px; }
+.builder-quiz-button:hover { background: rgba(127, 127, 127, 0.18); }
+.builder-quiz-score { margin: 0; font-size: 1.4em; font-weight: 700; }
+
+.builder-quiz-settings { display: flex; flex-direction: column; gap: 12px; }
+.builder-quiz-settings__hint { margin: 0; font-size: var(--text-xs); opacity: 0.75; }
+.builder-quiz-settings__answer { display: flex; align-items: center; gap: 8px; }
+.builder-quiz-settings__answer input[type="text"] { flex: 1 1 auto; min-width: 0; }

@@ -109,6 +109,7 @@ import { SpiralityTasksModule } from "./builder/builder-spirality-tasks-module";
 import { BookingManagerModule } from "./builder/builder-booking-manager-module";
 import { BookingCalendarModule } from "./builder/builder-booking-calendar-module";
 import { NewsHeadlinesModule } from "./builder/builder-news-headlines-module";
+import { QuizModule } from "./builder/builder-quiz-module";
 import { BuilderOnlyNote } from "./builder/builder-only-note";
 import {
   parseRelatedPosts as parseManualRelatedRows,
@@ -3730,6 +3731,10 @@ function BuilderModulePreviewBody({
 
   if (module.type === "admin-related-articles") {
     return <AdminRelatedArticlesPreview settings={module.settings} projectId={projectId} />;
+  }
+
+  if (module.type === "quiz") {
+    return <QuizModule settings={module.settings} liveSite={liveSite} />;
   }
 
   if (module.type === "news-headlines") {
