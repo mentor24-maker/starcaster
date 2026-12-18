@@ -1,0 +1,3 @@
+## 2026-12-17 — Add search, a topic menu and Listen buttons to the News Headlines module (#1278)
+
+Review found that the safety check meant to catch an invisible Listen button could not actually catch one: it only looked at the button's colour when the button had no border, but the border always matched the text colour, so a white-on-white button passed. The check now compares the button's words with what is behind them whether or not there is a border, and ignores a border that is the same colour as the background. I removed the colour fix on purpose, and the check failed as it should; with the fix restored, all 252 render checks pass.

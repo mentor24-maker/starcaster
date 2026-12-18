@@ -1648,6 +1648,85 @@ export const RENDER_CONTRACTS = [
         : `the headlines have ${columns.length} column(s) at ${width}px, expected ${tracks} — ${tracks === 1 ? 'the phone rule is not collapsing the grid' : 'the Columns setting is not reaching the grid'}.`;
     },
   })),
+  ...[
+    { id: 'news-headlines-search-menu-and-listen-are-off-by-default', on: false },
+    { id: 'news-headlines-search-menu-and-listen-appear-when-switched-on-and-listen-is-visible', on: true },
+  ].map(({ id, on }) => ({
+    id,
+    why:
+      'SC-1118: the search box, topic menu and Listen buttons are each a setting, off by default, so a ' +
+      'site that never asked for them must not grow them. When they ARE on they must be visible: the ' +
+      'first cut gave the Listen button no colour, background or border, so it inherited white text on a ' +
+      'see-through button and every check passed over a page with blank space under each headline. ' +
+      'This reads the button\'s own colours and compares them with the page behind it.',
+    module: {
+      id: 'news-controls-contract',
+      type: 'news-headlines',
+      settings: {
+        feeds: JSON.stringify([{ url: 'https://news.example.com/rss', source: 'Example', topic: 'News' }]),
+        count: '4', columns: '1',
+        ...(on ? { showSearch: 'true', showTopicMenu: 'true', showListen: 'true' } : {}),
+      },
+    },
+    serve: [{
+      url: /\/api\/public\/news-headlines/,
+      json: {
+        ok: true,
+        data: {
+          items: [1, 2, 3, 4].map((n) => ({
+            title: `Headline number ${n}`, link: `https://news.example.com/story-${n}`, source: 'Example',
+            topic: n % 2 ? 'News' : 'Sports', excerpt: 'A short plain-text excerpt.', publishedAt: new Date(Date.now() - n * 3600000).toISOString(),
+          })),
+        },
+      },
+    }],
+    emulate: { liveSite: true, viewport: { width: 1200, height: 900 } },
+    selector: '.builder-news-headlines-list',
+    read: ['display'],
+    series: {
+      count: 1, everyMs: 0,
+      read: ['display', 'color', 'backgroundColor', 'borderTopWidth', 'borderTopStyle', 'borderTopColor'],
+      selectors: {
+        list: '.builder-news-headlines-list',
+        search: '.builder-news-headlines-search',
+        menu: '.builder-news-headlines-topic-menu',
+        listen: '.builder-news-headlines-listen',
+        page: 'body',
+      },
+    },
+    expect(sample) {
+      const frame = sample.series?.[0];
+      if (!frame) return 'no reading was taken, so nothing was measured.';
+      if (!frame.list) return 'the headline list did not render, so this contract can no longer fail for the right reason.';
+      if (!on) {
+        const stray = ['search', 'menu', 'listen'].filter((name) => frame[name]);
+        return stray.length ? `the ${stray.join(', ')} control(s) appear with every setting off — they must be opt-in.` : null;
+      }
+      for (const [name, label] of [['search', 'search box'], ['menu', 'topic menu'], ['listen', 'Listen button']]) {
+        if (!frame[name]) return `the ${label} is switched on and did not render.`;
+      }
+      const listen = frame.listen;
+      const channels = (css) => (String(css).match(/[\d.]+/g) || []).map(Number);
+      const text = channels(listen.color);
+      const behind = channels(listen.backgroundColor);
+      const page = channels(frame.page.backgroundColor);
+      const clear = (rgba) => rgba.length === 4 && rgba[3] === 0;
+      const fill = clear(behind) ? page : behind;
+      const near = (a, b) => a.slice(0, 3).every((v, i) => Math.abs(v - (b[i] ?? 255)) < 40);
+      // A border only counts if it is a different colour from what is behind the button:
+      // the border is currentColor, so a white-on-white button has a white border too.
+      const hasBorder = parseFloat(listen.borderTopWidth) > 0 && listen.borderTopStyle !== 'none'
+        && !near(channels(listen.borderTopColor), fill);
+      if (!hasBorder && clear(behind)) {
+        return `the Listen button has no visible border and no background (text ${listen.color}) — it is only floating words.`;
+      }
+      // The words themselves must contrast with what is behind them, border or not.
+      if (near(text, fill)) {
+        return `the Listen button's text (${listen.color}) is the same colour as what is behind it (${clear(behind) ? frame.page.backgroundColor : listen.backgroundColor}) — it cannot be seen.`;
+      }
+      return null;
+    },
+  })),
   {
     id: 'feature-card-edge-to-edge-picture-touches-the-card-sides',
     why:

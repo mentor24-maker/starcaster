@@ -42,14 +42,14 @@ export function BuilderNewsHeadlinesModuleSettings({ module, onUpdateModule }: P
   const editFeed = (index: number, patch: Partial<NewsFeed>) =>
     changeFeeds((list) => list.map((feed, i) => (i === index ? { ...feed, ...patch } : feed)));
 
-  const show = (key: string, label: string) => ({
+  const show = (key: string, label: string, fallback = "true") => ({
     key,
     label,
     width: "check" as const,
     control: "checkbox" as const,
     trueValue: "true",
     falseValue: "false",
-    fallback: "true",
+    fallback,
     rendersVia: RENDERS_VIA
   });
 
@@ -163,6 +163,11 @@ export function BuilderNewsHeadlinesModuleSettings({ module, onUpdateModule }: P
             show("showTime", "Time"),
             show("showTopic", "Topic"),
             show("showExcerpt", "Excerpt")
+          ],
+          [
+            show("showSearch", "Search Box", "false"),
+            show("showTopicMenu", "Topic Menu", "false"),
+            show("showListen", "Listen Buttons", "false")
           ]
         ]
       }
