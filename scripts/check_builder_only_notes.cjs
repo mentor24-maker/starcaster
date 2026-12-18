@@ -74,6 +74,8 @@ const RENDER_FILES = [
   'components/builder/builder-booking-calendar-module.tsx',
   // News Headlines (SC-1113).
   'components/builder/builder-news-headlines-module.tsx',
+  // Questions and answers (SC-1122).
+  'components/builder/builder-faq-module.tsx',
 ];
 
 const ADVICE =

@@ -1322,6 +1322,24 @@ const buildPanelCheckSection = (ids) => {
         },
       };
     })(),
+    // Questions and answers (SC-1122): THREE items with different answer
+    // lengths, so the item list (question box, answer editor) is measured more than once.
+    (() => {
+      const base = createEmptyModule('faq', 'main');
+      return {
+        ...base,
+        id: 'module-panel-check-faq',
+        name: 'Questions and answers',
+        settings: {
+          ...base.settings,
+          items: JSON.stringify([
+            { id: 'fa', question: 'Who can join?', answer: '<p>Anyone.</p>' },
+            { id: 'fb', question: 'What does it cost?', answer: '<p>Nothing for the first month, then a small fee.</p>' },
+            { id: 'fc', question: 'How do I cancel?', answer: '<p>Open settings and press cancel.</p>' },
+          ]),
+        },
+      };
+    })(),
     // Quiz (SC-1121): TWO questions with different answer counts, so the
     // per-question strip (text, answers with a right-answer tick, explanation,
     // source label and address) is measured more than once.

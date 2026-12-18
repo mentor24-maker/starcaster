@@ -1727,6 +1727,61 @@ export const RENDER_CONTRACTS = [
       return null;
     },
   })),
+  // Questions and answers (SC-1122)
+  ...[
+    { id: 'faq-starts-folded-shut', clicks: [], settings: {}, expect: { open: 0, expanded: ['false', 'false', 'false'] } },
+    { id: 'faq-clicking-a-question-opens-its-answer', clicks: [1], settings: {}, expect: { open: 1, expanded: ['false', 'true', 'false'] } },
+    { id: 'faq-clicking-twice-closes-it-again', clicks: [1, 1], settings: {}, expect: { open: 0, expanded: ['false', 'false', 'false'] } },
+    { id: 'faq-first-item-open-when-asked', clicks: [], settings: { firstOpen: 'true' }, expect: { open: 1, expanded: ['true', 'false', 'false'] } },
+    { id: 'faq-only-one-open-at-a-time-closes-the-other', clicks: [0, 2], settings: { onlyOneOpen: 'true' }, expect: { open: 1, expanded: ['false', 'false', 'true'] } },
+    { id: 'faq-several-can-be-open-without-the-switch', clicks: [0, 2], settings: {}, expect: { open: 2, expanded: ['true', 'false', 'true'] } },
+  ].map(({ id, clicks, settings, expect: want }) => ({
+    id,
+    why:
+      'SC-1122: each question is a button that opens and closes its answer, announces whether it is open ' +
+      '(aria-expanded), starts shut unless "first open" is on, and with "only one open" opening a second ' +
+      'closes the first. Three items here; clicks are by position.',
+    module: {
+      id: 'faq-contract',
+      type: 'faq',
+      settings: {
+        items: JSON.stringify([
+          { id: 'a', question: 'First question?', answer: '<p>First answer.</p>' },
+          { id: 'b', question: 'Second question?', answer: '<p>Second answer.</p>' },
+          { id: 'c', question: 'Third question?', answer: '<p>Third answer.</p>' },
+        ]),
+        ...settings,
+      },
+    },
+    emulate: { liveSite: true },
+    click: clicks.map((n) => `.builder-fold:nth-child(${n + 1}) .builder-fold-button`),
+    selector: '.builder-faq',
+    read: ['display'],
+    series: {
+      count: 1, everyMs: 0, read: ['display'],
+      selectors: {
+        root: '.builder-faq',
+        b1: '.builder-fold:nth-child(1) .builder-fold-button',
+        b2: '.builder-fold:nth-child(2) .builder-fold-button',
+        b3: '.builder-fold:nth-child(3) .builder-fold-button',
+        p1: '.builder-fold:nth-child(1) .builder-fold-panel',
+        p2: '.builder-fold:nth-child(2) .builder-fold-panel',
+        p3: '.builder-fold:nth-child(3) .builder-fold-panel',
+      },
+      attrs: ['aria-expanded', 'hidden'],
+    },
+    expect(sample) {
+      const f = sample.series?.[0];
+      if (!f || !f.root) return 'the questions list did not render, so nothing was measured.';
+      const buttons = [f.b1, f.b2, f.b3];
+      if (buttons.some((b) => !b)) return 'one of the three questions did not render as a button.';
+      const got = buttons.map((b) => b['aria-expanded']);
+      if (got.join() !== want.expanded.join()) return `aria-expanded reads [${got.join(', ')}], expected [${want.expanded.join(', ')}].`;
+      const shown = [f.p1, f.p2, f.p3].filter((p) => p && p.display !== 'none').length;
+      if (shown !== want.open) return `${shown} answer(s) are visible, expected ${want.open}.`;
+      return null;
+    },
+  })),
   ...[
     { id: 'quiz-wrong-pick-marks-both-answers-and-shows-the-explanation', picks: [2], expectState: 'answered', wrong: true },
     { id: 'quiz-playing-to-the-end-shows-the-score', picks: [0, 'next', 0, 'next', 0, 'next'], expectState: 'done' },

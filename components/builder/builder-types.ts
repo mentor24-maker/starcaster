@@ -131,6 +131,7 @@ export const modulePaletteGroups: Array<{
   { value: "booking-calendar", label: "Booking", icon: "📅", description: "A calendar visitors use to book a meeting with you; each booking lands in the project CRM." },
   { value: "news-headlines", label: "News Headlines", icon: "📰", description: "The newest headlines from news feeds you choose, kept current on their own." },
   { value: "quiz", label: "Quiz", icon: "?", description: "Multiple-choice questions a visitor answers one at a time, with the right answer marked, an explanation and a score at the end." },
+  { value: "faq", label: "Questions and answers", icon: "▾", description: "A list of questions whose answers fold open and shut, usable by keyboard." },
   { value: "bug-report", label: "Bug Report", icon: "🐞", description: "A small floating icon visitors click to report a problem on the page." },
   { value: "spirality-tasks", label: "Spirality Tasks", icon: "✓", description: "Your team signs in to Spirality here to see a project's tasks, reply, and submit new ones." },
   { value: "player-portal", label: "Player Portal", icon: "PP", description: "Player login and registration on any page." },
@@ -1310,6 +1311,17 @@ export const modulePaletteItems: ModulePaletteItem[] = [
     label: "Quiz",
     icon: "?",
     description: "A short quiz: one question at a time, the visitor picks an answer and sees at once whether it was right, with an explanation and a source link, then a score at the end. Nothing they pick is saved.",
+    name: "",
+    text: "",
+    settings: {}
+  },
+  {
+    id: "faq-default",
+    type: "faq",
+    group: "faq",
+    label: "Questions and answers",
+    icon: "?",
+    description: "A list of questions. Each one opens and closes its answer when a visitor clicks it or presses Enter or Space.",
     name: "",
     text: "",
     settings: {}

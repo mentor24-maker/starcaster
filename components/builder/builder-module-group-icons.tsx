@@ -162,6 +162,12 @@ export const MODULE_GROUP_ICONS: Partial<Record<ModulePaletteGroup, ReactNode>> 
       <path d="M9.8 8.8a2.2 2.2 0 1 1 3.2 2c-.7.4-1 .8-1 1.5M12 14h.01" />
     </Icon>
   ),
+  // A list of rows: the questions, one line each, the last one shorter.
+  faq: (
+    <Icon>
+      <path d="M4 6h16M4 10h16M4 14h16M4 18h10" />
+    </Icon>
+  ),
   // A contact record: person on a card.
   "crm-form": (
     <Icon>

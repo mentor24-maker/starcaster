@@ -164,6 +164,7 @@ export const BUILDER_MODULE_TYPES = [
   "booking-calendar",
   "news-headlines",
   "quiz",
+  "faq",
   "bug-report",
   "spirality-tasks"
 ] as const;
@@ -2694,6 +2695,7 @@ export function normalizeModuleType(value: unknown): BuilderTemplateModuleType {
     type === "booking-calendar" ||
     type === "news-headlines" ||
     type === "quiz" ||
+    type === "faq" ||
     type === "bug-report" ||
     type === "spirality-tasks"
   ) {
@@ -4609,6 +4611,13 @@ export function createEmptyModule(
                             // Defaults are the admin scaffold's own slugs.
                             managerPageUrl: "/admin-blog-manager",
                             postViewUrl: "/blog-post-view"
+                          }
+                      : type === "faq"
+                        ? {
+                            // Questions and answers (SC-1122). `items` is a JSON list; see faq.ts.
+                            items: "[]",
+                            firstOpen: "false",
+                            onlyOneOpen: "false"
                           }
                       : type === "quiz"
                         ? {

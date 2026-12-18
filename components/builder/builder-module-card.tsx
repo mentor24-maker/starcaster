@@ -151,6 +151,8 @@ import { BuilderNewsHeadlinesModuleSettings } from "./builder-news-headlines-mod
 import { NewsHeadlinesModule } from "./builder-news-headlines-module";
 import { BuilderQuizModuleSettings } from "./builder-quiz-module-settings";
 import { QuizModule } from "./builder-quiz-module";
+import { BuilderFaqModuleSettings } from "./builder-faq-module-settings";
+import { FaqModule } from "./builder-faq-module";
 import { BuilderAdminSupportFormModuleSettings } from "./builder-admin-support-form-module-settings";
 import { BuilderCurrentPollModuleSettings } from "./builder-current-poll-module-settings";
 import { BuilderSocialModuleSettings } from "./builder-social-module-settings";
@@ -2508,6 +2510,11 @@ function renderModulePreview(module: BuilderTemplateModule) {
     return <NewsHeadlinesModule moduleId={module.id} settings={module.settings} />;
   }
 
+  if (module.type === "faq") {
+    // Folds open while building, so the owner can try it as a visitor will.
+    return <FaqModule settings={module.settings} />;
+  }
+
   if (module.type === "quiz") {
     // Playable while building, so the owner can try it exactly as a visitor will.
     return <QuizModule settings={module.settings} />;
@@ -3466,6 +3473,7 @@ export function BuilderModuleCard({
     const isBookingCalendarModule = module.type === "booking-calendar";
     const isNewsHeadlinesModule = module.type === "news-headlines";
     const isQuizModule = module.type === "quiz";
+    const isFaqModule = module.type === "faq";
     const isPollRuntimeModule = isCurrentPollModule || module.type === "previous-results";
     // The rich-text editor left the shared chrome on 2026-08-15: its
     // Background / Alignment / margins / Width now live on the D8 axes in
@@ -3538,7 +3546,8 @@ export function BuilderModuleCard({
       isAdminBookingManagerModule ||
       isBookingCalendarModule ||
       isNewsHeadlinesModule ||
-      isQuizModule;
+      isQuizModule ||
+      isFaqModule;
 
     /**
      * The module's internal name. Rendered in ONE of two places and never
@@ -3833,6 +3842,8 @@ export function BuilderModuleCard({
               <BuilderAdminRelatedArticlesModuleSettings module={module} onUpdateModule={onUpdateModule} />
             ) : isNewsHeadlinesModule ? (
               <BuilderNewsHeadlinesModuleSettings module={module} onUpdateModule={onUpdateModule} />
+            ) : isFaqModule ? (
+              <BuilderFaqModuleSettings module={module} onUpdateModule={onUpdateModule} />
             ) : isQuizModule ? (
               <BuilderQuizModuleSettings module={module} onUpdateModule={onUpdateModule} />
             ) : isBookingCalendarModule ? (
@@ -4451,6 +4462,8 @@ export function BuilderModuleCard({
           module.type !== "news-headlines" &&
           // The quiz draws from its settings alone (E7).
           module.type !== "quiz" &&
+          // Questions and answers draw from settings alone (E7).
+          module.type !== "faq" &&
           module.type !== "player-portal" &&
           module.type !== "table" &&
           module.type !== "social" &&
