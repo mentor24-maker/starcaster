@@ -1322,6 +1322,25 @@ const buildPanelCheckSection = (ids) => {
         },
       };
     })(),
+    // Quiz (SC-1121): TWO questions with different answer counts, so the
+    // per-question strip (text, answers with a right-answer tick, explanation,
+    // source label and address) is measured more than once.
+    (() => {
+      const base = createEmptyModule('quiz', 'main');
+      return {
+        ...base,
+        id: 'module-panel-check-quiz',
+        name: 'Quiz',
+        settings: {
+          ...base.settings,
+          title: 'Today\'s news quiz',
+          questions: JSON.stringify([
+            { id: 'qa', question: 'Which city hosted the 2024 Summer Olympics?', answers: ['Paris', 'Tokyo', 'Los Angeles'], correct: 0, explanation: 'Paris hosted the 2024 Games.', sourceLabel: 'Olympics', sourceUrl: 'https://olympics.com' },
+            { id: 'qb', question: 'Which planet is closest to the Sun?', answers: ['Venus', 'Mercury', 'Mars', 'Earth'], correct: 1, explanation: 'Mercury orbits closest.', sourceLabel: 'NASA', sourceUrl: 'https://nasa.gov' },
+          ]),
+        },
+      };
+    })(),
     // A SECOND carousel, in the cards format. `format` decides which controls
     // exist — Card Width appears, Transition and the whole Captions group
     // vanish — so the slideshow module above can only ever measure half of

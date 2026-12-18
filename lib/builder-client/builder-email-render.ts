@@ -142,7 +142,10 @@ function renderEmailModule(module: BuilderTemplateModule): string {
     module.type === "booking-calendar" ||
     // Standard 11, decided 2026-12-17 (SC-1113): skipped. Headlines are read
     // live from news feeds; a still copy in an email would be old on arrival.
-    module.type === "news-headlines"
+    module.type === "news-headlines" ||
+    // Standard 11, decided 2026-12-17 (SC-1121): skipped. A quiz marks answers
+    // as the reader clicks; an email cannot run that.
+    module.type === "quiz"
   ) {
     return "";
   }

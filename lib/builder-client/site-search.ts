@@ -174,7 +174,9 @@ const NEVER_INDEXED_MODULE_TYPES = new Set([
   // is page prose a visitor would search for (86bczt5t4).
   "spirality-tasks",
   // Headlines come from other sites' feeds at view time, not this page's prose (SC-1113).
-  "news-headlines"
+  "news-headlines",
+  // Questions and answers sit in one JSON setting; they are not page prose (SC-1121).
+  "quiz"
 ]);
 
 /**

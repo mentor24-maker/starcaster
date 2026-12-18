@@ -1727,6 +1727,71 @@ export const RENDER_CONTRACTS = [
       return null;
     },
   })),
+  ...[
+    { id: 'quiz-wrong-pick-marks-both-answers-and-shows-the-explanation', picks: [2], expectState: 'answered', wrong: true },
+    { id: 'quiz-playing-to-the-end-shows-the-score', picks: [0, 'next', 0, 'next', 0, 'next'], expectState: 'done' },
+    { id: 'quiz-play-again-starts-over-with-nothing-picked', picks: [0, 'next', 0, 'next', 0, 'next', 'next'], expectState: 'asking', again: true },
+  ].map(({ id, picks, expectState, wrong, again }) => {
+    const seq = picks.map((p) => (p === 'next' ? '.builder-quiz-button' : `.builder-quiz-answer:nth-child(${p + 1})`));
+    return {
+      id,
+      why:
+        'SC-1121: a visitor picks an answer and must see, at once, which was right and which was wrong ' +
+        '(by a word as well as colour), the explanation and the source link; Next moves on; the last ' +
+        'one ends in a score. Three questions here, the right answers being 2nd, 1st, 1st. Picking ' +
+        '[wrong, right, right] must read "You got 2 of 3". Nothing is served or saved: the quiz runs on ' +
+        'the page alone.',
+      module: {
+        id: 'quiz-contract',
+        type: 'quiz',
+        settings: {
+          questions: JSON.stringify([
+            { id: 'a', question: 'First question?', answers: ['Wrong one', 'Right one', 'Wrong two'], correct: 1, explanation: 'Because it is the second.', sourceLabel: 'The source', sourceUrl: 'https://example.com/a' },
+            { id: 'b', question: 'Second question?', answers: ['Right one', 'Wrong one'], correct: 0, explanation: 'Because it is the first.', sourceLabel: '', sourceUrl: '' },
+            { id: 'c', question: 'Third question?', answers: ['Right one', 'Wrong one'], correct: 0, explanation: 'Still the first.', sourceLabel: '', sourceUrl: '' },
+          ]),
+        },
+      },
+      emulate: { liveSite: true },
+      click: seq,
+      selector: '.builder-quiz',
+      read: ['display'],
+      series: {
+        count: 1, everyMs: 0, read: ['display'],
+        attrs: ['data-state', 'data-mark'],
+        selectors: {
+          root: '.builder-quiz',
+          right: '.builder-quiz-answer.is-right',
+          wrongMark: '.builder-quiz-answer.is-wrong',
+          explanation: '.builder-quiz-explanation',
+          source: '.builder-quiz-source a',
+          score: '.builder-quiz-score',
+        },
+      },
+      expect(sample) {
+        const f = sample.series?.[0];
+        if (!f || !f.root) return 'the quiz did not render, so nothing was measured.';
+        const state = f.root['data-state'];
+        if (state !== expectState) return `the quiz is in state "${state}", expected "${expectState}" after those clicks.`;
+        if (again) {
+          if (!/Question 1 of 3/.test(sample.text)) return `after Play again the quiz reads "${sample.text.slice(0, 60)}", expected it back at "Question 1 of 3".`;
+          if (f.right || f.wrongMark) return 'after Play again an answer is still marked from the last game.';
+          return null;
+        }
+        if (wrong) {
+          if (!f.right || !/Right/.test(sample.text)) return 'after a pick, the right answer is not marked right (with the word "Right").';
+          if (!f.wrongMark || !/Wrong/.test(sample.text)) return 'after a wrong pick, that answer is not marked wrong (with the word "Wrong").';
+          if (!f.explanation) return 'the explanation did not appear after answering.';
+          if (!f.source) return 'the source link did not appear after answering.';
+          if (!/Question 1 of 3/.test(sample.text)) return 'the progress line does not read "Question 1 of 3".';
+          return null;
+        }
+        if (!f.score) return 'no score appeared after the last question.';
+        if (!/You got 2 of 3/.test(sample.text)) return `the score screen reads "${sample.text.slice(0, 80)}", expected "You got 2 of 3".`;
+        return null;
+      },
+    };
+  }),
   {
     id: 'feature-card-edge-to-edge-picture-touches-the-card-sides',
     why:

@@ -158,6 +158,16 @@
    */
   --focus-ring-color: #2563eb;
 
+  /* Quiz module (SC-1121): a marked answer sets its own text AND background
+     so right/wrong read on any tenant theme, dark or light. Right/wrong also
+     carry a word and a symbol, never colour alone. */
+  --quiz-right-ink: #14532d;
+  --quiz-right-bg: #dcfce7;
+  --quiz-right-border: #15803d;
+  --quiz-wrong-ink: #7f1d1d;
+  --quiz-wrong-bg: #fee2e2;
+  --quiz-wrong-border: #b91c1c;
+
   /* Builder Preview strip — admin chrome, deliberately NOT tenant-themed:
      the strip must read "this is a preview" on every site, whatever its
      palette (86bbq2y7x). */

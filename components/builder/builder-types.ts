@@ -130,6 +130,7 @@ export const modulePaletteGroups: Array<{
   { value: "crm-form", label: "CRM", icon: "CRM", description: "CRM lead-capture forms linked to the project's contact table." },
   { value: "booking-calendar", label: "Booking", icon: "📅", description: "A calendar visitors use to book a meeting with you; each booking lands in the project CRM." },
   { value: "news-headlines", label: "News Headlines", icon: "📰", description: "The newest headlines from news feeds you choose, kept current on their own." },
+  { value: "quiz", label: "Quiz", icon: "?", description: "Multiple-choice questions a visitor answers one at a time, with the right answer marked, an explanation and a score at the end." },
   { value: "bug-report", label: "Bug Report", icon: "🐞", description: "A small floating icon visitors click to report a problem on the page." },
   { value: "spirality-tasks", label: "Spirality Tasks", icon: "✓", description: "Your team signs in to Spirality here to see a project's tasks, reply, and submit new ones." },
   { value: "player-portal", label: "Player Portal", icon: "PP", description: "Player login and registration on any page." },
@@ -1298,6 +1299,17 @@ export const modulePaletteItems: ModulePaletteItem[] = [
     label: "News Headlines",
     icon: "📰",
     description: "Shows the newest headlines from news feeds you choose, with source, time, topic and a short excerpt, each linking to the original story. It updates itself, so the section never goes stale.",
+    name: "",
+    text: "",
+    settings: {}
+  },
+  {
+    id: "quiz-default",
+    type: "quiz",
+    group: "quiz",
+    label: "Quiz",
+    icon: "?",
+    description: "A short quiz: one question at a time, the visitor picks an answer and sees at once whether it was right, with an explanation and a source link, then a score at the end. Nothing they pick is saved.",
     name: "",
     text: "",
     settings: {}
