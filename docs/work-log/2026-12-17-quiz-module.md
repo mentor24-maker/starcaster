@@ -1,4 +1,4 @@
-## 2026-12-17 — Press Play's games cannot be played on its StarCaster site: add a quiz module that marks answers (SC-1121)
+## 2026-12-17 — Press Play's games cannot be played on its StarCaster site: add a quiz module that marks answers (#1284)
 
 Added a **Quiz** module to the Builder. A page builder adds it, types in questions (two to six answers each, one marked right, an explanation and an optional source link), and can reorder or remove them. On the live page a visitor sees "Question 1 of 3", picks an answer, and the right answer is marked "✓ Right" while a wrong pick is marked "✗ Wrong" (a word and symbol as well as colour). The explanation and source link appear, "Next question" moves on, and the end shows "You got 2 of 3" with "Play again".
 
