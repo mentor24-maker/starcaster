@@ -1685,7 +1685,7 @@ export const RENDER_CONTRACTS = [
     read: ['display'],
     series: {
       count: 1, everyMs: 0,
-      read: ['display', 'color', 'backgroundColor', 'borderTopWidth', 'borderTopStyle'],
+      read: ['display', 'color', 'backgroundColor', 'borderTopWidth', 'borderTopStyle', 'borderTopColor'],
       selectors: {
         list: '.builder-news-headlines-list',
         search: '.builder-news-headlines-search',
@@ -1711,13 +1711,17 @@ export const RENDER_CONTRACTS = [
       const behind = channels(listen.backgroundColor);
       const page = channels(frame.page.backgroundColor);
       const clear = (rgba) => rgba.length === 4 && rgba[3] === 0;
-      const hasBorder = parseFloat(listen.borderTopWidth) > 0 && listen.borderTopStyle !== 'none';
       const fill = clear(behind) ? page : behind;
       const near = (a, b) => a.slice(0, 3).every((v, i) => Math.abs(v - (b[i] ?? 255)) < 40);
+      // A border only counts if it is a different colour from what is behind the button:
+      // the border is currentColor, so a white-on-white button has a white border too.
+      const hasBorder = parseFloat(listen.borderTopWidth) > 0 && listen.borderTopStyle !== 'none'
+        && !near(channels(listen.borderTopColor), fill);
       if (!hasBorder && clear(behind)) {
-        return `the Listen button has no border and no background (text ${listen.color}) — it is only floating words.`;
+        return `the Listen button has no visible border and no background (text ${listen.color}) — it is only floating words.`;
       }
-      if (!hasBorder && near(text, clear(fill) ? [255, 255, 255] : fill)) {
+      // The words themselves must contrast with what is behind them, border or not.
+      if (near(text, fill)) {
         return `the Listen button's text (${listen.color}) is the same colour as what is behind it (${clear(behind) ? frame.page.backgroundColor : listen.backgroundColor}) — it cannot be seen.`;
       }
       return null;
