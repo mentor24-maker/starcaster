@@ -58,6 +58,7 @@ const GROUP_POPULARITY_ORDER: ModulePaletteGroup[] = [
   "spirality-tasks",
   "news-headlines",
   "quiz",
+  "faq",
   "social-share",
   "carousel",
   "speech-bubble",

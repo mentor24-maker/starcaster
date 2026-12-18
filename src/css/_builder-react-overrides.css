@@ -14176,3 +14176,24 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
 .builder-quiz-settings__hint { margin: 0; font-size: var(--text-xs); opacity: 0.75; }
 .builder-quiz-settings__answer { display: flex; align-items: center; gap: 8px; }
 .builder-quiz-settings__answer input[type="text"] { flex: 1 1 auto; min-width: 0; }
+
+/* ── Questions and answers (faq, SC-1122) + the fold it is built on ─────────
+   The button takes the page's own text colour, so it reads on any theme. The
+   closed panel is `hidden` (still in the page for search), never display:none
+   written here, so the browser's own rule decides. */
+.builder-faq { display: flex; flex-direction: column; width: 100%; }
+.builder-fold { border-bottom: 1px solid currentColor; }
+.builder-fold-button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 12px 4px; font: inherit; font-weight: 700; text-align: left; color: inherit; background: transparent; border: 0; cursor: pointer; }
+.builder-fold-button:hover { background: rgba(127, 127, 127, 0.12); }
+.builder-fold-button:focus-visible { outline: 3px solid var(--focus-ring-color); outline-offset: 2px; }
+.builder-fold-heading { min-width: 0; overflow-wrap: anywhere; }
+.builder-fold-mark { flex: none; font-size: 1.2em; line-height: 1; }
+.builder-fold-panel { padding: 0 4px 14px; }
+.builder-fold-panel[hidden] { display: none; }
+.builder-faq-answer > :first-child { margin-top: 0; }
+.builder-faq-answer > :last-child { margin-bottom: 0; }
+
+.builder-faq-settings { display: flex; flex-direction: column; gap: 12px; }
+.builder-faq-settings__hint { margin: 0; font-size: var(--text-xs); opacity: 0.75; }
+.builder-faq-settings__answer { display: flex; flex-direction: column; gap: 4px; grid-column: 1 / -1; }
+.builder-faq-settings__answer-label { font-size: var(--text-xs); opacity: 0.85; }
