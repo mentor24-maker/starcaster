@@ -1,0 +1,3 @@
+## 2026-12-18 — The tick box on a form floats in the middle, far from its label: put it beside the label at normal size (#1287)
+
+On a published form, a yes/no question (like "I have read the privacy notice") showed a big empty square under its sentence, because every form input was styled as a full-width text box. It now shows a normal small tick box at the left with its sentence beside it, on desktop and on a phone. Visitors can now see it is something to tick. Other question types are unchanged. Two automatic browser checks now measure the box's size and position, and were shown to fail when the fix is removed.
