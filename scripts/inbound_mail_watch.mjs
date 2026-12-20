@@ -12,7 +12,7 @@
  *   npm run inbound-mail-watch -- --check --dry-run  say what it WOULD post, send nothing, stamp nothing
  *   npm run inbound-mail-watch -- --scheduled        what the relay runs: at most one real reading an hour
  *   npm run inbound-mail-watch -- --url <address>    judge this address as if it were the enabled webhook
- *                                                    (rehearsal; Resend is not read)
+ *                                                    (rehearsal; Resend is not read; always dry: never posts or stamps)
  *
  * Exit: 0 OK, 1 ALARM, 2 CANNOT TELL. run_bus_relay.sh guards the call with
  * `|| true` — a finding about the webhook is not this script's failure.
@@ -35,7 +35,10 @@ const arg = (name, fallback = '') => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : fallback;
 };
-const DRY = flag('dry-run');
+// A rehearsal (--url) judges a made-up webhook list, so it must never post or
+// stamp: that would raise a fake alarm, or clear a real one, on the shared stamps.
+const REHEARSAL = Boolean(arg('url'));
+const DRY = flag('dry-run') || REHEARSAL;
 const SCHEDULED = flag('scheduled');
 const CHECK = flag('check') || SCHEDULED;
 

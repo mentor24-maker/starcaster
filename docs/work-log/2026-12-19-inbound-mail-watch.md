@@ -11,3 +11,5 @@ or that address answers anything but the healthy refusal, the bus is told once
 per six hours, with one all-clear when it recovers. If Resend itself cannot be
 read, it says "cannot tell" rather than pretending all is well. It only reads and
 reports; it changes nothing in Resend. The docs now describe it.
+
+Review fix (same day): trying out the check with `--url` (a made-up address) could post a fake alarm to the bus and mark it as sent, which would silence the real alarm for six hours. Now `--url` is always a dry run: it prints what it would post and never posts or writes a marker. A test covers it. Also restored a one-line formatting slip in `package.json`.

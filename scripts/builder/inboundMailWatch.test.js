@@ -149,3 +149,31 @@ test('a dry-run against a www address says ALARM, names the fence, and posts and
     assert.equal(fs.existsSync(stampDir) && fs.readdirSync(stampDir).length > 0, false, 'a dry run must not stamp');
   });
 });
+
+test('--check --url WITHOUT --dry-run is still a rehearsal: no post attempted, no stamp written (review of SC-1048)', () => {
+  const ROOT = path.resolve(__dirname, '../..');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'imw-'));
+  const http = require('node:http');
+  const server = http.createServer((req, res) => {
+    res.writeHead(403, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ ok: false, code: 'CLIENT_DOMAIN_API_FENCED' }));
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', resolve)).then(() => {
+    const url = `http://127.0.0.1:${server.address().port}/api/webhooks/resend/inbound`;
+    return new Promise((resolve) => {
+      const child = require('node:child_process').spawn(process.execPath,
+        ['scripts/inbound_mail_watch.mjs', '--check', '--url', url],
+        { cwd: ROOT, env: { ...process.env, HOME: home } });
+      let out = '';
+      child.stdout.on('data', (d) => { out += d; });
+      child.stderr.on('data', (d) => { out += d; });
+      child.on('close', (status) => { server.close(); resolve({ status, out }); });
+    });
+  }).then(({ status, out }) => {
+    assert.equal(status, 1, out);
+    assert.match(out, /would post to the bus/);
+    assert.doesNotMatch(out, /posted to the bus|could NOT post/);
+    const stampDir = require('../../lib/nodeHeartbeat.js').heartbeatDir(home);
+    assert.equal(fs.existsSync(stampDir) && fs.readdirSync(stampDir).length > 0, false, 'a rehearsal must not stamp');
+  });
+});
