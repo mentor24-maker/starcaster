@@ -1,0 +1,3 @@
+## 2026-12-19 — Stop one client from seeing and deleting another client's saved page archives
+
+Page archives (the "take an archive" copies on Builder › Pages) had no owner column, so the code that filters by client quietly skipped them and every client's archives were shared. This adds the missing column in a new SQL file (which also fills in the client on old archives, only where an archive's pages all belong to one client) and a test proving client A cannot list, open or delete client B's archive. No application code changed: it already passed the client filter everywhere; the filter just had nothing to work on. Dane runs the SQL on production (listed on the "SQL waiting for you" ticket).
