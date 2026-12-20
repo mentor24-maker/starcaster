@@ -3943,8 +3943,15 @@ App.builder = (function () {
   }
 
   async function loadSavedForms() {
-    const result = await api('/api/builder/forms');
-    savedForms = Array.isArray(result.forms) ? result.forms : [];
+    // A failed forms read must not take the rest of the Builder down with it
+    // (refresh() runs this inside one Promise.all): keep the previous list and say so.
+    try {
+      const result = await api('/api/builder/forms');
+      savedForms = Array.isArray(result.forms) ? result.forms : [];
+    } catch (err) {
+      console.error('Could not load forms', err);
+      if (typeof App.notify === 'function') App.notify('Could not load forms: ' + ((err && err.message) || 'unknown error'), true);
+    }
   }
 
   async function loadSavedModules() {
