@@ -208,6 +208,7 @@ export function BuilderFormsPage() {
         appApi("/api/assets"),
       ]);
       if (formsRes.status === "fulfilled") setForms(unwrapEnvelope<DevelopFormRecord[]>(formsRes.value, "forms") ?? []);
+      else setStatus({ message: (formsRes.reason as Error | undefined)?.message || "Could not load forms", isError: true });
       if (ctasRes.status === "fulfilled") setCtas(unwrapEnvelope<CtaRecord[]>(ctasRes.value, "ctas") ?? []);
       if (assetsRes.status === "fulfilled") setAssets(unwrapEnvelope<AssetRecord[]>(assetsRes.value, "assets") ?? []);
     } catch {

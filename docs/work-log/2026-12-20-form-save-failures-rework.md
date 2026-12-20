@@ -1,0 +1,3 @@
+## 2026-12-20 — Tell the editor when a form fails to save instead of answering success (#1297, review fixes)
+
+Review found the Forms screen still showed an empty list, with no message, when the server could not read the forms. It now shows "Could not load forms" (with the server's reason) and leaves the previous list in place. The forms store also now uses the repo's one shared "is this table missing?" check instead of its own copy. While doing that, the shared check turned out to treat "column X of relation Y does not exist" as a missing table; it no longer does, so a missing column is reported as a failure instead of quietly falling back to a local file.
