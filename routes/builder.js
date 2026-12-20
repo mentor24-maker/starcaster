@@ -1,6 +1,7 @@
 'use strict';
 
 const { sendOk, sendErr, sendJson, parseJsonBody } = require('./http');
+const { BUILT_IN_PAGE_TEMPLATES, resolveBulkCreateTemplate } = require('../lib/builtInPageTemplates');
 
 /**
  * Builder records created from the React editor have no explicit templateId;
@@ -827,9 +828,6 @@ async function handle(req, res, pathname, method) {
     if (!result.ok) return sendErr(res, result.status || 500, result.error || 'Could not load page templates'), true;
     const dbTemplates = Array.isArray(result.data) ? result.data : [];
     // Inject built-in stub templates that aren't already saved as custom records.
-    const BUILT_IN_PAGE_TEMPLATES = [
-      { id: 'standard-right-form', name: 'Standard Right-Form', templateKind: 'modular', emailFunction: '', pageBackground: { type: 'color', value: '' }, theme: {}, layoutSections: [], createdAt: '', updatedAt: '' },
-    ];
     const pageTemplates = [...BUILT_IN_PAGE_TEMPLATES.filter((b) => !dbTemplates.some((t) => t.id === b.id)), ...dbTemplates];
     return sendOk(res, 200, pageTemplates, { pageTemplates }, { total: pageTemplates.length }), true;
   }
@@ -1835,10 +1833,18 @@ async function handle(req, res, pathname, method) {
     if (!templateId) return sendErr(res, 400, 'templateId is required'), true;
     if (!items.length) return sendErr(res, 400, 'items array is required'), true;
 
-    // Load template record to get its layoutSections, background, and theme
-    const tplResult = await listPageTemplates(undefined, scope)
-      .then((all) => (Array.isArray(all.data) ? all.data.find((t) => t.id === templateId) : null))
-      .catch(() => null);
+    // Load the template and the shared sections, and REFUSE the batch if either
+    // read failed or the id is unknown (SC-1037). A failed read used to become
+    // `null`, indistinguishable from "no such template", and every page was
+    // created blank and published with a 200.
+    const asResult = (p) => p.catch((err) => ({ ok: false, threw: true, status: 0, error: err && err.message }));
+    const [templatesResult, savedSectionsResult] = await Promise.all([
+      asResult(listPageTemplates(undefined, scope)),
+      asResult(listSavedSections(undefined, scope)),
+    ]);
+    const resolved = resolveBulkCreateTemplate({ templateId, templatesResult, savedSectionsResult });
+    if (!resolved.ok) return sendErr(res, resolved.status, resolved.message, { code: resolved.code }), true;
+    const tplResult = resolved.template;
 
     // Resolve the template's shared sections (header, menu, footer) against
     // their LIVE masters before cloning. A template keeps its own copy of those
@@ -1848,8 +1854,7 @@ async function handle(req, res, pathname, method) {
     // 41 minutes out of date. Newer templates store the shared sections as bare
     // references with no modules at all, which cloned raw would have produced
     // empty header and footer bands.
-    const savedSectionsResult = await listSavedSections(undefined, scope).catch(() => null);
-    const savedSectionRecords = Array.isArray(savedSectionsResult?.data) ? savedSectionsResult.data : [];
+    const savedSectionRecords = resolved.savedSections;
     let frameCounter = 0;
     const templateLayoutSections = resolveTemplateSections(
       Array.isArray(tplResult?.layoutSections) ? tplResult.layoutSections : [],
@@ -1943,10 +1948,9 @@ async function handle(req, res, pathname, method) {
         // so `listPageTemplates(...).find(...)` returns null for a perfectly
         // valid id. Gating the stamp on `tplResult` would therefore stop
         // recording built-in templates, which is the same bug in a new place.
-        // The narrow case it would have caught -- a template deleted between
-        // opening the dialog and pressing Generate -- already produces a page
-        // with no sections at all, which is the louder half of that problem
-        // and is not this ticket's.
+        // A template deleted between opening the dialog and pressing Generate
+        // (or a read that failed) is refused before this point by
+        // resolveBulkCreateTemplate (SC-1037), so no blank page is created.
         const pageResult = await createPage(buildBulkCreatePageInput({
           name,
           slug,
