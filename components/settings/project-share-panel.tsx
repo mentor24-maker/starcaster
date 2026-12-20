@@ -32,6 +32,7 @@ export const SHARE_TYPES = [
 ] as const;
 
 export type ShareProject = { id: string; name: string };
+export type HiddenTarget = { id: string; name: string };
 export type SharePage = { id: string; name: string; slug: string };
 
 export type ShareState = {
@@ -39,6 +40,10 @@ export type ShareState = {
   targets: string[];
   pageIds: string[];
   projects: ShareProject[];
+  /** Projects this one already shares with that the viewer does not belong to. */
+  hiddenTargets: HiddenTarget[];
+  /** Projects a save just ended sharing with (the save's answer only). */
+  ended: HiddenTarget[];
   /** This project's own pages: the only ones it can share. */
   pages: SharePage[];
   canEdit: boolean;
@@ -68,6 +73,9 @@ export function readShareState(body: any): ShareState {
       .map((p: any) => ({ id: String(p?.id || '').trim(), name: String(p?.name || '').trim() }))
       .filter((p: ShareProject) => p.id)
     : [];
+  const readNamed = (list: unknown): HiddenTarget[] => (Array.isArray(list)
+    ? list.map((p: any) => ({ id: String(p?.id || '').trim(), name: String(p?.name || '').trim() })).filter((p: HiddenTarget) => p.id)
+    : []);
   const pages = Array.isArray(data.pages)
     ? data.pages
       .map((p: any) => ({ id: String(p?.id || '').trim(), name: String(p?.name || '').trim(), slug: String(p?.slug || '').trim() }))
@@ -78,6 +86,8 @@ export function readShareState(body: any): ShareState {
     targets: textList(data.targets),
     pageIds: textList(data.pageIds),
     projects,
+    hiddenTargets: readNamed(data.hiddenTargets),
+    ended: readNamed(data.ended),
     pages,
     canEdit: data.canEdit === true,
   };
@@ -85,6 +95,11 @@ export function readShareState(body: any): ShareState {
 
 function pageCountLabel(count: number): string {
   return `${count} ${count === 1 ? 'page' : 'pages'}`;
+}
+
+export function endedLine(ended: HiddenTarget[]): string {
+  if (!ended.length) return '';
+  return `Sharing ended with: ${ended.map((p) => p.name || p.id).join(', ')}.`;
 }
 
 /** The collapsed header's one line. Only targets that are still one of the
@@ -212,6 +227,8 @@ type ViewProps = {
   saving?: boolean;
   dirty?: boolean;
   message?: string;
+  /** Projects the last save ended sharing with. */
+  ended?: HiddenTarget[];
   error?: string;
   /** The read itself failed: nothing below is known, so nothing is claimed. */
   loadError?: string;
@@ -227,14 +244,14 @@ type ViewProps = {
 export function ShareWithView(props: ViewProps) {
   const { saved, types, targets, open, saving, dirty, message, error, loadError } = props;
   const pageIds = props.pageIds ?? saved.pageIds;
-  const savedTargetCount = saved.targets.filter((id) => saved.projects.some((p) => p.id === id)).length;
+  const savedTargetCount = saved.targets.filter((id) => saved.projects.some((p) => p.id === id) || saved.hiddenTargets.some((p) => p.id === id)).length;
   const savedPageCount = saved.pageIds.filter((id) => saved.pages.some((p) => p.id === id)).length;
   // A failed read is not an empty answer. Showing EMPTY's sentences here told
   // an owner of thirteen projects "You have no other projects to share with"
   // and "Only a project owner can change sharing" (2026-10-30, task 86bcvk7uf).
   const summary = loadError ? 'Could not read sharing settings' : shareSummaryLine(saved.types, savedTargetCount, savedPageCount);
   const locked = !saved.canEdit || Boolean(saving);
-  const noProjects = saved.projects.length === 0;
+  const noProjects = saved.projects.length === 0 && saved.hiddenTargets.length === 0;
 
   return (
     <div className="card project-share-card">
@@ -300,6 +317,18 @@ export function ShareWithView(props: ViewProps) {
                   </label>
                 ))
               )}
+              {saved.hiddenTargets.map((p) => (
+                <label key={p.id} className="project-share-option">
+                  <input
+                    type="checkbox"
+                    checked={targets.includes(p.id)}
+                    onChange={() => props.onToggleTarget?.(p.id)}
+                  />
+                  <span>
+                    {p.name || p.id} <span className="meta">you are not a member of this project</span>
+                  </span>
+                </label>
+              ))}
             </fieldset>
           </div>
 
@@ -311,6 +340,7 @@ export function ShareWithView(props: ViewProps) {
                 {saving ? 'Saving…' : 'Save'}
               </button>
               {message && <span className="meta">{message}</span>}
+              {endedLine(props.ended ?? saved.ended) && <span className="meta">{endedLine(props.ended ?? saved.ended)}</span>}
             </div>
           )}
           {error && <p className="meta project-share-error" role="alert">{error}</p>}
@@ -320,7 +350,7 @@ export function ShareWithView(props: ViewProps) {
   );
 }
 
-const EMPTY: ShareState = { types: [], targets: [], pageIds: [], projects: [], pages: [], canEdit: false };
+const EMPTY: ShareState = { types: [], targets: [], pageIds: [], projects: [], hiddenTargets: [], ended: [], pages: [], canEdit: false };
 
 function sameSet(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((v) => b.includes(v));
@@ -337,6 +367,7 @@ export default function ProjectSharePanel() {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
+  const [ended, setEnded] = useState<HiddenTarget[]>([]);
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
 
@@ -356,7 +387,7 @@ export default function ProjectSharePanel() {
     setTypes(next.types);
     // A target that is no longer one of the caller's projects cannot be
     // shown as a tick, so it is not carried into the next save either.
-    setTargets(next.targets.filter((id) => next.projects.some((p) => p.id === id)));
+    setTargets(next.targets.filter((id) => next.projects.some((p) => p.id === id) || next.hiddenTargets.some((p) => p.id === id)));
     // Same for a page that has since been deleted from this project.
     setPageIds(next.pageIds.filter((id) => next.pages.some((p) => p.id === id)));
   }, []);
@@ -381,6 +412,7 @@ export default function ProjectSharePanel() {
 
   useEffect(() => {
     setMessage('');
+    setEnded([]);
     setOpen(false);
     apply(EMPTY);
     void load(projectId);
@@ -392,13 +424,16 @@ export default function ProjectSharePanel() {
     setSaving(true);
     setError('');
     setMessage('');
+    setEnded([]);
     try {
-      await app.api(`/api/projects/${encodeURIComponent(projectId)}/shares`, {
+      const answer = await app.api(`/api/projects/${encodeURIComponent(projectId)}/shares`, {
         method: 'PUT',
         body: JSON.stringify({ types, targetProjectIds: targets, pageIds }),
       });
+      const endedNow = readShareState(answer).ended;
       // Show what is stored, not what was sent.
       await load(projectId);
+      setEnded(endedNow);
       setMessage('Saved.');
     } catch (err) {
       setError(`Sharing was not saved: ${(err as Error)?.message || 'unknown error'}`);
@@ -419,6 +454,7 @@ export default function ProjectSharePanel() {
       saving={saving}
       dirty={dirty}
       message={dirty ? '' : message}
+      ended={dirty ? [] : ended}
       error={error}
       loadError={loadError}
       onToggleOpen={() => setOpen((v) => !v)}

@@ -244,6 +244,51 @@ test('naming a project the caller is not in is refused (403), and nothing is wri
   assert.deepEqual(db.builder_project_shares.map((r) => r.id), ['old']);
 });
 
+const HIDDEN_SHARE = [
+  { id: 'h1', project_id: 'proj-a', owner_user_id: 'dana', target_project_id: 'proj-c', object_type: 'themes' },
+  { id: 'h2', project_id: 'proj-a', owner_user_id: 'dana', target_project_id: 'proj-b', object_type: 'themes' },
+];
+
+test('SC-1124: the read lists a share to a project the viewer is not in, marked', async () => {
+  const { store, routes } = load({ builder_project_shares: HIDDEN_SHARE });
+  const res = await call(handlerFor(routes, store), { method: 'GET', path: '/api/projects/proj-a/shares' });
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.data.hiddenTargets, [{ id: 'proj-c', name: 'Charlie', deleted: false, notMember: true }]);
+  assert.ok(res.body.data.targets.includes('proj-c'));
+});
+
+test('SC-1124: saving with the hidden target left in keeps the share', async () => {
+  const { db, store, routes } = load({ builder_project_shares: HIDDEN_SHARE });
+  const res = await call(handlerFor(routes, store), {
+    method: 'PUT', path: '/api/projects/proj-a/shares',
+    body: { types: ['themes'], targetProjectIds: ['proj-b', 'proj-c'] },
+  });
+  assert.equal(res.status, 200);
+  assert.ok(db.builder_project_shares.some((r) => r.target_project_id === 'proj-c'));
+  assert.deepEqual(res.body.data.ended, []);
+});
+
+test('SC-1124: unticking the hidden target ends it, and the answer names it', async () => {
+  const { db, store, routes } = load({ builder_project_shares: HIDDEN_SHARE });
+  const res = await call(handlerFor(routes, store), {
+    method: 'PUT', path: '/api/projects/proj-a/shares',
+    body: { types: ['themes'], targetProjectIds: ['proj-b'] },
+  });
+  assert.equal(res.status, 200);
+  assert.ok(!db.builder_project_shares.some((r) => r.target_project_id === 'proj-c'));
+  assert.deepEqual(res.body.data.ended, [{ id: 'proj-c', name: 'Charlie' }]);
+});
+
+test('SC-1124: a NEW target the caller is not in is still refused', async () => {
+  const { db, store, routes } = load({ builder_project_shares: [HIDDEN_SHARE[1]] });
+  const res = await call(handlerFor(routes, store), {
+    method: 'PUT', path: '/api/projects/proj-a/shares',
+    body: { types: ['themes'], targetProjectIds: ['proj-b', 'proj-c'] },
+  });
+  assert.equal(res.status, 403);
+  assert.deepEqual(db.builder_project_shares.map((r) => r.id), ['h2']);
+});
+
 test('a project the caller is not in cannot be read or written at all', async () => {
   const { store, routes } = load();
   const handle = handlerFor(routes, store);
@@ -619,4 +664,44 @@ test('an unshared page cannot be imported — not by B, not by C', async () => {
   });
   assert.equal(other.status, 404);
   assert.equal(db.builder_landing_page.length, count);
+});
+
+test('SC-1124: a plain member is not told the names of projects they are not in', async () => {
+  const { store, routes } = load({
+    builder_project_shares: [
+      { id: 'm1', project_id: 'proj-m', owner_user_id: 'dana', target_project_id: 'proj-c', object_type: 'themes' },
+    ],
+  });
+  const res = await call(handlerFor(routes, store), { method: 'GET', path: '/api/projects/proj-m/shares' });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.data.canEdit, false);
+  assert.deepEqual(res.body.data.hiddenTargets, []);
+  assert.ok(!JSON.stringify(res.body).includes('Charlie'));
+});
+
+test('SC-1124: a name lookup that failed is not labelled as a deleted project', async () => {
+  const { store, routes } = load({ builder_project_shares: HIDDEN_SHARE });
+  const handle = routes.createHandler({
+    sharesStore: store,
+    listProjectsForUser: async () => ({ ok: true, data: danaProjects() }),
+    getProjectById: async () => ({ ok: false, status: 500, error: 'db down' }),
+  });
+  const res = await call(handle, { method: 'GET', path: '/api/projects/proj-a/shares' });
+  assert.equal(res.status, 200);
+  const hidden = res.body.data.hiddenTargets;
+  assert.equal(hidden.length, 1);
+  assert.equal(hidden[0].deleted, false);
+  assert.match(hidden[0].name, /proj-c.*could not be read/);
+  assert.doesNotMatch(hidden[0].name, /deleted/i);
+});
+
+test('SC-1124: a project that is really gone (404) is labelled deleted', async () => {
+  const { store, routes } = load({ builder_project_shares: HIDDEN_SHARE });
+  const handle = routes.createHandler({
+    sharesStore: store,
+    listProjectsForUser: async () => ({ ok: true, data: danaProjects() }),
+    getProjectById: async () => ({ ok: false, status: 404 }),
+  });
+  const res = await call(handle, { method: 'GET', path: '/api/projects/proj-a/shares' });
+  assert.deepEqual(res.body.data.hiddenTargets, [{ id: 'proj-c', name: 'A deleted project', deleted: true, notMember: true }]);
 });
