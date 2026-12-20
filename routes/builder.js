@@ -1,6 +1,7 @@
 'use strict';
 
 const { sendOk, sendErr, sendJson, parseJsonBody } = require('./http');
+const { restorePagesFromSnapshot } = require('../lib/pageSnapshotRestore');
 const { BUILT_IN_PAGE_TEMPLATES, resolveBulkCreateTemplate } = require('../lib/builtInPageTemplates');
 
 /**
@@ -2305,18 +2306,18 @@ async function handle(req, res, pathname, method) {
     if (!snapResult.ok) return sendErr(res, snapResult.status || 404, snapResult.error || 'Snapshot not found'), true;
     const snapshotPages = Array.isArray(snapResult.data.pages) ? snapResult.data.pages : [];
 
-    const results = await Promise.all(
-      snapshotPages.map(async (snapPage) => {
-        const pageId = String(snapPage.id || '');
-        if (!pageId) return { id: pageId, ok: false, error: 'missing id' };
-        const res2 = await updatePage(pageId, snapPage, scope);
-        return { id: pageId, name: snapPage.name, ok: res2.ok, error: res2.error || null };
-      })
-    );
-
-    const restored = results.filter((r) => r.ok).length;
-    const failed = results.filter((r) => !r.ok).length;
-    return sendOk(res, 200, { restored, failed, results }, { restored, failed, results }), true;
+    const outcome = await restorePagesFromSnapshot(snapshotPages, (pageId, snapPage) => updatePage(pageId, snapPage, scope));
+    const { restored, failed, results, message } = outcome;
+    if (!outcome.ok) {
+      // sendErr cannot carry the per-page list the editor shows, so the
+      // envelope is written here.
+      return sendJson(res, outcome.status, {
+        ok: false,
+        error: { message, code: 'RESTORE_FAILED' },
+        restored, failed, results,
+      }), true;
+    }
+    return sendOk(res, 200, { restored, failed, results, message }, { restored, failed, results, message }), true;
   }
 
   // GET /api/builder/page-snapshots/:id — get full snapshot including pages data

@@ -4266,7 +4266,9 @@ App.builder = (function () {
       const f = Number(result.failed) || 0;
       await loadSavedPages();
       renderPagesTable();
-      notify(`Restored ${n} page${n === 1 ? '' : 's'}${f ? `, ${f} failed` : ''}`);
+      // Say what the server said (it names the reason and the empty-archive case),
+      // and show a partial failure as an error rather than a green success line.
+      notify(result.message || `Restored ${n} page${n === 1 ? '' : 's'}${f ? `, ${f} failed` : ''}`, f > 0);
     } catch (err) {
       notify(err.message || 'Could not restore archive', true);
     } finally {
