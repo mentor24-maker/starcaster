@@ -118,10 +118,21 @@ Apply manually per environment:
 
 ### Vercel
 
+**A `<name>.starcaster.pro` address needs neither step 1 nor step 2.** Since
+SC-1095 the StarCaster Vercel project holds the wildcard `*.starcaster.pro`, and
+the DNS zone is on Vercel with a wildcard ALIAS, so every name directly under
+`starcaster.pro` already reaches StarCaster. Setting the project's **Domain** is
+all it takes. A name no project holds answers 404 "No published site for this
+domain". Before the wildcard, each name had to be registered by hand and
+answered Vercel's `DEPLOYMENT_NOT_FOUND` until it was. Names with their own
+entry (`app`, `www`, `pressplay` and others) keep it, and it wins over the
+wildcard. A wildcard covers one level only: `a.b.starcaster.pro` is not covered.
+
+For a client's own domain:
+
 1. Add the custom domain as a **domain alias** on the StarCaster Vercel project
    (`vercel domains add <host> starcaster --scope dane-of-earth`).
-2. Point DNS (A/CNAME) per Vercel instructions. A `*.starcaster.pro` host needs
-   no DNS step: the zone is on Vercel and carries a wildcard ALIAS.
+2. Point DNS (A/CNAME) per Vercel instructions.
 3. Deploy from `main`; middleware and serverless ship with the app.
 
 ### Published pages
@@ -259,7 +270,7 @@ curl -sI "https://benvin.org/api/_site/benvin.org?path=%2F"
 | Client render from `/api/public/pages` | ✅ Publish is instant; no rebuild per page change |
 | Separate Vercel project per tenant | ❌ Ops burden; doesn’t scale to hundreds of domains |
 | Pre-rendered static export per site | ❌ Rebuild latency; harder dynamic modules (forms, blog) |
-| Wildcard DNS + subdomain only (`*.starcaster.pro`) | ⚠️ Possible future add; custom apex domains still need this path |
+| Wildcard DNS + subdomain only (`*.starcaster.pro`) | ✅ In place alongside this path since SC-1095; custom apex domains still need this path |
 
 ### Costs at scale
 
@@ -281,7 +292,8 @@ curl -sI "https://benvin.org/api/_site/benvin.org?path=%2F"
 1. Apply `docs/SQL/app_projects_domain.sql` if not already on the environment.
 2. In StarCaster: open project → save **Domain** (e.g. `client.com`).
 3. Publish Builder pages (empty slug or `home` for homepage).
-4. Vercel: add `client.com` as domain alias; configure DNS.
+4. Vercel: add `client.com` as domain alias; configure DNS. (Skip this for a
+   `<name>.starcaster.pro` address: the wildcard covers it, see §4.)
 5. Deploy latest `main`.
 6. Verify: `curl -s -o /dev/null -w '%header{x-site-handler}' https://client.com/` prints `resolved` (`domain-miss` means step 2 was skipped), then look at it in a browser.
 7. **One main address.** In Vercel, add the `www.` form too (`www.client.com`)
