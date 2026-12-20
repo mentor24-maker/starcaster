@@ -630,7 +630,9 @@ async function handle(req, res, pathname, method) {
   }
 
   if (pathname === '/api/builder/forms' && requestMethod === 'GET') {
-    const forms = await listForms(scope);
+    const formsRes = await listForms(scope);
+    if (!formsRes.ok) return sendErr(res, formsRes.status || 500, `Could not load forms: the database refused the read (${formsRes.error})`), true;
+    const forms = formsRes.data;
     return sendOk(res, 200, forms, { forms }, { total: forms.length }), true;
   }
 
@@ -655,7 +657,7 @@ async function handle(req, res, pathname, method) {
     if (!submitLabel) return sendErr(res, 400, 'submitLabel is required', { code: 'VALIDATION_ERROR' }), true;
     if (!fields.length) return sendErr(res, 400, 'fields are required', { code: 'VALIDATION_ERROR' }), true;
 
-    const form = await createForm({
+    const created = await createForm({
       name,
       formType,
       contactType,
@@ -673,7 +675,8 @@ async function handle(req, res, pathname, method) {
       fields,
     }, scope);
 
-    if (!form) return sendErr(res, 500, 'Could not create form'), true;
+    if (!created.ok) return sendErr(res, created.status || 500, `Could not create form: ${created.error}`), true;
+    const form = created.data;
     return sendOk(res, 201, form, { form }), true;
   }
 
@@ -1407,7 +1410,7 @@ async function handle(req, res, pathname, method) {
     if (!submitLabel) return sendErr(res, 400, 'submitLabel is required', { code: 'VALIDATION_ERROR' }), true;
     if (!fields.length) return sendErr(res, 400, 'fields are required', { code: 'VALIDATION_ERROR' }), true;
 
-    const updated = await updateForm(formId, {
+    const updatedRes = await updateForm(formId, {
       name,
       formType,
       contactType,
@@ -1425,7 +1428,11 @@ async function handle(req, res, pathname, method) {
       fields,
     }, scope);
 
-    if (!updated) return sendErr(res, 404, 'Form not found', { code: 'NOT_FOUND' }), true;
+    if (!updatedRes.ok) {
+      if (updatedRes.status === 404) return sendErr(res, 404, 'Form not found', { code: 'NOT_FOUND' }), true;
+      return sendErr(res, updatedRes.status || 500, `Could not save form: ${updatedRes.error}`), true;
+    }
+    const updated = updatedRes.data;
     return sendOk(res, 200, updated, { form: updated }), true;
   }
 
@@ -1433,8 +1440,12 @@ async function handle(req, res, pathname, method) {
     const formId = decodeURIComponent(formIdMatch[1] || '').trim();
     if (!formId) return sendErr(res, 400, 'form id is required', { code: 'VALIDATION_ERROR' }), true;
 
-    const removed = await deleteForm(formId, scope);
-    if (!removed) return sendErr(res, 404, 'Form not found', { code: 'NOT_FOUND' }), true;
+    const removedRes = await deleteForm(formId, scope);
+    if (!removedRes.ok) {
+      if (removedRes.status === 404) return sendErr(res, 404, 'Form not found', { code: 'NOT_FOUND' }), true;
+      return sendErr(res, removedRes.status || 500, `Could not delete form: ${removedRes.error}`), true;
+    }
+    const removed = removedRes.data;
     return sendOk(res, 200, removed, { form: removed }), true;
   }
 
@@ -2139,7 +2150,9 @@ async function handle(req, res, pathname, method) {
     if (!landingPageRes.ok) return sendErr(res, landingPageRes.status || 404, landingPageRes.error || 'Landing page not found'), true;
     const landingPage = landingPageRes.data;
 
-    const forms = await listForms(scope);
+    const formsRes = await listForms(scope);
+    if (!formsRes.ok) return sendErr(res, formsRes.status || 500, `Could not read this landing page's form: the database refused the read (${formsRes.error})`), true;
+    const forms = formsRes.data;
     const form = forms.find((item) => String(item?.id || '').trim() === String(landingPage?.formId || '').trim());
     if (!form) return sendErr(res, 400, 'Landing page form is not configured', { code: 'VALIDATION_ERROR' }), true;
     const contactType = String(form.contactType || '').trim();
