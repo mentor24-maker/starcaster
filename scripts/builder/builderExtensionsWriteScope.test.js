@@ -131,7 +131,19 @@ test("deleting a project's extension is refused while another project's child ha
     const res = await store.deleteExtension(10, { projectId: 'proj_a' });
     assert.equal(res.ok, false);
     assert.equal(res.status, 409);
-    assert.match(res.error, /Another site/);
+    assert.match(res.error, /another site's extension/);
+    assert.equal(writes(calls).length, 0, 'nothing may be deleted or un-parented');
+  } finally { restore(); }
+});
+
+test("deleting a project's extension is refused while a built-in hangs under it, even one stamped with the same project", async () => {
+  const parent = { id: 4, slug: 'asset-manager', name: 'Asset Manager', project_id: 'proj_a' };
+  const builtInKid = { id: 5, slug: 'icon-builder', name: 'Icon Builder', project_id: 'proj_a', parent_id: 4 };
+  const { store, calls, restore } = load([parent, builtInKid]);
+  try {
+    const res = await store.deleteExtension(4, { projectId: 'proj_a' });
+    assert.equal(res.ok, false);
+    assert.equal(res.status, 409);
     assert.equal(writes(calls).length, 0, 'nothing may be deleted or un-parented');
   } finally { restore(); }
 });
