@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 
 /**
  * Extensions are READ and LAUNCHED by every project, but only EDITED or DELETED
- * by the project that created them. Built-ins (no project_id) cannot be changed
+ * by the project that created them. Built-ins (default slugs, or no project_id) cannot be changed
  * by any client. See the note above updateExtension in the store.
  */
 
@@ -26,7 +26,9 @@ function load(rows) {
       const query = String(options.query || '');
       const idMatch = query.match(/(?:^|&)id=eq\.(\d+)/);
       if (method === 'GET') {
-        const found = idMatch ? rows.filter((r) => String(r.id) === idMatch[1]) : rows;
+        const parentGet = query.match(/(?:^|&)parent_id=eq\.(\d+)/);
+        let found = idMatch ? rows.filter((r) => String(r.id) === idMatch[1]) : rows;
+        if (parentGet) found = found.filter((r) => String(r.parent_id) === parentGet[1]);
         return { ok: true, status: 200, data: found };
       }
       if (method === 'PATCH' || method === 'DELETE') {
@@ -110,14 +112,38 @@ test('built-in extensions: edit and delete are 403 for every project', async () 
   } finally { restore(); }
 });
 
-test("deleting a project's extension un-parents only that project's children", async () => {
+test('a default slug stamped with a client project is still built-in: 403 even for its owner', async () => {
+  // Production backfilled the seeded defaults with a client project_id.
+  const stamped = { id: 2, slug: 'icon-builder', name: 'Icon Builder', project_id: 'proj_a' };
+  const { store, calls, restore } = load([stamped]);
+  try {
+    for (const scope of [{ projectId: 'proj_a' }, { projectId: 'proj_b' }]) {
+      assert.equal((await store.updateExtension(2, input, scope)).status, 403);
+      assert.equal((await store.deleteExtension(2, scope)).status, 403);
+    }
+    assert.equal(writes(calls).length, 0);
+  } finally { restore(); }
+});
+
+test("deleting a project's extension is refused while another project's child hangs under it", async () => {
   const { store, calls, restore } = load([A_OWN, A_CHILD, B_CHILD]);
+  try {
+    const res = await store.deleteExtension(10, { projectId: 'proj_a' });
+    assert.equal(res.ok, false);
+    assert.equal(res.status, 409);
+    assert.match(res.error, /Another site/);
+    assert.equal(writes(calls).length, 0, 'nothing may be deleted or un-parented');
+  } finally { restore(); }
+});
+
+test("deleting a project's extension un-parents its own children", async () => {
+  const { store, calls, restore } = load([A_OWN, A_CHILD]);
   try {
     const res = await store.deleteExtension(10, { projectId: 'proj_a' });
     assert.equal(res.ok, true);
     const childPatch = writes(calls).find((c) => c.method === 'PATCH');
     assert.match(childPatch.query, /parent_id=eq\.10/);
-    assert.match(childPatch.query, /project_id=eq\.proj_a/, "B's child must not be touched");
+    assert.match(childPatch.query, /project_id=eq\.proj_a/);
     const del = writes(calls).find((c) => c.method === 'DELETE');
     assert.match(del.query, /project_id=eq\.proj_a/);
   } finally { restore(); }
