@@ -79,7 +79,6 @@ const bookingManage = require('./bookingManage');
 const bookingReminders = require('./bookingReminders');
 const blog        = require('./blog');
 const events      = require('./events');
-const studio      = require('./studio');
 const youtubeOutreach = require('./youtubeOutreach');
 const substackNotes = require('./substackNotes');
 const redditComments = require('./redditComments');
@@ -199,7 +198,6 @@ const ROUTE_MODULES = [
   bookingPublic,
   blog,
   events,
-  studio,
   youtubeOutreach,
   outreach,
   browserView,

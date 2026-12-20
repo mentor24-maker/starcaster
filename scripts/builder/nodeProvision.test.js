@@ -101,29 +101,7 @@ test('the container runtime is not a required tool — the two nodes answer it d
   assert.ok(provision.CONTAINER_RUNTIME.candidates.length > 1, 'more than one runtime must be acceptable');
 });
 
-test('whisper-cpp is required, and a pass may install it', () => {
-  // The Studio transcribes on the machine (2026-10-05). The probe is the binary
-  // the pipeline will call, not the formula name.
-  const tool = provision.REQUIRED_TOOLS.find((t) => t.id === 'whisper-cpp');
-  assert.ok(tool, 'whisper-cpp is missing from REQUIRED_TOOLS');
-  assert.strictEqual(tool.command, 'whisper-cli');
-  assert.ok(tool.brew, 'it is an ordinary brew formula');
-  assert.ok(!tool.manual, 'nothing about whisper needs a person');
-});
-
-test('osxphotos is asked of the machine that owns media-intake, and only that one', () => {
-  // Media intake · 3 of 5 (86bcfgyy6) reads the Photos album with it. The Mini
-  // has no Photos library, so a FAIL there would be a check nobody can act on.
-  const tool = provision.REQUIRED_TOOLS.find((t) => t.id === 'osxphotos');
-  assert.ok(tool, 'osxphotos is missing from REQUIRED_TOOLS');
-  assert.strictEqual(tool.role, 'media-intake');
-  assert.ok(tool.manual && /pipx install osxphotos/.test(tool.fixHint), 'not a brew formula — the hint says how');
-  const owner = nodeRoles.roleOwner('media-intake');
-  assert.ok(provision.toolsForNode(owner).some((t) => t.id === 'osxphotos'));
-  for (const other of nodeRoles.KNOWN_NODES.filter((n) => n !== owner)) {
-    assert.ok(!provision.toolsForNode(other).some((t) => t.id === 'osxphotos'), `${other} would be asked for osxphotos`);
-  }
-  // Every tool without a role is still asked of every machine, known or not.
+test('a machine this system cannot identify is asked only for the shared tools', () => {
   const shared = provision.REQUIRED_TOOLS.filter((t) => !t.role).map((t) => t.id);
   assert.deepStrictEqual(provision.toolsForNode('not-a-machine').map((t) => t.id), shared);
 });
@@ -192,17 +170,13 @@ test('every required model carries a published checksum, a size, a URL and an ow
   }
 });
 
-test('models follow the job: only the studio-worker machine is asked for the whisper model', () => {
-  const owner = nodeRoles.ROLES['studio-worker'].owner;
-  assert.ok(provision.modelsForNode(owner).some((m) => m.id === 'whisper-large-v3-turbo'));
-  for (const other of nodeRoles.KNOWN_NODES.filter((n) => n !== owner)) {
-    assert.ok(!provision.modelsForNode(other).some((m) => m.role === 'studio-worker'), `${other} would download a model it never reads`);
-  }
+test('no model file is required today, and an unknown machine is asked for none', () => {
+  assert.deepStrictEqual(provision.REQUIRED_MODELS, []);
   assert.deepStrictEqual(provision.modelsForNode('not-a-machine'), []);
 });
 
 test('model paths are derived from the home folder, under Studio/models', () => {
-  const model = provision.REQUIRED_MODELS[0];
+  const model = { file: 'm.bin' };
   assert.strictEqual(provision.modelPath(model, '/h'), path.join('/h', 'Studio', 'models', model.file));
 });
 

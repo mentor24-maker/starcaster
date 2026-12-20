@@ -22,7 +22,7 @@ import ReasonPicker, { decisionNotice, rejectNotice, type DecisionFeedback, type
  *
  * It (re)loads whenever its page is SHOWN and whenever the project is
  * SWITCHED, and drops a reply that lands after a newer request — the same
- * reasoning as components/studio/footage-panel.tsx, where the show-hook alone
+ * reasoning as the Reel Spinner footage panel did before it moved out, where the show-hook alone
  * left one client's list on screen under another client's name.
  *
  * A SAVE is held to the same rule: account settings saved under one project

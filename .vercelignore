@@ -1,7 +1,7 @@
 # What must NOT be uploaded to Vercel.
 #
 # THE ONE THAT MATTERS IS `workers/`. The serverless bundle is already about
-# 97 MB and is implicated in the cold-start 502s; the Studio workers exist to
+# 97 MB and is implicated in the cold-start 502s; the workers exist to
 # drive ffmpeg over multi-gigabyte video on a Mac Mini, and nothing in that
 # tree can run on a read-only serverless filesystem or finish inside a function
 # timeout. Media tooling and model weights must never enter this bundle.

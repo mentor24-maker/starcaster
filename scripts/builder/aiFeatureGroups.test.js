@@ -177,11 +177,11 @@ test('every feature that asks the AI door is in exactly one group', () => {
   assert.deepEqual(unassigned(scans), []);
 });
 
-test('the scan sees the callers it must: drafters, Acquire, Studio, alt text and ai_try', () => {
+test('the scan sees the callers it must: drafters, Acquire, alt text and ai_try', () => {
   const scans = scanRepo();
   const found = new Set([...scans.values()].flatMap((s) => s.features.map((f) => f.name)));
   for (const name of ['reddit-comment-draft', 'substack-miner-suggest', 'outreach-youtube-creators-suggest',
-    'outreach.reddit.subreddit-suggest', 'studio_reel_moments', 'seo_alt_text', 'font-autotag',
+    'outreach.reddit.subreddit-suggest', 'seo_alt_text', 'font-autotag',
     'acquire_content_handler_generate', 'ai-try']) {
     assert.ok(found.has(name), `the scan no longer finds "${name}"`);
   }
@@ -214,8 +214,8 @@ test('a file that does not use the door is not a door file', () => {
 
 // ── The groups themselves ──────────────────────────────────────────────────
 
-test('the five groups Dane named exist, and "unknown" is in none', () => {
-  assert.deepEqual(groups.AI_FEATURE_GROUPS.map((g) => g.label), ['Outreach', 'Studio / Reel Spinner', 'Writing', 'Acquire', 'Everything else']);
+test('the four groups that remain exist, and "unknown" is in none', () => {
+  assert.deepEqual(groups.AI_FEATURE_GROUPS.map((g) => g.label), ['Outreach', 'Writing', 'Acquire', 'Everything else']);
   assert.equal(groups.groupForFeature('unknown'), null);
   assert.equal(groups.groupForFeature(''), null);
   assert.equal(groups.groupForFeature('reddit-comment-draft').id, 'outreach');
@@ -277,7 +277,7 @@ test('Outreach on its own order (OpenAI first) is answered by OpenAI; Writing, o
 test('a group that follows main uses the main order exactly', async () => {
   const settings = settingsWith({ outreach: null }, ['gemini', 'openai', 'anthropic', 'kimi']);
   const main = await ai.getAiProviderOrder({ env: {}, readSettings: async () => settings });
-  for (const feature of ['reddit-comment-draft', 'studio_reel_moments', 'seo_alt_text', 'acquire_content_handler_generate', 'ai-try']) {
+  for (const feature of ['reddit-comment-draft', 'seo_alt_text', 'acquire_content_handler_generate', 'ai-try']) {
     const g = await ai.getAiProviderOrder({ env: {}, readSettings: async () => settings, feature });
     assert.equal(g.orderUsed, 'main', feature);
     assert.deepEqual(g.providers, main.providers, feature);
@@ -314,10 +314,10 @@ test('an unreadable group setting falls back to the main order and the reply say
 });
 
 test('a group order with nothing usable switched on falls back to main and says so', async () => {
-  const settings = settingsWith({ studio: [{ id: 'retired-thing', enabled: true, fast: 'x', strong: 'y' }] });
-  const g = await ai.getAiProviderOrder({ env: {}, readSettings: async () => settings, feature: 'studio_reel_moments' });
+  const settings = settingsWith({ writing: [{ id: 'retired-thing', enabled: true, fast: 'x', strong: 'y' }] });
+  const g = await ai.getAiProviderOrder({ env: {}, readSettings: async () => settings, feature: 'seo_alt_text' });
   assert.equal(g.orderUsed, 'main');
-  assert.match(g.groupNote, /Studio \/ Reel Spinner's own order has no provider/);
+  assert.match(g.groupNote, /Writing's own order has no provider/);
   assert.equal(g.providers[0].id, 'anthropic');
 });
 
@@ -357,7 +357,7 @@ test('group orders: follows-main is null, an own order has the main order\'s sha
   assert.equal(ok.ok, true);
   assert.equal(ok.data.outreach[0].id, 'openai');
   assert.equal(ok.data.writing, null);
-  assert.equal(ok.data.studio, null, 'a group left out follows main');
+  assert.equal(ok.data.acquire, null, 'a group left out follows main');
   assert.match(store.validateGroupOrders({ marketing: null }).error, /"marketing" is not a feature group/);
   assert.match(store.validateGroupOrders({ outreach: list(['openai', 'anthropic', 'gemini'], { complete: false }) }).error, /^Outreach: .*Kimi" is missing/);
   const off = list(ALL).map((p) => ({ ...p, enabled: false }));
@@ -403,7 +403,7 @@ test('a row holding only a group order (main never saved) keeps AI on for every 
   const row = { id: 'platform', providers: [], custom_providers: [], group_orders: { outreach: list(['openai', 'anthropic', 'gemini', 'kimi']) } };
   const settings = { ok: true, data: store.normaliseRow(row) };
   const env = { AI_PROVIDER_ORDER: 'anthropic,openai' };
-  for (const feature of ['seo_alt_text', 'studio_reel_moments', 'acquire_content_handler_generate', 'ai-try', 'not-a-listed-feature']) {
+  for (const feature of ['seo_alt_text', 'acquire_content_handler_generate', 'ai-try', 'not-a-listed-feature']) {
     const g = await ai.getAiProviderOrder({ env, readSettings: async () => settings, feature });
     assert.ok(g.providers.length > 0, `${feature} has no providers`);
     assert.equal(g.providers[0].id, 'anthropic', feature);

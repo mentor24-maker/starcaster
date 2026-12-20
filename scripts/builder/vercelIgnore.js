@@ -6,7 +6,7 @@
  * WHY THIS IS NOT A GREP. The guard Studio 7/8 needs is "`workers/` does not
  * reach the Vercel build", and the obvious check — does the file contain the
  * word `workers` — passes on `# workers/ used to be ignored here`, on
- * `!workers/studio/daemon.js`, and on `my-workers/`. All three are the file
+ * `!workers/browser-door/daemon.js`, and on `my-workers/`. All three are the file
  * having stopped working while still reading as though it had not, which is
  * the exact shape the ticket's second guard exists to catch.
  *

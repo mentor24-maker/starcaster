@@ -365,12 +365,12 @@ test('the failure post carries the exit status and the log tail', () => {
 
 test('a stopped job leads with its reason in plain words, not an exit status', () => {
   const text = hb.renderFailurePost({
-    job: 'reel-spinner-scoring',
+    job: 'example-job',
     node: 'mac-mini',
     status: 'stopped',
-    reason: 'Reel Spinner scoring is stopped: no AI provider can pay. Anthropic: out of credit. OpenAI: no key',
+    reason: 'The example job is stopped: no AI provider can pay. Anthropic: out of credit. OpenAI: no key',
   });
-  assert.match(text, /reel-spinner-scoring STOPPED on mac-mini/);
+  assert.match(text, /example-job STOPPED on mac-mini/);
   assert.match(text, /no AI provider can pay\. Anthropic: out of credit\. OpenAI: no key/);
   assert.doesNotMatch(text, /exit status/);
 });

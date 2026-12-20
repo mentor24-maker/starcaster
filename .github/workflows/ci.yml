@@ -94,7 +94,7 @@ jobs:
       - name: Auto-merge boundary (nothing auto-mergeable on a served path)
         run: npm run check:automerge-reach
 
-      # The Studio workers drive ffmpeg over multi-gigabyte video and cannot run
+      # The workers drive ffmpeg over multi-gigabyte video and cannot run
       # on Vercel at all — read-only filesystem, function timeouts, and a
       # serverless bundle already around 97 MB that is implicated in the
       # cold-start 502s. `.vercelignore` keeps them out of the upload, and this
@@ -184,27 +184,8 @@ jobs:
             exit 1
           fi
 
-      # The Studio slices read and WRITE real media, and every acceptance
-      # criterion on them is about what really comes out of ffmpeg — what
-      # ffprobe says a container IS (5/8), and a proxy that is 8-bit, a WAV at
-      # 16 kHz, a source whose five extra tracks were left alone (6/8). So
-      # their fixtures are built by ffmpeg at test time rather than committed
-      # (a 40 MB test video in the repo is permanent). GitHub's ubuntu image
-      # does not carry ffmpeg, and those suites are deliberately RED rather
-      # than quietly skipped when it is missing, so the tool has to be
-      # installed here or two whole slices stop being checked.
-      - name: Install ffmpeg (Studio media fixtures)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
-
       - name: Unit tests (builder server libs)
         run: npm run test:builder
-        env:
-          # The transcribe pass's real-speech proof needs whisper-cli, its
-          # 1.6 GB model and macOS `say` — none of which this runner has, and a
-          # 1.6 GB download per CI run is not worth it. Said out loud here so
-          # the skip is a decision on the record, not a silent one; the Mini,
-          # which has all three, takes that reading on every local run.
-          STUDIO_ALLOW_NO_WHISPER: '1'
 
       - name: Unit tests (agent hooks)
         # Blocking on purpose. These hooks enforce doctrine the agents kept
