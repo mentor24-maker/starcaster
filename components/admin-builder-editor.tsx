@@ -568,9 +568,23 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
     setIsRestoring(true);
     try {
       const response = await builderAdminFetch(`/api/admin/page-snapshots/${snapshotId}/restore`, { method: "POST" });
-      const data = await readAdminJson<{ restored?: number; failed?: number; error?: string }>(response, "Failed to restore archive.");
+      const body = (await response.json().catch(() => null)) as {
+        restored?: number;
+        failed?: number;
+        message?: string;
+        error?: string | { message?: string };
+      } | null;
+      if (!response.ok) {
+        const reason = typeof body?.error === "string" ? body.error : body?.error?.message;
+        throw new Error(reason || `Failed to restore archive (status ${response.status}).`);
+      }
       await loadPages();
-      setMessage(`Restored ${data.restored ?? 0} page(s)${data.failed ? `, ${data.failed} failed` : ""}.`);
+      if (body?.failed) {
+        // Some pages did not restore: say so as an error, not a success line.
+        setError(body.message || `${body.failed} page(s) failed to restore.`);
+      } else {
+        setMessage(body?.message || `Restored ${body?.restored ?? 0} page(s).`);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to restore archive.");
     } finally {
