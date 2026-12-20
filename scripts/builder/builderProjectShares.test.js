@@ -665,3 +665,43 @@ test('an unshared page cannot be imported — not by B, not by C', async () => {
   assert.equal(other.status, 404);
   assert.equal(db.builder_landing_page.length, count);
 });
+
+test('SC-1124: a plain member is not told the names of projects they are not in', async () => {
+  const { store, routes } = load({
+    builder_project_shares: [
+      { id: 'm1', project_id: 'proj-m', owner_user_id: 'dana', target_project_id: 'proj-c', object_type: 'themes' },
+    ],
+  });
+  const res = await call(handlerFor(routes, store), { method: 'GET', path: '/api/projects/proj-m/shares' });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.data.canEdit, false);
+  assert.deepEqual(res.body.data.hiddenTargets, []);
+  assert.ok(!JSON.stringify(res.body).includes('Charlie'));
+});
+
+test('SC-1124: a name lookup that failed is not labelled as a deleted project', async () => {
+  const { store, routes } = load({ builder_project_shares: HIDDEN_SHARE });
+  const handle = routes.createHandler({
+    sharesStore: store,
+    listProjectsForUser: async () => ({ ok: true, data: danaProjects() }),
+    getProjectById: async () => ({ ok: false, status: 500, error: 'db down' }),
+  });
+  const res = await call(handle, { method: 'GET', path: '/api/projects/proj-a/shares' });
+  assert.equal(res.status, 200);
+  const hidden = res.body.data.hiddenTargets;
+  assert.equal(hidden.length, 1);
+  assert.equal(hidden[0].deleted, false);
+  assert.match(hidden[0].name, /proj-c.*could not be read/);
+  assert.doesNotMatch(hidden[0].name, /deleted/i);
+});
+
+test('SC-1124: a project that is really gone (404) is labelled deleted', async () => {
+  const { store, routes } = load({ builder_project_shares: HIDDEN_SHARE });
+  const handle = routes.createHandler({
+    sharesStore: store,
+    listProjectsForUser: async () => ({ ok: true, data: danaProjects() }),
+    getProjectById: async () => ({ ok: false, status: 404 }),
+  });
+  const res = await call(handle, { method: 'GET', path: '/api/projects/proj-a/shares' });
+  assert.deepEqual(res.body.data.hiddenTargets, [{ id: 'proj-c', name: 'A deleted project', deleted: true, notMember: true }]);
+});

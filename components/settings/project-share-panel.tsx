@@ -97,14 +97,14 @@ function pageCountLabel(count: number): string {
   return `${count} ${count === 1 ? 'page' : 'pages'}`;
 }
 
-/** The collapsed header's one line. Only targets that are still one of the
- *  caller's projects are counted, so the line agrees with the ticks below it;
- *  the same goes for pages that are still this project's. */
 export function endedLine(ended: HiddenTarget[]): string {
   if (!ended.length) return '';
   return `Sharing ended with: ${ended.map((p) => p.name || p.id).join(', ')}.`;
 }
 
+/** The collapsed header's one line. Only targets that are still one of the
+ *  caller's projects are counted, so the line agrees with the ticks below it;
+ *  the same goes for pages that are still this project's. */
 export function shareSummaryLine(types: string[], targetCount: number, pageCount = 0): string {
   const labels: string[] = SHARE_TYPES.filter((t) => types.includes(t.type)).map((t) => t.label);
   if (pageCount > 0) labels.push(pageCountLabel(pageCount));

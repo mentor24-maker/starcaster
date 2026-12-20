@@ -94,11 +94,23 @@ function createHandler(deps = {}) {
     const visibleIds = new Set(choices.map((c) => c.id));
     const existingTargets = store.summarizeShares(existing.data).targets;
     const hiddenIds = existingTargets.filter((id) => id !== projectId && !visibleIds.has(id));
+    // Only an owner may change shares, so only an owner is told the names of
+    // projects they do not belong to: a plain member has no use for them, and
+    // the name of one client's site must not reach another client's user.
     const hiddenTargets = [];
-    for (const id of hiddenIds) {
-      const found = await getProjectById(id);
-      const name = found?.ok && found.data ? safeText(found.data.name) : '';
-      hiddenTargets.push({ id, name: name || 'A deleted project', deleted: !name, notMember: true });
+    if (canEdit) {
+      for (const id of hiddenIds) {
+        const found = await getProjectById(id);
+        const name = found?.ok && found.data ? safeText(found.data.name) : '';
+        if (name) {
+          hiddenTargets.push({ id, name, deleted: false, notMember: true });
+        } else if (found && found.ok === false && Number(found.status) === 404) {
+          hiddenTargets.push({ id, name: 'A deleted project', deleted: true, notMember: true });
+        } else {
+          // The lookup failed for some other reason: do not claim the project is gone.
+          hiddenTargets.push({ id, name: `${id} (name could not be read)`, deleted: false, notMember: true });
+        }
+      }
     }
 
     if (method === 'PUT') {
