@@ -119,6 +119,8 @@ import {
   type SharedBlockSaveChoice
 } from "./builder/builder-shared-block-save-modal";
 import { BuilderGalleryModal } from "./builder/builder-gallery-modal";
+import { SavedSectionEditorModal } from "./builder/saved-section-editor-modal";
+import { refreshAfterMasterSave, findOpenableMaster } from "@/lib/open-in-modules";
 import { BuilderTemplateNameDialog } from "./builder/builder-template-name-dialog";
 import { BUILT_IN_TEMPLATE_NAME_NOTE, announcePageTemplatesChanged, cleanTemplateName, defaultTemplateNameForPage, isSavableTemplateId } from "@/lib/builder-template-name";
 import { BuilderPreviewDeviceModal, type BuilderPreviewFrameDevice } from "./builder/builder-device-preview";
@@ -199,6 +201,8 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
   const [pages, setPages] = useState<BuilderPageRecord[]>([]);
   const [cellModules, setCellModules] = useState<BuilderCellModuleRecord[]>([]);
   const [savedSections, setSavedSections] = useState<BuilderSavedSectionRecord[]>([]);
+  // The saved section open in the "Open in Modules" dialog, if any.
+  const [openInModulesId, setOpenInModulesId] = useState<string | null>(null);
   const [products, setProducts] = useState<BuilderProductRecord[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
   // Save as Template asks for a name first (SC-803): null = dialog closed,
@@ -621,17 +625,93 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
     }
   }
 
-  async function loadSavedSections() {
+  async function loadSavedSections(): Promise<BuilderSavedSectionRecord[] | null> {
     try {
       const response = await builderAdminFetch("/api/admin/saved-sections", { cache: "no-store" });
       const data = await readAdminJson<{ savedSections?: BuilderSavedSectionRecord[]; error?: string }>(response, "Failed to load saved sections.");
       setSavedSections(data.savedSections ?? []);
+      return data.savedSections ?? [];
     } catch (e) {
       const message = e instanceof Error ? e.message : "Failed to load saved sections.";
       if (!message.includes("builder_saved_sections")) {
         setError(message);
       }
-      setSavedSections([]);
+      // Keep the previous list: clearing it on one failed read would unmount an
+      // open dialog and drop every canonical label on the page.
+      return null;
+    }
+  }
+
+  // Re-read the saved sections first: a master saved from another tab since this
+  // editor loaded would otherwise open stale and be saved over.
+  async function openInModules(savedSectionId: string | null) {
+    if (!savedSectionId) return;
+    const fresh = await loadSavedSections();
+    if (!fresh?.some((candidate) => candidate.id === savedSectionId)) {
+      setError("That shared section could not be loaded, so it was not opened. Try again.");
+      return;
+    }
+    setOpenInModulesId(savedSectionId);
+  }
+
+  /**
+   * The "Open in Modules" dialog saved the master. The server has already
+   * rewritten the saved pages that follow it, but THIS editor holds its own
+   * copy of the page: refresh every canonical copy of that master in the draft
+   * (unsaved edits elsewhere on the page stay as they are), or the next page
+   * save would write the old content back over the new.
+   */
+  async function handleOpenInModulesSaved(savedSectionId: string) {
+    const fresh = await loadSavedSections();
+    if (!fresh?.some((candidate) => candidate.id === savedSectionId)) {
+      setError("The section saved, but the page could not be refreshed. Reload the page before saving it.");
+      return;
+    }
+    const master = fresh.find((candidate) => candidate.id === savedSectionId);
+    if (!master) return;
+    // A page that has never been saved has no server copy for the fan-out to
+    // rewrite: refresh the draft's copies from the master alone and leave the
+    // stale-edit stamp alone (a create sends none).
+    if (!selectedPageId) {
+      const empty = { updatedAt: undefined, sections: [], rest: {} };
+      setDraft((current) => ({
+        ...current,
+        layoutSections: refreshAfterMasterSave({ before: empty, after: empty, loadedUpdatedAt: "", masterId: savedSectionId, masterSection: master.section, draft: current.layoutSections }).sections
+      }));
+      return;
+    }
+    // Read this page back from the server: it holds the result of the fan-out
+    // (which copies were rewritten, which drifted ones were left alone) and the
+    // new updatedAt the database trigger stamped. Without that stamp the next
+    // page save is refused as a stale edit.
+    const before = pages.find((entry) => entry.id === selectedPageId);
+    try {
+      const response = await builderAdminFetch("/api/admin/pages", { cache: "no-store" });
+      const data = await readAdminJson<{ pages?: BuilderPageRecord[]; error?: string }>(response, "Failed to load pages.");
+      const nextPages = data.pages ?? [];
+      setPages(nextPages);
+      const after = nextPages.find((entry) => entry.id === selectedPageId);
+      if (before && after) {
+        const split = (page: BuilderPageRecord) => {
+          const { layoutSections, updatedAt, ...rest } = page;
+          return { updatedAt, sections: layoutSections, rest };
+        };
+        const args = {
+          before: split(before),
+          after: split(after),
+          loadedUpdatedAt: loadedUpdatedAtRef.current,
+          masterId: savedSectionId,
+          masterSection: master.section
+        };
+        // The stamp decision does not depend on the draft; the sections do, and
+        // the draft may have moved while we waited, so read it at set time.
+        const result = refreshAfterMasterSave({ ...args, draft: [] });
+        setDraft((current) => ({ ...current, layoutSections: refreshAfterMasterSave({ ...args, draft: current.layoutSections }).sections }));
+        if (result.advanceStamp) loadedUpdatedAtRef.current = after.updatedAt ?? "";
+        else setError("The section saved, but this page was also changed elsewhere. Reload it before saving.");
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The section saved, but the page could not be refreshed. Reload the page before saving it.");
     }
   }
 
@@ -3655,6 +3735,7 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
                         themeBackgroundColor={activeTheme?.backgroundColor}
                         themePrimaryColor={activeTheme?.primaryColor}
                         onToggleCanonical={(checked) => void handleToggleSectionCanonical(section.id, checked)}
+                        onOpenInModules={builderMode === "pages" && findOpenableMaster(section, savedSections) ? () => void openInModules(sectionAny.savedSectionId ?? null) : undefined}
                         onToggleCollapsed={() => toggleSectionCollapsed(section.id)}
                         onMoveUp={() => moveSection(section.id, -1)}
                         onMoveDown={() => moveSection(section.id, 1)}
@@ -3726,6 +3807,20 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
         />
       ) : null}
 
+      {openInModulesId ? (() => {
+        const openMaster = savedSections.find((candidate) => candidate.id === openInModulesId);
+        return openMaster ? (
+          <SavedSectionEditorModal
+            savedSectionId={openMaster.id}
+            savedSectionName={openMaster.name || "Untitled Section"}
+            initialSection={openMaster.section}
+            cellModules={cellModules}
+            onClose={() => setOpenInModulesId(null)}
+            onSaved={() => void handleOpenInModulesSaved(openMaster.id)}
+          />
+        ) : null;
+      })() : null}
+
       {isGalleryOpen ? (
         <BuilderGalleryModal
           anchor={galleryTarget?.kind === "rich-text" ? galleryAnchor : null}
@@ -3789,7 +3884,7 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
       ) : null}
         </div>
       </div>
-      {floatingSaveActions.length > 0 ? (
+      {floatingSaveActions.length > 0 && !openInModulesId ? (
         <BuilderFloatingSaveRail actions={floatingSaveActions} isSaving={isSaving} />
       ) : null}
       <BuilderSaveDebugPanel

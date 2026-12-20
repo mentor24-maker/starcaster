@@ -1,0 +1,3 @@
+## 2026-12-20 — In Builder > Page > Canonical Section add an Open in Modules link
+
+A shared (canonical) section on a page in Builder now has an **Open in Modules** link in its locked body. It opens the same section editor that Modules › Sections uses, in a dialog covering nearly the whole window, so you can change the shared section without leaving the page. When the dialog saves, the page behind it picks up the new content straight away, and saving the page afterwards keeps it (otherwise the page's own copy could have written the old content back). Closing without saving changes nothing, and unsaved page edits stay. The dialog had no styling at all before, so the Modules page version is now nearly full-screen too.

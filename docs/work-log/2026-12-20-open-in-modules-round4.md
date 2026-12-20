@@ -1,0 +1,3 @@
+## 2026-12-20 — In Builder > Page > Canonical Section add an Open in Modules link (#1300)
+
+Fourth pass on the "Open in Modules" dialog. Three fixes. A copy of the shared section that you had unlocked or edited on the page, but not yet saved, is no longer overwritten when you save the shared section from the dialog. On a page that has never been saved, the copies now pick up the new content straight away. The link now shows only on pages, not in the Templates workspace, where the refresh made no sense. Also, one failed re-read of the shared sections no longer empties the list, so the open dialog and the "shared" labels stay put.

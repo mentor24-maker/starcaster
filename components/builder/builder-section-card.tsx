@@ -65,6 +65,9 @@ type BuilderSectionCardProps = {
   isCanonicalMaster?: boolean;
   /** Called when the user toggles canonical on/off for this section. */
   onToggleCanonical?: (checked: boolean) => void;
+  /** Offered only for a canonical section whose master still exists: opens
+   *  the master in the Modules section editor without leaving the page. */
+  onOpenInModules?: () => void;
   onToggleCollapsed: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
@@ -140,6 +143,7 @@ export function BuilderSectionCard({
   canonicalUsage,
   isCanonicalMaster = false,
   onToggleCanonical,
+  onOpenInModules,
   onToggleCollapsed,
   onMoveUp,
   onMoveDown,
@@ -670,6 +674,19 @@ export function BuilderSectionCard({
             <strong>Canonical section</strong>
             {canonicalSourceName ? ` — linked to "${canonicalSourceName}"` : ""}
             . Click <strong>Unlock</strong> in the header to edit this section locally.
+            {onOpenInModules ? (
+              <>
+                {" "}
+                <button
+                  className="builder-canonical-open-in-modules"
+                  onClick={onOpenInModules}
+                  type="button"
+                >
+                  Open in Modules
+                </button>
+                {" "}to change the shared section itself.
+              </>
+            ) : null}
           </p>
         </div>
       ) : null}

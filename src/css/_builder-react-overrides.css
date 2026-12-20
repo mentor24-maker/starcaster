@@ -14241,3 +14241,65 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   margin: 0;
   padding: 0;
 }
+
+/* The saved-section editor dialog (Modules › Sections, and "Open in Modules"
+   on a canonical section in the page editor). These classes had no rule at
+   all, so the dialog rendered unstyled. Nearly full screen, scrolls inside,
+   above the page editor; the gallery and palette (z-index 1000, later in the
+   page) still open on top of it. */
+.builder-react-root .saved-section-editor-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: rgba(9, 16, 24, 0.55);
+}
+
+.builder-react-root .saved-section-editor-dialog {
+  display: flex;
+  flex-direction: column;
+  width: 95vw;
+  height: 95vh;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--builder-surface, #fff);
+  box-shadow: 0 24px 60px rgba(9, 16, 24, 0.4);
+}
+
+.builder-react-root .saved-section-editor-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  border-bottom: 1px solid rgba(9, 16, 24, 0.12);
+}
+
+.builder-react-root .saved-section-editor-title {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.builder-react-root .saved-section-editor-error {
+  color: var(--error);
+  font-size: var(--text-sm);
+}
+
+.builder-react-root .saved-section-editor-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px 20px;
+}
+
+.builder-react-root .builder-canonical-open-in-modules {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
