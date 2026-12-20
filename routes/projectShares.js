@@ -86,6 +86,21 @@ function createHandler(deps = {}) {
     if (!pagesRes.ok) return sendErr(res, pagesRes.status || 500, pagesRes.error || 'Could not read this project\'s pages'), true;
     const pages = pagesRes.data.map((p) => ({ id: p.id, name: p.name, slug: p.slug }));
 
+    // Targets this project already shares with that the viewer does not belong
+    // to (SC-1124). They must be SHOWN, or a save made without them would end
+    // them silently; they may be kept or ended, never newly added.
+    const existing = await store.listSharesFrom(5000, projectId);
+    if (!existing.ok) return sendErr(res, existing.status || 500, existing.error || 'Could not read shares'), true;
+    const visibleIds = new Set(choices.map((c) => c.id));
+    const existingTargets = store.summarizeShares(existing.data).targets;
+    const hiddenIds = existingTargets.filter((id) => id !== projectId && !visibleIds.has(id));
+    const hiddenTargets = [];
+    for (const id of hiddenIds) {
+      const found = await getProjectById(id);
+      const name = found?.ok && found.data ? safeText(found.data.name) : '';
+      hiddenTargets.push({ id, name: name || 'A deleted project', deleted: !name, notMember: true });
+    }
+
     if (method === 'PUT') {
       if (!canEdit) {
         return sendErr(res, 403, 'Only project owners can change what this project shares', { code: 'FORBIDDEN' }), true;
@@ -103,7 +118,9 @@ function createHandler(deps = {}) {
       if (unknownTypes.length) {
         return sendErr(res, 400, `Unknown share type "${unknownTypes[0]}". Allowed: ${store.SHARE_OBJECT_TYPES.join(', ')}`, { code: 'VALIDATION_ERROR' }), true;
       }
-      const allowed = new Set(choices.map((c) => c.id));
+      // New targets must be the caller's own projects; a target already shared
+      // with may stay even when the caller does not belong to it.
+      const allowed = new Set([...choices.map((c) => c.id), ...hiddenIds]);
       const foreign = targetProjectIds.filter((id) => !allowed.has(id));
       if (foreign.length) {
         return sendErr(res, 403, `You can only share with projects you belong to (not: ${foreign.join(', ')})`, { code: 'FORBIDDEN' }), true;
@@ -123,13 +140,17 @@ function createHandler(deps = {}) {
       if (!saved.ok) {
         return sendErr(res, saved.status || 500, saved.error || 'Could not save shares', saved.code ? { code: saved.code } : undefined), true;
       }
-      const summary = { ...store.summarizeShares(saved.data), projects: choices, pages, canEdit };
+      const savedSummary = store.summarizeShares(saved.data);
+      const names = new Map([...choices, ...hiddenTargets].map((c) => [c.id, c.name]));
+      const ended = existingTargets
+        .filter((id) => !savedSummary.targets.includes(id))
+        .map((id) => ({ id, name: names.get(id) || 'A deleted project' }));
+      const stillHidden = hiddenTargets.filter((h) => savedSummary.targets.includes(h.id));
+      const summary = { ...savedSummary, projects: choices, hiddenTargets: stillHidden, ended, pages, canEdit };
       return sendOk(res, 200, summary, summary), true;
     }
 
-    const current = await store.listSharesFrom(5000, projectId);
-    if (!current.ok) return sendErr(res, current.status || 500, current.error || 'Could not read shares'), true;
-    const summary = { ...store.summarizeShares(current.data), projects: choices, pages, canEdit };
+    const summary = { ...store.summarizeShares(existing.data), projects: choices, hiddenTargets, pages, canEdit };
     return sendOk(res, 200, summary, summary), true;
   }
 

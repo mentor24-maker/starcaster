@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { SharePagePicker, ShareWithView, pagePickerLabel, readShareState, shareSummaryLine, type ShareState } from './project-share-panel';
+import { endedLine, SharePagePicker, ShareWithView, pagePickerLabel, readShareState, shareSummaryLine, type ShareState } from './project-share-panel';
 
 /**
  * Settings › Projects › (a project) › Share with. Asserted on rendered markup
@@ -21,6 +21,8 @@ function state(overrides: Partial<ShareState> = {}): ShareState {
       { id: 'proj-b', name: 'Delray' },
       { id: 'proj-c', name: 'Marinoff' },
     ],
+    hiddenTargets: [],
+    ended: [],
     canEdit: true,
     ...overrides,
   };
@@ -54,7 +56,7 @@ describe('shareSummaryLine', () => {
 describe('readShareState', () => {
   it('reads the server envelope', () => {
     const s = readShareState({ ok: true, data: { types: ['themes'], targets: ['proj-b'], projects: [{ id: 'proj-b', name: 'B' }], canEdit: true } });
-    expect(s).toEqual({ types: ['themes'], targets: ['proj-b'], pageIds: [], projects: [{ id: 'proj-b', name: 'B' }], pages: [], canEdit: true });
+    expect(s).toEqual({ types: ['themes'], targets: ['proj-b'], pageIds: [], projects: [{ id: 'proj-b', name: 'B' }], hiddenTargets: [], ended: [], pages: [], canEdit: true });
   });
 
   it('reads the pages and the shared page ids', () => {
@@ -105,7 +107,7 @@ describe('ShareWithView', () => {
   });
 
   it('a failed read says it failed — never "no other projects", "only an owner" or "not shared" (86bcvk7uf)', () => {
-    const empty: ShareState = { types: [], targets: [], pageIds: [], projects: [], pages: [], canEdit: false };
+    const empty: ShareState = { types: [], targets: [], pageIds: [], projects: [], hiddenTargets: [], ended: [], pages: [], canEdit: false };
     const loadError = "Could not read this project's sharing: Sharing is not set up on this database yet";
     for (const open of [true, false]) {
       const html = renderToStaticMarkup(
@@ -176,5 +178,24 @@ describe('SharePagePicker', () => {
     const html = renderToStaticMarkup(<SharePagePicker pages={[]} selected={[]} />);
     expect(html).toContain('This project has no pages to share yet.');
     expect(html).not.toContain('<button');
+  });
+});
+
+describe('shares to projects the viewer is not a member of (SC-1124)', () => {
+  it('lists them ticked and marked, so an owner can see and end them', () => {
+    const html = view(state({ types: ['themes'], targets: ['proj-x'], hiddenTargets: [{ id: 'proj-x', name: 'Elsewhere' }] }));
+    expect(html).toContain('Elsewhere');
+    expect(html).toContain('you are not a member of this project');
+    expect(html).toMatch(/<input[^>]*checked[^>]*\/>\s*<span>Elsewhere/);
+    expect(html).toContain('Themes → 1 project');
+  });
+
+  it('names the projects a save ended', () => {
+    expect(endedLine([{ id: 'proj-x', name: 'Elsewhere' }])).toBe('Sharing ended with: Elsewhere.');
+    expect(endedLine([])).toBe('');
+    const html = renderToStaticMarkup(
+      <ShareWithView saved={state()} types={[]} targets={[]} open ended={[{ id: 'p', name: 'Elsewhere' }]} />,
+    );
+    expect(html).toContain('Sharing ended with: Elsewhere.');
   });
 });
