@@ -119,6 +119,8 @@ import {
   type SharedBlockSaveChoice
 } from "./builder/builder-shared-block-save-modal";
 import { BuilderGalleryModal } from "./builder/builder-gallery-modal";
+import { SavedSectionEditorModal } from "./builder/saved-section-editor-modal";
+import { applyMasterToFollowers, findOpenableMaster } from "@/lib/open-in-modules";
 import { BuilderTemplateNameDialog } from "./builder/builder-template-name-dialog";
 import { BUILT_IN_TEMPLATE_NAME_NOTE, announcePageTemplatesChanged, cleanTemplateName, defaultTemplateNameForPage, isSavableTemplateId } from "@/lib/builder-template-name";
 import { BuilderPreviewDeviceModal, type BuilderPreviewFrameDevice } from "./builder/builder-device-preview";
@@ -199,6 +201,8 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
   const [pages, setPages] = useState<BuilderPageRecord[]>([]);
   const [cellModules, setCellModules] = useState<BuilderCellModuleRecord[]>([]);
   const [savedSections, setSavedSections] = useState<BuilderSavedSectionRecord[]>([]);
+  // The saved section open in the "Open in Modules" dialog, if any.
+  const [openInModulesId, setOpenInModulesId] = useState<string | null>(null);
   const [products, setProducts] = useState<BuilderProductRecord[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
   // Save as Template asks for a name first (SC-803): null = dialog closed,
@@ -621,18 +625,38 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
     }
   }
 
-  async function loadSavedSections() {
+  async function loadSavedSections(): Promise<BuilderSavedSectionRecord[] | null> {
     try {
       const response = await builderAdminFetch("/api/admin/saved-sections", { cache: "no-store" });
       const data = await readAdminJson<{ savedSections?: BuilderSavedSectionRecord[]; error?: string }>(response, "Failed to load saved sections.");
       setSavedSections(data.savedSections ?? []);
+      return data.savedSections ?? [];
     } catch (e) {
       const message = e instanceof Error ? e.message : "Failed to load saved sections.";
       if (!message.includes("builder_saved_sections")) {
         setError(message);
       }
       setSavedSections([]);
+      return null;
     }
+  }
+
+  /**
+   * The "Open in Modules" dialog saved the master. The server has already
+   * rewritten the saved pages that follow it, but THIS editor holds its own
+   * copy of the page: refresh every canonical copy of that master in the draft
+   * (unsaved edits elsewhere on the page stay as they are), or the next page
+   * save would write the old content back over the new.
+   */
+  async function handleOpenInModulesSaved(savedSectionId: string) {
+    const fresh = await loadSavedSections();
+    const master = fresh?.find((candidate) => candidate.id === savedSectionId);
+    if (!master) {
+      setError("The section saved, but the page could not be refreshed. Reload the page before saving it.");
+      return;
+    }
+    setDraft((current) => ({ ...current, layoutSections: applyMasterToFollowers(current.layoutSections, master) }));
+    void loadPages();
   }
 
   async function loadProducts() {
@@ -3564,6 +3588,7 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
                             themeBackgroundColor={activeTheme?.backgroundColor}
                             themePrimaryColor={activeTheme?.primaryColor}
                             onToggleCanonical={(checked) => void handleToggleSectionCanonical(section.id, checked)}
+                        onOpenInModules={findOpenableMaster(section, savedSections) ? () => setOpenInModulesId(sectionAny.savedSectionId ?? null) : undefined}
                             onToggleCollapsed={() => toggleSectionCollapsed(section.id)}
                             onMoveUp={() => moveSection(section.id, -1)}
                             onMoveDown={() => moveSection(section.id, 1)}
@@ -3655,6 +3680,7 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
                         themeBackgroundColor={activeTheme?.backgroundColor}
                         themePrimaryColor={activeTheme?.primaryColor}
                         onToggleCanonical={(checked) => void handleToggleSectionCanonical(section.id, checked)}
+                        onOpenInModules={findOpenableMaster(section, savedSections) ? () => setOpenInModulesId(sectionAny.savedSectionId ?? null) : undefined}
                         onToggleCollapsed={() => toggleSectionCollapsed(section.id)}
                         onMoveUp={() => moveSection(section.id, -1)}
                         onMoveDown={() => moveSection(section.id, 1)}
@@ -3726,6 +3752,20 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
         />
       ) : null}
 
+      {openInModulesId ? (() => {
+        const openMaster = savedSections.find((candidate) => candidate.id === openInModulesId);
+        return openMaster ? (
+          <SavedSectionEditorModal
+            savedSectionId={openMaster.id}
+            savedSectionName={openMaster.name || "Untitled Section"}
+            initialSection={openMaster.section}
+            cellModules={cellModules}
+            onClose={() => setOpenInModulesId(null)}
+            onSaved={() => void handleOpenInModulesSaved(openMaster.id)}
+          />
+        ) : null;
+      })() : null}
+
       {isGalleryOpen ? (
         <BuilderGalleryModal
           anchor={galleryTarget?.kind === "rich-text" ? galleryAnchor : null}
@@ -3789,7 +3829,7 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
       ) : null}
         </div>
       </div>
-      {floatingSaveActions.length > 0 ? (
+      {floatingSaveActions.length > 0 && !openInModulesId ? (
         <BuilderFloatingSaveRail actions={floatingSaveActions} isSaving={isSaving} />
       ) : null}
       <BuilderSaveDebugPanel
