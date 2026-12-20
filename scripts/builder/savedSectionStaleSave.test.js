@@ -8,6 +8,12 @@ const assert = require('node:assert/strict');
 delete process.env.SUPABASE_URL;
 delete process.env.SUPABASE_SERVICE_KEY;
 const store = require('../../lib/builderSavedSectionsStore');
+const fsBytes = require('fs');
+const pathBytes = require('path');
+// The local store rewrites its tracked JSON file; put back the exact original bytes.
+const STORE_FILE = pathBytes.join(__dirname, '..', '..', 'data', 'builder_saved_sections.json');
+const originalBytes = fsBytes.existsSync(STORE_FILE) ? fsBytes.readFileSync(STORE_FILE) : null;
+test.after(() => { if (originalBytes) fsBytes.writeFileSync(STORE_FILE, originalBytes); });
 
 const section = (title) => ({ id: 'sec_stale_test', title, layout: 'single', widthMode: 'contained', modules: [] });
 

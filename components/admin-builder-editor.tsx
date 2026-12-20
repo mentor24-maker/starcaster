@@ -1230,7 +1230,12 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
       // of it is the kind of nagging people learn to click through.
       skipImpactConfirm: true,
       publish,
-      note: "This page still needs saving."
+      note: "This page still needs saving.",
+      // The first try can be refused; if the person then overwrites anyway, the
+      // copy still has to rejoin the original it just matched.
+      onSavedAfterRefusal: (retried) => {
+        updateSection(sectionId, (s) => relinkPushedSection(s, retried.section, savedSectionId) as BuilderTemplateSection);
+      }
     });
 
     setSectionSaveChoice(null);
@@ -1788,6 +1793,8 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
       note?: string;
       /** The live date a previous refusal returned: "overwrite anyway". */
       overwriteFrom?: string;
+      /** Runs when an "overwrite anyway" retry (after a refusal) saves. */
+      onSavedAfterRefusal?: (saved: BuilderSavedSectionRecord) => void;
     } = {}
   ): Promise<BuilderSavedSectionRecord | null> {
     // The stored record, not a bare `true`: a caller that relinks a page's copy
@@ -1867,11 +1874,15 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
         const refusal = (await response.json().catch(() => ({}))) as { conflict?: { updatedAt?: string } };
         setSectionSaveConflict({
           liveUpdatedAt: refusal.conflict?.updatedAt ?? "",
-          retry: (liveUpdatedAt) => saveSavedSection(sectionId, name, section, isPrivate, {
-            ...options,
-            skipImpactConfirm: true,
-            overwriteFrom: liveUpdatedAt
-          })
+          retry: async (liveUpdatedAt) => {
+            const savedAgain = await saveSavedSection(sectionId, name, section, isPrivate, {
+              ...options,
+              skipImpactConfirm: true,
+              overwriteFrom: liveUpdatedAt
+            });
+            if (savedAgain) options.onSavedAfterRefusal?.(savedAgain);
+            return savedAgain;
+          }
         });
         return null;
       }
