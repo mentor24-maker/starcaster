@@ -92,6 +92,19 @@ Resend sending events at all, and mail received while it is off cannot be
 replayed from StarCaster: it exists only in Resend's received mail. A healthy
 probe above proves the route, not that Resend is calling it.
 
+**A watchdog asks both questions every hour (SC-1048).** `npm run inbound-mail-watch`
+reads Resend's webhook list, finds the `email.received` webhook, and posts the
+unsigned probe to the address it actually calls. It alarms on the bus when the
+webhook is disabled, missing, or on a host that is not a system host, and when
+the probe answers anything but `401 BAD_SIGNATURE`. It reads CANNOT TELL (also
+posted, never a pass) if Resend cannot be read, for example a key that is
+allowed to send but not to list webhooks. `--check --dry-run` says what it
+would post; `--url <address>` rehearses one address without reading Resend.
+`scripts/run_bus_relay.sh` runs it on every machine's wake with `--scheduled`,
+which keeps it to one real reading an hour. It exists because from 2026-11-30
+to 2026-12-15 the webhook sat on `www.starcaster.pro`, behind the SC-943 fence,
+and no mail was forwarded for two weeks without a sound.
+
 **The delivery log is `inbound_email_deliveries`.** It has one row per message:
 who, to whom, the subject, `outcome` and `error`, but never the body.
 `forwarded` is success. `no_route` means no switched-on route for that address.
