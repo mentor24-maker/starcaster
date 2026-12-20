@@ -99,4 +99,21 @@ describe("refreshAfterMasterSave", () => {
     const out = run({ draft: [other] });
     expect(out.sections[0]).toBe(other);
   });
+  it("keeps a copy the user unlocked and edited here, though the server still rewrote it", () => {
+    const unlocked = copy("a", "typed", { canonical: false });
+    const out = run({
+      draft: [unlocked, copy("b", "old")],
+      before: page([copy("a", "old"), copy("b", "old")]),
+      after: page([copy("a", "new"), copy("b", "new")], "t2")
+    });
+    expect(out.sections[0]).toBe(unlocked);
+    expect((out.sections[1].modules[0].settings as { text: string }).text).toBe("new");
+  });
+
+  it("on a page never saved (empty before/after), gives every following copy the master content", () => {
+    const out = run({ draft: [copy("n1", "old"), section({ id: "x" })] });
+    expect((out.sections[0].modules[0].settings as { text: string }).text).toBe("new");
+    expect(out.sections[0].id).toBe("n1");
+    expect(out.sections[1].id).toBe("x");
+  });
 });

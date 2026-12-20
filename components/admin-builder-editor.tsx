@@ -636,7 +636,8 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
       if (!message.includes("builder_saved_sections")) {
         setError(message);
       }
-      setSavedSections([]);
+      // Keep the previous list: clearing it on one failed read would unmount an
+      // open dialog and drop every canonical label on the page.
       return null;
     }
   }
@@ -666,6 +667,19 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
       setError("The section saved, but the page could not be refreshed. Reload the page before saving it.");
       return;
     }
+    const master = fresh.find((candidate) => candidate.id === savedSectionId);
+    if (!master) return;
+    // A page that has never been saved has no server copy for the fan-out to
+    // rewrite: refresh the draft's copies from the master alone and leave the
+    // stale-edit stamp alone (a create sends none).
+    if (!selectedPageId) {
+      const empty = { updatedAt: undefined, sections: [], rest: {} };
+      setDraft((current) => ({
+        ...current,
+        layoutSections: refreshAfterMasterSave({ before: empty, after: empty, loadedUpdatedAt: "", masterId: savedSectionId, masterSection: master.section, draft: current.layoutSections }).sections
+      }));
+      return;
+    }
     // Read this page back from the server: it holds the result of the fan-out
     // (which copies were rewritten, which drifted ones were left alone) and the
     // new updatedAt the database trigger stamped. Without that stamp the next
@@ -677,8 +691,7 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
       const nextPages = data.pages ?? [];
       setPages(nextPages);
       const after = nextPages.find((entry) => entry.id === selectedPageId);
-      const master = fresh.find((candidate) => candidate.id === savedSectionId);
-      if (before && after && master) {
+      if (before && after) {
         const split = (page: BuilderPageRecord) => {
           const { layoutSections, updatedAt, ...rest } = page;
           return { updatedAt, sections: layoutSections, rest };
@@ -3631,7 +3644,6 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
                             themeBackgroundColor={activeTheme?.backgroundColor}
                             themePrimaryColor={activeTheme?.primaryColor}
                             onToggleCanonical={(checked) => void handleToggleSectionCanonical(section.id, checked)}
-                            onOpenInModules={findOpenableMaster(section, savedSections) ? () => void openInModules(sectionAny.savedSectionId ?? null) : undefined}
                             onToggleCollapsed={() => toggleSectionCollapsed(section.id)}
                             onMoveUp={() => moveSection(section.id, -1)}
                             onMoveDown={() => moveSection(section.id, 1)}
@@ -3723,7 +3735,7 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
                         themeBackgroundColor={activeTheme?.backgroundColor}
                         themePrimaryColor={activeTheme?.primaryColor}
                         onToggleCanonical={(checked) => void handleToggleSectionCanonical(section.id, checked)}
-                        onOpenInModules={findOpenableMaster(section, savedSections) ? () => void openInModules(sectionAny.savedSectionId ?? null) : undefined}
+                        onOpenInModules={builderMode === "pages" && findOpenableMaster(section, savedSections) ? () => void openInModules(sectionAny.savedSectionId ?? null) : undefined}
                         onToggleCollapsed={() => toggleSectionCollapsed(section.id)}
                         onMoveUp={() => moveSection(section.id, -1)}
                         onMoveDown={() => moveSection(section.id, 1)}

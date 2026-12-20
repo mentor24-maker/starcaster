@@ -94,7 +94,9 @@ export function refreshAfterMasterSave(input: {
   }
 
   const sections = draft.map((s) => {
-    if (rewritten.has(s.id)) return rewritten.get(s.id) as BuilderTemplateSection;
+    // Only a draft copy that still follows this master takes the server's copy:
+    // one the user unlocked or edited here and has not saved stays as it is.
+    if (rewritten.has(s.id) && isCopyOfMaster(s, masterId)) return rewritten.get(s.id) as BuilderTemplateSection;
     if (!beforeById.has(s.id) && !afterById.has(s.id) && isCopyOfMaster(s, masterId)) {
       return setFollowsMaster({ ...masterSection, id: s.id, savedSectionId: masterId } as Section, true) as BuilderTemplateSection;
     }
