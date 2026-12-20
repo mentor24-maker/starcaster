@@ -578,6 +578,10 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
         const reason = typeof body?.error === "string" ? body.error : body?.error?.message;
         throw new Error(reason || `Failed to restore archive (status ${response.status}).`);
       }
+      if (!body) {
+        // A 200 with an empty or non-JSON body proves nothing was restored.
+        throw new Error("The server answered without saying what was restored. Reload the pages to check.");
+      }
       await loadPages();
       if (body?.failed) {
         // Some pages did not restore: say so as an error, not a success line.
