@@ -124,6 +124,13 @@ function labelled(host: HTMLElement, label: string): HTMLInputElement {
   return el;
 }
 
+async function pick(host: HTMLElement, label: string) {
+  const tab = Array.from(host.querySelectorAll<HTMLElement>('[role="tab"]')).find((x) => x.textContent?.trim() === label);
+  if (!tab) throw new Error(`no tab "${label}"`);
+  await act(async () => tab.click());
+  await settle();
+}
+
 async function click(el: HTMLElement) {
   await act(async () => el.click());
   await settle();
@@ -134,6 +141,7 @@ describe("Booking Manager", () => {
     const store = makeStore();
     stubApi(store);
     let host = await mount();
+    await pick(host, "Meeting");
     await act(async () => setValue(labelled(host, "Length (Minutes)"), "45"));
     await act(async () => setValue(labelled(host, "Meeting Title"), "Strategy call"));
     await click(button(host, "Save Meeting"));
@@ -141,6 +149,7 @@ describe("Booking Manager", () => {
     expect(store.patches[0]).toMatchObject({ name: "Strategy call", meetingMinutes: 45 });
 
     host = await mount();
+    await pick(host, "Meeting");
     expect(labelled(host, "Length (Minutes)").value).toBe("45");
     expect(labelled(host, "Meeting Title").value).toBe("Strategy call");
   });
@@ -149,6 +158,7 @@ describe("Booking Manager", () => {
     const store = makeStore();
     stubApi(store);
     let host = await mount();
+    await pick(host, "Availability");
     const monday = Array.from(host.querySelectorAll<HTMLLabelElement>(".booking-manager-day-toggle"))
       .find((l) => l.textContent?.includes("Monday"))!.querySelector("input")!;
     await click(monday);
@@ -161,6 +171,7 @@ describe("Booking Manager", () => {
     expect(saved.blockedDates).toEqual(["2026-12-25"]);
 
     host = await mount();
+    await pick(host, "Availability");
     expect(host.textContent).toContain("2026-12-25");
     const mondayAfter = Array.from(host.querySelectorAll<HTMLLabelElement>(".booking-manager-day-toggle"))
       .find((l) => l.textContent?.includes("Monday"))!.querySelector("input")!;
@@ -200,6 +211,54 @@ describe("Booking Manager", () => {
     await click(button(host, "Create Booking Calendar"));
     expect(store.calendar?.id).toBe("cal-new");
     expect(host.textContent).toContain("Save Availability");
+  });
+});
+
+describe("Booking Manager — section menu (SC-1092)", () => {
+  const visiblePanels = (host: HTMLElement) =>
+    Array.from(host.querySelectorAll<HTMLElement>('[role="tabpanel"]')).filter((p) => !p.hidden).map((p) => p.id.split("-panel-")[1]);
+
+  it("lists the six sections in order, directly under the headline", async () => {
+    stubApi(makeStore());
+    const host = await mount();
+    const tabs = Array.from(host.querySelectorAll('[role="tab"]')).map((t) => t.textContent);
+    expect(tabs).toEqual(["Google Calendar", "Availability", "Meeting", "Messaging", "Reminders", "Bookings"]);
+    expect(host.querySelector(".booking-manager-title")!.nextElementSibling).toBe(host.querySelector('[role="tablist"]'));
+  });
+
+  it("opens on Google Calendar and shows only the picked section", async () => {
+    stubApi(makeStore());
+    const host = await mount();
+    expect(visiblePanels(host)).toEqual(["google"]);
+    await pick(host, "Availability");
+    expect(visiblePanels(host)).toEqual(["availability"]);
+    const selected = Array.from(host.querySelectorAll('[role="tab"]')).filter((t) => t.getAttribute("aria-selected") === "true");
+    expect(selected.map((t) => t.textContent)).toEqual(["Availability"]);
+  });
+
+  it("keeps unsaved typing when you switch away and back", async () => {
+    stubApi(makeStore());
+    const host = await mount();
+    await pick(host, "Meeting");
+    await act(async () => setValue(labelled(host, "Meeting Title"), "Half typed"));
+    await pick(host, "Bookings");
+    await pick(host, "Meeting");
+    expect(labelled(host, "Meeting Title").value).toBe("Half typed");
+  });
+
+  it("puts the menu first when the headline is off", async () => {
+    stubApi(makeStore());
+    const host = await mount({ showTitle: "false" });
+    expect(host.querySelector(".booking-manager-title")).toBeNull();
+    expect(host.querySelector(".booking-manager")!.firstElementChild).toBe(host.querySelector('[role="tablist"]'));
+  });
+
+  it("moves between tabs with the arrow keys", async () => {
+    stubApi(makeStore());
+    const host = await mount();
+    const first = host.querySelector<HTMLElement>('[role="tab"]')!;
+    await act(async () => first.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
+    expect(visiblePanels(host)).toEqual(["availability"]);
   });
 });
 

@@ -13465,6 +13465,35 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   font-weight: 700;
 }
 
+/* SC-1092: the section menu. [hidden] must win over the display:flex rules below. */
+.booking-manager [hidden] { display: none; }
+
+.booking-manager-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  background: var(--builder-modal-accent);
+  border-radius: 8px;
+  padding: 0 4px;
+}
+
+.booking-manager-tab {
+  appearance: none;
+  background: transparent;
+  color: var(--builder-modal-accent-ink);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  padding: 10px 14px;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.booking-manager-tab:hover { background: color-mix(in srgb, var(--builder-modal-accent) 75%, white); }
+.booking-manager-tab.is-selected { background: color-mix(in srgb, var(--builder-modal-accent) 75%, white); border-bottom-color: var(--builder-modal-accent-ink); }
+.booking-manager-tab:focus-visible { outline: 2px solid var(--builder-modal-accent-ink); outline-offset: -4px; }
+
 .booking-manager-section {
   border: 1px solid var(--admin-table-border, #c9dcea);
   border-radius: 8px;
