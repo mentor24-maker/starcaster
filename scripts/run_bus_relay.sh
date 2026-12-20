@@ -221,6 +221,18 @@ npm run --silent stale-answer -- --check || true
 # one vantage point that survives the Mini being off. Never allowed to fail the
 # relay: 1 is UNREACHABLE and 2 is CANNOT TELL, both readings, not failures.
 npm run --silent worker-watch -- --check || true
+# THE WATCHDOG AFTER IT — can inbound email reach StarCaster? (SC-1048)
+#
+# From 2026-11-30 to 2026-12-15 no mail to an alphire.agency address was
+# forwarded: Resend's webhook was still on www.starcaster.pro after SC-943
+# fenced the API to app.starcaster.pro, so every call was refused 403 and Resend
+# switched the webhook off. Nothing said so; it was found while Dane waited on
+# a Stripe verification email. This reads Resend's webhook list, then probes
+# the address it calls (an unsigned POST must answer 401 BAD_SIGNATURE).
+# `--scheduled` keeps it to one real reading an hour; it posts once per 6h with
+# one all-clear, like its neighbours. On every machine, for their reason.
+# Never allowed to fail the wake: 1 is ALARM and 2 is CANNOT TELL.
+npm run --silent inbound-mail-watch -- --scheduled || true
 # THE SEVENTH — is a Site Import waiting with nothing to run it? (ticket 86bctakm0)
 #
 # alphire.agency sat queued 14 days and wavecenter.com 15, because nothing ran
