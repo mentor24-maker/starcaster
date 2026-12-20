@@ -162,3 +162,33 @@ test('the local file is still used when the table is genuinely absent or no data
     assert.ok(Array.isArray(list.data));
   } finally { none.restore(); }
 });
+
+test('update: a PATCH that matches no row is "not found", never a saved null (round 3)', async () => {
+  const row = { id: 'f1', project_id: 'p1', name: 'x' };
+  const h = load({ respond: probeOk((a) => (a.method === 'PATCH'
+    ? { ok: true, status: 200, data: [] }
+    : { ok: true, status: 200, data: [row] })) });
+  try {
+    const u = await h.store.updateForm('f1', FORM, { projectId: 'p1' });
+    assert.equal(u.ok, false);
+    assert.equal(u.status, 404);
+  } finally { h.restore(); }
+});
+
+test('create: an insert that returns no row is a failure, never a created null (round 3)', async () => {
+  const h = load({ respond: probeOk(() => ({ ok: true, status: 201, data: [] })) });
+  try {
+    const res = await h.store.createForm(FORM, { projectId: 'p1' });
+    assert.equal(res.ok, false);
+    assert.ok(res.status >= 500);
+  } finally { h.restore(); }
+});
+
+test('a database 4xx keeps its own status instead of becoming 500 (round 3)', async () => {
+  const h = load({ respond: probeOk(() => ({ ok: false, status: 409, error: 'duplicate key', raw: { code: '23505' } })) });
+  try {
+    const res = await h.store.createForm(FORM, { projectId: 'p1' });
+    assert.equal(res.ok, false);
+    assert.equal(res.status, 409);
+  } finally { h.restore(); }
+});
