@@ -194,9 +194,6 @@ test('meter rows land on their job; a label nobody listed still appears', () => 
   // A metered job with no rows made no calls — zeros, not "not metered".
   assert.equal(byId['reddit-watch'].metered, true);
   assert.equal(byId['reddit-watch'].usage.last7d.calls, 0);
-  // Whisper runs locally and has no bill to meter.
-  assert.equal(byId['studio-transcribe'].usage, null);
-  assert.equal(byId['studio-transcribe'].metered, false);
   // Never dropped.
   assert.equal(byId['openclaw:starcaster:something-new'].usage.calls, 1);
   assert.equal(listAiJobs([], []).length, MINI_JOBS.length);

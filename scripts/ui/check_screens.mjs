@@ -96,39 +96,8 @@ const SCREENS = [
     inReach: ['#assetsBulkEditBtn', '#assetsBulkResizeBtn', '#assetsBulkDeleteBtn', '#assetsSortSizeBtn', 'thead th.actions-col'],
     inReachFrom: 1440,
   },
-  { id: 'assetsFootagePage', label: 'Assets: Footage' },
-  { id: 'assetsTeleprompterPage', label: 'Assets: Teleprompter' },
   { id: 'assetsFontsPage', label: 'Assets: Fonts' },
   { id: 'assetsContextPage', label: 'Assets: Context' },
-  { id: 'assetsFootagePage', label: 'Assets: Footage, transcript open', open: '[data-testid="studio-transcript-open"]' },
-  {
-    id: 'assetsFootagePage',
-    label: 'Assets: Footage, search results',
-    // "link" is said on the fixture's line with an unbroken 180-character URL,
-    // in the file with the longest name — the two things that could widen it.
-    search: {
-      input: '[data-testid="studio-search-input"]',
-      text: 'link',
-      ready: '[data-testid="studio-search-results"]',
-      clear: '[data-testid="studio-search-clear"]',
-    },
-  },
-  // Rough cuts is a toggle: a second press goes back to the recordings, which
-  // the `open` step below does after measuring. `shot` names its screenshot,
-  // because "transcript open" is also an `open` entry on this page and the two
-  // would otherwise both write assetsFootagePage-opened-<width>.png.
-  { id: 'assetsFootagePage', label: 'Assets: Footage, rough cuts', open: '[data-testid="studio-screen-roughcuts"]', shot: 'roughcuts' },
-  { id: 'assetsFootagePage', label: 'Assets: Footage, AI calls open', open: '[data-testid="studio-ai-cost-open"]', shot: 'aicost' },
-  // Footage › Editor (SC-974): the saved-edit list, then one edit opened.
-  { id: 'assetsFootagePage', label: 'Assets: Footage, editor list', open: '[data-testid="studio-screen-editor"]', ready: '[data-testid="studio-handedit-open"]', shot: 'editor' },
-  {
-    id: 'assetsFootagePage',
-    label: 'Assets: Footage, editor with an edit open',
-    tab: { pick: '[data-testid="studio-screen-editor"]', back: '[data-testid="studio-screen-recordings"]' },
-    open: '[data-testid="studio-handedit-open"]',
-    ready: '[data-testid="studio-handedit-clip"]',
-    shot: 'editor-open',
-  },
   { id: 'contactsPage', label: 'Contacts' },
   { id: 'acquireYoutubePage', label: 'Acquire: YouTube' },
   { id: 'acquireWebPage', label: 'Acquire: Web' },

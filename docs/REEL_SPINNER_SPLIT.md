@@ -774,3 +774,7 @@ Tight), and the **Auto / Manual** choice for each paid step
   this pass could not read `prd`'s names.
 - Reel Spinner's context notes and per-project switches live in StarCaster's
   database; they are data to export, not files to move.
+
+---
+
+**Done 2026-12-19 (SC-1029):** every `move` file was deleted from StarCaster and the `stay` edits above were made. Reel Spinner now lives in its own repository; the `video_*` tables here were left in place.
