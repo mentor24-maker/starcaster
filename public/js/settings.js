@@ -2632,7 +2632,8 @@ App.settings = (function () {
           if (els.settingsNewProjectDefaultUrl) els.settingsNewProjectDefaultUrl.value = '';
           await refreshProjectContext();
           setProjectsCreateVisible(false);
-          notify('Project created');
+          const siteDomain = String(res.project?.domain || res.domain || '').trim();
+          notify(siteDomain ? `Project created. Its site address is https://${siteDomain}` : 'Project created');
         } catch (err) {
           notify(err.message, true);
         }

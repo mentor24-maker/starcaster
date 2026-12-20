@@ -128,6 +128,16 @@ answered Vercel's `DEPLOYMENT_NOT_FOUND` until it was. Names with their own
 entry (`app`, `www`, `pressplay` and others) keep it, and it wins over the
 wildcard. A wildcard covers one level only: `a.b.starcaster.pro` is not covered.
 
+**New projects get their address automatically (SC-1097).** Creating a project
+saves `<name>.starcaster.pro` as its Domain, built from the project NAME with
+only letters and digits kept ("Press Play" is `pressplay`, not the slug
+`press-play`). A taken or reserved name gets `-2`, `-3`...; a name with no
+letters or digits gets `project-<id>`. The rule is `lib/projectSiteAddress.js`.
+Its reserved list (`app`, `www`, `send` and the other names the zone uses) also
+stops anyone typing one into Custom Domain on an existing project. Existing
+projects are not back-filled, and setting the client's own domain replaces the
+`starcaster.pro` one (a project holds one Domain).
+
 For a client's own domain:
 
 1. Add the custom domain as a **domain alias** on the StarCaster Vercel project
