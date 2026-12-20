@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { takeServerRewrites, findOpenableMaster } from "./open-in-modules";
+import { refreshAfterMasterSave, findOpenableMaster } from "./open-in-modules";
 import type { BuilderSavedSectionRecord, BuilderTemplateSection } from "./builder-template";
 
 function section(over: Record<string, unknown>): BuilderTemplateSection {
@@ -40,22 +40,63 @@ describe("findOpenableMaster and the old canonicalLocked flag", () => {
   });
 });
 
-describe("takeServerRewrites", () => {
-  const withText = (id: string, text: string) =>
-    section({ id, canonical: true, savedSectionId: "ss1", modules: [{ id: "m", type: "text", column: "main", settings: { text } }] });
+describe("refreshAfterMasterSave", () => {
+  const copy = (id: string, text: string, over: Record<string, unknown> = {}) =>
+    section({ id, canonical: true, savedSectionId: "ss1", modules: [{ id: "m", type: "text", column: "main", settings: { text } }], ...over });
+  const page = (sections: BuilderTemplateSection[], updatedAt = "t1", rest: unknown = { title: "P" }) => ({ updatedAt, sections, rest });
+  const masterSection = master("ss1", "new").section;
+  const run = (over: Record<string, unknown>) =>
+    refreshAfterMasterSave({ draft: [], before: page([]), after: page([]), loadedUpdatedAt: "t1", masterId: "ss1", masterSection, ...over } as never);
 
-  it("takes over only sections the server changed, keeping the draft's own", () => {
-    const before = [withText("a", "old"), withText("drifted", "hand edit"), section({ id: "x", title: "Saved" })];
-    const after = [withText("a", "new"), withText("drifted", "hand edit"), section({ id: "x", title: "Saved" })];
-    const draft = [withText("a", "old"), withText("drifted", "unsaved edit"), section({ id: "x", title: "Typing" })];
-    const out = takeServerRewrites(draft, before, after);
-    expect(out[0].modules[0].settings.text).toBe("new");
-    expect(out[1]).toBe(draft[1]);
-    expect(out[2]).toBe(draft[2]);
+  it("takes only this master's rewritten copies and advances the stamp", () => {
+    const draft = [copy("a", "old"), copy("drifted", "unsaved"), section({ id: "x", title: "Typing" })];
+    const out = run({
+      draft,
+      before: page([copy("a", "old"), copy("drifted", "hand"), section({ id: "x" })]),
+      after: page([copy("a", "new"), copy("drifted", "hand"), section({ id: "x" })], "t2")
+    });
+    expect(out.advanceStamp).toBe(true);
+    expect((out.sections[0].modules[0].settings as { text: string }).text).toBe("new");
+    expect(out.sections[1]).toBe(draft[1]);
+    expect(out.sections[2]).toBe(draft[2]);
   });
-  it("leaves a copy locked with canonicalLocked alone when the server did", () => {
-    const locked = section({ id: "l", canonical: true, canonicalLocked: true, savedSectionId: "ss1" });
+
+  it("leaves a canonicalLocked copy alone", () => {
+    const locked = copy("l", "old", { canonicalLocked: true });
     const draft = [locked];
-    expect(takeServerRewrites(draft, [locked], [locked])).toBe(draft);
+    const out = run({ draft, before: page([locked]), after: page([locked], "t2") });
+    expect(out.sections[0]).toBe(draft[0]);
+  });
+
+  it("does not take another tab's change to an unrelated section, and keeps the old stamp", () => {
+    const draft = [copy("a", "old"), section({ id: "x", title: "My typing" })];
+    const out = run({
+      draft,
+      before: page([copy("a", "old"), section({ id: "x", title: "Orig" })]),
+      after: page([copy("a", "new"), section({ id: "x", title: "Other tab" })], "t2")
+    });
+    expect(out.advanceStamp).toBe(false);
+    expect(out.sections[1]).toBe(draft[1]);
+    expect((out.sections[0].modules[0].settings as { text: string }).text).toBe("new");
+  });
+
+  it("keeps the old stamp when the editor's page was already stale or other page fields changed", () => {
+    const s = [copy("a", "old")];
+    expect(run({ draft: s, before: page(s, "t0"), after: page(s, "t2") }).advanceStamp).toBe(false);
+    expect(run({ draft: s, before: page(s), after: page(s, "t2", { title: "Renamed" }) }).advanceStamp).toBe(false);
+  });
+
+  it("gives an unsaved copy the new master content, keeping its id", () => {
+    const draft = [copy("fresh", "old")];
+    const out = run({ draft, before: page([]), after: page([], "t2") });
+    expect(out.sections[0].id).toBe("fresh");
+    expect((out.sections[0] as unknown as { savedSectionId: string }).savedSectionId).toBe("ss1");
+    expect(JSON.stringify(out.sections[0].modules)).toContain("new");
+  });
+
+  it("does not touch an unsaved section that does not follow this master", () => {
+    const other = section({ id: "o", canonical: true, savedSectionId: "ss2" });
+    const out = run({ draft: [other] });
+    expect(out.sections[0]).toBe(other);
   });
 });

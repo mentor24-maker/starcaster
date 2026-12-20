@@ -120,7 +120,7 @@ import {
 } from "./builder/builder-shared-block-save-modal";
 import { BuilderGalleryModal } from "./builder/builder-gallery-modal";
 import { SavedSectionEditorModal } from "./builder/saved-section-editor-modal";
-import { takeServerRewrites, findOpenableMaster } from "@/lib/open-in-modules";
+import { refreshAfterMasterSave, findOpenableMaster } from "@/lib/open-in-modules";
 import { BuilderTemplateNameDialog } from "./builder/builder-template-name-dialog";
 import { BUILT_IN_TEMPLATE_NAME_NOTE, announcePageTemplatesChanged, cleanTemplateName, defaultTemplateNameForPage, isSavableTemplateId } from "@/lib/builder-template-name";
 import { BuilderPreviewDeviceModal, type BuilderPreviewFrameDevice } from "./builder/builder-device-preview";
@@ -641,13 +641,6 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
     }
   }
 
-  /**
-   * The "Open in Modules" dialog saved the master. The server has already
-   * rewritten the saved pages that follow it, but THIS editor holds its own
-   * copy of the page: refresh every canonical copy of that master in the draft
-   * (unsaved edits elsewhere on the page stay as they are), or the next page
-   * save would write the old content back over the new.
-   */
   // Re-read the saved sections first: a master saved from another tab since this
   // editor loaded would otherwise open stale and be saved over.
   async function openInModules(savedSectionId: string | null) {
@@ -660,6 +653,13 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
     setOpenInModulesId(savedSectionId);
   }
 
+  /**
+   * The "Open in Modules" dialog saved the master. The server has already
+   * rewritten the saved pages that follow it, but THIS editor holds its own
+   * copy of the page: refresh every canonical copy of that master in the draft
+   * (unsaved edits elsewhere on the page stay as they are), or the next page
+   * save would write the old content back over the new.
+   */
   async function handleOpenInModulesSaved(savedSectionId: string) {
     const fresh = await loadSavedSections();
     if (!fresh?.some((candidate) => candidate.id === savedSectionId)) {
@@ -677,12 +677,25 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
       const nextPages = data.pages ?? [];
       setPages(nextPages);
       const after = nextPages.find((entry) => entry.id === selectedPageId);
-      if (before && after) {
-        loadedUpdatedAtRef.current = after.updatedAt ?? "";
-        setDraft((current) => ({
-          ...current,
-          layoutSections: takeServerRewrites(current.layoutSections, before.layoutSections, after.layoutSections)
-        }));
+      const master = fresh.find((candidate) => candidate.id === savedSectionId);
+      if (before && after && master) {
+        const split = (page: BuilderPageRecord) => {
+          const { layoutSections, updatedAt, ...rest } = page;
+          return { updatedAt, sections: layoutSections, rest };
+        };
+        const args = {
+          before: split(before),
+          after: split(after),
+          loadedUpdatedAt: loadedUpdatedAtRef.current,
+          masterId: savedSectionId,
+          masterSection: master.section
+        };
+        // The stamp decision does not depend on the draft; the sections do, and
+        // the draft may have moved while we waited, so read it at set time.
+        const result = refreshAfterMasterSave({ ...args, draft: [] });
+        setDraft((current) => ({ ...current, layoutSections: refreshAfterMasterSave({ ...args, draft: current.layoutSections }).sections }));
+        if (result.advanceStamp) loadedUpdatedAtRef.current = after.updatedAt ?? "";
+        else setError("The section saved, but this page was also changed elsewhere. Reload it before saving.");
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "The section saved, but the page could not be refreshed. Reload the page before saving it.");
@@ -3710,7 +3723,7 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
                         themeBackgroundColor={activeTheme?.backgroundColor}
                         themePrimaryColor={activeTheme?.primaryColor}
                         onToggleCanonical={(checked) => void handleToggleSectionCanonical(section.id, checked)}
-                            onOpenInModules={findOpenableMaster(section, savedSections) ? () => void openInModules(sectionAny.savedSectionId ?? null) : undefined}
+                        onOpenInModules={findOpenableMaster(section, savedSections) ? () => void openInModules(sectionAny.savedSectionId ?? null) : undefined}
                         onToggleCollapsed={() => toggleSectionCollapsed(section.id)}
                         onMoveUp={() => moveSection(section.id, -1)}
                         onMoveDown={() => moveSection(section.id, 1)}
