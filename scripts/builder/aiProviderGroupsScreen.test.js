@@ -75,7 +75,7 @@ test('every group is on the screen, following the main setting, with what it cov
   assert.equal(status, 200);
   const groups = json.data.groups;
   assert.deepEqual(groups.map((g) => g.id), GROUP_IDS);
-  assert.deepEqual(groups.map((g) => g.label), ['Outreach', 'Studio / Reel Spinner', 'Writing', 'Acquire', 'Everything else']);
+  assert.deepEqual(groups.map((g) => g.label), ['Outreach', 'Writing', 'Acquire', 'Everything else']);
   for (const g of groups) {
     assert.equal(g.follows, true, g.id);
     assert.ok(g.about.length > 10, `${g.id} says what it covers`);
@@ -227,8 +227,8 @@ test('acceptance 2: after one Outreach call, the Outreach row names the provider
   assert.equal(byId.outreach.lastCall.provider, 'openai', 'the NEWEST Outreach call');
   assert.equal(byId.outreach.lastCall.providerLabel, 'OpenAI');
   assert.equal(byId.writing.lastCall.provider, 'anthropic');
-  assert.equal(byId.studio.lastCall, null);
-  assert.match(byId.studio.lastCallNone, /No AI calls yet/);
+  assert.equal(byId.acquire.lastCall, null);
+  assert.match(byId.acquire.lastCallNone, /No AI calls yet/);
 });
 
 test('acceptance 3: a meter that cannot be read says so on every row, never "No AI calls yet"', async () => {
@@ -250,7 +250,7 @@ test('the meter read is one bounded query of AI rows only, and a full read does 
   assert.match(asked.query, /limit=5000/);
   assert.equal(read.data.truncated, true);
   const screen = route.groupRows({ settings: null, mainRows: [], builtIns: ai.AI_PROVIDERS, keyIsSet: () => false, lastCalls: read });
-  assert.match(screen.find((g) => g.id === 'studio').lastCallNone, /latest 5,000 recorded \(an older one may exist\)/);
+  assert.match(screen.find((g) => g.id === 'acquire').lastCallNone, /latest 5,000 recorded \(an older one may exist\)/);
 });
 
 test('a call from a feature in no group is not credited to any group', () => {

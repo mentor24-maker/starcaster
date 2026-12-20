@@ -7,14 +7,14 @@ const { matches, parseRule, unreadableRules } = require('./vercelIgnore.js');
 
 test('a plain folder rule excludes everything under it', () => {
   const rules = 'workers/\n';
-  assert.equal(matches(rules, 'workers/studio/daemon.js'), true);
-  assert.equal(matches(rules, 'workers/studio/nested/deep/thing.js'), true);
+  assert.equal(matches(rules, 'workers/browser-door/daemon.js'), true);
+  assert.equal(matches(rules, 'workers/browser-door/nested/deep/thing.js'), true);
   assert.equal(matches(rules, 'lib/nodeRoles.js'), false);
 });
 
 test('all four ways of writing the folder rule agree', () => {
   for (const rule of ['workers/', 'workers', '/workers/', 'workers/**']) {
-    assert.equal(matches(rule, 'workers/studio/daemon.js'), true, `"${rule}" should exclude it`);
+    assert.equal(matches(rule, 'workers/browser-door/daemon.js'), true, `"${rule}" should exclude it`);
   }
 });
 
@@ -27,18 +27,18 @@ test('a folder rule does not match a FILE of the same name', () => {
 test('a commented-out rule excludes nothing — the grep-shaped false pass', () => {
   // This is the case the check exists for: the word `workers` is right there
   // in the file, and the file no longer does anything.
-  assert.equal(matches('# workers/ used to be ignored here\n', 'workers/studio/daemon.js'), false);
+  assert.equal(matches('# workers/ used to be ignored here\n', 'workers/browser-door/daemon.js'), false);
 });
 
 test('a later negation wins, per gitignore order', () => {
-  const rules = 'workers/\n!workers/studio/daemon.js\n';
-  assert.equal(matches(rules, 'workers/studio/daemon.js'), false);
-  assert.equal(matches(rules, 'workers/studio/queue.js'), true);
+  const rules = 'workers/\n!workers/browser-door/daemon.js\n';
+  assert.equal(matches(rules, 'workers/browser-door/daemon.js'), false);
+  assert.equal(matches(rules, 'workers/browser-door/queue.js'), true);
 });
 
 test('an earlier negation does NOT win — order is what decides', () => {
-  const rules = '!workers/studio/daemon.js\nworkers/\n';
-  assert.equal(matches(rules, 'workers/studio/daemon.js'), true);
+  const rules = '!workers/browser-door/daemon.js\nworkers/\n';
+  assert.equal(matches(rules, 'workers/browser-door/daemon.js'), true);
 });
 
 test('a similarly-named folder is not caught', () => {
@@ -53,17 +53,17 @@ test('an unanchored single segment matches at any depth; one with a slash does n
 });
 
 test('a leading slash anchors to the repo root', () => {
-  assert.equal(matches('/workers/', 'workers/studio/daemon.js'), true);
-  assert.equal(matches('/workers/', 'vendor/workers/studio/daemon.js'), false);
+  assert.equal(matches('/workers/', 'workers/browser-door/daemon.js'), true);
+  assert.equal(matches('/workers/', 'vendor/workers/browser-door/daemon.js'), false);
 });
 
 test('a pattern outside the supported subset answers null, never false', () => {
   // DOCTRINE 3.11: a rule this matcher cannot read could exclude or un-exclude
   // anything, so no verdict is claimed. `null` is what the check turns into
   // CANNOT TELL, and it must never be confused with "not excluded".
-  assert.equal(matches('work[e]rs/\n', 'workers/studio/daemon.js'), null);
-  assert.equal(matches('**/workers/**\n', 'workers/studio/daemon.js'), null);
-  assert.equal(matches('{workers,scripts}/\n', 'workers/studio/daemon.js'), null);
+  assert.equal(matches('work[e]rs/\n', 'workers/browser-door/daemon.js'), null);
+  assert.equal(matches('**/workers/**\n', 'workers/browser-door/daemon.js'), null);
+  assert.equal(matches('{workers,scripts}/\n', 'workers/browser-door/daemon.js'), null);
 });
 
 test('unreadableRules names each pattern it could not read, and says why', () => {
@@ -88,8 +88,8 @@ test('the repo\'s own .vercelignore really does exclude every worker file', () =
   const path = require('node:path');
   const repo = path.resolve(__dirname, '..', '..');
   const text = fs.readFileSync(path.join(repo, '.vercelignore'), 'utf8');
-  assert.equal(matches(text, 'workers/studio/daemon.js'), true);
-  assert.equal(matches(text, 'workers/studio/queue.js'), true);
+  assert.equal(matches(text, 'workers/browser-door/daemon.js'), true);
+  assert.equal(matches(text, 'workers/browser-door/queue.js'), true);
   assert.equal(matches(text, 'workers/youtube-media/anything.js'), true);
   // And it must not have grown teeth on something that is served.
   assert.equal(matches(text, 'routes/index.js'), false);

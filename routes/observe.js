@@ -240,11 +240,7 @@ async function handle(req, res, pathname, method) {
         const mini = await getMiniJobSpend(String(req?.authUser?.role || '').trim().toLowerCase() === 'owner', req.query?.since || null);
         if (!mini.ok) return sendErr(res, 500, mini.error), true;
         payload.data.byJob = mini.byJob;
-        const { nameRecordings } = require('../lib/studioRecordingCostStore');
-        // A failed name lookup costs the names, never the whole spend line.
-        const byRecording = await nameRecordings(payload.data.byRecording, scope)
-          .catch(() => payload.data.byRecording);
-        return sendOk(res, 200, { ...payload.data, byRecording }), true;
+        return sendOk(res, 200, payload.data), true;
      }
      if (pathname === '/api/observe/ai-quota') {
         // Settings › AI Quota: the last 30 days of spend, plus every job that

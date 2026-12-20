@@ -20,7 +20,7 @@
  * rather than shell logic no test and no review ever sees.
  *
  *   node scripts/report_job_failure.mjs --job bus-relay --status 1 --log <path>
- *   node scripts/report_job_failure.mjs --job reel-spinner-scoring --reason "<plain words>"
+ *   node scripts/report_job_failure.mjs --job example-job --reason "<plain words>"
  *
  * `--reason` is for a job that is STOPPED rather than one that exited
  * non-zero: a long-running worker that cannot do its work at all says why in
