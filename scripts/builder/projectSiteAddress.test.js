@@ -14,12 +14,18 @@ const supabasePath = require.resolve('../../lib/supabase.js');
 const storePath = require.resolve('../../lib/projectsStore.js');
 const helperPath = require.resolve('../../lib/projectSiteAddress.js');
 
-function loadStore(reserved) {
+function loadStore(reserved, opts = {}) {
+  let dupLeft = opts.duplicateInserts || 0;
+  let heldFails = !!opts.heldLookupFails;
   const rows = { projects: [], memberships: [] };
   const fake = {
     isConfigured: () => true,
     sbQuery: async ({ method = 'GET', table, query = '', body }) => {
       const key = table === 'app_project_memberships' ? 'memberships' : 'projects';
+      if (method === 'POST' && key === 'projects' && dupLeft > 0 && body[0].domain) {
+        dupLeft -= 1;
+        return { ok: false, status: 409, error: 'duplicate key value violates unique constraint "app_projects_domain_idx"' };
+      }
       if (method === 'POST') { rows[key].push(...body); return { ok: true, status: 201, data: body }; }
       if (method === 'PATCH') {
         const id = /id=eq\.([^&]+)/.exec(query)?.[1];
@@ -32,6 +38,7 @@ function loadStore(reserved) {
         const uid = /user_id=eq\.([^&]+)/.exec(q)?.[1];
         return { ok: true, status: 200, data: rows.memberships.filter((m) => !uid || m.user_id === uid) };
       }
+      if (heldFails && q.includes('domain=ilike')) return { ok: false, status: 503, error: 'upstream timeout' };
       const like = /domain=ilike\.([^&]+)/.exec(q)?.[1];
       if (like) {
         const re = new RegExp(`^${like.replace(/\./g, '\\.').replace(/\*/g, '.*')}$`);
@@ -93,6 +100,42 @@ test('5: a name of only punctuation still gets project-<id>', async () => {
   const { store } = loadStore();
   const res = await store.createProjectForUser({ name: '!!! ???' }, 'u1');
   assert.match(res.data.domain, /^project-[a-z0-9]+\.starcaster\.pro$/);
+});
+
+test('7: the bare platform domain may be set on a project (the company site is one)', async () => {
+  const { store, rows } = loadStore();
+  const created = await store.createProjectForUser({ name: 'Starcaster' }, 'u1');
+  const res = await store.updateProjectForUser(created.data.id, { domain: 'starcaster.pro' }, 'u1');
+  assert.equal(res.ok, true);
+  assert.equal(rows.projects[0].domain, 'starcaster.pro');
+});
+
+test('8: a duplicate-key rejection on the first insert picks the next name and still creates the project', async () => {
+  const { store, rows } = loadStore(false, { duplicateInserts: 1 });
+  const res = await store.createProjectForUser({ name: 'Race Case' }, 'u1');
+  assert.equal(res.ok, true);
+  assert.equal(res.data.domain, 'racecase-2.starcaster.pro');
+  assert.equal(rows.projects.length, 1);
+});
+
+test('9: if every address is rejected, the project is created with no address', async () => {
+  const { store, rows } = loadStore(false, { duplicateInserts: 99 });
+  const res = await store.createProjectForUser({ name: 'Always Taken' }, 'u1');
+  assert.equal(res.ok, true);
+  assert.equal(rows.projects.length, 1);
+  assert.ok(!rows.projects[0].domain);
+});
+
+test('10: a failed held-address lookup still creates the project (and does not throw)', async () => {
+  const { store, rows } = loadStore(false, { heldLookupFails: true });
+  const origErr = console.error; let logged = '';
+  console.error = (...a) => { logged += a.join(' '); };
+  try {
+    const res = await store.createProjectForUser({ name: 'Lookup Down' }, 'u1');
+    assert.equal(res.ok, true);
+  } finally { console.error = origErr; }
+  assert.match(logged, /could not look up held site addresses/);
+  assert.equal(rows.projects.length, 1);
 });
 
 test('6: the reserved list is what stops these (empty it and 3 fails)', async () => {
