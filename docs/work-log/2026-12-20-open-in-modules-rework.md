@@ -1,0 +1,3 @@
+## 2026-12-20 — In Builder > Page > Canonical Section add an Open in Modules link (#1300, rework)
+
+Review found that after saving a shared section from the "Open in Modules" dialog, saving the page was refused as "someone else saved this page". The editor now reads the page back from the server after the dialog saves, takes the new "last saved" stamp, and takes over only the sections the server actually rewrote. A copy someone hand-edited (which the server deliberately leaves alone) keeps its edits, and copies locked the old way are treated as locked. Clicking the link also re-reads the saved sections first, so a section saved in another tab is not reopened stale.

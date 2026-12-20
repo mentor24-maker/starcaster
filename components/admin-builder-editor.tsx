@@ -120,7 +120,7 @@ import {
 } from "./builder/builder-shared-block-save-modal";
 import { BuilderGalleryModal } from "./builder/builder-gallery-modal";
 import { SavedSectionEditorModal } from "./builder/saved-section-editor-modal";
-import { applyMasterToFollowers, findOpenableMaster } from "@/lib/open-in-modules";
+import { takeServerRewrites, findOpenableMaster } from "@/lib/open-in-modules";
 import { BuilderTemplateNameDialog } from "./builder/builder-template-name-dialog";
 import { BUILT_IN_TEMPLATE_NAME_NOTE, announcePageTemplatesChanged, cleanTemplateName, defaultTemplateNameForPage, isSavableTemplateId } from "@/lib/builder-template-name";
 import { BuilderPreviewDeviceModal, type BuilderPreviewFrameDevice } from "./builder/builder-device-preview";
@@ -648,15 +648,45 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
    * (unsaved edits elsewhere on the page stay as they are), or the next page
    * save would write the old content back over the new.
    */
+  // Re-read the saved sections first: a master saved from another tab since this
+  // editor loaded would otherwise open stale and be saved over.
+  async function openInModules(savedSectionId: string | null) {
+    if (!savedSectionId) return;
+    const fresh = await loadSavedSections();
+    if (!fresh?.some((candidate) => candidate.id === savedSectionId)) {
+      setError("That shared section could not be loaded, so it was not opened. Try again.");
+      return;
+    }
+    setOpenInModulesId(savedSectionId);
+  }
+
   async function handleOpenInModulesSaved(savedSectionId: string) {
     const fresh = await loadSavedSections();
-    const master = fresh?.find((candidate) => candidate.id === savedSectionId);
-    if (!master) {
+    if (!fresh?.some((candidate) => candidate.id === savedSectionId)) {
       setError("The section saved, but the page could not be refreshed. Reload the page before saving it.");
       return;
     }
-    setDraft((current) => ({ ...current, layoutSections: applyMasterToFollowers(current.layoutSections, master) }));
-    void loadPages();
+    // Read this page back from the server: it holds the result of the fan-out
+    // (which copies were rewritten, which drifted ones were left alone) and the
+    // new updatedAt the database trigger stamped. Without that stamp the next
+    // page save is refused as a stale edit.
+    const before = pages.find((entry) => entry.id === selectedPageId);
+    try {
+      const response = await builderAdminFetch("/api/admin/pages", { cache: "no-store" });
+      const data = await readAdminJson<{ pages?: BuilderPageRecord[]; error?: string }>(response, "Failed to load pages.");
+      const nextPages = data.pages ?? [];
+      setPages(nextPages);
+      const after = nextPages.find((entry) => entry.id === selectedPageId);
+      if (before && after) {
+        loadedUpdatedAtRef.current = after.updatedAt ?? "";
+        setDraft((current) => ({
+          ...current,
+          layoutSections: takeServerRewrites(current.layoutSections, before.layoutSections, after.layoutSections)
+        }));
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "The section saved, but the page could not be refreshed. Reload the page before saving it.");
+    }
   }
 
   async function loadProducts() {
@@ -3588,7 +3618,7 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
                             themeBackgroundColor={activeTheme?.backgroundColor}
                             themePrimaryColor={activeTheme?.primaryColor}
                             onToggleCanonical={(checked) => void handleToggleSectionCanonical(section.id, checked)}
-                        onOpenInModules={findOpenableMaster(section, savedSections) ? () => setOpenInModulesId(sectionAny.savedSectionId ?? null) : undefined}
+                            onOpenInModules={findOpenableMaster(section, savedSections) ? () => void openInModules(sectionAny.savedSectionId ?? null) : undefined}
                             onToggleCollapsed={() => toggleSectionCollapsed(section.id)}
                             onMoveUp={() => moveSection(section.id, -1)}
                             onMoveDown={() => moveSection(section.id, 1)}
@@ -3680,7 +3710,7 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
                         themeBackgroundColor={activeTheme?.backgroundColor}
                         themePrimaryColor={activeTheme?.primaryColor}
                         onToggleCanonical={(checked) => void handleToggleSectionCanonical(section.id, checked)}
-                        onOpenInModules={findOpenableMaster(section, savedSections) ? () => setOpenInModulesId(sectionAny.savedSectionId ?? null) : undefined}
+                            onOpenInModules={findOpenableMaster(section, savedSections) ? () => void openInModules(sectionAny.savedSectionId ?? null) : undefined}
                         onToggleCollapsed={() => toggleSectionCollapsed(section.id)}
                         onMoveUp={() => moveSection(section.id, -1)}
                         onMoveDown={() => moveSection(section.id, 1)}
