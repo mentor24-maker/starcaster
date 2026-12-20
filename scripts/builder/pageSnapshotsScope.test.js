@@ -49,7 +49,8 @@ async function fakeSbQuery({ method = 'GET', query = '', body }) {
   if (method === 'POST') {
     const created = body.map((r) => {
       const row = { id: nextId++, created_at: '2026-12-19', project_id: '', owner_user_id: '', ...r };
-      row.pages = typeof row.pages === 'string' ? JSON.parse(row.pages) : row.pages;
+      // Keep `pages` exactly as the store sent it. Production stores the JSON.stringify'd
+      // text as ONE jsonb string; parsing it here hid that from the SQL backfill (SC-1030 review).
       rows.push(row);
       return row;
     });
@@ -120,6 +121,7 @@ test('an archive taken in A is stamped with A project id', async () => {
   const saved = rows.find((r) => String(r.id) === res.data.id);
   assert.equal(saved.project_id, 'proj_a');
   assert.equal(saved.owner_user_id, 'u1');
+  assert.equal(typeof saved.pages, 'string', 'the store sends pages as a JSON string; the fixture must keep it that way');
 });
 
 test('before the SQL runs (no owner_user_id column) the leak is visible: this test pins the broken state', async () => {

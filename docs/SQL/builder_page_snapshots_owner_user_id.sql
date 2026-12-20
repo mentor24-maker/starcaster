@@ -19,6 +19,13 @@
 --      that span projects, stays blank (with strict project scope on, a blank row
 --      is then visible to nobody, which is the safe direction).
 --
+-- THE `pages` SHAPE (found in review, 2026-12-19): createPageSnapshot sends
+-- `pages: JSON.stringify(pages)` into a jsonb column, so PostgREST stores ONE
+-- QUOTED TEXT VALUE, not an array. On a copy of production all 11 rows had
+-- jsonb_typeof(pages) = 'string'. This file reads both shapes: the array, and a
+-- string that holds an array (unwrapped with #>> '{}'). New archives will keep
+-- being written as strings; that is not changed here.
+--
 -- It never overwrites a non-blank project_id. Re-running it is a no-op.
 
 ALTER TABLE public.builder_page_snapshots
@@ -31,7 +38,13 @@ UPDATE public.builder_page_snapshots AS s
            MIN(p.project_id) AS project_id
       FROM public.builder_page_snapshots AS s2
       CROSS JOIN LATERAL jsonb_array_elements(
-             CASE WHEN jsonb_typeof(s2.pages) = 'array' THEN s2.pages ELSE '[]'::jsonb END
+             CASE
+               WHEN jsonb_typeof(s2.pages) = 'array' THEN s2.pages
+               WHEN jsonb_typeof(s2.pages) = 'string'
+                    AND jsonb_typeof((s2.pages #>> '{}')::jsonb) = 'array'
+                 THEN (s2.pages #>> '{}')::jsonb
+               ELSE '[]'::jsonb
+             END
            ) AS elem
       JOIN public.builder_landing_page AS p
         ON p.id::text = elem ->> 'id'
@@ -53,3 +66,8 @@ COMMENT ON COLUMN public.builder_page_snapshots.owner_user_id IS
 --   SELECT count(*) FILTER (WHERE COALESCE(project_id,'') <> '') AS tenanted,
 --          count(*) FILTER (WHERE COALESCE(project_id,'') =  '') AS blank
 --     FROM builder_page_snapshots;
+--
+-- Run against a copy of production (2026-12-19, inside a rolled-back transaction):
+-- 11 archives, all with `pages` stored as a JSON string. First run: UPDATE 8,
+-- leaving 8 tenanted and 3 blank (the 3 span 2-3 projects, so they correctly
+-- stay blank). Second run: UPDATE 0.
