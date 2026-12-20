@@ -28,12 +28,13 @@ function parse(query) {
   return (row) => f.every((fn) => fn(row));
 }
 
-function load({ memberships, shares, failShareDelete = false }) {
+function load({ memberships, shares, failShareDelete = false, failDeleteFrom = '', createdBy = {} }) {
   for (const p of mods) delete require.cache[p];
   const supabase = require(supabasePath);
   const db = {
     app_project_memberships: memberships.map((r) => ({ ...r })),
-    app_projects: [{ id: 'A', name: 'Alpha' }, { id: 'B', name: 'Bravo' }, { id: 'C', name: 'Charlie' }],
+    app_projects: [{ id: 'A', name: 'Alpha' }, { id: 'B', name: 'Bravo' }, { id: 'C', name: 'Charlie' }]
+      .map((p) => ({ ...p, created_by_user_id: createdBy[p.id] || '' })),
     builder_project_shares: shares.map((r) => ({ ...r })),
   };
   supabase.isConfigured = () => true;
@@ -45,7 +46,7 @@ function load({ memberships, shares, failShareDelete = false }) {
     if (method === 'GET') return { ok: true, status: 200, data: rows.filter(match).map((r) => ({ ...r })) };
     if (method === 'PATCH') { rows.filter(match).forEach((r) => Object.assign(r, body)); return { ok: true, status: 204, data: [] }; }
     if (method === 'DELETE') {
-      if (failShareDelete && table === 'builder_project_shares') return { ok: false, status: 500, error: 'boom' };
+      if (table === 'builder_project_shares' && (failShareDelete || (failDeleteFrom && String(query).startsWith(`project_id=eq.${failDeleteFrom}&`)))) return { ok: false, status: 500, error: 'boom' };
       db[table] = rows.filter((r) => !match(r));
       return { ok: true, status: 204, data: [] };
     }
@@ -90,11 +91,66 @@ test('removing an owner from the source ends the share when no other owner of it
   assert.equal(h.db.builder_project_shares.length, 0);
 });
 
-test('a share that does not involve the project is left alone', async () => {
-  const h = load({ memberships: [...BASE, m('C', 'x', 'owner')], shares: [share('A', 'B'), share('C', 'A')] });
+test('a share that touches the project and is still linked stays; one that lost its link ends; an unrelated one is not read', async () => {
+  const h = load({
+    memberships: [...BASE, m('C', 'x', 'owner')],
+    shares: [share('A', 'B'), share('C', 'B'), share('C', 'A')],
+  });
   const res = await remove(h, 'B', 'u', 'boss');
+  assert.deepEqual(res.data.endedShares.map((e) => `${e.from}>${e.to}`), ['C>B']);
+  const left = h.db.builder_project_shares.map((r) => `${r.project_id}>${r.target_project_id}`).sort();
+  assert.deepEqual(left, ['A>B', 'C>A'], 'A→B is still linked by boss; C→A does not involve B so it is not touched');
+});
+
+test('an owner who has no membership row (the project creator) keeps the share when an unrelated member is removed', async () => {
+  // u created A and has no membership row for it; u is a member of B; x is an unrelated member of B.
+  const h = load({
+    memberships: [m('B', 'boss', 'owner'), m('B', 'u', 'member'), m('B', 'x', 'member')],
+    shares: [share('A', 'B')],
+    createdBy: { A: 'u' },
+  });
+  const res = await remove(h, 'B', 'x', 'boss');
+  assert.equal(res.ok, true);
   assert.deepEqual(res.data.endedShares, []);
-  assert.equal(h.db.builder_project_shares.length, 2, 'C→A has no owner of C in A, but removal from B did not touch it');
+  assert.equal(res.data.shareError, undefined);
+  assert.equal(h.db.builder_project_shares.length, 1);
+});
+
+test('a creator whose membership was removed (a row that is not active) does not count as an owner', async () => {
+  const h = load({
+    memberships: [m('A', 'u', 'owner', 'inactive'), m('B', 'boss', 'owner'), m('B', 'u', 'member'), m('B', 'x', 'member')],
+    shares: [share('A', 'B')],
+    createdBy: { A: 'u' },
+  });
+  const res = await remove(h, 'B', 'x', 'boss');
+  assert.equal(res.data.endedShares.length, 1);
+});
+
+test('a blank role counts as member and a blank status as active, upper case is tolerated', async () => {
+  const h = load({
+    memberships: [{ project_id: 'A', user_id: 'u', role: 'OWNER', status: '' }, m('B', 'u', '', ''), m('B', 'x', 'member'), m('B', 'boss', 'owner')],
+    shares: [share('A', 'B')],
+  });
+  const res = await remove(h, 'B', 'x', 'boss');
+  assert.deepEqual(res.data.endedShares, []);
+});
+
+test('every unlinked share is tried even when one delete fails, and each failure is named', async () => {
+  const h = load({
+    memberships: [m('A', 'a', 'owner'), m('B', 'boss', 'owner'), m('B', 'u', 'member'), m('C', 'c', 'owner')],
+    shares: [share('A', 'B'), share('C', 'B')],
+    failDeleteFrom: 'A',
+  });
+  const res = await remove(h, 'B', 'u', 'boss');
+  assert.match(res.data.shareError, /Alpha → Bravo: boom/);
+  assert.deepEqual(res.data.endedShares.map((e) => e.from), ['C']);
+});
+
+test('when the memberships cannot be read nothing is ended and the answer says so', async () => {
+  const h = load({ memberships: [m('A', 'u', 'owner'), m('B', 'boss', 'owner'), m('B', 'u', 'member')], shares: [share('A', 'B')] });
+  const res = await h.store.removeMemberFromProject('B', 'u', 'boss', { listMemberships: async () => ({ ok: false, status: 500, error: 'down' }) });
+  assert.match(res.data.shareError, /no share was checked/);
+  assert.equal(h.db.builder_project_shares.length, 1);
 });
 
 test('a failure to end a share is reported in the answer, never swallowed', async () => {
