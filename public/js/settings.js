@@ -893,8 +893,13 @@ App.settings = (function () {
           const removeBtn = App.makeIconButton('delete', 'Remove', async () => {
             if (!confirm(`Remove ${member.email || member.userId} from this project?`)) return;
             try {
-              await api(`/api/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(member.userId)}`, { method: 'DELETE' });
-              notify('Member removed');
+              const answer = await api(`/api/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(member.userId)}`, { method: 'DELETE' });
+              const out = (answer && answer.data) || answer || {};
+              const ended = Array.isArray(out.endedShares) ? out.endedShares : [];
+              let msg = 'Member removed';
+              if (ended.length) msg += `. Also ended sharing: ${ended.map((s) => `${(s.names && s.names.from) || s.from} → ${(s.names && s.names.to) || s.to}`).join(', ')}`;
+              if (out.shareError) msg += `. But sharing could not be ended: ${out.shareError}`;
+              notify(msg, Boolean(out.shareError));
               renderProjectMembers(projectId, isOwner).catch(() => {});
             } catch (err) {
               notify(err.message || 'Could not remove member', true);
