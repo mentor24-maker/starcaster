@@ -342,16 +342,16 @@ test('the migration only claims all-digit values, and only within one project', 
 });
 
 test('every BUILT-IN template id is migrated too, or pages silently lose theirs', () => {
-  // routes/builder.js injects stub templates that have no database row but ARE
+  // lib/builtInPageTemplates.js (read by routes/builder.js) holds stub templates that have no database row but ARE
   // valid ids in the Template dropdown. A backfill that only understands
   // numeric row ids would move those pages from "Standard Right-Form" to
   // "No template" — the same class of lie this whole change exists to end.
   //
   // This test is the tie between the two files: add a built-in without adding
   // it to the migration and it fails here, naming the id.
-  const routes = fs.readFileSync(path.join(__dirname, '..', '..', 'routes', 'builder.js'), 'utf8');
+  const routes = fs.readFileSync(path.join(__dirname, '..', '..', 'lib', 'builtInPageTemplates.js'), 'utf8');
   const block = /BUILT_IN_PAGE_TEMPLATES\s*=\s*\[([\s\S]*?)\];/.exec(routes);
-  assert.ok(block, 'BUILT_IN_PAGE_TEMPLATES must still be findable in routes/builder.js');
+  assert.ok(block, 'BUILT_IN_PAGE_TEMPLATES must still be findable in lib/builtInPageTemplates.js');
 
   const builtInIds = [...block[1].matchAll(/\bid:\s*'([^']+)'/g)].map((m) => m[1]);
   assert.ok(builtInIds.length > 0, 'expected at least one built-in template');

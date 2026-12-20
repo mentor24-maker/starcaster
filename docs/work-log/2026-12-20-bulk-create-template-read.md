@@ -1,0 +1,3 @@
+## 2026-12-20 — Stop bulk page creation from publishing blank pages when the template cannot be read (SC-1037)
+
+"Generate pages from a template" used to create every page blank and put it live whenever the database hiccuped while reading the template or the site's header and footer, and it still reported success. Now it checks both reads first. If either failed, or the template does not exist, it creates nothing and says which read failed (503 for a failed read, 404 for an unknown template). The built-in "Standard Right-Form" template, which has no database row, keeps working. The built-in list now lives in one shared file so the picker and this route cannot disagree.
