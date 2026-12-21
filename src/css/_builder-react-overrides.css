@@ -12917,29 +12917,13 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   color: var(--ink-warning);
 }
 
+/* Buttons take their colour and size from their kind (UI rule C9); the row
+   only places them, at the right-hand end with Apply last (SC-1128). */
 .builder-react-root .builder-rich-text-link-dialog-actions {
   display: flex;
+  justify-content: flex-end;
   gap: 8px;
-}
-
-.builder-react-root .builder-rich-text-link-dialog-actions button {
-  border: 1px solid rgba(9, 16, 24, 0.12);
-  background: var(--bg-surface);
-  border-radius: 8px;
-  padding: 4px 10px;
-  font: inherit;
-  color: var(--ink-primary);
-  cursor: pointer;
-}
-
-.builder-react-root .builder-rich-text-link-dialog-actions button:first-child {
-  background: var(--btn-bg);
-  color: var(--btn-text);
-}
-
-.builder-react-root .builder-rich-text-link-dialog-actions button:disabled {
-  opacity: 0.5;
-  cursor: default;
+  margin-left: auto;
 }
 
 /*
