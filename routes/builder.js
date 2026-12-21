@@ -2493,8 +2493,21 @@ async function handle(req, res, pathname, method) {
       name: body.name,
       section: body.section,
       isPrivate: body.isPrivate ?? body.is_private,
-    }, scope);
-    if (!result.ok) return sendErr(res, result.status || 500, result.error || 'Could not update saved section'), true;
+    }, scope, {
+      // The date the editor loaded. Checked BEFORE anything is written or
+      // propagated; the editor's "overwrite" re-sends the live date instead.
+      expectedUpdatedAt: String(body.expectedUpdatedAt || body.expected_updated_at || '').trim(),
+    });
+    if (!result.ok) {
+      if (result.status === 409 && result.code === 'STALE_EDITOR') {
+        return sendJson(res, 409, {
+          ok: false,
+          error: { message: result.error, code: 'STALE_EDITOR' },
+          conflict: result.conflict || {},
+        }), true;
+      }
+      return sendErr(res, result.status || 500, result.error || 'Could not update saved section'), true;
+    }
     // Awaited, not fire-and-forget: serverless freezes the function once the
     // response is sent, which would cut propagation off partway down the pages.
     const propagation = await propagateCanonicalSection(

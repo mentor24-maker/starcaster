@@ -323,6 +323,7 @@ export function mountSavedSectionEditor(
   props: {
     savedSectionId: string;
     savedSectionName: string;
+    savedSectionUpdatedAt?: string;
     initialSection: unknown;
     cellModules: unknown[];
     onClose: () => void;
@@ -339,6 +340,7 @@ export function mountSavedSectionEditor(
     <SavedSectionEditorModal
       savedSectionId={props.savedSectionId}
       savedSectionName={props.savedSectionName}
+      savedSectionUpdatedAt={props.savedSectionUpdatedAt}
       initialSection={props.initialSection as Parameters<typeof SavedSectionEditorModal>[0]["initialSection"]}
       cellModules={props.cellModules as Parameters<typeof SavedSectionEditorModal>[0]["cellModules"]}
       onClose={props.onClose}

@@ -30,14 +30,27 @@ import {
   BuilderSharedBlockSaveModal,
   type SharedBlockSaveChoice
 } from "./builder-shared-block-save-modal";
+import { BuilderSaveConflictModal } from "./builder-save-conflict-modal";
 import { BuilderFloatingSaveRail } from "./builder-floating-save-rail";
 import { BuilderSectionCard } from "./builder-section-card";
 import { BuilderGalleryModal } from "./builder-gallery-modal";
 import { BuilderModulePaletteModal } from "./builder-module-palette-modal";
 
+/** The start of the server's refusal sentence (lib/builderSavedSectionsStore.js). */
+const STALE_SECTION_SAVE_PREFIX = "This section was saved by someone else after you opened it.";
+
+/** The live date of this section, read fresh, so "overwrite" still collides with a third save. */
+async function readLiveUpdatedAt(savedSectionId: string): Promise<string> {
+  const result = await appApi("/api/builder/saved-sections");
+  const rows = (result?.savedSections ?? result?.data ?? []) as Array<{ id: string; updatedAt?: string }>;
+  return rows.find((row) => row.id === savedSectionId)?.updatedAt ?? "";
+}
+
 type Props = {
   savedSectionId: string;
   savedSectionName: string;
+  /** The row's updatedAt as loaded, so a save from an old copy is refused. */
+  savedSectionUpdatedAt?: string;
   initialSection: BuilderTemplateSection;
   cellModules: BuilderCellModuleRecord[];
   onClose: () => void;
@@ -47,6 +60,7 @@ type Props = {
 export function SavedSectionEditorModal({
   savedSectionId,
   savedSectionName,
+  savedSectionUpdatedAt = "",
   initialSection,
   cellModules,
   onClose,
@@ -67,6 +81,9 @@ export function SavedSectionEditorModal({
 
   const [localName, setLocalName] = useState(savedSectionName);
   const [isSaving, setIsSaving] = useState(false);
+  // The date this editor last saw; moves forward after each save of its own.
+  const loadedUpdatedAtRef = useRef(savedSectionUpdatedAt);
+  const [saveConflict, setSaveConflict] = useState<{ publish: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [builderThemes, setBuilderThemes] = useState<BuilderThemeSummary[]>([]);
   const [usage, setUsage] = useState<BlockUsage | null>(null);
@@ -418,10 +435,10 @@ export function SavedSectionEditorModal({
    * anyway, with `describeCanonicalOverwrite`'s honest "no other page follows
    * it yet" replaced by nothing — we only skip on a COUNTED zero.
    */
-  async function handleSave() {
+  async function handleSave(overwrite?: { liveUpdatedAt: string; publish: boolean }) {
     const name = localName || savedSectionName;
-    let publish = false;
-    if (usage === null || usage.pages > 0) {
+    let publish = overwrite?.publish ?? false;
+    if (!overwrite && (usage === null || usage.pages > 0)) {
       const choice = await new Promise<SharedBlockSaveChoice | null>((resolve) => {
         setSavePrompt({ resolve, impact: describeCanonicalOverwrite(name, usage, []) });
       });
@@ -431,6 +448,7 @@ export function SavedSectionEditorModal({
 
     setIsSaving(true);
     setError(null);
+    setSaveConflict(null);
     try {
       // ONE name: stamp the row's name onto the content before the write, or
       // the fan-out this triggers pushes the old title straight back over
@@ -439,8 +457,14 @@ export function SavedSectionEditorModal({
       const result = await appApi(`/api/builder/saved-sections/${savedSectionId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, section: applySavedSectionName(draft, name) }),
+        body: JSON.stringify({
+          name,
+          section: applySavedSectionName(draft, name),
+          expectedUpdatedAt: overwrite?.liveUpdatedAt ?? loadedUpdatedAtRef.current,
+        }),
       });
+      const savedAt = ((result?.savedSection ?? result?.data) as { updatedAt?: string } | undefined)?.updatedAt;
+      if (savedAt) loadedUpdatedAtRef.current = savedAt;
       // Saving a master rewrites this section on every page that follows it.
       // A fan-out that only half landed used to close the dialog looking clean;
       // hold the dialog open and say so instead.
@@ -475,7 +499,14 @@ export function SavedSectionEditorModal({
       onSaved();
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to save section.");
+      // appApi flattens the refusal to its sentence (no code), so recognise the
+      // server's stale-save wording. A node test pins this prefix to the server's.
+      const message = e instanceof Error ? e.message : "Failed to save section.";
+      if (message.startsWith(STALE_SECTION_SAVE_PREFIX)) {
+        setSaveConflict({ publish });
+      } else {
+        setError(message);
+      }
     } finally {
       setIsSaving(false);
     }
@@ -483,6 +514,33 @@ export function SavedSectionEditorModal({
 
   return (
     <BuilderBodyPortal>
+      {saveConflict ? (
+        <BuilderSaveConflictModal
+          subject="section"
+          age=""
+          isSaving={isSaving}
+          savedByName=""
+          onKeepEditing={() => setSaveConflict(null)}
+          onReload={() => {
+            // Take their version: close, and the opener reloads the list.
+            setSaveConflict(null);
+            onSaved();
+            onClose();
+          }}
+          onOverwrite={() => {
+            const pending = saveConflict;
+            void (async () => {
+              const liveUpdatedAt = await readLiveUpdatedAt(savedSectionId).catch(() => "");
+              if (!liveUpdatedAt) {
+                setSaveConflict(null);
+                setError("Could not read the current version of this section. Reload it and try again.");
+                return;
+              }
+              await handleSave({ liveUpdatedAt, publish: pending.publish });
+            })();
+          }}
+        />
+      ) : null}
       {savePrompt ? (
         <BuilderSharedBlockSaveModal
           blockKind="saved section"

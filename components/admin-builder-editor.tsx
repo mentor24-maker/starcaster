@@ -240,6 +240,10 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
   // forward without re-hydrating the editor, so skipping that makes the second
   // save of any session collide with the first.
   const loadedUpdatedAtRef = useRef("");
+  const [sectionSaveConflict, setSectionSaveConflict] = useState<{
+    liveUpdatedAt: string;
+    retry: (liveUpdatedAt: string) => Promise<unknown>;
+  } | null>(null);
   const [saveConflict, setSaveConflict] = useState<{ liveUpdatedAt: string; savedByName: string } | null>(null);
   const [propagationUndo, setPropagationUndo] =
     useState<{ runId: string; pages: number; name: string } | null>(null);
@@ -1226,7 +1230,12 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
       // of it is the kind of nagging people learn to click through.
       skipImpactConfirm: true,
       publish,
-      note: "This page still needs saving."
+      note: "This page still needs saving.",
+      // The first try can be refused; if the person then overwrites anyway, the
+      // copy still has to rejoin the original it just matched.
+      onSavedAfterRefusal: (retried) => {
+        updateSection(sectionId, (s) => relinkPushedSection(s, retried.section, savedSectionId) as BuilderTemplateSection);
+      }
     });
 
     setSectionSaveChoice(null);
@@ -1782,6 +1791,10 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
       publish?: boolean;
       /** Appended to the outcome message — what is still left to do. */
       note?: string;
+      /** The live date a previous refusal returned: "overwrite anyway". */
+      overwriteFrom?: string;
+      /** Runs when an "overwrite anyway" retry (after a refusal) saves. */
+      onSavedAfterRefusal?: (saved: BuilderSavedSectionRecord) => void;
     } = {}
   ): Promise<BuilderSavedSectionRecord | null> {
     // The stored record, not a bare `true`: a caller that relinks a page's copy
@@ -1848,8 +1861,31 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
       const response = await builderAdminFetch(`/api/admin/saved-sections/${sectionId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: trimmedName, section: named, isPrivate })
+        body: JSON.stringify({
+          name: trimmedName,
+          section: named,
+          isPrivate,
+          // The date this editor loaded (or the live one an "overwrite" was
+          // offered against). The server refuses before writing or pushing.
+          expectedUpdatedAt: options.overwriteFrom ?? currentRecord?.updatedAt ?? ""
+        })
       });
+      if (response.status === 409) {
+        const refusal = (await response.json().catch(() => ({}))) as { conflict?: { updatedAt?: string } };
+        setSectionSaveConflict({
+          liveUpdatedAt: refusal.conflict?.updatedAt ?? "",
+          retry: async (liveUpdatedAt) => {
+            const savedAgain = await saveSavedSection(sectionId, name, section, isPrivate, {
+              ...options,
+              skipImpactConfirm: true,
+              overwriteFrom: liveUpdatedAt
+            });
+            if (savedAgain) options.onSavedAfterRefusal?.(savedAgain);
+            return savedAgain;
+          }
+        });
+        return null;
+      }
       const data = await readAdminJson<{
         savedSection?: BuilderSavedSectionRecord;
         error?: string;
@@ -3304,6 +3340,22 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
         </div>
       ) : null}
 
+      {sectionSaveConflict ? (
+        <BuilderSaveConflictModal
+          subject="section"
+          age={describeConflictAge(sectionSaveConflict.liveUpdatedAt)}
+          isSaving={isSaving}
+          onKeepEditing={() => setSectionSaveConflict(null)}
+          onOverwrite={() => {
+            const pending = sectionSaveConflict;
+            setSectionSaveConflict(null);
+            void pending.retry(pending.liveUpdatedAt);
+          }}
+          onReload={() => { setSectionSaveConflict(null); void loadSavedSections(); }}
+          savedByName=""
+        />
+      ) : null}
+
       {saveConflict ? (
         <BuilderSaveConflictModal
           age={describeConflictAge(saveConflict.liveUpdatedAt)}
@@ -3813,6 +3865,7 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
           <SavedSectionEditorModal
             savedSectionId={openMaster.id}
             savedSectionName={openMaster.name || "Untitled Section"}
+            savedSectionUpdatedAt={openMaster.updatedAt}
             initialSection={openMaster.section}
             cellModules={cellModules}
             onClose={() => setOpenInModulesId(null)}
