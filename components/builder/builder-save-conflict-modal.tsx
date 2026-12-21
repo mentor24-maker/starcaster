@@ -32,6 +32,8 @@ type BuilderSaveConflictModalProps = {
   onReload: () => void;
   onOverwrite: () => void;
   onKeepEditing: () => void;
+  /** What was saved. A shared section has no history to restore from. */
+  subject?: "page" | "section";
 };
 
 export function BuilderSaveConflictModal({
@@ -41,6 +43,7 @@ export function BuilderSaveConflictModal({
   onReload,
   onOverwrite,
   onKeepEditing,
+  subject = "page",
 }: BuilderSaveConflictModalProps) {
   useEffect(() => {
     function handleEscape(event: KeyboardEvent) {
@@ -64,32 +67,33 @@ export function BuilderSaveConflictModal({
         >
           <div className="builder-gallery-header builder-centered-modal-banner">
             <div>
-              <h3 id="builder-save-conflict-title">This page changed while you had it open</h3>
+              <h3 id="builder-save-conflict-title">This {subject} changed while you had it open</h3>
             </div>
           </div>
 
           <div className="builder-gallery-body builder-save-conflict-body">
             <p className="builder-save-conflict-lead">
               <strong>
-                {who} saved this page{age}.
+                {who} saved this {subject}{age}.
               </strong>{" "}
               Your copy is out of date, so <strong>nothing was saved just now</strong> — every edit
               you made is still here on screen.
             </p>
 
             <dl className="builder-save-conflict-choices">
-              <dt>Reload the page</dt>
+              <dt>Reload the {subject}</dt>
               <dd>Throws away your edits and shows you their version.</dd>
               <dt>Overwrite anyway</dt>
               <dd>
-                Saves yours over theirs. Their version is kept in Page History, so it can still be
-                brought back.
+                {subject === "page"
+                  ? "Saves yours over theirs. Their version is kept in Page History, so it can still be brought back."
+                  : "Saves yours over theirs. Their version is replaced and every page that follows this section gets yours."}
               </dd>
             </dl>
 
             <div className="builder-save-conflict-actions">
               <button className="submit-button" disabled={isSaving} onClick={onReload} type="button">
-                Reload the page
+                Reload the {subject}
               </button>
               <button className="secondary-button" disabled={isSaving} onClick={onOverwrite} type="button">
                 {isSaving ? "Saving..." : "Overwrite anyway"}

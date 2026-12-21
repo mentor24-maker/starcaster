@@ -3681,6 +3681,7 @@ App.builder = (function () {
     window.SavedSectionEditorReact?.mount(host, {
       savedSectionId: row.id,
       savedSectionName: safeText(row.name) || 'Untitled Section',
+      savedSectionUpdatedAt: safeText(row.updatedAt || row.updated_at),
       initialSection: row.section,
       cellModules: [],
       onClose: () => window.SavedSectionEditorReact?.unmount(),
@@ -10478,6 +10479,7 @@ App.builder = (function () {
     modularPageEditorSourceTemplateId = safeText(options.sourceTemplateId || source.templateId || source.id);
     const next = applyLandingPageDefaultSelections({
       id: safeText(source.id),
+      updatedAt: safeText(source.updatedAt || source.updated_at),
       name: safeText(source.name, 255) || (modularPageEditorMode === 'page' ? 'Modular Page' : 'Modular Page Template'),
       templateKind: 'modular',
       templateId: safeText(options.templateId || source.templateId) || selectedTemplateId || LANDING_TEMPLATES[0].id,
@@ -12181,7 +12183,16 @@ App.builder = (function () {
           ? `/api/builder/page-templates/${encodeURIComponent(payload.id)}`
           : '/api/builder/page-templates');
       const method = hasId ? 'PATCH' : 'POST';
-      const result = await api(endpoint, { method, body: JSON.stringify(payload) });
+      // An existing page carries the updatedAt it was loaded with (and the last
+      // save moves it forward through `...saved` below), so the server can refuse
+      // a save from a copy that someone else has since changed.
+      const expectedUpdatedAt = modularPageEditorMode === 'page' && hasId
+        ? safeText(modularPageTemplateDraft?.updatedAt || modularPageTemplateDraft?.updated_at)
+        : '';
+      const result = await api(endpoint, {
+        method,
+        body: JSON.stringify(expectedUpdatedAt ? { ...payload, expectedUpdatedAt } : payload),
+      });
       const saved = result?.landingPage || result?.page || result?.pageTemplate || result?.data || payload;
       const savedSections = getModularEditorLayoutSections(saved);
       const mergedSections = mergeModularLayoutSectionsAfterSave(draftSectionsSnapshot, savedSections);

@@ -1382,7 +1382,7 @@ async function runMenus(job, scope, out, urlMap, checkpoints) {
       before = sha256(current?.section || null);
       const backupPath = path.join(BACKUP_DIR, `site_import_menu_${kind}_${job.id}_${stamp}.json`);
       writeFileSync(backupPath, JSON.stringify({ jobId: job.id, master: current }, null, 2));
-      saved = must(await savedSectionsStore.updateSavedSection(target.id, { name: target.name, section }, scope), `update "${target.name}"`);
+      saved = must(await savedSectionsStore.updateSavedSection(target.id, { name: target.name, section }, scope, { unread: true }), `update "${target.name}"`);
       log(`Menus: updated "${target.name}" (${target.id}) — this job made it; backup → ${path.relative(ROOT, backupPath)}`);
     } else {
       saved = must(await savedSectionsStore.createSavedSection({ name: target.name, section }, scope), `create "${target.name}"`);
@@ -1520,7 +1520,7 @@ async function runNav(job, scope, out) {
             name: 'Imported navigation', text: '', settings: { navItems: navItemsJson },
           }],
     };
-    must(await savedSectionsStore.updateSavedSection(master.id, { name: master.name, section: masterSection }, scope), 'update master');
+    must(await savedSectionsStore.updateSavedSection(master.id, { name: master.name, section: masterSection }, scope, { unread: true }), 'update master');
   } else {
     masterSection = {
       id: `impnavsec_${job.id}`, title: 'Header', layout: 'single', widthMode: 'contained',
