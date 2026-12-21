@@ -254,6 +254,8 @@ type BuilderModuleCardProps = {
   pages?: BuilderPageRecord[];
   products?: BuilderProductRecord[];
   sectionId: string;
+  /** The cell is a third of the row or narrower (SC-1127): the pop-out button is highlighted. */
+  narrowCell?: boolean;
   isExpanded: boolean;
   onToggleExpanded: () => void;
   onUpdateModule: (updater: (current: BuilderTemplateModule) => BuilderTemplateModule) => void;
@@ -3337,6 +3339,7 @@ function ModuleEditorWrapper({
 export function BuilderModuleCard({
   module,
   sectionId,
+  narrowCell = false,
   isExpanded,
   onToggleExpanded,
   onUpdateModule,
@@ -3970,7 +3973,7 @@ export function BuilderModuleCard({
           {hideHeaderActions ? null : (
             <button
               aria-label="Open editor in popup"
-              className={`builder-icon-button builder-module-popout${isPopped ? " builder-icon-button-active" : ""}`}
+              className={`builder-icon-button builder-module-popout${narrowCell ? " builder-module-popout-highlight" : ""}${isPopped ? " builder-icon-button-active" : ""}`}
               onClick={() => setIsPopped((p) => !p)}
               title="Open editor in popup"
               type="button"

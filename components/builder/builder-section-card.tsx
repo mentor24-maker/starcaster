@@ -38,7 +38,9 @@ import {
   formatColumnName,
   getAlignmentClass,
   getEditorColumnsGridTemplate,
+  getSectionColumnPercent,
   getSectionMarginStyle,
+  isNarrowCellPercent,
 } from "./builder-utils";
 
 type BuilderSectionCardProps = {
@@ -923,6 +925,7 @@ export function BuilderSectionCard({
                                   deviceStylesEnabled={!isCanonicalMaster}
                                   isEmailTemplate={isEmailTemplate}
                                   module={module}
+                                  narrowCell={isNarrowCellPercent(getSectionColumnPercent(section, column))}
                                   pages={pages}
                                   products={products}
                                   sectionId={section.id}

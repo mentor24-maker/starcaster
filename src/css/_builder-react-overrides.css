@@ -6787,6 +6787,18 @@ body:has(#builderThemesPage:not(.hidden)) .builder-floating-save-rail {
 }
 
 /*
+ * SC-1127: in a cell a third of the row wide or narrower, the pop-out button is
+ * the way out of the cramped space, so it takes the same green as the expand
+ * triangles (see COLLAPSE ICONS). Same size and position as the plain button;
+ * a popped-out module keeps its active look.
+ */
+.builder-react-root .builder-module-title > .builder-module-popout-highlight:not(.builder-icon-button-active) {
+  background: var(--collapse-expand-bg);
+  border-color: var(--collapse-expand-border);
+  color: var(--collapse-expand-color);
+}
+
+/*
  * The dialog itself: a 2px bright-blue frame at a 40px radius, with the
  * title bar as a full-bleed banner in the same blue and its type reversed
  * out of it. Scoped to `.builder-centered-modal` — the gallery, palette and
