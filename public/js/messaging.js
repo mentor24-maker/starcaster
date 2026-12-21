@@ -645,7 +645,7 @@ App.messaging = (function () {
               <option value="">No Topic</option>
             </select>
           </div>
-          <button type="submit" class="btn btn-primary">Apply To Selected ${config.pluralLabel}</button>
+          <button type="submit" class="btn btn-save btn-row-end">Apply To Selected ${config.pluralLabel}</button>
         </form>
     `;
   }

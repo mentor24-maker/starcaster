@@ -942,11 +942,11 @@ export function BuilderThemeWizard({ onClose }: { onClose?: () => void }) {
               nothing is changed at all.
             </p>
             <div className="tw-actions">
-              <button type="button" className="tw-primary" onClick={() => handleApply(confirmingApply)} disabled={isBusy}>
-                {isBusy ? "Applying…" : `Apply to all ${pages.length} pages`}
-              </button>
               <button type="button" className="tw-link" onClick={() => setConfirmingApply(null)} disabled={isBusy}>
                 Cancel
+              </button>
+              <button type="button" className="submit-button admin-save-button" onClick={() => handleApply(confirmingApply)} disabled={isBusy}>
+                {isBusy ? "Applying…" : `Apply to all ${pages.length} pages`}
               </button>
             </div>
           </div>
