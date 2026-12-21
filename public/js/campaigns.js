@@ -986,7 +986,7 @@ App.campaigns = (function () {
         { label: 'Cancel', onClick: () => modal.close() },
         {
           label: 'Apply',
-          primary: true,
+          save: true,
           onClick: () => {
             setSelectedCampaignHashtagIds(Array.from(draftIds));
             updateCampaignFieldGlows();

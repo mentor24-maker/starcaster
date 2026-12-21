@@ -2886,6 +2886,7 @@ App.contacts = (function () {
     
     const applyBtn = document.createElement('button');
     applyBtn.type = 'button';
+    applyBtn.className = 'btn btn-save btn-row-end';
     applyBtn.textContent = 'Apply Filters & Preview Segment';
     applyBtn.addEventListener('click', applyExploreFilters);
     applyBtnWrap.appendChild(applyBtn);

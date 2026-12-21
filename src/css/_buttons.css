@@ -79,6 +79,21 @@ button:not(.btn):hover {
   color: var(--btn-flat-ink);
   opacity: 1;
 }
+/*
+ * Puts a Save-kind button at the right-hand end of its row (SC-1129: every
+ * Apply button). Placement only: colour and size still come from the kind.
+ * Three classes so it outranks `.labeled-form > button[type="submit"]`, which
+ * stretches and indents a form's submit button.
+ */
+.btn.btn-save.btn-row-end {
+  display: flex;
+  justify-self: end;
+  align-self: flex-end;
+  width: fit-content;
+  min-width: 0;
+  margin-left: auto;
+  margin-right: 0;
+}
 .btn.btn-save:disabled {
   background: var(--btn-green-disabled);
   border-color: var(--btn-green-disabled);

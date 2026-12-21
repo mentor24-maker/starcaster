@@ -2878,6 +2878,8 @@ body:has(#builderThemesPage:not(.hidden)) .builder-floating-save-rail {
 }
 
 .tw-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+/* The apply confirmation: main action last, at the right-hand end (SC-1129). */
+.tw-confirm .tw-actions { justify-content: flex-end; }
 
 .tw-primary,
 .tw-secondary {

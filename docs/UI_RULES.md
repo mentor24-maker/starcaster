@@ -1531,7 +1531,9 @@ Advanced — is the follow-on pass the operator sequenced after this.
   all of them.")* — **[eye]**, sizes and colours are tokens
 
   **Apply, Remove, and where they sit.** An **Apply** button is the green
-  **Save** kind: it writes the change. A **Remove** button ("Remove link") is
+  **Save** kind: it writes the change, and it sits at the **right-hand end of
+  its row**, in a form or a toolbar as much as in a dialog (SC-1129; add
+  `btn-row-end` where the row does not already place it). A **Remove** button ("Remove link") is
   the red **Delete** kind. A dialog's or pop-up's buttons sit at the **right
   end of their row**, with the main action last (right-most). *(operator
   2026-12-20, SC-1128: "I lost three minutes because the Apply button was an
