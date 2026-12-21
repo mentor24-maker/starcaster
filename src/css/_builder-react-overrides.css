@@ -14330,3 +14330,12 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   text-decoration: underline;
   cursor: pointer;
 }
+
+/*
+ * An empty column takes no clicks (SC-1131). Every column is a positioned box,
+ * so a menu wider than its own column runs UNDER the empty one beside it: the
+ * link is drawn, looks right, and cannot be clicked.
+ */
+.builder-react-root .builder-preview-column:empty {
+  pointer-events: none;
+}

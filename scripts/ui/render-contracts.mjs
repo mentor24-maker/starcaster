@@ -6451,6 +6451,50 @@ export const RENDER_CONTRACTS = [
   },
 
   {
+    id: 'empty-column-does-not-cover-a-menu-that-runs-into-it',
+    why:
+      'Every column is `position: relative`, so an EMPTY one still sits on top of whatever its ' +
+      'neighbour spills into it. On daneofearth.org the admin menu grew to seven links, the last ' +
+      'one (Support) ran into the empty right column, and no click on it landed at any desktop ' +
+      'width while the page looked perfect (SC-1131).',
+    section: {
+      layout: 'two-column',
+      modules: [
+        {
+          type: 'navigation',
+          column: 'left',
+          settings: {
+            navItems: JSON.stringify(
+              ['Dashboard', 'Blog Manager', 'Calendar', 'Contacts', 'Booking Manager', 'Settings', 'Help', 'Support']
+                .map((label, i) => ({ id: `n${i}`, label, href: `/covered-${i}` }))
+            ),
+            // Wide on purpose: the last link must land inside the empty column.
+            navGap: '40',
+          },
+        },
+      ],
+    },
+    selector: '.builder-preview-column:empty',
+    read: ['position'],
+    probes: {
+      lastLink: { subject: '.site-nav-link[href*="covered-7"]', against: '.builder-preview-column:empty' },
+    },
+    expect(sample) {
+      const probe = sample.probes?.lastLink;
+      if (!probe) return 'no probe was taken — the contract measured nothing.';
+      if (probe.missing) return `the probe could not find \`${probe.missing}\`, so there was nothing to compare.`;
+      // Checked first: a menu that stopped spilling over would pass forever.
+      if (!(probe.overlapX > 0 && probe.overlapY > 0)) {
+        return `the last menu link no longer reaches the empty column (overlap ${probe.overlapX}px), so this contract tests nothing — widen the menu.`;
+      }
+      if (!probe.onSubject) {
+        return `a click on the last menu link lands on \`${probe.hit}\` — the empty column is covering it, so the link is drawn but dead.`;
+      }
+      return null;
+    },
+  },
+
+  {
     id: 'cell-overlay-leaves-overhanging-decor-over-the-next-column',
     why:
       'A floating image is MEANT to hang out of its column — `horizontalOffset` is the control that ' +
