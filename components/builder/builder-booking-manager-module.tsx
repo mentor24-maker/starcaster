@@ -67,6 +67,16 @@ type Props = {
 
 type SectionKey = "availability" | "meeting" | "messaging";
 type SectionState = { saving: boolean; message: string; error: string };
+type TabKey = "google" | "availability" | "meeting" | "messaging" | "reminders" | "bookings";
+const BOOKING_TABS: Array<{ key: TabKey; label: string }> = [
+  { key: "google", label: "Google Calendar" },
+  { key: "availability", label: "Availability" },
+  { key: "meeting", label: "Meeting" },
+  { key: "messaging", label: "Messaging" },
+  { key: "reminders", label: "Reminders" },
+  { key: "bookings", label: "Bookings" },
+];
+
 const IDLE: SectionState = { saving: false, message: "", error: "" };
 
 function headersFor(projectId?: string): Record<string, string> {
@@ -107,6 +117,8 @@ export function BookingManagerModule({ settings, projectId }: Props) {
   const contactsPageUrl = settings.contactsPageUrl || "/admin-contact-manager";
   const uid = useId();
 
+  // Every section stays mounted and the unpicked ones are hidden, so unsaved typing survives a switch.
+  const [tab, setTab] = useState<TabKey>("google");
   const [calendars, setCalendars] = useState<BookingCalendar[]>([]);
   const [calendarId, setCalendarId] = useState("");
   const [loading, setLoading] = useState(true);
@@ -310,6 +322,16 @@ export function BookingManagerModule({ settings, projectId }: Props) {
     return null;
   };
 
+  const onTabKey = (e: React.KeyboardEvent, key: TabKey) => {
+    const i = BOOKING_TABS.findIndex((t) => t.key === key);
+    const next = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? BOOKING_TABS.length - 1 : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    const target = BOOKING_TABS[(next + BOOKING_TABS.length) % BOOKING_TABS.length].key;
+    setTab(target);
+    document.getElementById(`${uid}-tab-${target}`)?.focus();
+  };
+
   const heading = showTitle ? <h3 className="booking-manager-title">{panelTitle}</h3> : null;
 
   if (loading) {
@@ -432,10 +454,30 @@ export function BookingManagerModule({ settings, projectId }: Props) {
         </div>
       ) : null}
 
-      <BookingGoogleCard api={googleApi} onChanged={() => void loadBookings(calendarId)} />
+      <div className="booking-manager-tabs" role="tablist" aria-label="Booking Manager sections">
+        {BOOKING_TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            id={`${uid}-tab-${t.key}`}
+            aria-selected={tab === t.key}
+            aria-controls={`${uid}-panel-${t.key}`}
+            tabIndex={tab === t.key ? 0 : -1}
+            className={`booking-manager-tab${tab === t.key ? " is-selected" : ""}`}
+            onClick={() => setTab(t.key)}
+            onKeyDown={(e) => onTabKey(e, t.key)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
 
-      <section className="booking-manager-section" aria-labelledby={`${uid}-availability`}>
-        <h4 id={`${uid}-availability`} className="booking-manager-section-title">Availability</h4>
+      <div role="tabpanel" id={`${uid}-panel-google`} aria-labelledby={`${uid}-tab-google`} hidden={tab !== "google"}>
+        <BookingGoogleCard api={googleApi} onChanged={() => void loadBookings(calendarId)} />
+      </div>
+
+      <section className="booking-manager-section" role="tabpanel" id={`${uid}-panel-availability`} aria-labelledby={`${uid}-tab-availability`} hidden={tab !== "availability"}>
         <div className="booking-manager-field">
           <label htmlFor={`${uid}-tz`}>Time Zone</label>
           <input
@@ -537,8 +579,7 @@ export function BookingManagerModule({ settings, projectId }: Props) {
         </div>
       </section>
 
-      <section className="booking-manager-section" aria-labelledby={`${uid}-meeting`}>
-        <h4 id={`${uid}-meeting`} className="booking-manager-section-title">Meeting</h4>
+      <section className="booking-manager-section" role="tabpanel" id={`${uid}-panel-meeting`} aria-labelledby={`${uid}-tab-meeting`} hidden={tab !== "meeting"}>
         <div className="booking-manager-grid">
           <label htmlFor={`${uid}-name`}>Meeting Title</label>
           <input id={`${uid}-name`} type="text" value={meeting.name} onChange={(e) => setMeeting({ ...meeting, name: e.target.value })} />
@@ -565,8 +606,7 @@ export function BookingManagerModule({ settings, projectId }: Props) {
         </div>
       </section>
 
-      <section className="booking-manager-section" aria-labelledby={`${uid}-messaging`}>
-        <h4 id={`${uid}-messaging`} className="booking-manager-section-title">Messaging</h4>
+      <section className="booking-manager-section" role="tabpanel" id={`${uid}-panel-messaging`} aria-labelledby={`${uid}-tab-messaging`} hidden={tab !== "messaging"}>
         {/* ONE grid for every messaging field, so the email rows share the
             label and control tracks of the rows above them (UI_RULES W0). */}
         <div className="booking-manager-grid">
@@ -595,10 +635,11 @@ export function BookingManagerModule({ settings, projectId }: Props) {
         </div>
       </section>
 
-      <BookingRemindersSection calendarId={saved.id} timeZone={saved.timeZone} projectId={projectId} />
+      <div role="tabpanel" id={`${uid}-panel-reminders`} aria-labelledby={`${uid}-tab-reminders`} hidden={tab !== "reminders"}>
+        <BookingRemindersSection calendarId={saved.id} timeZone={saved.timeZone} projectId={projectId} />
+      </div>
 
-      <section className="booking-manager-section" aria-labelledby={`${uid}-bookings`}>
-        <h4 id={`${uid}-bookings`} className="booking-manager-section-title">Bookings</h4>
+      <section className="booking-manager-section" role="tabpanel" id={`${uid}-panel-bookings`} aria-labelledby={`${uid}-tab-bookings`} hidden={tab !== "bookings"}>
         {bookingsError ? <p className="booking-manager-error" role="alert">{bookingsError}</p> : null}
         {bookingsNote ? <p className="booking-manager-saved" role="status">{bookingsNote}</p> : null}
         {bookingsLoading && !bookings.length ? (
