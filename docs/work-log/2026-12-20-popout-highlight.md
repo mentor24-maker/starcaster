@@ -1,0 +1,3 @@
+## 2026-12-20 — highlight the expand icon in green on 5- and 6-column layouts (#1303)
+
+In the page editor, every module card has a small ⤢ button that opens the module's editor in a popup. In a narrow column that button is the way out of the cramped space, so it now turns green (the same green as the expand triangles) whenever its column is a third of the row wide or narrower. That covers 3-, 4-, 5- and 6-column sections, the narrow side of one-third / two-thirds layouts, and any column that custom Column Widths make 33% or less. Wider columns look exactly as before. Only the editor changes; published sites are untouched.
