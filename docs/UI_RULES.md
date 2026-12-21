@@ -1530,6 +1530,15 @@ Advanced — is the follow-on pass the operator sequenced after this.
   theme's buttons. *(operator 2026-11-05, approving the UI review: "I like
   all of them.")* — **[eye]**, sizes and colours are tokens
 
+  **Apply, Remove, and where they sit.** An **Apply** button is the green
+  **Save** kind: it writes the change. A **Remove** button ("Remove link") is
+  the red **Delete** kind. A dialog's or pop-up's buttons sit at the **right
+  end of their row**, with the main action last (right-most). *(operator
+  2026-12-20, SC-1128: "I lost three minutes because the Apply button was an
+  obscure black color in an unexpected location. 'Apply' buttons should be
+  green. Place the buttons on the right side of their row. Make the Remove
+  link button red.")* — **[eye]**
+
   **Deliberately not in the four kinds:** square table icon buttons
   (`icon-btn` — a glyph, its own 36px square; it was the same height as a
   normal button until UI normalization 11 took normal to 32px, and it was

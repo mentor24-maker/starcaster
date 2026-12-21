@@ -244,16 +244,16 @@ export function RichTextLinkDialog({
         </span>
       ) : null}
       <div className="builder-rich-text-link-dialog-actions">
-        <button type="button" disabled={!next} onClick={() => next && onApply(next)}>
-          Apply
+        <button type="button" className="secondary-button" onClick={onClose}>
+          Cancel
         </button>
         {current.href || current.pageLink ? (
-          <button type="button" onClick={onRemove}>
+          <button type="button" className="danger-button" onClick={onRemove}>
             Remove link
           </button>
         ) : null}
-        <button type="button" onClick={onClose}>
-          Cancel
+        <button type="button" className="submit-button admin-save-button" disabled={!next} onClick={() => next && onApply(next)}>
+          Apply
         </button>
       </div>
     </div>
