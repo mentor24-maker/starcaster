@@ -404,6 +404,17 @@ export function getSectionColumnPercent(
 }
 
 /**
+ * A cell a third of the row wide or narrower (SC-1127). A third rounds to 33,
+ * so 33 counts and 34 does not. The page editor uses this to make a module's
+ * pop-out button stand out, because in a narrow cell it is the way out.
+ */
+export const NARROW_CELL_MAX_PERCENT = 33;
+
+export function isNarrowCellPercent(percent: number): boolean {
+  return percent <= NARROW_CELL_MAX_PERCENT;
+}
+
+/**
  * The page editor's column template: the layout preset with every track
  * wrapped in `minmax(0, …)` (task 86bcgjy02). The editor sets the template
  * inline, which overrides the stylesheet's own `minmax(0, 1fr)` guard for
