@@ -40,6 +40,11 @@ function world() {
     if (res.ok && call.table === 'activity_items' && offset > 0 && Array.isArray(res.data) && !res.data.length) {
       return { ok: false, status: 416, error: 'Requested range not satisfiable' };
     }
+    // Like the real database (max_rows = 1000): a read never returns more than
+    // 1,000 rows, whatever `limit=` asks for.
+    if (res.ok && (call.method || 'GET') === 'GET' && Array.isArray(res.data) && res.data.length > 1000) {
+      return { ...res, data: res.data.slice(0, 1000) };
+    }
     return res;
   };
   require.cache[supabasePath] = {
@@ -563,4 +568,84 @@ test('the list route passes tz through, so a different zone moves the day bounda
   };
   assert.deepEqual(await get('/api/activity-items?from=2026-12-31&to=2026-12-31'), ['late']);
   assert.deepEqual(await get('/api/activity-items?from=2026-12-31&to=2026-12-31&tz=UTC'), []);
+});
+
+// ── SC-1134 rework 3: the 1,000-row read cap, tag-list size, empty tag pages ──
+
+test('a tag on 1,200 items filters to ALL 1,200, though the database returns 1,000 rows a read', async () => {
+  const w = world();
+  for (let start = 0; start < 1200; start += 200) {
+    const batch = [];
+    for (let i = start; i < start + 200; i += 1) batch.push(item(`https://example.com/bulk/${i}`, { title: `bulk ${i}` }));
+    assert.equal((await w.store.addItems(batch, A)).ok, true);
+  }
+  const ids = w.items().map((r) => r.id);
+  for (let start = 0; start < ids.length; start += 500) {
+    const done = await w.store.changeTags({ itemIds: ids.slice(start, start + 500), add: ['bulk'] }, A);
+    assert.equal(done.ok, true, JSON.stringify(done));
+  }
+  assert.equal(w.pairs().length, 1200);
+  const first = await w.store.listItems(200, A, { tag: 'bulk' });
+  assert.equal(first.ok, true, JSON.stringify(first));
+  assert.equal(first.data.total, 1200);
+  const last = await w.store.listItems(200, A, { tag: 'bulk', offset: 1000 });
+  assert.equal(last.data.items.length, 200);
+  assert.equal(last.data.hasMore, false);
+  assert.ok(last.data.items.every((i) => i.tags.length === 1 && i.tags[0].tag === 'bulk'));
+});
+
+test('a tag on more than 2,000 items is refused, not silently cut short', async () => {
+  const w = world();
+  await seed(w);
+  const tag = (await w.store.createTag({ tag: 'huge' }, A)).data;
+  const ghost = '00000000-0000-4000-8000-000000000001';
+  for (let i = 0; i < 2001; i += 1) {
+    w.pairs().push({ id: `p${i}`, project_id: 'proj_a', owner_user_id: 'dane', item_id: ghost, tag_id: tag.id });
+  }
+  const res = await w.store.listItems(100, A, { tag: 'huge' });
+  assert.equal(res.ok, false);
+  assert.match(res.error, /more than 2000 items/);
+});
+
+test('more than 1,000 tags are all listed and found', async () => {
+  const w = world();
+  for (let i = 0; i < 1100; i += 1) {
+    w.tags().push({ id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, project_id: 'proj_a', owner_user_id: 'dane', tag: `t${String(i).padStart(4, '0')}` });
+  }
+  const all = await w.store.listTags(5000, A);
+  assert.equal(all.data.length, 1100);
+  const again = await w.store.createTag({ tag: 't1099' }, A);
+  assert.equal(again.ok, true);
+  assert.equal(again.existed, true);
+  assert.equal(w.tags().length, 1100);
+});
+
+test('tagging: too many names in one call is refused before anything is created', async () => {
+  const w = world();
+  await seed(w);
+  const many = Array.from({ length: 51 }, (_, i) => `n${i}`);
+  const res = await w.store.changeTags({ itemIds: [w.items()[0].id], add: many }, A);
+  assert.equal(res.ok, false);
+  assert.equal(res.status, 400);
+  assert.equal(w.tags().length, 0);
+  const rem = await w.store.changeTags({ itemIds: [w.items()[0].id], remove: many }, A);
+  assert.equal(rem.ok, false);
+});
+
+test('the tag-change route is rate limited', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'routes', 'activityItems.js'), 'utf8');
+  assert.match(src, /checkEndpointLimit\(req, res, 'activityItems\.tag'\)/);
+  const limiter = fs.readFileSync(path.join(ROOT, 'lib', 'rateLimiter.js'), 'utf8');
+  assert.match(limiter, /'activityItems\.tag'/);
+});
+
+test('a tag-filtered page past the end is an empty page with a notice', async () => {
+  const w = world();
+  await seed(w);
+  await w.store.changeTags({ itemIds: w.items().slice(0, 2).map((r) => r.id), add: ['few'] }, A);
+  const past = await w.store.listItems(10, A, { tag: 'few', offset: 20 });
+  assert.equal(past.ok, true, JSON.stringify(past));
+  assert.deepEqual(past.data.items, []);
+  assert.equal(past.data.total, 2);
+  assert.match(past.data.notice, /no more items/i);
 });

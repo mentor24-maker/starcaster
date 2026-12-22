@@ -99,6 +99,7 @@ async function handleItems(req, res, pathname, method, scope) {
 
   if (pathname === `${ITEMS}/tags`) {
     if (method !== 'POST') return sendErr(res, 405, 'Method not allowed'), true;
+    if (checkEndpointLimit(req, res, 'activityItems.tag')) return true;
     const body = await readBody(req, res);
     if (!body) return true;
     return reply(res, await store.changeTags(body, scope));
