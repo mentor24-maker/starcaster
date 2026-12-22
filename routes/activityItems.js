@@ -83,7 +83,7 @@ async function handleItems(req, res, pathname, method, scope) {
       const q = queryOf(req);
       const filters = {
         kind: q.get('kind') || '', from: q.get('from') || '', to: q.get('to') || '',
-        tag: q.get('tag') || '', q: q.get('q') || '', offset: q.get('offset') || 0,
+        tag: q.get('tag') || '', q: q.get('q') || '', offset: q.get('offset') || 0, tz: q.get('tz') || '',
       };
       return reply(res, await store.listItems(q.get('limit') || undefined, scope, filters));
     }

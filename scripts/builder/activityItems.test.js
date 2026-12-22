@@ -34,7 +34,13 @@ function world() {
     if (refusing.has(key)) {
       return { ok: false, status: 500, error: 'the database refused that write' };
     }
-    return db.sbQuery(call);
+    const res = await db.sbQuery(call);
+    // Like PostgREST: an offset past the last matching row is a 416, not an empty page.
+    const offset = Number(/(?:^|&)offset=(\d+)/.exec(String(call.query || ''))?.[1] || 0);
+    if (res.ok && call.table === 'activity_items' && offset > 0 && Array.isArray(res.data) && !res.data.length) {
+      return { ok: false, status: 416, error: 'Requested range not satisfiable' };
+    }
+    return res;
   };
   require.cache[supabasePath] = {
     id: supabasePath, filename: supabasePath, loaded: true,
@@ -530,4 +536,31 @@ test('the routes are registered, and kept away from a client site admin', () => 
   const { PROJECT_ADMIN_SESSION_DENY_PREFIXES } = require('../../lib/projectAdminApiAuth.js');
   assert.ok(PROJECT_ADMIN_SESSION_DENY_PREFIXES.includes('/api/activity-items'));
   assert.ok(PROJECT_ADMIN_SESSION_DENY_PREFIXES.includes('/api/activity-tags'));
+});
+
+test('a page past the end is an empty page with the real total, not an error (SC-1134 rework 2)', async () => {
+  const w = world();
+  await w.store.addItems([item('https://example.com/p1'), item('https://example.com/p2')], A);
+  const past = await w.store.listItems(10, A, { offset: 5 });
+  assert.equal(past.ok, true, JSON.stringify(past));
+  assert.deepEqual(past.data.items, []);
+  assert.equal(past.data.total, 2);
+  assert.equal(past.data.hasMore, false);
+  assert.ok(past.data.notice);
+  const empty = await w.store.listItems(10, B, { offset: 10 });
+  assert.equal(empty.ok, true);
+  assert.equal(empty.data.total, 0);
+});
+
+test('the list route passes tz through, so a different zone moves the day boundary', async () => {
+  const w = world();
+  const route = require('../../routes/activityItems.js');
+  await w.store.addItems([item('https://example.com/late', { title: 'late', seenAt: '2027-01-01T06:30:00Z' })], A);
+  const get = async (url) => {
+    const res = fakeRes();
+    await route.handle(fakeReq(url, 'GET', 'proj_a'), res, url.split('?')[0], 'GET');
+    return res.body.data.items.map((i) => i.title);
+  };
+  assert.deepEqual(await get('/api/activity-items?from=2026-12-31&to=2026-12-31'), ['late']);
+  assert.deepEqual(await get('/api/activity-items?from=2026-12-31&to=2026-12-31&tz=UTC'), []);
 });
