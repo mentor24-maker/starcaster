@@ -1,0 +1,3 @@
+## 2026-12-22 — Build a scroll-and-tag activity list in the CRM (#1307)
+
+First of five slices. This adds the three database tables a CRM activity list will keep its items in: one for the items themselves (videos watched, sites visited, bookmarks, flagged profiles, one row per web address per project), one for the project's list of tags, and one saying which tag is on which item. Nothing uses them yet and no data is loaded; the store, routes, Phoebe ability and screen come in the later slices. The SQL file has to be run on production by Dane after merge, and the tracker's "SQL waiting for you" ticket will list it.
