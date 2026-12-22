@@ -1,0 +1,455 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+
+/**
+ * CRM › Activity list — the videos, sites, bookmarks and flagged profiles a
+ * project keeps for its own outreach, with tags (SC-1136, slice 4 of SC-1133).
+ * A React island mounted into #activityListReactRoot by react-entry.js. Data:
+ * /api/activity-items and /api/activity-tags (routes/activityItems.js over
+ * lib/activityItemsStore.js).
+ *
+ * The list loads a page at a time and fetches the next one as the bottom comes
+ * into view (a "Load more" button does the same, for a browser that cannot
+ * watch scrolling). A tag change is saved at once and the row shows what the
+ * server read back, never what was typed. Empty is always explained
+ * (CLAUDE.md landmine 17).
+ */
+
+const ITEMS_PATH = '/api/activity-items';
+const TAGS_PATH = '/api/activity-tags';
+const PAGE_SIZE = 50;
+
+/** The window event public/js/projectContext.js emits on every project switch. */
+export const PROJECT_SWITCH_EVENT = 'projectContext:session-changed';
+
+export const KINDS: Array<{ value: string; label: string }> = [
+  { value: 'video', label: 'Video' },
+  { value: 'site', label: 'Site' },
+  { value: 'bookmark', label: 'Bookmark' },
+  { value: 'profile', label: 'Profile' },
+];
+
+export type ActivityTag = { id: string; tag: string };
+
+export type ActivityItem = {
+  id: string;
+  kind: string;
+  url: string;
+  title: string;
+  source: string;
+  channelName?: string;
+  lastSeenAt: string | null;
+  tags: ActivityTag[];
+};
+
+export type Filters = { kind: string; from: string; to: string; tag: string; q: string };
+
+export const NO_FILTERS: Filters = { kind: '', from: '', to: '', tag: '', q: '' };
+
+type ListReply = { items: ActivityItem[]; total: number; hasMore: boolean; notice?: string };
+
+type ApiFn = (path: string, options?: Record<string, unknown>) => Promise<{ data?: unknown }>;
+
+function getApi(): ApiFn | null {
+  const app = (window as unknown as { App?: { api?: ApiFn } }).App;
+  return typeof app?.api === 'function' ? app.api : null;
+}
+
+export function errorText(err: unknown, fallback: string): string {
+  const message = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  return message.trim() || fallback;
+}
+
+/** The query string for one page under these filters. */
+export function listQuery(filters: Filters, offset: number, tz = ''): string {
+  const p = new URLSearchParams();
+  p.set('limit', String(PAGE_SIZE));
+  p.set('offset', String(offset));
+  if (filters.kind) p.set('kind', filters.kind);
+  if (filters.from) p.set('from', filters.from);
+  if (filters.to) p.set('to', filters.to);
+  if (filters.tag) p.set('tag', filters.tag);
+  if (filters.q.trim()) p.set('q', filters.q.trim());
+  if (tz) p.set('tz', tz);
+  return p.toString();
+}
+
+export function isFiltered(filters: Filters): boolean {
+  return Boolean(filters.kind || filters.from || filters.to || filters.tag || filters.q.trim());
+}
+
+/** Why the list is empty, naming the filter that emptied it. */
+export function emptyMessage(filters: Filters, tags: ActivityTag[], serverNotice = ''): string {
+  if (!isFiltered(filters)) {
+    return "No activity items yet. Phoebe sends them once 'project.activity.add' is turned on.";
+  }
+  if (filters.tag) {
+    const name = tags.find((t) => t.id === filters.tag)?.tag || filters.tag;
+    const others: string[] = [];
+    if (filters.kind) others.push(`of kind ${filters.kind}`);
+    if (filters.q.trim()) others.push(`matching "${filters.q.trim()}"`);
+    if (filters.from || filters.to) others.push('in that date range');
+    return `No items tagged '${name}'${others.length ? ` ${others.join(' ')}` : ''}.`;
+  }
+  return serverNotice || 'No items match those filters.';
+}
+
+/** "12 of 340 items · 3 ticked" — what the header says about what is SHOWN. */
+export function countLine(shown: number, total: number, ticked: number): string {
+  return `${shown} of ${total} ${total === 1 ? 'item' : 'items'} · ${ticked} ticked`;
+}
+
+function whenText(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString();
+}
+
+function zone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  } catch {
+    return '';
+  }
+}
+
+export default function ActivityListPanel() {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const seq = useRef(0);
+  const epoch = useRef(0);
+  const busy = useRef(false);
+  const [items, setItems] = useState<ActivityItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [loaded, setLoaded] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [tags, setTags] = useState<ActivityTag[]>([]);
+  const [draft, setDraft] = useState<Filters>(NO_FILTERS);
+  const [applied, setApplied] = useState<Filters>(NO_FILTERS);
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [bulkTag, setBulkTag] = useState('');
+  const [rowTag, setRowTag] = useState<{ id: string; text: string } | null>(null);
+
+  const loadTags = useCallback(async () => {
+    const api = getApi();
+    if (!api) return;
+    try {
+      const reply = await api(TAGS_PATH);
+      setTags(Array.isArray(reply?.data) ? (reply.data as ActivityTag[]) : []);
+    } catch (err) {
+      setError(`The tag list could not be read: ${errorText(err, 'unknown error')}`);
+    }
+  }, []);
+
+  /** Read one page. `offset` 0 starts the list over; anything else appends. */
+  const loadPage = useCallback(async (filters: Filters, offset: number) => {
+    const api = getApi();
+    if (!api) {
+      setError('The admin app is still loading — try again in a moment.');
+      return;
+    }
+    const mine = ++seq.current;
+    if (offset === 0) setLoaded(false);
+    else setLoadingMore(true);
+    busy.current = true;
+    try {
+      const reply = await api(`${ITEMS_PATH}?${listQuery(filters, offset, zone())}`);
+      if (mine !== seq.current) return;
+      const data = (reply?.data || {}) as Partial<ListReply>;
+      const page = Array.isArray(data.items) ? data.items : [];
+      setItems((old) => {
+        if (offset === 0) return page;
+        const seen = new Set(old.map((i) => i.id));
+        return [...old, ...page.filter((i) => !seen.has(i.id))];
+      });
+      setTotal(typeof data.total === 'number' ? data.total : page.length);
+      setHasMore(Boolean(data.hasMore) && page.length > 0);
+      setNotice(data.notice || '');
+      setError('');
+      setLoaded(true);
+    } catch (err) {
+      if (mine !== seq.current) return;
+      setError(`The activity list could not be read: ${errorText(err, 'unknown error')}`);
+      if (offset === 0) setItems([]);
+      setLoaded(true);
+    } finally {
+      if (mine === seq.current) {
+        busy.current = false;
+        setLoadingMore(false);
+      }
+    }
+  }, []);
+
+  const appliedRef = useRef(applied);
+  appliedRef.current = applied;
+  const countRef = useRef(0);
+  countRef.current = items.length;
+
+  const reload = useCallback(() => {
+    setTicked(new Set());
+    void loadPage(appliedRef.current, 0);
+    void loadTags();
+  }, [loadPage, loadTags]);
+
+  // Filters changed: start the list over. The text box waits for a pause in typing.
+  useEffect(() => {
+    if (draft.q === applied.q) {
+      setApplied(draft);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setApplied(draft), 300);
+    return () => window.clearTimeout(timer);
+  }, [draft, applied.q]);
+
+  useEffect(() => {
+    setTicked(new Set());
+    const page = hostRef.current?.closest('.app-page');
+    if (!page || !page.classList.contains('hidden')) void loadPage(applied, 0);
+  }, [applied, loadPage]);
+
+  // Read again each time the CRM page is shown.
+  useEffect(() => {
+    const page = hostRef.current?.closest('.app-page');
+    const visible = () => !page || !page.classList.contains('hidden');
+    void loadTags();
+    if (!page || typeof MutationObserver === 'undefined') return undefined;
+    let was = visible();
+    const observer = new MutationObserver(() => {
+      const now = visible();
+      if (now && !was) reload();
+      was = now;
+    });
+    observer.observe(page, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, [loadTags, reload]);
+
+  // A project switch: drop the old project's items at once, read the new one's.
+  useEffect(() => {
+    const onSwitch = () => {
+      seq.current += 1;
+      epoch.current += 1;
+      setItems([]);
+      setTags([]);
+      setTotal(0);
+      setHasMore(false);
+      setNotice('');
+      setError('');
+      setMessage('');
+      setTicked(new Set());
+      setDraft(NO_FILTERS);
+      setApplied(NO_FILTERS);
+      const page = hostRef.current?.closest('.app-page');
+      if (!page || !page.classList.contains('hidden')) {
+        void loadPage(NO_FILTERS, 0);
+        void loadTags();
+      }
+    };
+    window.addEventListener(PROJECT_SWITCH_EVENT, onSwitch);
+    return () => window.removeEventListener(PROJECT_SWITCH_EVENT, onSwitch);
+  }, [loadPage, loadTags]);
+
+  const more = useCallback(() => {
+    if (busy.current || !hasMore) return;
+    void loadPage(appliedRef.current, countRef.current);
+  }, [hasMore, loadPage]);
+
+  // Scrolling to the bottom loads the next page.
+  useEffect(() => {
+    const node = sentinelRef.current;
+    if (!node || !hasMore || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) more();
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, items.length, more]);
+
+  const changeTags = async (ids: string[], add: string[], remove: string[]) => {
+    const api = getApi();
+    if (!api || !ids.length) return;
+    const mine = epoch.current;
+    setError('');
+    setMessage('');
+    try {
+      const reply = await api(`${ITEMS_PATH}/tags`, {
+        method: 'POST',
+        body: JSON.stringify({ itemIds: ids, add, remove }),
+      });
+      if (mine !== epoch.current) return;
+      const saved = ((reply?.data || {}) as { items?: Array<{ id: string; tags: ActivityTag[] }> }).items || [];
+      const byId = new Map(saved.map((s) => [s.id, s.tags]));
+      setItems((list) => list.map((i) => (byId.has(i.id) ? { ...i, tags: byId.get(i.id) || [] } : i)));
+      const what = add.length ? `Tagged ${saved.length} ${saved.length === 1 ? 'item' : 'items'} "${add.join('", "')}".`
+        : `Took "${remove.join('", "')}" off ${saved.length} ${saved.length === 1 ? 'item' : 'items'}.`;
+      setMessage(what);
+      void loadTags();
+    } catch (err) {
+      if (mine !== epoch.current) return;
+      setError(`The tag change did not save, so nothing was changed: ${errorText(err, 'unknown error')}`);
+    }
+  };
+
+  const tickedIds = items.filter((i) => ticked.has(i.id)).map((i) => i.id);
+  const allTicked = items.length > 0 && tickedIds.length === items.length;
+
+  const toggle = (id: string) => setTicked((old) => {
+    const next = new Set(old);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  });
+
+  const applyBulk = (mode: 'add' | 'remove') => {
+    const name = bulkTag.trim();
+    if (!name) {
+      setMessage('Type a tag first (or pick one from the list).');
+      return;
+    }
+    if (!tickedIds.length) {
+      setMessage('Tick at least one row first.');
+      return;
+    }
+    void changeTags(tickedIds, mode === 'add' ? [name] : [], mode === 'remove' ? [name] : []);
+    setBulkTag('');
+  };
+
+  const submitRowTag = (id: string) => {
+    const name = (rowTag?.text || '').trim();
+    setRowTag(null);
+    if (name) void changeTags([id], [name], []);
+  };
+
+  const filtered = isFiltered(applied);
+
+  return (
+    <div className="activity-list-panel" ref={hostRef}>
+      <div className="activity-list-filters">
+        <select aria-label="Kind" value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value })}>
+          <option value="">All kinds</option>
+          {KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+        </select>
+        <select aria-label="Tag" value={draft.tag} onChange={(e) => setDraft({ ...draft, tag: e.target.value })}>
+          <option value="">All tags</option>
+          {tags.map((t) => <option key={t.id} value={t.id}>{t.tag}</option>)}
+        </select>
+        <label>From <input type="date" aria-label="From date" value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} /></label>
+        <label>To <input type="date" aria-label="To date" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} /></label>
+        <input
+          type="search"
+          aria-label="Search title or address"
+          placeholder="Search title or address"
+          value={draft.q}
+          onChange={(e) => setDraft({ ...draft, q: e.target.value })}
+        />
+        {isFiltered(draft) ? <button type="button" className="btn" onClick={() => setDraft(NO_FILTERS)}>Clear Filters</button> : null}
+        <strong className="activity-list-count" data-testid="activity-count">{countLine(items.length, total, tickedIds.length)}</strong>
+      </div>
+
+      <div className="activity-list-bulk">
+        <label>
+          <input
+            type="checkbox"
+            aria-label="Tick all rows shown"
+            checked={allTicked}
+            onChange={() => setTicked(allTicked ? new Set() : new Set(items.map((i) => i.id)))}
+          />{' '}
+          Tick All Shown
+        </label>
+        <input
+          type="text"
+          list="activityTagChoices"
+          aria-label="Tag for ticked rows"
+          placeholder="Tag name — new names are created"
+          value={bulkTag}
+          onChange={(e) => setBulkTag(e.target.value)}
+        />
+        <datalist id="activityTagChoices">{tags.map((t) => <option key={t.id} value={t.tag} />)}</datalist>
+        <button type="button" className="btn" onClick={() => applyBulk('add')}>Tag Ticked</button>
+        <button type="button" className="btn" onClick={() => applyBulk('remove')}>Untag Ticked</button>
+      </div>
+
+      {error ? <p className="activity-list-error" role="alert">{error}</p> : null}
+      {message ? <p className="activity-list-notice" role="status">{message}</p> : null}
+
+      {!loaded ? (
+        <p className="activity-list-empty">Loading the activity list…</p>
+      ) : items.length === 0 ? (
+        error ? null : <p className="activity-list-empty">{emptyMessage(applied, tags, notice)}</p>
+      ) : (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr><th></th><th>Kind</th><th>Title</th><th>Source</th><th>Date seen</th><th>Tags</th></tr>
+            </thead>
+            <tbody>
+              {items.map((item) => (
+                <tr key={item.id}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={`Tick ${item.title || item.url}`}
+                      checked={ticked.has(item.id)}
+                      onChange={() => toggle(item.id)}
+                    />
+                  </td>
+                  <td>{item.kind}</td>
+                  <td className="activity-list-title">
+                    <a href={item.url} target="_blank" rel="noopener noreferrer">{item.title || item.url}</a>
+                    {item.channelName ? <span className="meta"> · {item.channelName}</span> : null}
+                  </td>
+                  <td>{item.source}</td>
+                  <td>{whenText(item.lastSeenAt)}</td>
+                  <td className="activity-list-tags">
+                    {item.tags.map((t) => (
+                      <span className="activity-list-chip" key={t.id}>
+                        {t.tag}
+                        <button
+                          type="button"
+                          aria-label={`Remove tag ${t.tag} from ${item.title || item.url}`}
+                          onClick={() => void changeTags([item.id], [], [t.id])}
+                        >×</button>
+                      </span>
+                    ))}
+                    {rowTag?.id === item.id ? (
+                      <input
+                        type="text"
+                        list="activityTagChoices"
+                        aria-label={`New tag for ${item.title || item.url}`}
+                        autoFocus
+                        value={rowTag.text}
+                        onChange={(e) => setRowTag({ id: item.id, text: e.target.value })}
+                        onBlur={() => submitRowTag(item.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') submitRowTag(item.id);
+                          if (e.key === 'Escape') setRowTag(null);
+                        }}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        className="activity-list-add"
+                        aria-label={`Add a tag to ${item.title || item.url}`}
+                        onClick={() => setRowTag({ id: item.id, text: '' })}
+                      >+ tag</button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {hasMore ? <div ref={sentinelRef} className="activity-list-sentinel" data-testid="activity-sentinel" /> : null}
+          {hasMore ? (
+            <button type="button" className="btn" disabled={loadingMore} onClick={more}>
+              {loadingMore ? 'Loading…' : 'Load more'}
+            </button>
+          ) : (
+            <p className="activity-list-empty">{filtered ? 'End of the matching items.' : 'End of the list.'}</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

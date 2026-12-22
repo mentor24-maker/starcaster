@@ -1,0 +1,37 @@
+/* CRM › Activity list — the React island at #activityListReactRoot
+   (components/activity-list/activity-list-panel.tsx). SC-1136. */
+.activity-list-filters,
+.activity-list-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+.activity-list-count { margin-left: auto; }
+.activity-list-error { color: var(--btn-danger-flat); margin: 8px 0; }
+.activity-list-notice { margin: 8px 0; }
+.activity-list-empty { opacity: 0.8; margin: 12px 0; }
+.activity-list-panel select,
+.activity-list-panel input[type="search"],
+.activity-list-panel input[type="text"],
+.activity-list-panel input[type="date"] { width: auto; max-width: 100%; min-width: 0; }
+.activity-list-panel input[type="search"] { min-width: 200px; }
+.activity-list-panel label { display: inline-flex; align-items: center; gap: 6px; }
+.activity-list-panel input[type="checkbox"] { width: auto; margin: 0; }
+.activity-list-panel .table-wrap { max-width: 100%; overflow-x: auto; }
+.activity-list-title { max-width: 360px; overflow-wrap: anywhere; }
+.activity-list-tags { min-width: 160px; }
+.activity-list-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 4px 4px 0;
+  padding: 1px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.85em;
+}
+.activity-list-chip button,
+.activity-list-add { background: none; border: 0; padding: 0 2px; cursor: pointer; color: inherit; font: inherit; }
+.activity-list-sentinel { height: 1px; }
