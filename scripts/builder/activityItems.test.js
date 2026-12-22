@@ -402,6 +402,56 @@ test('REFUSED: tagging with bad input', async () => {
   assert.deepEqual(missing.data.notFound, ['00000000-0000-4000-8000-000000000000']);
 });
 
+test('a repeat URL in one batch keeps the channel the earlier copy had (SC-1134 rework)', async () => {
+  const w = world();
+  await w.store.addItems([
+    item('https://example.com/v', { kind: 'video', channelName: 'Veritasium', channelUrl: 'https://youtube.com/@veritasium', source: 'youtube', seenAt: '2026-12-01T00:00:00Z' }),
+    item('https://example.com/v', { kind: 'video', channelName: '', channelUrl: '', source: '', seenAt: '2026-12-02T00:00:00Z' }),
+  ], A);
+  assert.equal(w.items().length, 1);
+  assert.equal(w.items()[0].channel_name, 'Veritasium');
+  assert.equal(w.items()[0].channel_url, 'https://youtube.com/@veritasium');
+  assert.equal(w.items()[0].source, 'youtube');
+  assert.equal(new Date(w.items()[0].last_seen_at).toISOString(), '2026-12-02T00:00:00.000Z');
+});
+
+test('a channel link that is not http(s) is never saved', async () => {
+  const w = world();
+  const out = await w.store.addItems([
+    item('https://example.com/a', { channelUrl: 'javascript:alert(1)' }),
+    item('https://example.com/b', { channelUrl: 'https://youtube.com/@ok' }),
+  ], A);
+  assert.equal(out.ok, true);
+  const row = (url) => w.items().find((r) => r.url === url);
+  assert.equal(row('https://example.com/a').channel_url, '');
+  assert.equal(row('https://example.com/b').channel_url, 'https://youtube.com/@ok');
+});
+
+test('a bare from/to date is a Mountain day, so 11:30 PM Mountain on the 31st is on the 31st', async () => {
+  const w = world();
+  // 2026-12-31 11:30 PM MST = 2027-01-01 06:30 UTC; 2026-12-31 12:30 AM MST = 07:30 UTC.
+  await w.store.addItems([
+    item('https://example.com/late', { title: 'late', seenAt: '2027-01-01T06:30:00Z' }),
+    item('https://example.com/early', { title: 'early', seenAt: '2026-12-31T07:30:00Z' }),
+    item('https://example.com/before', { title: 'before', seenAt: '2026-12-31T06:30:00Z' }),
+    item('https://example.com/after', { title: 'after', seenAt: '2027-01-01T07:30:00Z' }),
+  ], A);
+  const titles = async (f) => (await w.store.listItems(100, A, f)).data.items.map((i) => i.title).sort();
+  assert.deepEqual(await titles({ from: '2026-12-31', to: '2026-12-31' }), ['early', 'late']);
+  assert.deepEqual(await titles({ from: '2026-12-31', to: '2026-12-31', tz: 'UTC' }), ['before', 'early']);
+  assert.equal((await w.store.listItems(100, A, { to: '2026-12-31', tz: 'Not/AZone' })).ok, false);
+});
+
+test('adding tags: one bad name leaves NO new tag behind', async () => {
+  const w = world();
+  await seed(w);
+  const id = w.items()[0].id;
+  const out = await w.store.changeTags({ itemIds: [id], add: ['newtag', ''] }, A);
+  assert.equal(out.ok, false);
+  assert.equal(w.tags().length, 0, 'nothing was created');
+  assert.equal(w.pairs().length, 0);
+});
+
 // ── The routes ────────────────────────────────────────────────────────────
 
 function fakeRes() {
