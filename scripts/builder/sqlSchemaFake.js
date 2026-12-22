@@ -518,15 +518,28 @@ function parseSchemaText(sqlText) {
 
     // `using gin` / `using btree` is accepted and has no effect here: the
     // access method changes how Postgres FINDS rows, never which rows match.
-    match = /^create (unique )?index if not exists ([a-z_][a-z0-9_]*) on public\.([a-z_][a-z0-9_]*) (?:using (?:gin|btree) )?\(([^)]*)\)(?: where (.+))?$/i.exec(normalized);
+    match = /^create (unique )?index if not exists ([a-z_][a-z0-9_]*) on public\.([a-z_][a-z0-9_]*) (?:using (?:gin|btree) )?\(((?:[^()]|\([^()]*\))*)\)(?: where (.+))?$/i.exec(normalized);
     if (match) {
       const [, unique, name, table, columnList, predicate] = match;
       if (!indexes.some((index) => index.name === name)) {
+        // `lower(col)` (SC-1134: activity_tags is unique per project on
+        // lower(tag)) is the one expression recognised: the column is indexed
+        // case-insensitively. Any other expression throws rather than being
+        // read as a column name.
+        const lowered = new Set();
+        const columns = columnList.split(',').map((part) => {
+          const text = part.trim().split(/\s+/)[0];
+          const wrapped = /^lower\(([a-z_][a-z0-9_]*)\)$/i.exec(text);
+          if (wrapped) { lowered.add(wrapped[1]); return wrapped[1]; }
+          if (text.includes('(')) throw new Error(`sqlSchemaFake: index expression "${text}" is not implemented`);
+          return text;
+        });
         indexes.push({
           name,
           table,
           unique: Boolean(unique),
-          columns: columnList.split(',').map((column) => column.trim().split(/\s+/)[0]),
+          columns,
+          lowered,
           predicate: predicate ? parsePartialPredicate(predicate) : () => true,
         });
       }
@@ -690,7 +703,9 @@ function parseQuery(query) {
     if (key === 'select' || key === 'order' || key === 'limit' || key === 'offset' || key === 'on_conflict') {
       params.set(key, decodeURIComponent(value));
     }
-    else if (key === 'or') params.set('or', value);
+    // PostgREST ANDs every `or=` it is given, so more than one is legal (the
+    // project scope's, plus a search's). Kept as a list, never last-wins.
+    else if (key === 'or') params.set('or', [...(params.get('or') || []), value]);
     else {
       const filters = params.get('filters') || [];
       filters.push([key, decodeURIComponent(value)]);
@@ -721,6 +736,9 @@ function parseFilterNode(text) {
   if (isCheck) {
     return { kind: 'is', column: isCheck[1], value: isCheck[2].toLowerCase() };
   }
+  // `col.ilike.*words*` — case-insensitive LIKE, `*` standing for `%`.
+  const ilike = /^([a-z_][a-z0-9_]*)\.ilike\.(.*)$/is.exec(trimmed);
+  if (ilike) return { kind: 'ilike', column: ilike[1], value: ilike[2] };
   throw new Error(`sqlSchemaFake: unsupported or= condition "${trimmed}"`);
 }
 
@@ -736,6 +754,11 @@ function evaluateFilterNode(row, node) {
   }
   // NULL is never equal to anything in SQL, not even to the text 'null'.
   if (isNull) return false;
+  if (node.kind === 'ilike') {
+    const pattern = node.value.split('*')
+      .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*');
+    return new RegExp(`^${pattern}$`, 'is').test(String(value));
+  }
   return String(value) === node.value;
 }
 
@@ -755,6 +778,7 @@ function evaluateFilterNode(row, node) {
  * read THROWS — the promise the header of this file makes.
  */
 function parseOr(orValue) {
+  // One `or=` is one tree; the caller passes each of several in turn.
   const text = decodeURIComponent(String(orValue || '')).trim();
   const wrapped = /^\((.*)\)$/s.exec(text);
   if (!wrapped) {
@@ -918,7 +942,10 @@ function createFakeDb(schema, { idPrefix = 'row' } = {}) {
         if (existing === skipRow) continue;
         if (!index.predicate(existing)) continue;
         if (hasNullIndexColumn(index, existing)) continue;
-        if (index.columns.every((column) => String(existing[column]) === String(row[column]))) {
+        const same = (a, b, column) => (index.lowered && index.lowered.has(column)
+          ? String(a).toLowerCase() === String(b).toLowerCase()
+          : String(a) === String(b));
+        if (index.columns.every((column) => same(existing[column], row[column], column))) {
           return `duplicate key value violates unique constraint "${index.name}" (23505)`;
         }
       }
@@ -1237,12 +1264,15 @@ function createFakeDb(schema, { idPrefix = 'row' } = {}) {
       // sailed through as "no filter" whenever nothing had been inserted yet —
       // and a query matching nothing is exactly the shape of the cross-project
       // tests here. Same reasoning as the PATCH column check below.
-      const conditions = parseOr(params.get('or'));
-      for (const node of conditions) {
-        const bad = unknownOrColumn(table, node);
-        if (bad) return { error: `column ${tableName}.${bad} does not exist` };
+      const trees = params.get('or').map(parseOr);
+      for (const conditions of trees) {
+        for (const node of conditions) {
+          const bad = unknownOrColumn(table, node);
+          if (bad) return { error: `column ${tableName}.${bad} does not exist` };
+        }
       }
-      rows = rows.filter((row) => matchesOr(row, conditions));
+      // Every `or=` must hold: PostgREST ANDs them.
+      rows = rows.filter((row) => trees.every((conditions) => matchesOr(row, conditions)));
     }
 
     // Order BEFORE limit, as SQL does — limiting first would return a
@@ -1486,7 +1516,15 @@ function createFakeDb(schema, { idPrefix = 'row' } = {}) {
       // `on delete set null` IS simulated (SC-985): the child column is emptied.
       const referencing = [...schema.tables.values()].flatMap((other) =>
         (other.foreignKeys || []).filter((fk) => fk.refTable === tableName).map((fk) => ({ other, fk })));
-      const referenced = referencing.filter(({ fk }) => fk.onDelete !== 'set null').map(({ other }) => other);
+      // `on delete cascade` IS simulated one level deep (SC-1134): the child rows
+      // go with the parent. A child table something else references still
+      // refuses, because the second level is not.
+      const referenced = referencing.filter(({ other, fk }) => {
+        if (fk.onDelete === 'set null') return false;
+        if (fk.onDelete !== 'cascade') return true;
+        return [...schema.tables.values()].some((third) =>
+          (third.foreignKeys || []).some((tfk) => tfk.refTable === other.name));
+      }).map(({ other }) => other);
       if (referenced.length) {
         throw new Error(
           `sqlSchemaFake: DELETE from "${tableName}" is not implemented, because `
@@ -1500,6 +1538,11 @@ function createFakeDb(schema, { idPrefix = 'row' } = {}) {
       const remaining = data.get(tableName).filter((row) => !rows.includes(row));
       const removed = rows.map((row) => ({ ...row }));
       for (const { other, fk } of referencing) {
+        if (fk.onDelete === 'cascade') {
+          data.set(other.name, (data.get(other.name) || []).filter((child) =>
+            !rows.some((gone) => gone[fk.refColumn] === child[fk.column])));
+          continue;
+        }
         for (const child of data.get(other.name) || []) {
           if (rows.some((gone) => gone[fk.refColumn] === child[fk.column])) child[fk.column] = null;
         }

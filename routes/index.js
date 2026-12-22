@@ -84,6 +84,7 @@ const substackNotes = require('./substackNotes');
 const redditComments = require('./redditComments');
 const substackMiner = require('./substackMiner');
 const socialContacts = require('./socialContacts');
+const activityItems = require('./activityItems');
 const outreach    = require('./outreach');
 const browserView = require('./browserView');
 const eventCategories = require('./eventCategories');
@@ -151,6 +152,9 @@ const ROUTE_MODULES = [
   redditComments,
   // Ahead of `engage` for the same reason: '/api/engage/social-contacts'.
   socialContacts,
+  // '/api/activity-items' and '/api/activity-tags' (SC-1133): distinct from
+  // '/api/activity-log', which `activityLog` owns.
+  activityItems,
   engage,
   // Ahead of `builder` on purpose. Both claim '/api/builder/*'; builder
   // currently falls through with `false` on paths it doesn't recognise, so
