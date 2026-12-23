@@ -654,9 +654,9 @@ test('a tag-filtered page past the end is an empty page with a notice', async ()
 
 // ── SC-1137: flagging a social profile ───────────────────────────────────
 
-async function person(w, scope, name, url) {
+async function person(w, scope, name, url, key) {
   const sc = require('../../lib/projectScope.js');
-  const row = await sc.scopedInsertRow('social_contacts', { platform: 'LinkedIn', name, profile_url: url, identity_key: url }, scope);
+  const row = await sc.scopedInsertRow('social_contacts', { platform: 'LinkedIn', name, profile_url: url, identity_key: key || url }, scope);
   const res = await require('../../lib/supabase.js').sbQuery({
     method: 'POST', table: 'social_contacts', body: [row], headers: { Prefer: 'return=representation' },
   });
@@ -733,4 +733,28 @@ test('a caller cannot store a CRM contact id: the field is ignored', async () =>
   const w = world();
   await w.store.addItems([{ kind: 'profile', url: 'https://www.linkedin.com/in/q', linkedCrmContactId: 'anything-or-another-projects-id' }], A);
   assert.equal(w.items()[0].linked_crm_contact_id ?? null, null);
+});
+
+test('a flag on a URL already stored as a site makes it a profile', async () => {
+  const w = world();
+  const id = await person(w, A, 'Ada Lovelace', 'https://www.linkedin.com/in/ada');
+  await w.store.addItems([{ kind: 'site', url: 'https://www.linkedin.com/in/ada', title: 'Ada | LinkedIn' }], A);
+  assert.equal(w.items()[0].kind, 'site');
+  const out = await w.store.addItems([{ kind: 'profile', url: 'https://www.linkedin.com/in/ada', title: 'Ada Lovelace', linkedSocialContactId: id }], A);
+  assert.equal(out.data.linked, 1, JSON.stringify(out));
+  assert.equal(w.items()[0].kind, 'profile');
+  assert.equal((await w.store.listItems(100, A, { kind: 'profile' })).data.items.length, 1);
+});
+
+test('a flag never takes a row away from another person who shares the URL', async () => {
+  const w = world();
+  const ada = await person(w, A, 'Ada', 'https://www.linkedin.com/in/shared');
+  const dup = await person(w, A, 'Ada (duplicate)', 'https://www.linkedin.com/in/shared', 'dup-key');
+  const item = (who) => ({ kind: 'profile', url: 'https://www.linkedin.com/in/shared', linkedSocialContactId: who });
+  await w.store.addItems([item(ada)], A);
+  const out = await w.store.addItems([item(dup)], A);
+  assert.equal(out.data.linked, 0, JSON.stringify(out));
+  assert.equal(out.data.refused.length, 1);
+  assert.match(out.data.refused[0].reason, /different person/);
+  assert.equal(w.items()[0].linked_social_contact_id, ada);
 });

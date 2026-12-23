@@ -223,5 +223,17 @@ describe("screen", () => {
       expect(flagButton("Ada Lovelace")).not.toBeNull();
       expect(host.textContent).toMatch(/Ada Lovelace was not flagged: linkedSocialContactId is not a person/);
     });
+
+    it("when the item is deleted in the Activity list, the next load shows the Flag button again", async () => {
+      host.className = "app-page";
+      await mount();
+      await act(async () => { flagButton("Ada Lovelace")!.click(); });
+      expect(flagButton("Ada Lovelace")).toBeNull();
+      activity = [];
+      await act(async () => { host.classList.add("hidden"); await Promise.resolve(); });
+      await act(async () => { host.classList.remove("hidden"); await Promise.resolve(); });
+      await act(async () => { await Promise.resolve(); });
+      expect(flagButton("Ada Lovelace")).not.toBeNull();
+    });
   });
 });

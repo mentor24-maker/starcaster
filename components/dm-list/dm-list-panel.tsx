@@ -138,6 +138,7 @@ export default function DmListPanel() {
   const epoch = useRef(0);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const latest = useRef(new Map<string, number>());
+  const inFlight = useRef(new Set<string>());
   const [contacts, setContacts] = useState<DmContact[] | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -164,7 +165,7 @@ export default function DmListPanel() {
         const marks = await api(FLAGGED_PATH);
         if (mine !== seq.current) return;
         const ids = (marks?.data as { socialContactIds?: string[] } | undefined)?.socialContactIds;
-        setFlagged((prev) => new Set([...(Array.isArray(ids) ? ids : []), ...prev]));
+        setFlagged(new Set([...(Array.isArray(ids) ? ids : []), ...inFlight.current]));
       } catch (err) {
         if (mine !== seq.current) return;
         setFlagged(new Set());
@@ -205,6 +206,7 @@ export default function DmListPanel() {
       setImporting(false);
       setFlagged(new Set());
       setFlagging(new Set());
+      inFlight.current.clear();
       latest.current.clear();
       setFilters({ platform: '', search: '', tickedOnly: false });
       const page = hostRef.current?.closest('.app-page');
@@ -246,6 +248,7 @@ export default function DmListPanel() {
       return;
     }
     const mine = epoch.current;
+    inFlight.current.add(contact.id);
     setFlagging((s) => new Set(s).add(contact.id));
     setError('');
     setNotice('');
@@ -270,6 +273,7 @@ export default function DmListPanel() {
       if (mine !== epoch.current) return;
       setError(`${contact.name} was not flagged: ${errorText(err, 'unknown error')}`);
     } finally {
+      inFlight.current.delete(contact.id);
       if (mine === epoch.current) {
         setFlagging((s) => {
           const next = new Set(s);
