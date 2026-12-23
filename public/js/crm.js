@@ -880,7 +880,7 @@ App.crm = (function () {
   function el(id) { return document.getElementById(id); }
 
   function showPanel(panelId) {
-    ['crmContactsPanel', 'crmFormsPanel', 'crmFieldsPanel'].forEach((id) => {
+    ['crmContactsPanel', 'crmFormsPanel', 'crmFieldsPanel', 'crmActivityPanel'].forEach((id) => {
       const p = el(id);
       if (p) p.classList.toggle('hidden', id !== panelId);
     });
@@ -889,7 +889,8 @@ App.crm = (function () {
       const isActive = (
         (tab === 'contacts' && panelId === 'crmContactsPanel') ||
         (tab === 'forms'    && panelId === 'crmFormsPanel')    ||
-        (tab === 'fields'   && panelId === 'crmFieldsPanel')
+        (tab === 'fields'   && panelId === 'crmFieldsPanel')   ||
+        (tab === 'activity' && panelId === 'crmActivityPanel')
       );
       btn.classList.toggle('active', isActive);
     });
@@ -1106,6 +1107,7 @@ App.crm = (function () {
   function openActiveCrmTab() {
     if (activeCrmTab === 'forms') openFormsView();
     else if (activeCrmTab === 'fields') openFieldsView();
+    else if (activeCrmTab === 'activity') openActivityView();
     else openContactsView();
   }
 
@@ -1147,6 +1149,9 @@ App.crm = (function () {
         } else if (tab === 'fields') {
           activeCrmTab = 'fields';
           openFieldsView();
+        } else if (tab === 'activity') {
+          activeCrmTab = 'activity';
+          openActivityView();
         }
       };
     });
@@ -2207,6 +2212,12 @@ ${fieldHtml}
     } catch (err) {
       notify(err.message || 'Failed to delete form.', true);
     }
+  }
+
+  // ── Activity view (React island; the panel only needs to be shown) ─────────
+  function openActivityView() {
+    activeCrmTab = 'activity';
+    showPanel('crmActivityPanel');
   }
 
   // ── Fields config view ───────────────────────────────────────────────────────

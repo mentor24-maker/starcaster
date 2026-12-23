@@ -17,6 +17,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 const ITEMS_PATH = '/api/activity-items';
 const TAGS_PATH = '/api/activity-tags';
 const PAGE_SIZE = 50;
+/** The store refuses more than this many ids in one tag change. */
+export const TAG_BATCH = 500;
 
 /** The window event public/js/projectContext.js emits on every project switch. */
 export const PROJECT_SWITCH_EVENT = 'projectContext:session-changed';
@@ -120,6 +122,24 @@ export function tagResultMessage(r: TagReply, names: { add: string[]; remove: st
   return parts.join(' ');
 }
 
+/** Shown only when it and every ancestor up to the page are un-hidden (the CRM Activity tab is one of them). */
+function isShown(host: HTMLElement | null): boolean {
+  for (let n: HTMLElement | null = host; n; n = n.parentElement) {
+    if (n.classList.contains('hidden')) return false;
+    if (n.classList.contains('app-page')) break;
+  }
+  return true;
+}
+
+function ancestorsToPage(host: HTMLElement | null): HTMLElement[] {
+  const out: HTMLElement[] = [];
+  for (let n: HTMLElement | null = host?.parentElement || null; n; n = n.parentElement) {
+    out.push(n);
+    if (n.classList.contains('app-page')) break;
+  }
+  return out;
+}
+
 function whenText(iso: string | null): string {
   if (!iso) return '';
   const d = new Date(iso);
@@ -150,6 +170,7 @@ export default function ActivityListPanel() {
   const [tagError, setTagError] = useState('');
   const tagSeq = useRef(0);
   const nextOffset = useRef(0);
+  const [pageReads, setPageReads] = useState(0);
   const [message, setMessage] = useState('');
   const [tags, setTags] = useState<ActivityTag[]>([]);
   const [draft, setDraft] = useState<Filters>(NO_FILTERS);
@@ -160,7 +181,10 @@ export default function ActivityListPanel() {
 
   const loadTags = useCallback(async () => {
     const api = getApi();
-    if (!api) return;
+    if (!api) {
+      setTagError('The admin app is still loading, so the Tag filter is empty. Try again in a moment.');
+      return;
+    }
     const mine = ++tagSeq.current;
     try {
       const reply = await api(TAGS_PATH);
@@ -178,6 +202,7 @@ export default function ActivityListPanel() {
     const api = getApi();
     if (!api) {
       setError('The admin app is still loading — try again in a moment.');
+      setLoaded(true);
       return;
     }
     const mine = ++seq.current;
@@ -200,6 +225,7 @@ export default function ActivityListPanel() {
       setNotice(data.notice || '');
       setError('');
       setLoaded(true);
+      setPageReads((n) => n + 1);
     } catch (err) {
       if (mine !== seq.current) return;
       setError(`The activity list could not be read: ${errorText(err, 'unknown error')}`);
@@ -234,23 +260,22 @@ export default function ActivityListPanel() {
 
   useEffect(() => {
     setTicked(new Set());
-    const page = hostRef.current?.closest('.app-page');
-    if (!page || !page.classList.contains('hidden')) void loadPage(applied, 0);
+    if (isShown(hostRef.current)) void loadPage(applied, 0);
   }, [applied, loadPage]);
 
   // Read again each time the CRM page is shown.
   useEffect(() => {
-    const page = hostRef.current?.closest('.app-page');
-    const visible = () => !page || !page.classList.contains('hidden');
+    const watched = ancestorsToPage(hostRef.current);
+    const visible = () => isShown(hostRef.current);
     void loadTags();
-    if (!page || typeof MutationObserver === 'undefined') return undefined;
+    if (!watched.length || typeof MutationObserver === 'undefined') return undefined;
     let was = visible();
     const observer = new MutationObserver(() => {
       const now = visible();
       if (now && !was) reload();
       was = now;
     });
-    observer.observe(page, { attributes: true, attributeFilter: ['class'] });
+    watched.forEach((n) => observer.observe(n, { attributes: true, attributeFilter: ['class'] }));
     return () => observer.disconnect();
   }, [loadTags, reload]);
 
@@ -272,8 +297,7 @@ export default function ActivityListPanel() {
       setTicked(new Set());
       setDraft(NO_FILTERS);
       setApplied(NO_FILTERS);
-      const page = hostRef.current?.closest('.app-page');
-      if (!page || !page.classList.contains('hidden')) {
+      if (isShown(hostRef.current)) {
         void loadPage(NO_FILTERS, 0);
         void loadTags();
       }
@@ -296,7 +320,7 @@ export default function ActivityListPanel() {
     });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [hasMore, items.length, more]);
+  }, [hasMore, items.length, pageReads, more]);
 
   const changeTags = async (ids: string[], add: string[], remove: string[]): Promise<boolean> => {
     const api = getApi();
@@ -305,20 +329,33 @@ export default function ActivityListPanel() {
     setError('');
     setMessage('');
     try {
-      const reply = await api(`${ITEMS_PATH}/tags`, {
-        method: 'POST',
-        body: JSON.stringify({ itemIds: ids, add, remove }),
-      });
-      if (mine !== epoch.current) return false;
-      const result = (reply?.data || {}) as TagReply & { items?: Array<{ id: string; tags: ActivityTag[] }> };
-      const saved = result.items || [];
-      const byId = new Map(saved.map((s) => [s.id, s.tags]));
+      const total: TagReply = { tagged: 0, alreadyTagged: 0, untagged: 0, notFound: [], unknownTags: [] };
+      const byId = new Map<string, ActivityTag[]>();
+      for (let at = 0; at < ids.length; at += TAG_BATCH) {
+        const reply = await api(`${ITEMS_PATH}/tags`, {
+          method: 'POST',
+          body: JSON.stringify({ itemIds: ids.slice(at, at + TAG_BATCH), add, remove }),
+        });
+        if (mine !== epoch.current) return false;
+        const result = (reply?.data || {}) as TagReply & { items?: Array<{ id: string; tags: ActivityTag[] }> };
+        (result.items || []).forEach((s) => byId.set(s.id, s.tags));
+        total.tagged = (total.tagged || 0) + (result.tagged || 0);
+        total.alreadyTagged = (total.alreadyTagged || 0) + (result.alreadyTagged || 0);
+        total.untagged = (total.untagged || 0) + (result.untagged || 0);
+        total.notFound = [...(total.notFound || []), ...(result.notFound || [])];
+        total.unknownTags = Array.from(new Set([...(total.unknownTags || []), ...(result.unknownTags || [])]));
+      }
       setItems((list) => list.map((i) => (byId.has(i.id) ? { ...i, tags: byId.get(i.id) || [] } : i)));
-      setMessage(tagResultMessage(result, {
+      setMessage(tagResultMessage(total, {
         add,
         remove: remove.map((r) => tags.find((t) => t.id === r)?.tag || r),
       }));
       void loadTags();
+      // Filtered by a tag: rows may have just left the filter, so the offsets we hold are stale. Start over.
+      if (appliedRef.current.tag) {
+        setTicked(new Set());
+        void loadPage(appliedRef.current, 0);
+      }
       return true;
     } catch (err) {
       if (mine !== epoch.current) return false;
@@ -373,13 +410,13 @@ export default function ActivityListPanel() {
         </select>
         <label>From <input type="date" aria-label="From date" value={draft.from} onChange={(e) => setDraft({ ...draft, from: e.target.value })} /></label>
         <label>To <input type="date" aria-label="To date" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} /></label>
-        <input
+        <label>Search <input
           type="search"
           aria-label="Search title or address"
-          placeholder="Search title or address"
+          placeholder="Title or address"
           value={draft.q}
           onChange={(e) => setDraft({ ...draft, q: e.target.value })}
-        />
+        /></label>
         {isFiltered(draft) ? <button type="button" className="btn" onClick={() => setDraft(NO_FILTERS)}>Clear Filters</button> : null}
         <strong className="activity-list-count" data-testid="activity-count">{countLine(items.length, total, tickedIds.length)}</strong>
       </div>
@@ -394,14 +431,14 @@ export default function ActivityListPanel() {
           />{' '}
           Tick All Shown
         </label>
-        <input
+        <label>Tag <input
           type="text"
           list="activityTagChoices"
           aria-label="Tag for ticked rows"
-          placeholder="Tag name — new names are created"
+          placeholder="New names are created"
           value={bulkTag}
           onChange={(e) => setBulkTag(e.target.value)}
-        />
+        /></label>
         <datalist id="activityTagChoices">{tags.map((t) => <option key={t.id} value={t.tag} />)}</datalist>
         <button type="button" className="btn" onClick={() => applyBulk('add')}>Tag Ticked</button>
         <button type="button" className="btn" onClick={() => applyBulk('remove')}>Untag Ticked</button>
@@ -445,6 +482,7 @@ export default function ActivityListPanel() {
                         {t.tag}
                         <button
                           type="button"
+                          className="btn tiny-btn icon-btn"
                           aria-label={`Remove tag ${t.tag} from ${item.title || item.url}`}
                           onClick={() => void changeTags([item.id], [], [t.id])}
                         >×</button>
@@ -470,7 +508,7 @@ export default function ActivityListPanel() {
                         className="activity-list-add"
                         aria-label={`Add a tag to ${item.title || item.url}`}
                         onClick={() => setRowTag({ id: item.id, text: '' })}
-                      >+ tag</button>
+                      >+ Tag</button>
                     )}
                   </td>
                 </tr>

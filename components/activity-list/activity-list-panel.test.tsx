@@ -272,6 +272,47 @@ describe("screen", () => {
     expect(host.querySelectorAll(".activity-list-chip").length).toBe(0);
   });
 
+  it("untagging while filtered by that tag starts the list over from the top", async () => {
+    for (let n = 0; n < 60; n += 1) rows[n].tagIds = ["t1"];
+    tags = [{ id: "t1", tag: "pitch" }];
+    await mount();
+    await pick("Tag", "t1");
+    expect(rowCount()).toBe(50);
+    for (const n of [1, 2, 3, 4, 5]) await click(host.querySelector(`input[aria-label="Tick Item ${n}"]`)!);
+    await typeInto('input[aria-label="Tag for ticked rows"]', "pitch");
+    await click([...host.querySelectorAll("button")].find((b) => b.textContent === "Untag Ticked")!);
+    // The five rows left the filter; the list was read again from offset 0, so none are skipped.
+    expect(count()).toBe("50 of 55 items · 0 ticked");
+    await click([...host.querySelectorAll("button")].find((b) => b.textContent === "Load more")!);
+    expect(rowCount()).toBe(55);
+    expect(host.textContent).toMatch(/Item 60/);
+  });
+
+  it("when the admin app is not ready it says so instead of loading forever", async () => {
+    (window as unknown as { App: unknown }).App = {};
+    await mount();
+    expect(host.textContent).not.toMatch(/Loading the activity list/);
+    expect(host.textContent).toMatch(/admin app is still loading/);
+  });
+
+  it("the row action and the search box carry plain labels", async () => {
+    await mount();
+    expect(host.textContent).toMatch(/\+ Tag/);
+    expect([...host.querySelectorAll("label")].some((l) => /^Search/.test(l.textContent || ""))).toBe(true);
+    expect([...host.querySelectorAll("label")].some((l) => /^Tag\b/.test(l.textContent || "") && l.querySelector("input"))).toBe(true);
+  });
+
+  it("is not read while an ancestor tab panel is hidden", async () => {
+    const wrap = document.createElement("div");
+    wrap.className = "hidden";
+    wrap.appendChild(host);
+    document.body.appendChild(wrap);
+    await mount();
+    expect(calls.some((c) => c.includes("/api/activity-items?"))).toBe(false);
+    wrap.remove();
+    document.body.appendChild(host);
+  });
+
   it("an empty project says how items arrive", async () => {
     rows = [];
     await mount();
