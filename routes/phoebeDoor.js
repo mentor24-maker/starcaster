@@ -203,47 +203,7 @@ const WRITES = {
   // A batch of captured items. The store owns de-duplication by URL and the
   // batch limit; this only adds the optional tag names, after the items exist.
   async 'project.activity.add'(scope, body) {
-    const store = deps.activity();
-    const bad = (status, message, code) => ({ ok: false, status, message, code });
-    const items = Array.isArray(body?.items) ? body.items : null;
-    if (!items || !items.length) return bad(400, 'Send a JSON body like { "items": [{ "kind": "video", "url": "https://...", "title": "...", "source": "youtube" }] }', 'ITEMS_REQUIRED');
-    if (items.length > store.MAX_BATCH) return bad(400, `Send at most ${store.MAX_BATCH} items in one call; this was ${items.length}. Nothing was written.`, 'BATCH_TOO_LARGE');
-    // Tag names are checked before anything is written, so a bad name leaves nothing behind.
-    const tagUrls = new Map();
-    for (const [i, item] of items.entries()) {
-      if (!item || typeof item !== 'object' || item.tags === undefined) continue;
-      if (!Array.isArray(item.tags)) return bad(400, `Item ${i}: tags must be a list of names. Nothing was written.`, 'TAGS_INVALID');
-      const url = store.normalizeUrl(item.url);
-      for (const raw of item.tags) {
-        const checked = store.checkTagName(raw);
-        if (checked.error) return bad(400, `Item ${i}: ${checked.error}. Nothing was written.`, 'TAGS_INVALID');
-        if (!url.ok) continue;
-        const key = checked.tag.toLowerCase();
-        if (!tagUrls.has(key)) tagUrls.set(key, { name: checked.tag, urls: new Set() });
-        tagUrls.get(key).urls.add(url.url);
-      }
-    }
-    const added = await store.addItems(items, scope);
-    if (!added.ok) return bad(Number(added.status) === 400 ? 400 : 502, Number(added.status) === 400 ? String(added.error) : 'The items were not saved', 'ACTIVITY_NOT_SAVED');
-    let tagged = 0;
-    if (tagUrls.size) {
-      const ids = await store.idsByUrl([...tagUrls.values()].flatMap((t) => [...t.urls]), scope);
-      if (!ids.ok) return bad(502, 'The items were saved but their tags were not (sending the same batch again is safe)', 'TAGS_NOT_SAVED');
-      for (const { name, urls } of tagUrls.values()) {
-        const itemIds = [...urls].map((u) => ids.data[u]).filter(Boolean);
-        for (let at = 0; at < itemIds.length; at += 500) {
-          const res = await store.changeTags({ itemIds: itemIds.slice(at, at + 500), add: [name] }, scope);
-          if (!res.ok) return bad(502, 'The items were saved but their tags were not (sending the same batch again is safe)', 'TAGS_NOT_SAVED');
-          tagged += res.data.tagged;
-        }
-      }
-    }
-    const d = added.data;
-    return {
-      ok: true, status: 200,
-      data: { total: d.total, added: d.added, updated: d.updated, unchanged: d.unchanged, repeatsInBatch: d.repeatsInBatch, refused: d.refused, tagsAdded: tagged },
-      why: `${d.added} added, ${d.updated} updated, ${d.refused.length} refused`,
-    };
+    return require('../lib/phoebeActivityAdd').addActivity(deps.activity(), scope, body);
   },
 
   // Sets each draft post's campaign. All-or-nothing: every post is checked

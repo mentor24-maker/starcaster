@@ -751,3 +751,46 @@ test('activity.add: a bad tag name or no items is 400 and writes nothing', withA
   assert.equal(items().length, 0);
   assert.equal(tags().length, 0);
 }));
+
+test('activity.add: tags never land on an item the store refused', withActivity(ACT_ON, async ({ items, pairs }) => {
+  const first = await addActivity({ items: [{ kind: 'site', url: 'https://example.com/a' }] });
+  assert.equal(first.res.statusCode, 200);
+  const { res } = await addActivity({ items: [{ kind: 'tweet', url: 'https://example.com/a', tags: ['Prospects'] }] });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.data.refused.length, 1);
+  assert.equal(res.body.data.tagsAdded, 0);
+  assert.equal(pairs().length, 0);
+  assert.equal(items().length, 1);
+}));
+
+test('activity.add: a uuid-shaped tag name or too many distinct tags is 400 and writes nothing', withActivity(ACT_ON, async ({ items, tags }) => {
+  const uuid = await addActivity({ items: [{ kind: 'site', url: 'https://example.com/a', tags: ['3f2b8c1e-1a2b-4c3d-8e4f-123456789abc'] }] });
+  assert.equal(uuid.res.statusCode, 400);
+  assert.equal(uuid.res.body.error.code, 'TAGS_INVALID');
+  const many = { items: [{ kind: 'site', url: 'https://example.com/a', tags: Array.from({ length: route.deps.activity().MAX_TAG_REFS + 1 }, (_, i) => `t${i}`) }] };
+  const res = (await addActivity(many)).res;
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.body.error.code, 'TOO_MANY_TAGS');
+  assert.equal(items().length, 0);
+  assert.equal(tags().length, 0);
+}));
+
+test('activity.add: a part-saved batch says so, and raw database text never reaches Phoebe', withActivity(ACT_ON, async () => {
+  const real = route.deps.activity();
+  const fail = (result) => { route.deps.activity = () => ({ ...real, addItems: async () => result }); };
+  try {
+    fail({ ok: false, status: 502, error: 'timeout (100 of 150 items had been added before it stopped; sending the same batch again is safe.)' });
+    let { res } = await addActivity(THREE());
+    assert.equal(res.statusCode, 502);
+    assert.match(res.body.error.message, /100 of 150 items had been added/);
+    assert.match(res.body.error.message, /safe/);
+    fail({ ok: false, status: 400, error: 'new row violates check constraint "activity_items_kind_check"' });
+    ({ res } = await addActivity(THREE()));
+    assert.equal(res.statusCode, 502);
+    assert.doesNotMatch(res.body.error.message, /constraint/);
+    fail({ ok: false, status: 400, error: 'Add at most 200 items at a time; this was 201.' });
+    ({ res } = await addActivity(THREE()));
+    assert.equal(res.statusCode, 400);
+    assert.match(res.body.error.message, /at most 200/);
+  } finally { route.deps.activity = () => real; }
+}));
