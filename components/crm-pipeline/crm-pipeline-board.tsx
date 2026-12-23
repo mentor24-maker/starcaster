@@ -41,10 +41,9 @@ export function groupDeals(stages: Stage[], deals: Deal[]): { byStage: Record<st
   return { byStage, orphans };
 }
 
-/** Contacts with no card yet, for the "Add to board" menu. */
-export function contactsNotOnBoard(contacts: Person[], deals: Deal[]): Person[] {
-  const onBoard = new Set(deals.map((d) => d.crmContactId));
-  return contacts.filter((c) => !onBoard.has(c.id));
+/** Every contact can be added again: one person can have several deals, told apart by title. */
+export function contactsNotOnBoard(contacts: Person[], _deals: Deal[]): Person[] {
+  return contacts;
 }
 
 export function emptyBoardMessage(board: Board): string {
@@ -67,6 +66,7 @@ export default function CrmPipelineBoard() {
   const [loading, setLoading] = useState(false);
   const [openCount, setOpenCount] = useState(0);
   const [addContact, setAddContact] = useState('');
+  const [addTitle, setAddTitle] = useState('');
   const [newStage, setNewStage] = useState('');
   const [dragId, setDragId] = useState<string | null>(null);
   const current = useRef<string | null>(null);
@@ -136,8 +136,9 @@ export default function CrmPipelineBoard() {
   const addCard = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!addContact || !configId) return;
-    await act('/api/crm/pipeline/deals', { method: 'POST', body: JSON.stringify({ crmConfigId: configId, crmContactId: addContact }) }, 'The card could not be added.');
+    await act('/api/crm/pipeline/deals', { method: 'POST', body: JSON.stringify({ crmConfigId: configId, crmContactId: addContact, title: addTitle.trim() }) }, 'The card could not be added.');
     setAddContact('');
+    setAddTitle('');
   };
 
   const addColumn = async (e: React.FormEvent) => {
@@ -166,7 +167,7 @@ export default function CrmPipelineBoard() {
   const setFormStage = async (form: FormRow, stageId: string) => {
     await act(`/api/crm/forms/${encodeURIComponent(form.id)}`, {
       method: 'PUT',
-      body: JSON.stringify({ handling: { ...(form.handling || {}), pipelineStageId: stageId } }),
+      body: JSON.stringify({ handling: { pipelineStageId: stageId } }), // only the column: other settings stay as the server holds them
     }, 'The form could not be updated.');
   };
 
@@ -206,7 +207,12 @@ export default function CrmPipelineBoard() {
                     key={deal.id}
                     className="crm-pipeline-card"
                     draggable
-                    onDragStart={() => setDragId(deal.id)}
+                    onDragStart={(e) => {
+                      // Firefox will not start a drag unless some data is set.
+                      e.dataTransfer.setData('text/plain', deal.id);
+                      e.dataTransfer.effectAllowed = 'move';
+                      setDragId(deal.id);
+                    }}
                     onDragEnd={() => setDragId(null)}
                   >
                     <div><strong>{nameOf(board.contacts, deal.crmContactId)}</strong></div>
@@ -231,9 +237,10 @@ export default function CrmPipelineBoard() {
 
           <form onSubmit={addCard} className="crm-pipeline-add">
             <select aria-label="Contact to add to the board" value={addContact} onChange={(e) => setAddContact(e.target.value)}>
-              <option value="">{waiting.length ? 'Choose a contact…' : 'Every contact is already on the board'}</option>
+              <option value="">{waiting.length ? 'Choose a contact…' : 'This CRM has no contacts to add'}</option>
               {waiting.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
+            <input type="text" aria-label="Card title" placeholder="Title, e.g. Website redesign (optional)" maxLength={200} value={addTitle} onChange={(e) => setAddTitle(e.target.value)} />
             <button type="submit" className="btn" disabled={!addContact}>Add to first column</button>
           </form>
           <form onSubmit={addColumn} className="crm-pipeline-add">
@@ -242,7 +249,7 @@ export default function CrmPipelineBoard() {
           </form>
 
           <h4>Where new leads land</h4>
-          <p className="meta">A contact who sends one of these forms gets a card in the column chosen here. Bookings always land in the first column. A contact who is already on the board is not added twice.</p>
+          <p className="meta">A contact who sends one of these forms gets a card in the column chosen here. Bookings always land in the first column. A contact who is already on the board is not added again by a form or booking; add a second deal by hand above.</p>
           {forms.length === 0 ? <p className="meta">This CRM has no forms yet, so nothing lands on the board from a form.</p> : (
             <ul className="crm-pipeline-forms">
               {forms.map((f) => {

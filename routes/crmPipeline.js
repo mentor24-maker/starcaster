@@ -10,7 +10,7 @@
 
 const { sendOk, sendErr, parseJsonBody } = require('./http');
 const { getConfig } = require('../lib/crmConfigStore');
-const { listContacts, getContact } = require('../lib/crmContactsStore');
+const { listContactsChecked, getContact } = require('../lib/crmContactsStore');
 const store = require('../lib/crmDealsStore');
 
 function requestScope(req) {
@@ -51,8 +51,9 @@ async function handle(req, res, pathname, method) {
     if (!stages.ok) return failure(res, stages);
     const deals = await store.listDeals(configId, scope);
     if (!deals.ok) return failure(res, deals);
-    const contacts = await listContacts(configId, null);
-    const people = contacts.map((c) => ({ id: c.id, label: contactLabel(c), email: c.email || '' }));
+    const contacts = await listContactsChecked(configId, null);
+    if (!contacts.ok) return sendErr(res, 503, `The board's contacts could not be read, so card names cannot be shown: ${contacts.error}`, { code: 'CONTACTS_UNREADABLE' }), true;
+    const people = contacts.data.map((c) => ({ id: c.id, label: contactLabel(c), email: c.email || '' }));
     return sendOk(res, 200, { stages: stages.data, deals: deals.data, contacts: people }), true;
   }
 

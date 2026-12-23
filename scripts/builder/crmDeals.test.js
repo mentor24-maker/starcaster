@@ -165,3 +165,27 @@ test('deleting a contact removes its cards and history', async () => {
     assert.equal(db.data.crm_deals.length + db.data.crm_deal_moves.length, 0);
   } finally { db.restore(); }
 });
+
+test('a double-clicked Submit leaves one card, not two', async () => {
+  const db = installFakeDb();
+  try {
+    const store = freshStore();
+    const both = await Promise.all([
+      store.dropCardForContact({ crmConfigId: 'c1', crmContactId: 'kd', source: 'a form' }, scope),
+      store.dropCardForContact({ crmConfigId: 'c1', crmContactId: 'kd', source: 'a form' }, scope),
+    ]);
+    assert.equal(db.data.crm_deals.filter((d) => d.crm_contact_id === 'kd').length, 1);
+    assert.equal(both.filter((r) => r.dropped).length, 1);
+  } finally { db.restore(); }
+});
+
+test('a hand-added second deal for the same person is allowed and keeps its title', async () => {
+  const db = installFakeDb();
+  try {
+    const store = freshStore();
+    const one = await store.createDeal({ crmConfigId: 'c1', crmContactId: 'k9', title: 'Website redesign' }, scope);
+    const two = await store.createDeal({ crmConfigId: 'c1', crmContactId: 'k9', title: 'Logo' }, scope);
+    assert.equal(one.ok && two.ok, true);
+    assert.deepEqual(db.data.crm_deals.filter((d) => d.crm_contact_id === 'k9').map((d) => d.title).sort(), ['Logo', 'Website redesign']);
+  } finally { db.restore(); }
+});

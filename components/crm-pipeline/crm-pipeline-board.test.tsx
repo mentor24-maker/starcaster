@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react-dom/test-utils";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CrmPipelineBoard, {
   PIPELINE_OPENED_EVENT,
   contactsNotOnBoard,
@@ -29,12 +29,12 @@ describe("helpers", () => {
     expect(orphans.map((d) => d.id)).toEqual(["d2"]);
   });
 
-  it("offers only contacts with no card", () => {
+  it("offers every contact, even one who already has a card (several deals per person)", () => {
     const left = contactsNotOnBoard(
       [{ id: "k1", label: "Ada", email: "" }, { id: "k2", label: "Bo", email: "" }],
       [{ id: "d1", crmContactId: "k1", stageId: "s1", title: "", updatedAt: "" }],
     );
-    expect(left.map((c) => c.id)).toEqual(["k2"]);
+    expect(left.map((c) => c.id)).toEqual(["k1", "k2"]);
   });
 
   it("an empty board says why", () => {
@@ -109,5 +109,26 @@ describe("the board", () => {
     await chooseColumn("s2");
     expect(host.querySelector('[role="alert"]')?.textContent).toMatch(/does not exist on this board/);
     expect(host.querySelector('section[aria-label="New lead"]')?.textContent).toContain("Ada Lovelace");
+  });
+
+  it("starting a drag sets data, which Firefox requires", async () => {
+    await open();
+    const card = host.querySelector(".crm-pipeline-card") as HTMLElement;
+    const setData = vi.fn();
+    const ev = new Event("dragstart", { bubbles: true }) as Event & { dataTransfer?: unknown };
+    ev.dataTransfer = { setData, effectAllowed: "" };
+    await act(async () => { card.dispatchEvent(ev); });
+    expect(setData).toHaveBeenCalledWith("text/plain", "d1");
+  });
+
+  it("a board whose contacts cannot be read says so instead of looking empty", async () => {
+    const original = (window as unknown as { App: { api: (p: string) => Promise<unknown> } }).App.api;
+    (window as unknown as { App: { api: unknown } }).App.api = async (path: string) => {
+      if (path.startsWith("/api/crm/pipeline?")) throw new Error("The board's contacts could not be read");
+      return original(path);
+    };
+    await open();
+    expect(host.querySelector('[role="alert"]')?.textContent).toMatch(/contacts could not be read/);
+    expect(host.querySelector(".crm-pipeline-card")).toBeNull();
   });
 });

@@ -633,11 +633,12 @@ async function handle(req, res, pathname, method) {
       patch.fieldLayoutPatch = body.fieldLayoutPatch;
     }
     if (body.fields !== undefined) patch.fields = Array.isArray(body.fields) ? body.fields : [];
-    // The form editor does not know the pipeline column (SC-1141): a save that
-    // does not send one keeps the stored choice instead of wiping it.
+    // A save keeps every stored handling setting it does not send (SC-1141): the
+    // form editor does not know the pipeline column, and the pipeline board sends
+    // ONLY the column, so neither may wipe the other's settings.
     if (body.handling !== undefined) {
       const sent = body.handling && typeof body.handling === 'object' && !Array.isArray(body.handling) ? body.handling : {};
-      patch.handling = normalizeFormHandling({ pipelineStageId: existing.handling?.pipelineStageId, ...sent });
+      patch.handling = normalizeFormHandling({ ...(existing.handling && typeof existing.handling === 'object' ? existing.handling : {}), ...sent });
     }
     if (patch.handling !== undefined || patch.fields !== undefined) {
       const confirmProblem = confirmationSettingsProblem(
