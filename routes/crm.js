@@ -8,6 +8,8 @@ const { listForms, getForm, createForm, updateForm, deleteForm, getLastFormStore
 const { logActivity } = require('../lib/activityLog');
 const { loadTimeline } = require('../lib/crmContactTimeline');
 const { addNote, deleteNote, deleteNotesForContact } = require('../lib/crmContactNotesStore');
+const dealsStore = require('../lib/crmDealsStore');
+const pipelineRoutes = require('./crmPipeline');
 const { getContactAlertEmails } = require('../lib/projectSiteSettingsStore');
 const { getPublicProjectById } = require('../lib/projectsStore');
 const { sendEmail } = require('../lib/mailer');
@@ -175,6 +177,8 @@ function configWriteFailed(res, fallbackMessage) {
 async function handle(req, res, pathname, method) {
   const urlObj = getUrlObj(req);
 
+  if (pathname.startsWith('/api/crm/pipeline')) return pipelineRoutes.handle(req, res, pathname, method, urlObj);
+
   // ── CRM Configs ────────────────────────────────────────────────────────────
 
   if (pathname === '/api/crm/configs' && method === 'GET') {
@@ -336,6 +340,16 @@ async function handle(req, res, pathname, method) {
       const existing = await findContactByEmail(crmConfigId, submittedEmail, { projectId: scopedProjectId }).catch(() => null);
       contactId = String(existing?.id || '');
     }
+    // The contact lands on the sales board, in the column this form names
+    // (SC-1141). Never fails the visitor: the contact is already saved.
+    if (contactId) {
+      await dealsStore.dropCardForContact({
+        crmConfigId,
+        crmContactId: contactId,
+        stageId: normalizeFormHandling(form?.handling).pipelineStageId,
+        source: form?.name ? `the form "${form.name}"` : 'a form',
+      }, { projectId: scopedProjectId, userId: form?.ownerUserId || '' });
+    }
     // Every submission is kept, a returning visitor's second message included.
     // Never fails the visitor — see recordPublicSubmission.
     await recordPublicSubmission({
@@ -457,6 +471,8 @@ async function handle(req, res, pathname, method) {
     // The history goes with the person. A failure here is logged, not fatal: the contact is already gone.
     const notesGone = await deleteNotesForContact(id, requestScope(req));
     if (!notesGone.ok) console.error(`[crm] contact ${id} deleted but its history entries were not: ${notesGone.error}`);
+    const dealsGone = await dealsStore.deleteDealsForContact(id, requestScope(req));
+    if (!dealsGone.ok) console.error(`[crm] contact ${id} deleted but its pipeline cards were not: ${dealsGone.error}`);
     logActivity({ action: 'crm_contact.deleted', entityType: 'crm_contact', entityId: id, summary: `CRM contact deleted: ${id}` });
     return sendOk(res, 200, { deleted: true, id }, { deleted: true }), true;
   }
@@ -617,7 +633,13 @@ async function handle(req, res, pathname, method) {
       patch.fieldLayoutPatch = body.fieldLayoutPatch;
     }
     if (body.fields !== undefined) patch.fields = Array.isArray(body.fields) ? body.fields : [];
-    if (body.handling !== undefined) patch.handling = normalizeFormHandling(body.handling);
+    // A save keeps every stored handling setting it does not send (SC-1141): the
+    // form editor does not know the pipeline column, and the pipeline board sends
+    // ONLY the column, so neither may wipe the other's settings.
+    if (body.handling !== undefined) {
+      const sent = body.handling && typeof body.handling === 'object' && !Array.isArray(body.handling) ? body.handling : {};
+      patch.handling = normalizeFormHandling({ ...(existing.handling && typeof existing.handling === 'object' ? existing.handling : {}), ...sent });
+    }
     if (patch.handling !== undefined || patch.fields !== undefined) {
       const confirmProblem = confirmationSettingsProblem(
         patch.handling !== undefined ? patch.handling : existing.handling,

@@ -45,6 +45,7 @@ const TYPE_LABELS: Record<string, string> = {
   email: 'Email',
   note: 'Note',
   call: 'Call',
+  pipeline: 'Sales board',
 };
 
 type ApiFn = (path: string, options?: Record<string, unknown>) => Promise<{ data?: unknown }>;
