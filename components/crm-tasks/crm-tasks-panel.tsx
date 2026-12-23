@@ -107,6 +107,7 @@ export default function CrmTasksPanel() {
   const [configId, setConfigId] = useState<string | null>(null);
   const [data, setData] = useState<TaskData | null>(null);
   const [forms, setForms] = useState<FormRow[]>([]);
+  const [formsError, setFormsError] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [openCount, setOpenCount] = useState(0);
@@ -123,6 +124,8 @@ export default function CrmTasksPanel() {
       const id = (e as CustomEvent<{ configId?: string | null }>).detail?.configId || null;
       current.current = id;
       setData(null);
+      setForms([]);
+      setFormsError('');
       setError('');
       setConfigId(id);
       setOpenCount((n) => n + 1);
@@ -140,8 +143,11 @@ export default function CrmTasksPanel() {
       if (current.current === id) { setData(res.data as TaskData); setError(''); }
       try {
         const f = await api(`/api/crm/forms?configId=${encodeURIComponent(id)}`);
-        if (current.current === id) setForms(Array.isArray(f.data) ? (f.data as FormRow[]) : []);
-      } catch { /* the form list is a convenience: the screen still works without it */ }
+        if (current.current === id) { setForms(Array.isArray(f.data) ? (f.data as FormRow[]) : []); setFormsError(''); }
+      } catch (err) {
+        // The rest of the screen still works, but say why the forms are missing.
+        if (current.current === id) { setForms([]); setFormsError((err as Error)?.message || 'The forms could not be loaded.'); }
+      }
     } catch (err) {
       if (current.current === id) setError((err as Error)?.message || 'Follow-ups could not be loaded.');
     } finally {
@@ -275,12 +281,12 @@ export default function CrmTasksPanel() {
             <p>
               <label>After a Booking, Follow Up In{' '}
                 <select aria-label="Days after a booking" value={data.settings.bookingFollowUpDays} onChange={(e) => void setBookingDays(Number(e.target.value))}>
-                  {[0, 1, 2, 3, 5, 7, 14, 30].map((n) => <option key={n} value={n}>{n === 0 ? 'No follow-up' : `${n} day${n === 1 ? '' : 's'}`}</option>)}
+                  {[0, 1, 2, 3, 5, 7, 14, 30].concat([0, 1, 2, 3, 5, 7, 14, 30].includes(data.settings.bookingFollowUpDays) ? [] : [data.settings.bookingFollowUpDays]).map((n) => <option key={n} value={n}>{n === 0 ? 'No follow-up' : `${n} day${n === 1 ? '' : 's'}`}</option>)}
                 </select>
               </label>{' '}<span className="meta">counted from the day of the meeting</span>
             </p>
           ) : <p role="alert" className="crm-tasks-error">The booking setting could not be read{data.settingsError ? `: ${data.settingsError}` : ''}.</p>}
-          {forms.length === 0 ? <p className="meta">This CRM has no forms yet, so nothing is added from a form.</p> : (
+          {formsError ? <p className="meta" role="alert">The forms could not be loaded ({formsError}), so their follow-up settings are not shown. Reload to try again.</p> : forms.length === 0 ? <p className="meta">This CRM has no forms yet, so nothing is added from a form.</p> : (
             <ul className="crm-tasks-forms">
               {forms.map((f) => {
                 const days = Number((f.handling as { followUpDays?: number } | undefined)?.followUpDays || 0);

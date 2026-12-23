@@ -59,18 +59,23 @@ describe("the panel", () => {
   let root: Root;
   let tasks: Task[];
   let failTick: boolean;
+  let failForms = false;
+  let bookingDays = 0;
   const calls: string[] = [];
 
   beforeEach(() => {
     tasks = [task("late", "2000-01-01"), task("future", "2999-01-01")];
     failTick = false;
+    failForms = false;
+    bookingDays = 0;
     calls.length = 0;
     (window as unknown as { App: unknown }).App = {
       api: async (path: string, options?: { method?: string; body?: string }) => {
         calls.push(`${options?.method || "GET"} ${path}`);
         if (path.startsWith("/api/crm/tasks?")) {
-          return { data: { tasks: tasks.map((t) => ({ ...t })), contacts: [{ id: "k1", label: "Ada Lovelace", email: "" }], me: "me@x.com", settings: { bookingFollowUpDays: 0 } } };
+          return { data: { tasks: tasks.map((t) => ({ ...t })), contacts: [{ id: "k1", label: "Ada Lovelace", email: "" }], me: "me@x.com", settings: { bookingFollowUpDays: bookingDays } } };
         }
+        if (path.startsWith("/api/crm/forms") && failForms) throw new Error("forms down");
         if (path.startsWith("/api/crm/forms")) return { data: [{ id: "f1", name: "Contact", handling: {} }] };
         const m = path.match(/^\/api\/crm\/tasks\/([^/]+)$/);
         if (m && options?.method === "PATCH") {
@@ -128,5 +133,21 @@ describe("the panel", () => {
     const select = host.querySelector("select[aria-label^='Days until a follow-up after Contact']") as HTMLSelectElement;
     await act(async () => { select.value = "3"; select.dispatchEvent(new Event("change", { bubbles: true })); });
     expect(calls).toContain("PUT /api/crm/forms/f1");
+  });
+
+  it("a stored booking setting the menu does not list is still shown", async () => {
+    bookingDays = 10;
+    await open();
+    const select = host.querySelector("select[aria-label='Days after a booking']") as HTMLSelectElement;
+    expect(select.value).toBe("10");
+  });
+
+  it("a failed forms read says so instead of showing nothing, and switching lists clears the old forms", async () => {
+    await open();
+    expect(host.textContent).toContain("Contact");
+    failForms = true;
+    await act(async () => { window.dispatchEvent(new CustomEvent(TASKS_OPENED_EVENT, { detail: { configId: "c2" } })); });
+    expect(host.querySelector("select[aria-label^='Days until a follow-up after Contact']")).toBeNull();
+    expect(host.textContent).toMatch(/forms could not be loaded \(forms down\)/);
   });
 });

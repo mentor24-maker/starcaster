@@ -145,6 +145,33 @@ test('an automatic follow-up is due N days later, is skipped when not asked for,
   } finally { db.restore(); }
 });
 
+test('an evening meeting or form send is counted from the site\'s day, not the UTC day', async () => {
+  const db = installFakeDb();
+  try {
+    const s = freshStore();
+    // 6pm Mountain on Dec 23 is 01:00 UTC on Dec 24: "in 1 day" is the 24th, not the 25th.
+    assert.equal(s.dayInZone('2026-12-24T01:00:00.000Z', 'America/Denver'), '2026-12-23');
+    await s.addAutomaticFollowUp({ crmConfigId: 'c1', crmContactId: 'k1', title: 'x', days: 1, from: '2026-12-24T01:00:00.000Z', timeZone: 'America/Denver', source: 'a booking' }, scope);
+    assert.equal(db.data.crm_tasks[0].due_date, '2026-12-24');
+    // a form sent at 7pm Mountain (no calendar, so America/Denver) counts from the 23rd too
+    await s.addAutomaticFollowUp({ crmConfigId: 'c1', crmContactId: 'k2', title: 'y', days: 1, now: new Date('2026-12-24T02:00:00Z'), source: 'a form' }, scope);
+    assert.equal(db.data.crm_tasks[1].due_date, '2026-12-24');
+  } finally { db.restore(); }
+});
+
+test('ticking a task that is already done leaves who and when untouched', async () => {
+  const db = installFakeDb();
+  try {
+    const s = freshStore();
+    const made = await s.createTask(input, scope);
+    const first = await s.setTaskDone(made.data.id, true, { ...scope, userEmail: 'first@b.c' });
+    const second = await s.setTaskDone(made.data.id, true, { ...scope, userEmail: 'second@b.c' });
+    assert.equal(second.ok, true);
+    assert.equal(second.data.completedBy, 'first@b.c');
+    assert.equal(second.data.completedAt, first.data.completedAt);
+  } finally { db.restore(); }
+});
+
 test('a site with no tasks table says not set up, and an automatic follow-up never throws', async () => {
   const db = installFakeDb();
   try {

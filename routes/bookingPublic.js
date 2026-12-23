@@ -301,7 +301,8 @@ async function handleBook(req, res) {
         crmContactId: contact.id,
         title: `Follow up after the meeting with ${name || email}`,
         days: taskSettings.data.bookingFollowUpDays,
-        from: String(made.data.startsAt || '').slice(0, 10),
+        from: made.data.startsAt,
+        timeZone: calendar.timeZone,
         source: 'a booking',
       }, scope);
     } else if (!taskSettings.ok && !taskSettings.notSetUp) {
