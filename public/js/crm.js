@@ -880,7 +880,7 @@ App.crm = (function () {
   function el(id) { return document.getElementById(id); }
 
   function showPanel(panelId) {
-    ['crmContactsPanel', 'crmFormsPanel', 'crmFieldsPanel', 'crmActivityPanel', 'crmPipelinePanel', 'crmTasksPanel', 'crmFindPanel'].forEach((id) => {
+    ['crmContactsPanel', 'crmFormsPanel', 'crmFieldsPanel', 'crmActivityPanel', 'crmPipelinePanel', 'crmTasksPanel', 'crmFindPanel', 'crmImportPanel'].forEach((id) => {
       const p = el(id);
       if (p) p.classList.toggle('hidden', id !== panelId);
     });
@@ -893,7 +893,8 @@ App.crm = (function () {
         (tab === 'activity' && panelId === 'crmActivityPanel') ||
         (tab === 'pipeline' && panelId === 'crmPipelinePanel') ||
         (tab === 'tasks'    && panelId === 'crmTasksPanel') ||
-        (tab === 'find'     && panelId === 'crmFindPanel')
+        (tab === 'find'     && panelId === 'crmFindPanel') ||
+        (tab === 'import'   && panelId === 'crmImportPanel')
       );
       btn.classList.toggle('active', isActive);
     });
@@ -1114,6 +1115,7 @@ App.crm = (function () {
     else if (activeCrmTab === 'pipeline') openPipelineView();
     else if (activeCrmTab === 'tasks') openTasksView();
     else if (activeCrmTab === 'find') openFindView();
+    else if (activeCrmTab === 'import') openImportView();
     else openContactsView();
   }
 
@@ -1167,6 +1169,9 @@ App.crm = (function () {
         } else if (tab === 'find') {
           activeCrmTab = 'find';
           openFindView();
+        } else if (tab === 'import') {
+          activeCrmTab = 'import';
+          openImportView();
         }
       };
     });
@@ -2256,6 +2261,13 @@ ${fieldHtml}
     activeCrmTab = 'find';
     showPanel('crmFindPanel');
     window.dispatchEvent(new CustomEvent('crm:find-opened', { detail: { configId: currentConfig ? currentConfig.id : null } }));
+  }
+
+  // ── Import & merge view (React island; tell it which CRM list is open) ──
+  function openImportView() {
+    activeCrmTab = 'import';
+    showPanel('crmImportPanel');
+    window.dispatchEvent(new CustomEvent('crm:import-opened', { detail: { configId: currentConfig ? currentConfig.id : null } }));
   }
 
   // ── Fields config view ───────────────────────────────────────────────────────

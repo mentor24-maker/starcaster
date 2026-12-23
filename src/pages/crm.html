@@ -18,6 +18,7 @@
             <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="pipeline">Pipeline</button>
             <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="tasks">Follow-ups</button>
             <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="find">Find</button>
+            <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="import">Import &amp; merge</button>
           </div>
 
           <div id="crmContactsPanel">
@@ -83,6 +84,13 @@
             <p class="page-heading-desc">Search everyone, narrow by tag, pipeline column, when they joined or last booked, then save the result as a list that keeps itself up to date. Tag, move, email or export the people you choose.</p>
             <!-- React island. Mounted by react-entry.js; see components/crm-find/crm-find-panel.tsx. -->
             <div id="crmFindReactRoot"></div>
+          </div>
+
+          <div id="crmImportPanel" class="hidden">
+            <h3>Import &amp; merge</h3>
+            <p class="page-heading-desc">Bring people in from a spreadsheet, and fold duplicates into one contact without losing any of their History.</p>
+            <!-- React island. Mounted by react-entry.js; see components/crm-import/crm-import-panel.tsx. -->
+            <div id="crmImportReactRoot"></div>
           </div>
 
           <div id="crmTasksPanel" class="hidden">

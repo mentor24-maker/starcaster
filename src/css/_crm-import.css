@@ -1,0 +1,14 @@
+/* CRM › Import & merge — the React island at #crmImportReactRoot
+   (components/crm-import/crm-import-panel.tsx). SC-1145. */
+.crm-import-section { margin: 0 0 24px; }
+.crm-import-field { display: flex; flex-direction: column; gap: 2px; font-weight: 600; min-width: 0; margin: 0 0 8px; }
+.crm-import-field input[type="text"] { font-weight: 400; max-width: 320px; }
+.crm-import-check { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; margin: 0 0 8px; }
+.crm-import-check input, .crm-import-table input[type="checkbox"], .crm-import-table input[type="radio"] { width: auto; min-width: 1rem; margin: 0; }
+.crm-import-options { margin: 8px 0; }
+.crm-import-table { width: 100%; max-width: 100%; border-collapse: collapse; margin: 0 0 8px; }
+.crm-import-table th, .crm-import-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border, #ccc); overflow-wrap: anywhere; vertical-align: top; }
+.crm-import-table select { max-width: 100%; min-width: 0; }
+.crm-import-error { color: var(--btn-danger-flat); margin: 8px 0; }
+.crm-import-group { margin: 0 0 12px; padding: 8px; border: 1px solid var(--border, #ccc); max-width: 100%; min-width: 0; overflow-x: auto; }
+.crm-import-skips ul { margin: 4px 0 8px; }
