@@ -9,7 +9,7 @@
  *   GET  /api/phoebe/projects/<id>/channels   project.channels.read   (SC-1008, read only)
  *   GET  /api/phoebe/projects/<id>/posts      project.posts.read
  *   GET  /api/phoebe/projects/<id>/campaigns  project.campaigns.read
- *   POST /api/phoebe/projects/<id>/posts      project.post.add  { channel, text, imageUrl?, imageAlt? } (SC-1009: a DRAFT)
+ *   POST /api/phoebe/projects/<id>/posts      project.post.add  { channel, text, imageUrl?, imageAlt?, video? } (SC-1009: a DRAFT; linkedin/youtube are draft-only, SC-1146; a youtube post needs video = the name or id of a video the project already holds)
  *   POST /api/phoebe/projects/<id>/campaigns  project.campaign.create  { name, description? } (SC-1010: a DRAFT, no segment)
  *   POST /api/phoebe/projects/<id>/campaigns/<campaignId>/posts  project.campaign.posts.add  { postIds: [...] }
  *   POST /api/phoebe/projects/<id>/campaigns/<campaignId>/schedule  project.campaign.schedule  { posts: [{ id, at }] } (SC-1012: at = "2026-12-21 09:00" in the project's timezone, or null to unschedule)
@@ -106,23 +106,6 @@ async function refuse(res, status, message, code, abilityId, projectId, actor = 
 
 const unreadable = (what, code, status) => ({ ok: false, status: Number(status) || 502, message: `The ${what} could not be read right now, so this is not an empty list`, code });
 
-// The project's own video for a YouTube post, by name (any case) or id.
-async function findProjectVideo(scope, ref) {
-  const bad = (status, message, code) => ({ ok: false, status, message, code });
-  const want = String(ref ?? '').trim();
-  if (!want) return bad(400, 'A YouTube post needs a video the project already holds: send "video" with its name or id', 'VIDEO_REQUIRED');
-  const res = await deps.assets().listAssets(scope);
-  if (!res.ok) return bad(502, 'The project\'s videos could not be read right now, so nothing was saved', 'VIDEOS_UNREADABLE');
-  const store = deps.assets();
-  const videos = (Array.isArray(res.data) ? res.data : []).map((r) => (store.rowToAsset ? store.rowToAsset(r) : r))
-    .filter((a) => a && String(a.assetType || '').toLowerCase() === 'video' && a.location);
-  const byId = videos.filter((a) => String(a.id) === want);
-  const hits = byId.length ? byId : videos.filter((a) => String(a.assetName || '').trim().toLowerCase() === want.toLowerCase());
-  if (!hits.length) return bad(404, `This project holds no video named or numbered "${want}"`, 'NO_SUCH_VIDEO');
-  if (hits.length > 1) return bad(409, `More than one video is named "${want}": send its id (${hits.map((a) => a.id).join(', ')})`, 'VIDEO_AMBIGUOUS');
-  return { ok: true, video: hits[0] };
-}
-
 // Each answer is built field by field from named fields, never by passing a row
 // through, because these tables sit next to encrypted tokens.
 const READS = {
@@ -196,7 +179,7 @@ const WRITES = {
       // A YouTube post is a video the project already holds, named by name or
       // id. Phoebe never uploads a file. The video's address goes in the post's
       // media field and its name beside it, so Dane can find it to post by hand.
-      const found = await findProjectVideo(scope, b.video);
+      const found = await require('../lib/phoebeProjectVideo').findProjectVideo(deps.assets(), scope, b.video);
       if (!found.ok) return found;
       imageUrl = found.video.location;
       imageAlt = found.video.assetName;
@@ -296,7 +279,7 @@ const WRITES = {
       if (String(post.campaignId || '') !== String(campaignId)) return bad(409, `Post ${id} is not in this campaign, so it was left alone and nothing was changed`, 'POST_NOT_IN_CAMPAIGN');
       if (post.status !== 'draft' && post.status !== 'scheduled') return bad(409, `Post ${id} is ${post.status}, so it was left alone and nothing was changed`, 'POST_NOT_SCHEDULABLE');
       if (rules.isDraftOnlyChannel(post.channel) && e.at !== null) {
-        return bad(400, `Post ${id} is a ${post.channel === 'youtube' ? 'YouTube' : 'LinkedIn'} post: StarCaster cannot send those, so it stays a draft you post by hand and takes no time. Nothing was changed`, 'CHANNEL_DRAFT_ONLY');
+        return bad(400, `Post ${id} is a ${rules.channelName(post.channel)} post: StarCaster cannot send those, so it stays a draft you post by hand and takes no time. Nothing was changed`, 'CHANNEL_DRAFT_ONLY');
       }
       if (e.at === null) {
         plan.push({ id, patch: { status: 'draft', scheduledFor: '', error: '' } });

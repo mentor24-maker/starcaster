@@ -117,7 +117,7 @@ const {
 } = require('../lib/acquire/YoutubeCommentSuggestions');
 const { postYoutubeComment } = require('../lib/acquire/YoutubeCommentPost');
 const { getAccessToken, config: getGoogleDriveConfig } = require('../lib/googleDrive');
-const { PUBLISH_NOW_CHANNELS, postTextProblem } = require('../lib/socialPostRules');
+const { PUBLISH_NOW_CHANNELS, postTextProblem, isDraftOnlyChannel, channelName } = require('../lib/socialPostRules');
 const oauthBinding = require('../lib/oauthBrowserBinding');
 
 function safeText(value) {
@@ -1252,6 +1252,12 @@ async function publishStoredPost(post, req, ctx = {}) {
    */
   let publishCredOpts = { projectId: safeText(scope?.projectId), userId: safeText(scope?.userId) };
   const channel = String(post.channel || 'x').trim().toLowerCase();
+  // LinkedIn and YouTube posts are drafts Dane posts by hand. Refuse in plain words
+  // and leave the post exactly as it is: marking it failed would lock it out of
+  // scheduling and campaigns (SC-1146).
+  if (isDraftOnlyChannel(channel)) {
+    return { ok: false, status: 400, error: `StarCaster cannot send ${channelName(channel)} posts. This one stays a draft: copy it across and post it by hand`, post };
+  }
   let scheduledPlan = null;
   if (req?.cronPublish && PUBLISH_NOW_CHANNELS.includes(channel)) {
     scheduledPlan = await planScheduledCredentials(post, {

@@ -381,7 +381,7 @@ test('post.add: no channel, or a channel StarCaster cannot send, is refused nami
   for (const body of [{ text: 'hi' }, { channel: 'facebook_personal', text: 'hi' }, { channel: 'pinterest', text: 'hi' }]) {
     const { res } = await add(body);
     assert.equal(res.status, 400);
-    assert.match(res.body.error.message, /can send X, Facebook, Instagram, Threads, Bluesky, Telegram, Buffer, LinkedIn and YouTube\./);
+    assert.match(res.body.error.message, /can send X, Facebook, Instagram, Threads, Bluesky, Telegram and Buffer and can save LinkedIn and YouTube as drafts to post by hand\./);
   }
   assert.match((await add({ text: 'hi' })).res.body.error.message, /^Say which channel/);
   assert.match((await add({ channel: 'pinterest', text: 'hi' })).res.body.error.message, /^StarCaster cannot send PINTEREST posts; /);
