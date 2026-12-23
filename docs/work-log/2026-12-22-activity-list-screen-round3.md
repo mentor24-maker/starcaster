@@ -1,0 +1,3 @@
+## 2026-12-22 — Add a scroll-and-tag Activity list screen to the CRM (#1310), review round 3
+
+The Activity list now has its own "Activity" tab beside Contacts, Forms and Field Config, so it no longer shows under every tab. Taking a tag off rows while filtering by that tag now reloads the list from the top, so no item is skipped. Scrolling restarts correctly after a page that adds nothing new. "Tick All Shown" tags in batches of 500 so a long list cannot fail whole. If the admin app is not ready, the screen says so rather than showing "Loading" forever. The search and tag boxes got visible labels, "+ Tag" is Title Case, and the chip × uses the standard small icon button.

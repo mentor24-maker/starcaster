@@ -14,6 +14,7 @@
             <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="contacts">Contacts</button>
             <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="forms">Forms</button>
             <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="fields">Field Config</button>
+            <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="activity">Activity</button>
           </div>
 
           <div id="crmContactsPanel">
@@ -59,7 +60,15 @@
               </div>
             </form>
           </div>
+
+          <div id="crmActivityPanel" class="hidden">
+            <h3>Activity list</h3>
+            <p class="page-heading-desc">Videos you watched, sites you visited, bookmarks and flagged profiles. Scroll, filter by kind, date or tag, and tag them one at a time or several at once.</p>
+            <!-- React island. Mounted by react-entry.js; see components/activity-list/activity-list-panel.tsx. -->
+            <div id="activityListReactRoot"></div>
+          </div>
         </div>
+
       </section>
 
       <section id="crmSetupPage" class="app-page hidden">

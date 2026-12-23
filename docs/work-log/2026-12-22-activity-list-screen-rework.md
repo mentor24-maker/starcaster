@@ -1,0 +1,3 @@
+## 2026-12-22 — Activity list screen: review fixes (#1310)
+
+Review found five problems on the CRM Activity list and all five are fixed. Taking a tag off with a chip's × now says the tag's name instead of a long database id. Tag messages now come from what the server actually did, so untagging a misspelled tag says "There is no tag" and "Nothing changed" instead of claiming success. A failed tag-list read keeps its own message and no longer vanishes when the list loads. The tag list ignores a late reply from the project you just left. Scrolling can no longer stall when new items arrive while you read: the next page is asked for by how far the server has been read, not by how many rows are showing. The bulk tag box also keeps what you typed if the save is refused.
