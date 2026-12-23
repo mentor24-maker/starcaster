@@ -1260,6 +1260,8 @@ App.crm = (function () {
     }
 
     setActivePage('crmAddEditContactPage');
+    // The timeline panel (components/crm-timeline) is a React island; tell it which contact is open.
+    window.dispatchEvent(new CustomEvent('crm:contact-opened', { detail: { contactId: contact ? contact.id : null } }));
   }
 
   async function saveContact(fields) {
