@@ -1,0 +1,3 @@
+## 2026-12-23 — Let Phoebe's door add LinkedIn and YouTube posts
+
+Phoebe's door could only add posts for channels StarCaster can send to, and the 12-12 launch went out on LinkedIn and YouTube too. It now accepts both, as drafts only (Dane chose this on the ticket: he posts them by hand). LinkedIn keeps its 3000-character limit. A YouTube post must name a video the project already holds, by name or id; Phoebe never uploads a file, and a name that matches no video, an image, or two videos is refused with a plain sentence rather than guessed at. The door also refuses to give either kind of post a time, since nothing here would send it. Tests cover each refusal and a break-test confirmed the "no time" guard is what stops scheduling.

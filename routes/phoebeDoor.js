@@ -58,6 +58,7 @@ const deps = {
   facebook: () => require('../lib/projectSocialCredentialsStore'),
   posts: () => require('../lib/promoteSocialStore'),
   activity: () => require('../lib/activityItemsStore'),
+  assets: () => require('../lib/assetsStore'),
   campaigns: () => require('../lib/store'),
   logActivity: (entry) => require('../lib/activityLog').logActivity(entry),
 };
@@ -104,6 +105,23 @@ async function refuse(res, status, message, code, abilityId, projectId, actor = 
 }
 
 const unreadable = (what, code, status) => ({ ok: false, status: Number(status) || 502, message: `The ${what} could not be read right now, so this is not an empty list`, code });
+
+// The project's own video for a YouTube post, by name (any case) or id.
+async function findProjectVideo(scope, ref) {
+  const bad = (status, message, code) => ({ ok: false, status, message, code });
+  const want = String(ref ?? '').trim();
+  if (!want) return bad(400, 'A YouTube post needs a video the project already holds: send "video" with its name or id', 'VIDEO_REQUIRED');
+  const res = await deps.assets().listAssets(scope);
+  if (!res.ok) return bad(502, 'The project\'s videos could not be read right now, so nothing was saved', 'VIDEOS_UNREADABLE');
+  const store = deps.assets();
+  const videos = (Array.isArray(res.data) ? res.data : []).map((r) => (store.rowToAsset ? store.rowToAsset(r) : r))
+    .filter((a) => a && String(a.assetType || '').toLowerCase() === 'video' && a.location);
+  const byId = videos.filter((a) => String(a.id) === want);
+  const hits = byId.length ? byId : videos.filter((a) => String(a.assetName || '').trim().toLowerCase() === want.toLowerCase());
+  if (!hits.length) return bad(404, `This project holds no video named or numbered "${want}"`, 'NO_SUCH_VIDEO');
+  if (hits.length > 1) return bad(409, `More than one video is named "${want}": send its id (${hits.map((a) => a.id).join(', ')})`, 'VIDEO_AMBIGUOUS');
+  return { ok: true, video: hits[0] };
+}
 
 // Each answer is built field by field from named fields, never by passing a row
 // through, because these tables sit next to encrypted tokens.
@@ -172,11 +190,18 @@ const WRITES = {
     if (channelProblem) return bad(channelProblem, 'CHANNEL_NOT_SENDABLE');
     const textProblem = rules.postTextProblem(channel, text);
     if (textProblem) return bad(textProblem, 'VALIDATION_ERROR');
-    const res = await deps.posts().createPostResult({
-      channel, text, status: 'draft',
-      imageUrl: String(b.imageUrl || '').trim(),
-      imageAlt: String(b.imageAlt || '').trim(),
-    }, scope);
+    let imageUrl = String(b.imageUrl || '').trim();
+    let imageAlt = String(b.imageAlt || '').trim();
+    if (channel === 'youtube') {
+      // A YouTube post is a video the project already holds, named by name or
+      // id. Phoebe never uploads a file. The video's address goes in the post's
+      // media field and its name beside it, so Dane can find it to post by hand.
+      const found = await findProjectVideo(scope, b.video);
+      if (!found.ok) return found;
+      imageUrl = found.video.location;
+      imageAlt = found.video.assetName;
+    }
+    const res = await deps.posts().createPostResult({ channel, text, status: 'draft', imageUrl, imageAlt }, scope);
     if (!res.ok) return { ok: false, status: 502, message: 'The post was not saved', code: 'POST_NOT_SAVED' };
     const p = res.data;
     return {
@@ -270,6 +295,9 @@ const WRITES = {
       if (!post) return bad(404, `Post ${id} is not in this project`, 'NO_SUCH_POST');
       if (String(post.campaignId || '') !== String(campaignId)) return bad(409, `Post ${id} is not in this campaign, so it was left alone and nothing was changed`, 'POST_NOT_IN_CAMPAIGN');
       if (post.status !== 'draft' && post.status !== 'scheduled') return bad(409, `Post ${id} is ${post.status}, so it was left alone and nothing was changed`, 'POST_NOT_SCHEDULABLE');
+      if (rules.isDraftOnlyChannel(post.channel) && e.at !== null) {
+        return bad(400, `Post ${id} is a ${post.channel === 'youtube' ? 'YouTube' : 'LinkedIn'} post: StarCaster cannot send those, so it stays a draft you post by hand and takes no time. Nothing was changed`, 'CHANNEL_DRAFT_ONLY');
+      }
       if (e.at === null) {
         plan.push({ id, patch: { status: 'draft', scheduledFor: '', error: '' } });
         continue;

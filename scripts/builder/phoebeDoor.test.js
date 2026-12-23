@@ -377,14 +377,68 @@ test('post.add: an empty or too-long post gets the screen\'s own message', withA
   assert.deepEqual(created, []);
 }));
 
-test('post.add: LinkedIn (or no channel) is refused naming what StarCaster can send, nothing saved', withAdd(ADD_ON, savedOk, async ({ created }) => {
-  for (const body of [{ channel: 'linkedin', text: 'hi' }, { text: 'hi' }, { channel: 'facebook_personal', text: 'hi' }]) {
+test('post.add: no channel, or a channel StarCaster cannot send, is refused naming what it can send, nothing saved', withAdd(ADD_ON, savedOk, async ({ created }) => {
+  for (const body of [{ text: 'hi' }, { channel: 'facebook_personal', text: 'hi' }, { channel: 'pinterest', text: 'hi' }]) {
     const { res } = await add(body);
     assert.equal(res.status, 400);
-    assert.match(res.body.error.message, /can send X, Facebook, Instagram, Threads, Bluesky, Telegram and Buffer\./);
+    assert.match(res.body.error.message, /can send X, Facebook, Instagram, Threads, Bluesky, Telegram, Buffer, LinkedIn and YouTube\./);
   }
   assert.match((await add({ text: 'hi' })).res.body.error.message, /^Say which channel/);
-  assert.match((await add({ channel: 'linkedin', text: 'hi' })).res.body.error.message, /^StarCaster cannot send LinkedIn posts; /);
+  assert.match((await add({ channel: 'pinterest', text: 'hi' })).res.body.error.message, /^StarCaster cannot send PINTEREST posts; /);
+  assert.deepEqual(created, []);
+}));
+
+test('post.add: a LinkedIn post is saved as a DRAFT with its own length limit', withAdd(ADD_ON, savedOk, async ({ created }) => {
+  const { res } = await add({ channel: 'LinkedIn', text: 'Launch day' });
+  assert.equal(res.status, 201);
+  assert.equal(res.body.data.channel, 'linkedin');
+  assert.equal(res.body.data.status, 'draft');
+  assert.equal(created[0][0].status, 'draft');
+  const long = await add({ channel: 'linkedin', text: 'a'.repeat(3001) });
+  assert.equal(long.res.status, 400);
+  assert.match(long.res.body.error.message, /3000 characters/);
+  assert.equal(created.length, 1);
+}));
+
+const VIDEOS = [
+  { id: 11, asset_name: 'Launch Reel', asset_type: 'Video', location: 'https://cdn.example/launch.mp4' },
+  { id: 12, asset_name: 'Teaser', asset_type: 'Video', location: 'https://cdn.example/teaser.mp4' },
+  { id: 13, asset_name: 'Teaser', asset_type: 'Video', location: 'https://cdn.example/teaser2.mp4' },
+  { id: 14, asset_name: 'Logo', asset_type: 'Image', location: 'https://cdn.example/logo.png' },
+];
+function withVideos(rows, fn) {
+  return withAdd(ADD_ON, savedOk, async (ctx) => {
+    const saved = route.deps.assets;
+    route.deps.assets = () => ({ ...require('../../lib/assetsStore'), listAssets: async () => (rows ? { ok: true, data: rows } : { ok: false, status: 500, error: 'raw' }) });
+    try { await fn(ctx); } finally { route.deps.assets = saved; }
+  });
+}
+
+test('post.add: a YouTube post names a video the project holds (by name or id) and is a DRAFT', withVideos(VIDEOS, async ({ created }) => {
+  let r = await add({ channel: 'youtube', text: 'Watch', video: 'launch reel' });
+  assert.equal(r.res.status, 201);
+  assert.equal(created[0][0].status, 'draft');
+  assert.equal(created[0][0].imageUrl, 'https://cdn.example/launch.mp4');
+  assert.equal(created[0][0].imageAlt, 'Launch Reel');
+  r = await add({ channel: 'youtube', text: 'Watch', video: '12' });
+  assert.equal(r.res.status, 201);
+  assert.equal(created[1][0].imageUrl, 'https://cdn.example/teaser.mp4');
+}));
+
+test('post.add: a YouTube post with no video, an unknown one, an image, or an ambiguous name saves nothing', withVideos(VIDEOS, async ({ created }) => {
+  assert.equal((await add({ channel: 'youtube', text: 'Watch' })).res.body.error.code, 'VIDEO_REQUIRED');
+  assert.equal((await add({ channel: 'youtube', text: 'Watch', video: 'nope' })).res.body.error.code, 'NO_SUCH_VIDEO');
+  assert.equal((await add({ channel: 'youtube', text: 'Watch', video: 'Logo' })).res.body.error.code, 'NO_SUCH_VIDEO');
+  const amb = await add({ channel: 'youtube', text: 'Watch', video: 'teaser' });
+  assert.equal(amb.res.status, 409);
+  assert.match(amb.res.body.error.message, /12, 13/);
+  assert.deepEqual(created, []);
+}));
+
+test('post.add: videos that cannot be read is an error, not "no such video"', withVideos(null, async ({ created }) => {
+  const { res } = await add({ channel: 'youtube', text: 'Watch', video: '11' });
+  assert.equal(res.status, 502);
+  assert.equal(res.body.error.code, 'VIDEOS_UNREADABLE');
   assert.deepEqual(created, []);
 }));
 
@@ -564,6 +618,21 @@ test('a past time or a daylight-saving-gap time is refused by post id, and NOTHI
   assert.match(res.body.error.message, /Post p_a.*does not exist/);
   ({ res } = await sched({ posts: [{ id: 'p_a', at: 'tomorrow morning' }] }));
   assert.equal(res.status, 400);
+  assert.deepEqual(moved, []);
+}));
+
+test('a LinkedIn or YouTube post takes no time: refused by id, and NOTHING changes (even for the others)', withSched(SCHED_ON, {
+  posts: () => ({
+    getPost: async (id) => ({ p_a: { id: 'p_a', channel: 'x', status: 'draft', campaignId: 'c1' }, p_li: { id: 'p_li', channel: 'linkedin', status: 'draft', campaignId: 'c1' }, p_yt: { id: 'p_yt', channel: 'youtube', status: 'draft', campaignId: 'c1' } })[id] || null,
+    updatePost: async () => { throw new Error('must not be called'); },
+  }),
+}, async ({ moved }) => {
+  for (const id of ['p_li', 'p_yt']) {
+    const { res } = await sched({ posts: [{ id: 'p_a', at: '2099-12-21 09:00' }, { id, at: '2099-12-21 09:00' }] });
+    assert.equal(res.status, 400);
+    assert.equal(res.body.error.code, 'CHANNEL_DRAFT_ONLY');
+    assert.match(res.body.error.message, new RegExp(`Post ${id} `));
+  }
   assert.deepEqual(moved, []);
 }));
 
