@@ -50,6 +50,9 @@ person who exists only in the CRM list.
   read-only database login therefore reads zero rows from them unless it has
   a read rule. The tool checks this first and prints CANNOT COUNT instead of 0.
 
+The older list's address comes from the linked person (`people.email`) when the
+row has a `person_id`, because the store writes `contacts.email = null` then.
+
 ## Live counts
 
 Not in this file on purpose: this repository is public, and per-site counts

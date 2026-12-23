@@ -45,7 +45,7 @@ if (argv.includes('--project') && (!ONLY || ONLY.startsWith('--'))) {
 // Only tables the report actually counts: a table listed here that is blind
 // forces exit 2 on an otherwise complete report.
 const TABLES = ['app_projects', 'crm_contacts', 'crm_forms', 'crm_form_submissions',
-  'contacts', 'contact_personas', 'social_contacts', 'bookings', 'activity_items'];
+  'contacts', 'people', 'contact_personas', 'social_contacts', 'bookings', 'activity_items'];
 
 // ------------------------------------------------------------ the code map
 
@@ -133,8 +133,15 @@ function projectSql(facts) {
     if (ok(t)) parts.push(`'${t}', (select count(*) from public.${t} where project_id::text = :'pid')`);
   }
   if (ok('crm_contacts')) parts.push(`'crm_emails', (select coalesce(json_agg(email), '[]'::json) from public.crm_contacts where project_id::text = :'pid')`);
+  // The older list keeps the address on `people` when a row has a person_id
+  // (lib/ContactsStore.js writes contacts.email = null then), so read both.
+  // Without a readable `people` table the older side is blind, never undercounted.
   if (ok('contacts') && facts.contacts.columns.includes('email')) {
-    parts.push(`'legacy_emails', (select coalesce(json_agg(email), '[]'::json) from public.contacts where project_id::text = :'pid')`);
+    if (!facts.contacts.columns.includes('person_id')) {
+      parts.push(`'legacy_rows', (select coalesce(json_agg(json_build_object('email', c.email, 'person_email', null)), '[]'::json) from public.contacts c where c.project_id::text = :'pid')`);
+    } else if (facts.people?.countable && facts.people.columns.includes('email')) {
+      parts.push(`'legacy_rows', (select coalesce(json_agg(json_build_object('email', c.email, 'person_email', p.email)), '[]'::json) from public.contacts c left join public.people p on p.id = c.person_id where c.project_id::text = :'pid')`);
+    }
   }
   if (ok('activity_items') && facts.activity_items.columns.includes('linked_crm_contact_id')) {
     parts.push(`'activity_linked_to_crm', (select count(*) from public.activity_items where project_id::text = :'pid' and linked_crm_contact_id is not null)`);
@@ -179,8 +186,9 @@ function printCounts() {
     const d = r.data;
     // Each side is tallied on its own: a blind table makes only ITS columns '?'.
     const mc = d.crm_emails ? inv.matchPeople(d.crm_emails, []) : null;
-    const ml = d.legacy_emails ? inv.matchPeople([], d.legacy_emails) : null;
-    const m = d.crm_emails && d.legacy_emails ? inv.matchPeople(d.crm_emails, d.legacy_emails) : null;
+    const legacyEmails = d.legacy_rows ? inv.legacyAddresses(d.legacy_rows) : null;
+    const ml = legacyEmails ? inv.matchPeople([], legacyEmails) : null;
+    const m = d.crm_emails && legacyEmails ? inv.matchPeople(d.crm_emails, legacyEmails) : null;
     const n = (v) => (v === undefined ? '?' : String(v));
     rows.push([pr.slug || pr.name,
       mc ? mc.crmRows : '?', mc ? mc.crmPeople : '?', mc ? mc.noAddressCrm : '?',
@@ -193,7 +201,7 @@ function printCounts() {
   const line = (r) => r.map((c, i) => c.padEnd(width[i])).join('  ');
   console.log(`\n${line(cols)}\n${line(width.map((w) => '-'.repeat(w)))}`);
   for (const r of rows) console.log(line(r));
-  console.log('\n"Same person" = the same e-mail address, ignoring capitals and spaces, inside one site. "?" = that column could not be counted (see above). People with no usable e-mail address cannot be matched; they are counted in the "no address" columns, so rows = people + repeats + no address. Addresses are never printed.');
+  console.log('\n"Same person" = the same e-mail address, ignoring capitals and spaces, inside one site. "?" = that column could not be counted (see above). People with no usable e-mail address cannot be matched; they are counted in the "no address" columns, so rows = people + no address + the extra copies. \"Repeats\" counts ADDRESSES that sit on more than one row, not the extra rows (one address on three rows is one repeat). For the older list the address is read from the linked person when the row has one. Addresses are never printed.');
   if (couldNot.length) { clean = false; console.log(`\nCOULD NOT READ (not counted as empty): ${couldNot.join('; ')}`); }
   return clean && rows.length > 0;
 }

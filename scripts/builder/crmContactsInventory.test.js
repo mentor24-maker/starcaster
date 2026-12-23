@@ -81,3 +81,24 @@ test('the read-rule check counts only SELECT or ALL policies, not INSERT-only on
   const src = require('node:fs').readFileSync(path.resolve(__dirname, '..', 'crm_contacts_inventory.mjs'), 'utf8');
   assert.match(src, /p\.cmd in \('SELECT','ALL'\)/);
 });
+
+test('an older contact whose address lives on the linked person is counted with it', () => {
+  // lib/ContactsStore.js writes contacts.email = null when a row has a person_id.
+  const addrs = inv.legacyAddresses([
+    { email: null, person_email: ' Ann@X.com ' },
+    { email: 'bob@x.com', person_email: null },
+    { email: null, person_email: null },
+    { email: 'old@x.com', person_email: '' },
+  ]);
+  const m = inv.matchPeople(['ann@x.com'], addrs);
+  assert.equal(m.legacyRows, 4);
+  assert.equal(m.legacyPeople, 3);
+  assert.equal(m.noAddressLegacy, 1);
+  assert.equal(m.inBoth, 1);
+});
+
+test('the older-list query joins people and checks it is readable', () => {
+  const src = require('node:fs').readFileSync(path.resolve(__dirname, '..', 'crm_contacts_inventory.mjs'), 'utf8');
+  assert.match(src, /left join public\.people p on p\.id = c\.person_id/);
+  assert.match(src, /'contacts', 'people'/);
+});
