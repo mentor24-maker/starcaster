@@ -176,6 +176,8 @@ test('a double-clicked Submit leaves one card, not two', async () => {
     ]);
     assert.equal(db.data.crm_deals.filter((d) => d.crm_contact_id === 'kd').length, 1);
     assert.equal(both.filter((r) => r.dropped).length, 1);
+    // the losing card's "Added to the pipeline" history row goes with it
+    assert.equal(db.data.crm_deal_moves.filter((m) => m.crm_contact_id === 'kd').length, 1);
   } finally { db.restore(); }
 });
 

@@ -196,12 +196,12 @@ export default function CrmPipelineBoard() {
                 onDragOver={(e) => { if (dragId) e.preventDefault(); }}
                 onDrop={(e) => { e.preventDefault(); const id = dragId; setDragId(null); if (id) void move(id, stage.id); }}
               >
-                <header className="crm-pipeline-column-head">
+                <div className="crm-pipeline-column-head">
                   <strong>{stage.name}</strong>
                   <span className="meta"> {grouped.byStage[stage.id]?.length || 0}</span>
                   <button type="button" className="btn crm-pipeline-small" onClick={() => void renameColumn(stage)} aria-label={`Rename ${stage.name}`}>Rename</button>
                   <button type="button" className="btn crm-pipeline-small" onClick={() => void deleteColumn(stage)} aria-label={`Delete ${stage.name}`}>Delete</button>
-                </header>
+                </div>
                 {(grouped.byStage[stage.id] || []).map((deal) => (
                   <article
                     key={deal.id}
