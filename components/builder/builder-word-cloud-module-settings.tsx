@@ -39,7 +39,7 @@ const WEIGHTS = Array.from({ length: WORD_CLOUD_WEIGHT_MAX - WORD_CLOUD_WEIGHT_M
  * paste rules are lib/builder-client/word-cloud.ts's.
  */
 export function BuilderWordCloudModuleSettings({ module, onUpdateModule }: Props) {
-  const cloud = wordCloudSettings(module.settings);
+  const cloud = wordCloudSettings(module.settings, { asTyped: true });
   const [pasted, setPasted] = useState("");
   const [pasteProblem, setPasteProblem] = useState<string | null>(null);
   const font = WORD_CLOUD_FONTS.find((f) => f.name === cloud.font) ?? WORD_CLOUD_FONTS[0];
@@ -48,7 +48,7 @@ export function BuilderWordCloudModuleSettings({ module, onUpdateModule }: Props
   const changeWords = (edit: (list: WordCloudWord[]) => WordCloudWord[]) =>
     onUpdateModule((current) => ({
       ...current,
-      settings: { ...current.settings, words: serializeWordCloudWords(edit(wordCloudSettings(current.settings).words)) }
+      settings: { ...current.settings, words: serializeWordCloudWords(edit(wordCloudSettings(current.settings, { asTyped: true }).words)) }
     }));
   // By id, never by position, so a late edit after a reorder cannot land on a neighbour.
   const editWord = (id: string, patch: Partial<WordCloudWord>) =>

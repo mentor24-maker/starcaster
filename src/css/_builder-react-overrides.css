@@ -14348,7 +14348,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
 .builder-word-cloud > ul { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; margin: 0; padding: 0; list-style: none; }
 .builder-word-cloud[data-align="left"] > ul { justify-content: flex-start; }
 .builder-word-cloud[data-align="right"] > ul { justify-content: flex-end; }
-.builder-word-cloud-word { line-height: 1; white-space: nowrap; }
+.builder-word-cloud-word { line-height: 1.15; max-width: 100%; overflow-wrap: anywhere; }
 .builder-word-cloud-word.is-upright { writing-mode: vertical-rl; }
 
 .builder-word-cloud-settings { display: flex; flex-direction: column; gap: 12px; }

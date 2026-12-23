@@ -146,9 +146,11 @@ export const WORD_CLOUD_PLACEHOLDER_WORDS: readonly WordCloudWord[] = [
 
 /**
  * Whatever is stored as a cloud's settings, tidied: never throws, never invents
- * a word, and holds every limit however the settings arrived.
+ * a word, and holds every limit however the settings arrived. `asTyped` keeps
+ * each word's spaces exactly as typed (the panel's field needs the space between
+ * two words); drawing always uses the tidied form.
  */
-export function wordCloudSettings(s: Record<string, unknown>): WordCloudSettings {
+export function wordCloudSettings(s: Record<string, unknown>, options: { asTyped?: boolean } = {}): WordCloudSettings {
   const taken = new Set<string>();
   let n = 0;
   const list = fromJson(s.words);
@@ -161,7 +163,9 @@ export function wordCloudSettings(s: Record<string, unknown>): WordCloudSettings
       taken.add(id);
       // The panel stores a weight as a number; a string number is read as one too.
       const weight = typeof w.weight === "string" && w.weight.trim() ? Number(w.weight) : w.weight;
-      return { id, text: tidyWord(w.text).slice(0, WORD_CLOUD_WORD_MAX).trim(), weight: weightOf(weight) };
+      return { id, text: options.asTyped
+          ? (typeof w.text === "string" ? w.text : "").slice(0, WORD_CLOUD_WORD_MAX)
+          : tidyWord(w.text).slice(0, WORD_CLOUD_WORD_MAX).trim(), weight: weightOf(weight) };
     });
   const font = fontNamed(s.font)?.name ?? FONT_PLAIN;
   const colorList = fromJson(s.colors);

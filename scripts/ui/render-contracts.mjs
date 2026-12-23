@@ -1835,6 +1835,33 @@ export const RENDER_CONTRACTS = [
       return null;
     },
   },
+  // Word cloud (SC-1147 rework): a 40-character word at the heaviest weight must not widen the page.
+  {
+    id: 'word-cloud-long-word-stays-inside-the-page',
+    why:
+      'SC-1147 review: a 40-character word at weight 10 measured 1715px inside a 640px cloud and gave the page a ' +
+      'sideways scrollbar (white-space: nowrap). A long word must break inside the cloud, as WaveCenter does.',
+    module: {
+      id: 'word-cloud-long-contract',
+      type: 'word-cloud',
+      settings: {
+        words: JSON.stringify([
+          { id: 'a', text: 'A rather long word cloud phrase here ok!', weight: 10 },
+          { id: 'b', text: 'short', weight: 3 },
+        ]),
+        arrangement: 'listed',
+      },
+    },
+    emulate: { liveSite: true, viewport: { width: 375, height: 800 } },
+    selector: '.builder-word-cloud',
+    read: ['display'],
+    expect(sample) {
+      if (sample.page.scrollWidth > sample.page.clientWidth) {
+        return `the page is ${sample.page.scrollWidth}px wide on a ${sample.page.clientWidth}px screen — a long word runs off the side.`;
+      }
+      return null;
+    },
+  },
   // Questions and answers (SC-1122)
   ...[
     { id: 'faq-starts-folded-shut', clicks: [], settings: {}, expect: { open: 0, expanded: ['false', 'false', 'false'] } },
