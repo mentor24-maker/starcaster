@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { normalizeEmailFunction, type BuilderEmailFunction } from "@/lib/builder-email-template";
+import { WORD_CLOUD_COLORS_PLAIN, WORD_CLOUD_PLACEHOLDER_WORDS } from "./word-cloud";
 import { isGoogleFontKey } from "./builder-google-fonts";
 import { isLibraryFontKey } from "./builder-library-fonts";
 import { normalizeImageShapeSettings } from "./image-shape";
@@ -165,6 +166,7 @@ export const BUILDER_MODULE_TYPES = [
   "news-headlines",
   "quiz",
   "faq",
+  "word-cloud",
   "audio",
   "bug-report",
   "spirality-tasks"
@@ -2697,6 +2699,7 @@ export function normalizeModuleType(value: unknown): BuilderTemplateModuleType {
     type === "news-headlines" ||
     type === "quiz" ||
     type === "faq" ||
+    type === "word-cloud" ||
     type === "audio" ||
     type === "bug-report" ||
     type === "spirality-tasks"
@@ -4620,6 +4623,17 @@ export function createEmptyModule(
                             audioUrl: "",
                             title: "",
                             transcript: ""
+                          }
+                      : type === "word-cloud"
+                        ? {
+                            // Word cloud (SC-1147). `words` and `colors` are JSON lists; see word-cloud.ts.
+                            words: JSON.stringify(WORD_CLOUD_PLACEHOLDER_WORDS),
+                            font: "Montserrat",
+                            fontWeight: "700",
+                            colors: JSON.stringify(WORD_CLOUD_COLORS_PLAIN),
+                            rotation: "none",
+                            spacing: "normal",
+                            arrangement: "middle"
                           }
                       : type === "faq"
                         ? {

@@ -153,6 +153,8 @@ import { BuilderQuizModuleSettings } from "./builder-quiz-module-settings";
 import { QuizModule } from "./builder-quiz-module";
 import { BuilderFaqModuleSettings } from "./builder-faq-module-settings";
 import { FaqModule } from "./builder-faq-module";
+import { BuilderWordCloudModuleSettings } from "./builder-word-cloud-module-settings";
+import { WordCloudModule } from "./builder-word-cloud-module";
 import { BuilderAudioModuleSettings } from "./builder-audio-module-settings";
 import { AudioModule } from "./builder-audio-module";
 import { BuilderAdminSupportFormModuleSettings } from "./builder-admin-support-form-module-settings";
@@ -2519,6 +2521,11 @@ function renderModulePreview(module: BuilderTemplateModule) {
     return <AudioModule settings={module.settings} />;
   }
 
+  if (module.type === "word-cloud") {
+    // The same drawing the page uses, so the canvas shows what a visitor sees.
+    return <WordCloudModule settings={module.settings} />;
+  }
+
   if (module.type === "faq") {
     // Folds open while building, so the owner can try it as a visitor will.
     return <FaqModule settings={module.settings} />;
@@ -3484,6 +3491,7 @@ export function BuilderModuleCard({
     const isNewsHeadlinesModule = module.type === "news-headlines";
     const isQuizModule = module.type === "quiz";
     const isFaqModule = module.type === "faq";
+    const isWordCloudModule = module.type === "word-cloud";
     const isAudioModule = module.type === "audio";
     const isPollRuntimeModule = isCurrentPollModule || module.type === "previous-results";
     // The rich-text editor left the shared chrome on 2026-08-15: its
@@ -3559,6 +3567,7 @@ export function BuilderModuleCard({
       isNewsHeadlinesModule ||
       isQuizModule ||
       isFaqModule ||
+      isWordCloudModule ||
       isAudioModule;
 
     /**
@@ -3856,6 +3865,8 @@ export function BuilderModuleCard({
               <BuilderNewsHeadlinesModuleSettings module={module} onUpdateModule={onUpdateModule} />
             ) : isAudioModule ? (
               <BuilderAudioModuleSettings module={module} onUpdateModule={onUpdateModule} />
+            ) : isWordCloudModule ? (
+              <BuilderWordCloudModuleSettings module={module} onUpdateModule={onUpdateModule} />
             ) : isFaqModule ? (
               <BuilderFaqModuleSettings module={module} onUpdateModule={onUpdateModule} />
             ) : isQuizModule ? (
@@ -4478,6 +4489,8 @@ export function BuilderModuleCard({
           module.type !== "quiz" &&
           // Questions and answers draw from settings alone (E7).
           module.type !== "faq" &&
+          // The word cloud draws from settings alone (E7).
+          module.type !== "word-cloud" &&
           // The audio player draws from settings alone (E7).
           module.type !== "audio" &&
           module.type !== "player-portal" &&

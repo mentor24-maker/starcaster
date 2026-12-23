@@ -1333,6 +1333,28 @@ const buildPanelCheckSection = (ids) => {
         },
       };
     })(),
+    // Word cloud (SC-1147): the five placeholder words plus a long one, six colours, a font with
+    // several thicknesses and turned words on, so every field of the panel is measured.
+    (() => {
+      const base = createEmptyModule('word-cloud', 'main');
+      return {
+        ...base,
+        id: 'module-panel-check-word-cloud',
+        name: 'Word cloud',
+        settings: {
+          ...base.settings,
+          words: JSON.stringify([
+            { id: 'wa', text: 'Community', weight: 10 },
+            { id: 'wb', text: 'Ideas', weight: 7 },
+            { id: 'wc', text: 'Together', weight: 5 },
+            { id: 'wd', text: 'A rather long word cloud phrase', weight: 3 },
+          ]),
+          colors: JSON.stringify(['#214c71', '#c2571a', '#2a7f62', '#18324a', '#7a1f5c', '#444444']),
+          font: 'Poppins',
+          rotation: 'some',
+        },
+      };
+    })(),
     // Audio player (SC-1125): a file, a title and a transcript, so every field of the panel is measured.
     (() => {
       const base = createEmptyModule('audio', 'main');
