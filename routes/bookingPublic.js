@@ -45,6 +45,7 @@
 
 const { sendOk, sendErr, parseJsonBody, getUrlObj } = require('./http');
 const dealsStore = require('../lib/crmDealsStore');
+const tasksStore = require('../lib/crmTasksStore');
 const { checkEndpointLimit, clientIp } = require('../lib/rateLimiter');
 const { allowShared } = require('../lib/sharedRateLimit');
 const { checkFormVisitStamp } = require('../lib/formVisitStamp');
@@ -292,6 +293,20 @@ async function handleBook(req, res) {
     else console.warn(`[booking] booking ${made.data.id} saved, but could not be linked to CRM contact ${contact.id}: ${attached.error}`);
     // The contact lands in the sales board's first column (SC-1141). Never fails the booking.
     await dealsStore.dropCardForContact({ crmConfigId: contact.configId, crmContactId: contact.id, source: 'a booking' }, scope);
+    // A site can ask for a follow-up task after each booking (SC-1142). Never fails the booking.
+    const taskSettings = await tasksStore.getSettings(contact.configId, scope);
+    if (taskSettings.ok && taskSettings.data.bookingFollowUpDays) {
+      await tasksStore.addAutomaticFollowUp({
+        crmConfigId: contact.configId,
+        crmContactId: contact.id,
+        title: `Follow up after the meeting with ${name || email}`,
+        days: taskSettings.data.bookingFollowUpDays,
+        from: String(made.data.startsAt || '').slice(0, 10),
+        source: 'a booking',
+      }, scope);
+    } else if (!taskSettings.ok && !taskSettings.notSetUp) {
+      console.warn(`[booking] could not read the follow-up settings, so no follow-up task was added: ${taskSettings.error}`);
+    }
   } else {
     console.warn(`[booking] booking ${made.data.id} saved with no CRM contact: ${contact.why}`);
   }

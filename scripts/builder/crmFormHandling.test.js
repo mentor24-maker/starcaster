@@ -33,6 +33,7 @@ test('a form with no handling reads as today\'s behaviour', () => {
     confirmationSubject: '',
     confirmationBody: '',
     pipelineStageId: '',
+    followUpDays: 0,
   });
   assert.equal(handling.isDefaultHandling(undefined), true);
   assert.deepEqual(handling.submitSuccessResponse({ successMessage: '' }), {

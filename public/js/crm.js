@@ -880,7 +880,7 @@ App.crm = (function () {
   function el(id) { return document.getElementById(id); }
 
   function showPanel(panelId) {
-    ['crmContactsPanel', 'crmFormsPanel', 'crmFieldsPanel', 'crmActivityPanel', 'crmPipelinePanel'].forEach((id) => {
+    ['crmContactsPanel', 'crmFormsPanel', 'crmFieldsPanel', 'crmActivityPanel', 'crmPipelinePanel', 'crmTasksPanel'].forEach((id) => {
       const p = el(id);
       if (p) p.classList.toggle('hidden', id !== panelId);
     });
@@ -891,7 +891,8 @@ App.crm = (function () {
         (tab === 'forms'    && panelId === 'crmFormsPanel')    ||
         (tab === 'fields'   && panelId === 'crmFieldsPanel')   ||
         (tab === 'activity' && panelId === 'crmActivityPanel') ||
-        (tab === 'pipeline' && panelId === 'crmPipelinePanel')
+        (tab === 'pipeline' && panelId === 'crmPipelinePanel') ||
+        (tab === 'tasks'    && panelId === 'crmTasksPanel')
       );
       btn.classList.toggle('active', isActive);
     });
@@ -1110,6 +1111,7 @@ App.crm = (function () {
     else if (activeCrmTab === 'fields') openFieldsView();
     else if (activeCrmTab === 'activity') openActivityView();
     else if (activeCrmTab === 'pipeline') openPipelineView();
+    else if (activeCrmTab === 'tasks') openTasksView();
     else openContactsView();
   }
 
@@ -1157,6 +1159,9 @@ App.crm = (function () {
         } else if (tab === 'pipeline') {
           activeCrmTab = 'pipeline';
           openPipelineView();
+        } else if (tab === 'tasks') {
+          activeCrmTab = 'tasks';
+          openTasksView();
         }
       };
     });
@@ -2232,6 +2237,13 @@ ${fieldHtml}
     activeCrmTab = 'pipeline';
     showPanel('crmPipelinePanel');
     window.dispatchEvent(new CustomEvent('crm:pipeline-opened', { detail: { configId: currentConfig ? currentConfig.id : null } }));
+  }
+
+  // ── Follow-ups view (React island; tell it which CRM list is open) ───────
+  function openTasksView() {
+    activeCrmTab = 'tasks';
+    showPanel('crmTasksPanel');
+    window.dispatchEvent(new CustomEvent('crm:tasks-opened', { detail: { configId: currentConfig ? currentConfig.id : null } }));
   }
 
   // ── Fields config view ───────────────────────────────────────────────────────

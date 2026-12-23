@@ -10,6 +10,8 @@ const { loadTimeline } = require('../lib/crmContactTimeline');
 const { addNote, deleteNote, deleteNotesForContact } = require('../lib/crmContactNotesStore');
 const dealsStore = require('../lib/crmDealsStore');
 const pipelineRoutes = require('./crmPipeline');
+const tasksStore = require('../lib/crmTasksStore');
+const taskRoutes = require('./crmTasks');
 const { getContactAlertEmails } = require('../lib/projectSiteSettingsStore');
 const { getPublicProjectById } = require('../lib/projectsStore');
 const { sendEmail } = require('../lib/mailer');
@@ -178,6 +180,7 @@ async function handle(req, res, pathname, method) {
   const urlObj = getUrlObj(req);
 
   if (pathname.startsWith('/api/crm/pipeline')) return pipelineRoutes.handle(req, res, pathname, method, urlObj);
+  if (pathname === '/api/crm/tasks' || pathname.startsWith('/api/crm/tasks/')) return taskRoutes.handle(req, res, pathname, method, urlObj);
 
   // ── CRM Configs ────────────────────────────────────────────────────────────
 
@@ -349,6 +352,14 @@ async function handle(req, res, pathname, method) {
         stageId: normalizeFormHandling(form?.handling).pipelineStageId,
         source: form?.name ? `the form "${form.name}"` : 'a form',
       }, { projectId: scopedProjectId, userId: form?.ownerUserId || '' });
+      // A form can ask for a follow-up task too (SC-1142). Never fails the visitor either.
+      await tasksStore.addAutomaticFollowUp({
+        crmConfigId,
+        crmContactId: contactId,
+        title: `Follow up with ${submittedEmail || 'this contact'}`,
+        days: normalizeFormHandling(form?.handling).followUpDays,
+        source: form?.name ? `the form "${form.name}"` : 'a form',
+      }, { projectId: scopedProjectId, userId: form?.ownerUserId || '' });
     }
     // Every submission is kept, a returning visitor's second message included.
     // Never fails the visitor — see recordPublicSubmission.
@@ -473,6 +484,8 @@ async function handle(req, res, pathname, method) {
     if (!notesGone.ok) console.error(`[crm] contact ${id} deleted but its history entries were not: ${notesGone.error}`);
     const dealsGone = await dealsStore.deleteDealsForContact(id, requestScope(req));
     if (!dealsGone.ok) console.error(`[crm] contact ${id} deleted but its pipeline cards were not: ${dealsGone.error}`);
+    const tasksGone = await tasksStore.deleteTasksForContact(id, requestScope(req));
+    if (!tasksGone.ok) console.error(`[crm] contact ${id} deleted but its follow-up tasks were not: ${tasksGone.error}`);
     logActivity({ action: 'crm_contact.deleted', entityType: 'crm_contact', entityId: id, summary: `CRM contact deleted: ${id}` });
     return sendOk(res, 200, { deleted: true, id }, { deleted: true }), true;
   }
