@@ -36,10 +36,16 @@ const DB_CONTAINER = 'supabase_db_starcaster';
 const argv = process.argv.slice(2);
 const LOCAL = argv.includes('--local');
 const CODE_ONLY = argv.includes('--code-only');
-const ONLY = argv.includes('--project') ? argv[argv.indexOf('--project') + 1] : '';
+const ONLY = argv.includes('--project') ? String(argv[argv.indexOf('--project') + 1] || '') : '';
+if (argv.includes('--project') && (!ONLY || ONLY.startsWith('--'))) {
+  console.error('--project needs a site id or slug. Leave it out to cover every site.');
+  process.exit(2);
+}
 
-const TABLES = ['app_projects', 'crm_configs', 'crm_contacts', 'crm_forms', 'crm_form_submissions',
-  'contacts', 'contact_personas', 'social_contacts', 'segments', 'campaigns', 'bookings', 'activity_items'];
+// Only tables the report actually counts: a table listed here that is blind
+// forces exit 2 on an otherwise complete report.
+const TABLES = ['app_projects', 'crm_contacts', 'crm_forms', 'crm_form_submissions',
+  'contacts', 'contact_personas', 'social_contacts', 'bookings', 'activity_items'];
 
 // ------------------------------------------------------------ the code map
 
@@ -110,7 +116,8 @@ const FACTS_SQL = `select coalesce(json_agg(json_build_object(
     'table', t.name,
     'exists', c.oid is not null,
     'rls', coalesce(c.relrowsecurity, false),
-    'hasPolicy', exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = t.name
+    'hasPolicy', exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = t.name and p.cmd in ('SELECT','ALL')
+                          
                           and (p.roles @> array[current_user::name] or p.roles @> array['public'::name])),
     'bypass', coalesce((select rolbypassrls or rolsuper from pg_roles where rolname = current_user), false),
     'columns', (select coalesce(json_agg(column_name), '[]'::json) from information_schema.columns
@@ -162,7 +169,7 @@ function printCounts() {
   if (!projects.length) { console.log(`No site matches "${ONLY}".`); return false; }
 
   const sql = projectSql(facts);
-  const cols = ['site', 'crm rows', 'crm people', 'older rows', 'older people', 'same person in both', 'repeats in crm', 'repeats in older', 'forms', 'submissions', 'bookings', 'booking→crm', 'personas', 'social', 'activity', 'activity→crm'];
+  const cols = ['site', 'crm rows', 'crm people', 'crm no address', 'older rows', 'older people', 'older no address', 'same person in both', 'repeats in crm', 'repeats in older', 'forms', 'submissions', 'bookings', 'booking→crm', 'personas', 'social', 'activity', 'activity→crm'];
   const rows = [];
   const couldNot = [];
   for (const pr of projects) {
@@ -170,11 +177,15 @@ function printCounts() {
     const r = psqlJson(conn, sql, { pid: pr.id });
     if (r.error) { couldNot.push(`${pr.name}: ${r.error}`); continue; }
     const d = r.data;
+    // Each side is tallied on its own: a blind table makes only ITS columns '?'.
+    const mc = d.crm_emails ? inv.matchPeople(d.crm_emails, []) : null;
+    const ml = d.legacy_emails ? inv.matchPeople([], d.legacy_emails) : null;
     const m = d.crm_emails && d.legacy_emails ? inv.matchPeople(d.crm_emails, d.legacy_emails) : null;
     const n = (v) => (v === undefined ? '?' : String(v));
     rows.push([pr.slug || pr.name,
-      m ? m.crmRows : '?', m ? m.crmPeople : '?', m ? m.legacyRows : '?', m ? m.legacyPeople : '?',
-      m ? m.inBoth : '?', m ? m.repeatedInCrm : '?', m ? m.repeatedInLegacy : '?',
+      mc ? mc.crmRows : '?', mc ? mc.crmPeople : '?', mc ? mc.noAddressCrm : '?',
+      ml ? ml.legacyRows : '?', ml ? ml.legacyPeople : '?', ml ? ml.noAddressLegacy : '?',
+      m ? m.inBoth : '?', mc ? mc.repeatedInCrm : '?', ml ? ml.repeatedInLegacy : '?',
       n(d.crm_forms), n(d.crm_form_submissions), n(d.bookings), n(d.bookings_linked_to_crm),
       n(d.contact_personas), n(d.social_contacts), n(d.activity_items), n(d.activity_linked_to_crm)].map(String));
   }
@@ -182,7 +193,7 @@ function printCounts() {
   const line = (r) => r.map((c, i) => c.padEnd(width[i])).join('  ');
   console.log(`\n${line(cols)}\n${line(width.map((w) => '-'.repeat(w)))}`);
   for (const r of rows) console.log(line(r));
-  console.log('\n"Same person" = the same e-mail address, ignoring capitals and spaces, inside one site. "?" = that column could not be counted (see above). Addresses are never printed.');
+  console.log('\n"Same person" = the same e-mail address, ignoring capitals and spaces, inside one site. "?" = that column could not be counted (see above). People with no usable e-mail address cannot be matched; they are counted in the "no address" columns, so rows = people + repeats + no address. Addresses are never printed.');
   if (couldNot.length) { clean = false; console.log(`\nCOULD NOT READ (not counted as empty): ${couldNot.join('; ')}`); }
   return clean && rows.length > 0;
 }

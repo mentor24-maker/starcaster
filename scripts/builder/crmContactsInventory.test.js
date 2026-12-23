@@ -59,3 +59,25 @@ test('the scan finds the real readers of both lists, and not itself', () => {
   assert.ok(!scan.files.some((f) => f.file === 'lib/crmContactsInventory.js'));
   assert.deepEqual(scan.unreadable, []);
 });
+
+test('a form-submissions file is not filed under bookings just for holding a crm_contact_id', () => {
+  const root = path.resolve(__dirname, '..', '..');
+  const by = inv.groupByTouch(inv.scanSources(root));
+  const bookingFiles = by.bookings.map((f) => f.file);
+  assert.ok(bookingFiles.includes('lib/bookingStore.js'));
+  assert.ok(!bookingFiles.includes('lib/crmFormSubmissionsStore.js'));
+  assert.ok(by.crm_form_submissions.map((f) => f.file).includes('lib/crmFormSubmissionsStore.js'));
+});
+
+test('one side can be tallied alone, so a blind side does not blank the other', () => {
+  const crmOnly = inv.matchPeople(['a@x.com', '', 'a@x.com'], []);
+  assert.equal(crmOnly.crmPeople, 1);
+  assert.equal(crmOnly.noAddressCrm, 1);
+  assert.equal(crmOnly.repeatedInCrm, 1);
+  assert.equal(inv.matchPeople([], ['b@x.com', null]).noAddressLegacy, 1);
+});
+
+test('the read-rule check counts only SELECT or ALL policies, not INSERT-only ones', () => {
+  const src = require('node:fs').readFileSync(path.resolve(__dirname, '..', 'crm_contacts_inventory.mjs'), 'utf8');
+  assert.match(src, /p\.cmd in \('SELECT','ALL'\)/);
+});

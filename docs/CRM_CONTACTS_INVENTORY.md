@@ -40,7 +40,7 @@ person who exists only in the CRM list.
   made unique per project on e-mail (`contacts_project_unique_email_migration.sql`).
   "Same person" in the report means the same e-mail inside one site, ignoring
   capitals and spaces. People with no e-mail cannot be matched at all and are
-  counted separately by the tool.
+  shown in the report's "no address" columns, one per list.
 - Two lists that hold people with no shared key mean a merge has to choose one
   record to survive and re-point everything that referenced the other by id.
 - The three admin screens that read the older list are frozen JavaScript
@@ -53,7 +53,8 @@ person who exists only in the CRM list.
 ## Live counts
 
 Not in this file on purpose: this repository is public, and per-site counts
-name client sites. The per-site table is the tool's output. As of this slice
-the production read was refused in the unattended build session, so the
-production table still needs one run by a hand-run session or by Dane:
+name client sites. The per-site table is the tool's output. It was run read-only
+against production from an agent session during review and read every site;
+`activity_items` did not exist in production yet (SC-1133's SQL was unapplied),
+and the tool correctly printed CANNOT COUNT for it. Run it any time with
 `npm run crm:inventory`.
