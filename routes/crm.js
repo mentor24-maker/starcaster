@@ -6,6 +6,8 @@ const { listConfigs, getConfig, createConfig, updateConfig, deleteConfig, getLas
 const { listContacts, getContact, createContact, updateContact, deleteContact, findContactByEmail } = require('../lib/crmContactsStore');
 const { listForms, getForm, createForm, updateForm, deleteForm, getLastFormStoreError } = require('../lib/crmFormsStore');
 const { logActivity } = require('../lib/activityLog');
+const { loadTimeline } = require('../lib/crmContactTimeline');
+const { addNote, deleteNote, deleteNotesForContact } = require('../lib/crmContactNotesStore');
 const { getContactAlertEmails } = require('../lib/projectSiteSettingsStore');
 const { getPublicProjectById } = require('../lib/projectsStore');
 const { sendEmail } = require('../lib/mailer');
@@ -452,8 +454,40 @@ async function handle(req, res, pathname, method) {
     if (!owned || !ownCrm) return sendErr(res, 404, 'Contact not found', { code: 'NOT_FOUND' }), true;
     const deleted = await deleteContact(id, requestScope(req));
     if (!deleted) return sendErr(res, 404, 'Contact not found', { code: 'NOT_FOUND' }), true;
+    // The history goes with the person. A failure here is logged, not fatal: the contact is already gone.
+    const notesGone = await deleteNotesForContact(id, requestScope(req));
+    if (!notesGone.ok) console.error(`[crm] contact ${id} deleted but its history entries were not: ${notesGone.error}`);
     logActivity({ action: 'crm_contact.deleted', entityType: 'crm_contact', entityId: id, summary: `CRM contact deleted: ${id}` });
     return sendOk(res, 200, { deleted: true, id }, { deleted: true }), true;
+  }
+
+  // ── Contact timeline (SC-1140) ─────────────────────────────────────────────
+  const timelineMatch = pathname.match(/^\/api\/crm\/contacts\/([^/]+)\/timeline$/);
+  const timelineNoteMatch = pathname.match(/^\/api\/crm\/contacts\/([^/]+)\/timeline\/notes(?:\/([^/]+))?$/);
+  if (timelineMatch || timelineNoteMatch) {
+    const scope = requestScope(req);
+    if (refuseWithoutProject(res, scope)) return true;
+    const contactId = decodeURIComponent((timelineMatch || timelineNoteMatch)[1]);
+    // Ownership runs through the contact's CRM, as the contact routes above do (SC-1017).
+    const owned = await getContact(contactId, null);
+    const ownCrm = owned ? await getConfig(owned.crmConfigId, scope) : null;
+    if (!owned || !ownCrm) return sendErr(res, 404, 'Contact not found', { code: 'NOT_FOUND' }), true;
+
+    if (timelineMatch && method === 'GET') {
+      const timeline = await loadTimeline(owned, scope);
+      return sendOk(res, 200, timeline), true;
+    }
+    if (timelineNoteMatch && !timelineNoteMatch[2] && method === 'POST') {
+      const body = await parseJsonBody(req);
+      const saved = await addNote(contactId, body, { ...scope, userEmail: String(req?.authUser?.email || '') });
+      if (!saved.ok) return sendErr(res, saved.status || 500, saved.error, { code: saved.status === 400 ? 'VALIDATION_ERROR' : 'SAVE_FAILED' }), true;
+      return sendOk(res, 201, saved.data, { note: saved.data }), true;
+    }
+    if (timelineNoteMatch && timelineNoteMatch[2] && method === 'DELETE') {
+      const gone = await deleteNote(contactId, decodeURIComponent(timelineNoteMatch[2]), scope);
+      if (!gone.ok) return sendErr(res, gone.status || 500, gone.error, { code: gone.status === 404 ? 'NOT_FOUND' : 'SAVE_FAILED' }), true;
+      return sendOk(res, 200, gone.data, gone.data), true;
+    }
   }
 
   // ── CRM Forms ────────────────────────────────────────────────────────────

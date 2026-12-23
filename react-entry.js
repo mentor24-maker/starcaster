@@ -22,6 +22,7 @@ import SubstackMinerPanel from './components/substack-miner/substack-miner-panel
 import RedditCommentsPanel from './components/reddit-comments/reddit-comments-panel';
 import DmListPanel from './components/dm-list/dm-list-panel';
 import ActivityListPanel from './components/activity-list/activity-list-panel';
+import CrmTimelinePanel from './components/crm-timeline/crm-timeline-panel';
 import OutreachWizardPanel from './components/outreach-wizard/outreach-wizard-panel';
 
 // Host ids that should receive an Associations panel. The vanilla screen names
@@ -134,6 +135,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (activityListHost) {
     createRoot(activityListHost).render(<ActivityListPanel />);
+  }
+
+  const crmTimelineHost = document.getElementById('crmTimelineReactRoot');
+
+  if (crmTimelineHost) {
+    createRoot(crmTimelineHost).render(<CrmTimelinePanel />);
   }
 
   const substackMinerHost = document.getElementById('substackMinerReactRoot');
