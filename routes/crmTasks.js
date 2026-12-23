@@ -48,6 +48,9 @@ async function handle(req, res, pathname, method) {
     const people = contacts.data.map((c) => ({ id: c.id, label: contactLabel(c), email: c.email || '' }));
     return sendOk(res, 200, {
       tasks: tasks.data,
+      // true = a read hit its limit, so older rows are not shown; the screen says so.
+      cappedOpen: !!tasks.cappedOpen,
+      cappedDone: !!tasks.cappedDone,
       contacts: people,
       me: scope.userEmail,
       // null = could not be read: the screen says so rather than showing "0 days".

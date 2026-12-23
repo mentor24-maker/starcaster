@@ -21,7 +21,12 @@ function installFakeDb() {
     const rows = tablesData[table];
     const params = new URLSearchParams(query);
     const match = (r) => [...params.entries()].every(([k, v]) => !v.startsWith('eq.') || String(r[k]) === decodeURIComponent(v.slice(3)));
-    if (method === 'GET') return { ok: true, status: 200, data: rows.filter(match).map((r) => ({ ...r })) };
+    if (method === 'GET') {
+      const limit = Number(params.get('limit')) || Infinity;
+      // the real database sorts by `order` first; oldest-due-first is what the store asks for open tasks
+      const sorted = rows.filter(match).sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)) * (/due_date\.desc/.test(params.get('order') || '') ? -1 : 1));
+      return { ok: true, status: 200, data: sorted.slice(0, limit).map((r) => ({ ...r })) };
+    }
     if (method === 'POST') {
       const merge = /merge-duplicates/.test(headers.Prefer || '');
       const out = [];
@@ -210,5 +215,20 @@ test('deleting a contact removes its tasks', async () => {
     const gone = await s.deleteTasksForContact('k1', scope);
     assert.equal(gone.data.deleted, 1);
     assert.equal(db.data.crm_tasks.length, 1);
+  } finally { db.restore(); }
+});
+
+test('old finished tasks never push open follow-ups off the list, and a hit cap is reported', async () => {
+  const db = installFakeDb();
+  try {
+    const s = freshStore();
+    const row = (id, due, status) => ({ id, project_id: 'p1', owner_user_id: 'u1', crm_config_id: 'c1', crm_contact_id: 'k1', title: id, due_date: due, status });
+    for (let i = 0; i < 2001; i += 1) db.data.crm_tasks.push(row(`old${i}`, '2020-01-01', 'done'));
+    db.data.crm_tasks.push(row('new1', '2026-12-30', 'open'));
+    const listed = await s.listTasks('c1', scope);
+    assert.equal(listed.ok, true);
+    assert.deepEqual(listed.data.filter((t) => t.status === 'open').map((t) => t.id), ['new1'], 'the open follow-up is listed');
+    assert.equal(listed.cappedOpen, false);
+    assert.equal(listed.cappedDone, true, 'the finished list hit its limit and says so');
   } finally { db.restore(); }
 });

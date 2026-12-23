@@ -32,6 +32,8 @@ export type TaskData = {
   me: string;
   settings: { bookingFollowUpDays: number } | null;
   settingsError?: string;
+  cappedOpen?: boolean;
+  cappedDone?: boolean;
 };
 export type FormRow = { id: string; name: string; handling?: Record<string, unknown> };
 
@@ -240,6 +242,7 @@ export default function CrmTasksPanel() {
       {loading && !data ? <p className="meta">Loading follow-ups…</p> : null}
       {data ? (
         <>
+          {data.cappedOpen ? <p role="alert" className="crm-tasks-error"><strong>Only the first 2000 open follow-ups are shown.</strong> Later ones are not on this screen until some are finished or removed.</p> : null}
           {buckets.overdue.length ? <p role="alert" className="crm-tasks-error"><strong>{buckets.overdue.length} overdue.</strong> These leads were promised a follow-up by a day that has passed.</p> : null}
           <div className="crm-tasks-filter">
             <label><input type="radio" name="crm-tasks-who" checked={!onlyMine} onChange={() => setOnlyMine(false)} /> Everyone</label>{' '}
@@ -261,6 +264,7 @@ export default function CrmTasksPanel() {
             <button type="submit" className="btn" disabled={!contact || !title.trim() || !due}>Add follow-up</button>
           </form>
 
+          {data.cappedDone ? <p className="meta">Only the 500 most recently due finished follow-ups are listed.</p> : null}
           <p><button type="button" className="btn crm-tasks-small" onClick={() => setShowDone((v) => !v)}>{showDone ? 'Hide' : 'Show'} done ({done.length})</button></p>
           {showDone ? (done.length ? (
             <ul className="crm-tasks-list">

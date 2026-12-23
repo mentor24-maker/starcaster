@@ -1,0 +1,3 @@
+## 2026-12-23 — CRM follow-up tasks: review round 2
+
+Two fixes the reviewer asked for. First, a follow-up added after a booking was supposed to count its due day in the booked calendar's time zone, but the code read the zone from the wrong place and always fell back to the site's first calendar; it now reads the right one, and a test books through the real route to prove it. Second, the Follow-ups screen used to read open and finished tasks together under one limit, so a pile of old finished tasks could push newer open ones off the screen with no warning. Open tasks are now read on their own, and the screen says so when either list hit its limit.

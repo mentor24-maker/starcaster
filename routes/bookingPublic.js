@@ -302,7 +302,7 @@ async function handleBook(req, res) {
         title: `Follow up after the meeting with ${name || email}`,
         days: taskSettings.data.bookingFollowUpDays,
         from: made.data.startsAt,
-        timeZone: calendar.timeZone,
+        timeZone: calendar.data.timeZone,
         source: 'a booking',
       }, scope);
     } else if (!taskSettings.ok && !taskSettings.notSetUp) {
