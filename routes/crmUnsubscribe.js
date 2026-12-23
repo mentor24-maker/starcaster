@@ -75,4 +75,10 @@ async function handle(req, res, pathname, method) {
   return sendErr(res, 405, 'Use GET or POST', { code: 'METHOD_NOT_ALLOWED' }), true;
 }
 
-module.exports = { handle };
+const manifest = {
+  id:       'crm-unsubscribe',
+  label:    'CRM unsubscribe link',
+  prefixes: ['/api/public/crm-unsubscribe'],
+};
+
+module.exports = { handle, manifest };

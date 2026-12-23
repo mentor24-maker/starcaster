@@ -439,4 +439,10 @@ async function handle(req, res, pathname, method, {
   return sendErr(res, 404, 'Unknown outreach endpoint', { code: 'NOT_FOUND' }), true;
 }
 
-module.exports = { handle, PREFIX };
+const manifest = {
+  id:       'outreach',
+  label:    'Outreach',
+  prefixes: [PREFIX],
+};
+
+module.exports = { handle, PREFIX, manifest };
