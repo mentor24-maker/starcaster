@@ -880,7 +880,7 @@ App.crm = (function () {
   function el(id) { return document.getElementById(id); }
 
   function showPanel(panelId) {
-    ['crmContactsPanel', 'crmFormsPanel', 'crmFieldsPanel', 'crmActivityPanel', 'crmPipelinePanel', 'crmTasksPanel'].forEach((id) => {
+    ['crmContactsPanel', 'crmFormsPanel', 'crmFieldsPanel', 'crmActivityPanel', 'crmPipelinePanel', 'crmTasksPanel', 'crmFindPanel'].forEach((id) => {
       const p = el(id);
       if (p) p.classList.toggle('hidden', id !== panelId);
     });
@@ -892,7 +892,8 @@ App.crm = (function () {
         (tab === 'fields'   && panelId === 'crmFieldsPanel')   ||
         (tab === 'activity' && panelId === 'crmActivityPanel') ||
         (tab === 'pipeline' && panelId === 'crmPipelinePanel') ||
-        (tab === 'tasks'    && panelId === 'crmTasksPanel')
+        (tab === 'tasks'    && panelId === 'crmTasksPanel') ||
+        (tab === 'find'     && panelId === 'crmFindPanel')
       );
       btn.classList.toggle('active', isActive);
     });
@@ -1112,6 +1113,7 @@ App.crm = (function () {
     else if (activeCrmTab === 'activity') openActivityView();
     else if (activeCrmTab === 'pipeline') openPipelineView();
     else if (activeCrmTab === 'tasks') openTasksView();
+    else if (activeCrmTab === 'find') openFindView();
     else openContactsView();
   }
 
@@ -1162,6 +1164,9 @@ App.crm = (function () {
         } else if (tab === 'tasks') {
           activeCrmTab = 'tasks';
           openTasksView();
+        } else if (tab === 'find') {
+          activeCrmTab = 'find';
+          openFindView();
         }
       };
     });
@@ -2244,6 +2249,13 @@ ${fieldHtml}
     activeCrmTab = 'tasks';
     showPanel('crmTasksPanel');
     window.dispatchEvent(new CustomEvent('crm:tasks-opened', { detail: { configId: currentConfig ? currentConfig.id : null } }));
+  }
+
+  // ── Find view (React island; tell it which CRM list is open) ─────────────
+  function openFindView() {
+    activeCrmTab = 'find';
+    showPanel('crmFindPanel');
+    window.dispatchEvent(new CustomEvent('crm:find-opened', { detail: { configId: currentConfig ? currentConfig.id : null } }));
   }
 
   // ── Fields config view ───────────────────────────────────────────────────────

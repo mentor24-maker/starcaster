@@ -17,6 +17,7 @@
             <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="activity">Activity</button>
             <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="pipeline">Pipeline</button>
             <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="tasks">Follow-ups</button>
+            <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="find">Find</button>
           </div>
 
           <div id="crmContactsPanel">
@@ -75,6 +76,13 @@
             <p class="page-heading-desc">Follow each lead from first contact to won or lost. Drag a card to another column, or use its Move to menu. Every move is written on the contact's History.</p>
             <!-- React island. Mounted by react-entry.js; see components/crm-pipeline/crm-pipeline-board.tsx. -->
             <div id="crmPipelineReactRoot"></div>
+          </div>
+
+          <div id="crmFindPanel" class="hidden">
+            <h3>Find Contacts</h3>
+            <p class="page-heading-desc">Search everyone, narrow by tag, pipeline column, when they joined or last booked, then save the result as a list that keeps itself up to date. Tag, move, email or export the people you choose.</p>
+            <!-- React island. Mounted by react-entry.js; see components/crm-find/crm-find-panel.tsx. -->
+            <div id="crmFindReactRoot"></div>
           </div>
 
           <div id="crmTasksPanel" class="hidden">

@@ -1,0 +1,21 @@
+/* CRM › Find — the React island at #crmFindReactRoot
+   (components/crm-find/crm-find-panel.tsx). SC-1144. */
+.crm-find-lists, .crm-find-search, .crm-find-save { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 0 0 12px; }
+.crm-find-field { display: flex; flex-direction: column; gap: 2px; font-weight: 600; min-width: 0; }
+.crm-find-field input, .crm-find-field select, .crm-find-field textarea { font-weight: 400; max-width: 100%; }
+.crm-find-search .crm-find-field { flex: 1 1 280px; }
+.crm-find-rules { list-style: none; padding: 0; margin: 0 0 8px; }
+.crm-find-rule { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 6px; }
+.crm-find-rule select, .crm-find-rule input[type="text"], .crm-find-rule input[type="number"] { width: auto; max-width: 100%; min-width: 0; }
+.crm-find-count { margin: 12px 0 4px; }
+.crm-find-empty, .crm-find-error { color: var(--btn-danger-flat); margin: 8px 0; }
+.crm-find-bulk { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.crm-find-bulk input[type="text"], .crm-find-bulk select { width: auto; max-width: 100%; min-width: 0; }
+.crm-find-check { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.crm-find-check input, .crm-find-table input[type="checkbox"] { width: auto; min-width: 1rem; margin: 0; }
+.crm-find-mail { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; max-width: 640px; }
+.crm-find-bulk-results { list-style: none; padding: 0; margin: 4px 0 8px; }
+.crm-find-table-wrap { max-width: 100%; overflow-x: auto; }
+.crm-find-table { width: 100%; border-collapse: collapse; }
+.crm-find-table th, .crm-find-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border, #ccc); overflow-wrap: anywhere; vertical-align: top; }
+.crm-find-table .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
