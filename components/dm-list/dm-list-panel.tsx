@@ -8,12 +8,16 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
  *
  * People come in from a platform's own export file (LinkedIn's Connections.csv
  * works as-is): no platform lets an app read a connections list directly.
- * Nothing here sends a message. Ticking saves at once; a failed save puts the
+ * A Flag button puts a person into CRM › Activity list as a "profile" item
+ * linked by id (SC-1137); the list reads back who is flagged so it can say
+ * "Flagged". Nothing here sends a message. Ticking saves at once; a failed save puts the
  * box back and says so. Empty is always explained (CLAUDE.md landmine 17).
  */
 
 const LIST_PATH = '/api/engage/social-contacts';
 const IMPORT_PATH = '/api/engage/social-contacts/import';
+const ACTIVITY_PATH = '/api/activity-items';
+const FLAGGED_PATH = '/api/activity-items/flagged-profiles';
 
 /** The window event public/js/projectContext.js emits on every project switch. */
 export const PROJECT_SWITCH_EVENT = 'projectContext:session-changed';
@@ -46,6 +50,18 @@ type ApiFn = (path: string, options?: Record<string, unknown>) => Promise<{ data
 function getApi(): ApiFn | null {
   const app = (window as unknown as { App?: { api?: ApiFn } }).App;
   return typeof app?.api === 'function' ? app.api : null;
+}
+
+export type FlagResult = { added?: number; updated?: number; unchanged?: number; refused?: Array<{ reason: string }> };
+
+/** The activity item a flag creates: the person's profile link, linked by id. */
+export function flagItem(c: DmContact) {
+  return { kind: 'profile', url: c.profileUrl, title: c.name, source: c.platform, linkedSocialContactId: c.id };
+}
+
+/** Why a person cannot be flagged, or '' when they can. */
+export function cannotFlagReason(c: DmContact): string {
+  return /^https?:\/\//i.test(c.profileUrl || '') ? '' : `${c.name} has no profile link, so there is nothing to flag.`;
 }
 
 export function errorText(err: unknown, fallback: string): string {
@@ -127,6 +143,8 @@ export default function DmListPanel() {
   const [notice, setNotice] = useState('');
   const [importError, setImportError] = useState('');
   const [importing, setImporting] = useState(false);
+  const [flagged, setFlagged] = useState<Set<string>>(new Set());
+  const [flagging, setFlagging] = useState<Set<string>>(new Set());
   const [importPlatform, setImportPlatform] = useState('LinkedIn');
   const [filters, setFilters] = useState<Filters>({ platform: '', search: '', tickedOnly: false });
 
@@ -142,6 +160,16 @@ export default function DmListPanel() {
       if (mine !== seq.current) return;
       setContacts(Array.isArray(reply?.data) ? (reply.data as DmContact[]) : []);
       setError('');
+      try {
+        const marks = await api(FLAGGED_PATH);
+        if (mine !== seq.current) return;
+        const ids = (marks?.data as { socialContactIds?: string[] } | undefined)?.socialContactIds;
+        setFlagged(new Set(Array.isArray(ids) ? ids : []));
+      } catch (err) {
+        if (mine !== seq.current) return;
+        setFlagged(new Set());
+        setNotice(`Who is flagged could not be read, so Flag buttons may be out of date: ${errorText(err, 'unknown error')}`);
+      }
     } catch (err) {
       if (mine !== seq.current) return;
       setContacts(null);
@@ -175,6 +203,8 @@ export default function DmListPanel() {
       setNotice('');
       setImportError('');
       setImporting(false);
+      setFlagged(new Set());
+      setFlagging(new Set());
       latest.current.clear();
       setFilters({ platform: '', search: '', tickedOnly: false });
       const page = hostRef.current?.closest('.app-page');
@@ -204,6 +234,43 @@ export default function DmListPanel() {
       if (mine !== epoch.current || !isLatest()) return;
       set(contact.selected);
       setError(`The tick for ${contact.name} did not save, so it was put back: ${errorText(err, 'unknown error')}`);
+    }
+  };
+
+  const flag = async (contact: DmContact) => {
+    const api = getApi();
+    if (!api || flagged.has(contact.id) || flagging.has(contact.id)) return;
+    const blocked = cannotFlagReason(contact);
+    if (blocked) {
+      setError(blocked);
+      return;
+    }
+    const mine = epoch.current;
+    setFlagging((s) => new Set(s).add(contact.id));
+    setError('');
+    setNotice('');
+    try {
+      const reply = await api(ACTIVITY_PATH, { method: 'POST', body: JSON.stringify({ items: [flagItem(contact)] }) });
+      if (mine !== epoch.current) return;
+      const result = (reply?.data || {}) as FlagResult;
+      const why = result.refused?.[0]?.reason;
+      if (why) {
+        setError(`${contact.name} was not flagged: ${why}.`);
+        return;
+      }
+      setFlagged((s) => new Set(s).add(contact.id));
+      setNotice(`Flagged ${contact.name} — they are in CRM › Activity list.`);
+    } catch (err) {
+      if (mine !== epoch.current) return;
+      setError(`${contact.name} was not flagged: ${errorText(err, 'unknown error')}`);
+    } finally {
+      if (mine === epoch.current) {
+        setFlagging((s) => {
+          const next = new Set(s);
+          next.delete(contact.id);
+          return next;
+        });
+      }
     }
   };
 
@@ -311,7 +378,7 @@ export default function DmListPanel() {
             <div className="table-wrap">
               <table>
                 <thead>
-                  <tr><th>DM</th><th>Name</th><th>Platform</th><th>Headline / company</th><th>Profile</th></tr>
+                  <tr><th>DM</th><th>Name</th><th>Platform</th><th>Headline / company</th><th>Profile</th><th>Activity list</th></tr>
                 </thead>
                 <tbody>
                   {shown.map((c) => (
@@ -324,6 +391,20 @@ export default function DmListPanel() {
                         {c.profileUrl
                           ? <a href={c.profileUrl} target="_blank" rel="noopener noreferrer">Open profile</a>
                           : c.handle ? `@${c.handle}` : ''}
+                      </td>
+                      <td>
+                        {flagged.has(c.id) ? (
+                          <span className="meta">Flagged</span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn"
+                            aria-label={`Flag ${c.name}`}
+                            title={cannotFlagReason(c) || 'Add to CRM › Activity list'}
+                            disabled={flagging.has(c.id) || Boolean(cannotFlagReason(c))}
+                            onClick={() => void flag(c)}
+                          >{flagging.has(c.id) ? 'Flagging…' : 'Flag'}</button>
+                        )}
                       </td>
                     </tr>
                   ))}
