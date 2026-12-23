@@ -44,6 +44,7 @@
  */
 
 const { sendOk, sendErr, parseJsonBody, getUrlObj } = require('./http');
+const dealsStore = require('../lib/crmDealsStore');
 const { checkEndpointLimit, clientIp } = require('../lib/rateLimiter');
 const { allowShared } = require('../lib/sharedRateLimit');
 const { checkFormVisitStamp } = require('../lib/formVisitStamp');
@@ -177,12 +178,12 @@ async function fileInCrm({ name, email, phone }, scope) {
       source: 'booking calendar',
       tags: [],
     }, scope);
-    if (created?.id) return { id: String(created.id), why: '' };
+    if (created?.id) return { id: String(created.id), configId: String(config.id), why: '' };
     return { id: '', why: 'the CRM did not accept the contact' };
   } catch (error) {
     if (error.code !== 'DUPLICATE_EMAIL') return { id: '', why: error.message };
     const existing = await findContactByEmail(config.id, email, scope).catch(() => null);
-    return existing?.id ? { id: String(existing.id), why: '' } : { id: '', why: 'the existing contact could not be read' };
+    return existing?.id ? { id: String(existing.id), configId: String(config.id), why: '' } : { id: '', why: 'the existing contact could not be read' };
   }
 }
 
@@ -289,6 +290,8 @@ async function handleBook(req, res) {
     const attached = await store.attachBookingContact(made.data.id, contact.id, scope);
     if (attached.ok) booking = { ...attached.data, manageToken: made.data.manageToken };
     else console.warn(`[booking] booking ${made.data.id} saved, but could not be linked to CRM contact ${contact.id}: ${attached.error}`);
+    // The contact lands in the sales board's first column (SC-1141). Never fails the booking.
+    await dealsStore.dropCardForContact({ crmConfigId: contact.configId, crmContactId: contact.id, source: 'a booking' }, scope);
   } else {
     console.warn(`[booking] booking ${made.data.id} saved with no CRM contact: ${contact.why}`);
   }

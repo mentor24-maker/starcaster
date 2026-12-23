@@ -15,6 +15,7 @@
             <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="forms">Forms</button>
             <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="fields">Field Config</button>
             <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="activity">Activity</button>
+            <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="pipeline">Pipeline</button>
           </div>
 
           <div id="crmContactsPanel">
@@ -66,6 +67,13 @@
             <p class="page-heading-desc">Videos you watched, sites you visited, bookmarks and flagged profiles. Scroll, filter by kind, date or tag, and tag them one at a time or several at once.</p>
             <!-- React island. Mounted by react-entry.js; see components/activity-list/activity-list-panel.tsx. -->
             <div id="activityListReactRoot"></div>
+          </div>
+
+          <div id="crmPipelinePanel" class="hidden">
+            <h3>Sales pipeline</h3>
+            <p class="page-heading-desc">Follow each lead from first contact to won or lost. Drag a card to another column, or use its Move to menu. Every move is written on the contact's History.</p>
+            <!-- React island. Mounted by react-entry.js; see components/crm-pipeline/crm-pipeline-board.tsx. -->
+            <div id="crmPipelineReactRoot"></div>
           </div>
         </div>
 

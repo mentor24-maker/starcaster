@@ -880,7 +880,7 @@ App.crm = (function () {
   function el(id) { return document.getElementById(id); }
 
   function showPanel(panelId) {
-    ['crmContactsPanel', 'crmFormsPanel', 'crmFieldsPanel', 'crmActivityPanel'].forEach((id) => {
+    ['crmContactsPanel', 'crmFormsPanel', 'crmFieldsPanel', 'crmActivityPanel', 'crmPipelinePanel'].forEach((id) => {
       const p = el(id);
       if (p) p.classList.toggle('hidden', id !== panelId);
     });
@@ -890,7 +890,8 @@ App.crm = (function () {
         (tab === 'contacts' && panelId === 'crmContactsPanel') ||
         (tab === 'forms'    && panelId === 'crmFormsPanel')    ||
         (tab === 'fields'   && panelId === 'crmFieldsPanel')   ||
-        (tab === 'activity' && panelId === 'crmActivityPanel')
+        (tab === 'activity' && panelId === 'crmActivityPanel') ||
+        (tab === 'pipeline' && panelId === 'crmPipelinePanel')
       );
       btn.classList.toggle('active', isActive);
     });
@@ -1108,6 +1109,7 @@ App.crm = (function () {
     if (activeCrmTab === 'forms') openFormsView();
     else if (activeCrmTab === 'fields') openFieldsView();
     else if (activeCrmTab === 'activity') openActivityView();
+    else if (activeCrmTab === 'pipeline') openPipelineView();
     else openContactsView();
   }
 
@@ -1152,6 +1154,9 @@ App.crm = (function () {
         } else if (tab === 'activity') {
           activeCrmTab = 'activity';
           openActivityView();
+        } else if (tab === 'pipeline') {
+          activeCrmTab = 'pipeline';
+          openPipelineView();
         }
       };
     });
@@ -2220,6 +2225,13 @@ ${fieldHtml}
   function openActivityView() {
     activeCrmTab = 'activity';
     showPanel('crmActivityPanel');
+  }
+
+  // ── Pipeline view (React island; tell it which CRM list is open) ──────────
+  function openPipelineView() {
+    activeCrmTab = 'pipeline';
+    showPanel('crmPipelinePanel');
+    window.dispatchEvent(new CustomEvent('crm:pipeline-opened', { detail: { configId: currentConfig ? currentConfig.id : null } }));
   }
 
   // ── Fields config view ───────────────────────────────────────────────────────
