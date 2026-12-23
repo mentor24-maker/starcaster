@@ -474,6 +474,8 @@ App.promoteSocial = (function () {
   }
 
   function postThumbnailSrc(post) {
+    // A YouTube draft's media is a video file, not a picture (SC-1146).
+    if (safeText(post.channel).toLowerCase() === 'youtube') return '';
     const direct = safeText(post.imageUrl);
     if (isBrowserImgSrc(direct)) return direct;
     const cid = safeText(post.campaignId);
@@ -556,7 +558,8 @@ App.promoteSocial = (function () {
       const actionsTd = document.createElement('td');
       actionsTd.classList.add('promote-social-posts-actions-cell');
       const isAwaitingApproval = safeText(post.status).toLowerCase() === 'awaiting_approval';
-      const canPublish = post.status !== 'published' && post.status !== 'publishing' && !isAwaitingApproval;
+      const isDraftOnly = ['linkedin', 'youtube'].includes(safeText(post.channel).toLowerCase()); // posted by hand (SC-1146); keep in step with DRAFT_ONLY_CHANNELS in lib/socialPostRules.js
+      const canPublish = post.status !== 'published' && post.status !== 'publishing' && !isAwaitingApproval && !isDraftOnly;
       const actionButtons = [];
 
       if (isAwaitingApproval) {

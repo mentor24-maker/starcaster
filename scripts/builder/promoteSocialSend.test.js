@@ -244,3 +244,49 @@ async function runPublishDue(t) {
   const parsed = JSON.parse(out.body);
   return (parsed.data || parsed).processed;
 }
+
+test('Publish Now on a LinkedIn or YouTube draft is refused in plain words and the post stays a draft (SC-1146)', async () => {
+  const t = setup();
+  try {
+    for (const channel of ['linkedin', 'youtube']) {
+      const created = await seed(t.store, 'post by hand', { channel, status: 'draft', scheduledFor: '' });
+      const result = await t.engage.publishStoredPost(created, ADMIN_REQ);
+      assert.equal(result.ok, false);
+      assert.equal(result.status, 400);
+      assert.match(result.error, /cannot send (LinkedIn|YouTube) posts.*stays a draft/);
+      const after = await t.store.getPost(created.id, null);
+      assert.equal(after.status, 'draft', 'not marked failed');
+      assert.equal(after.error || '', '');
+    }
+    assert.equal(t.sent.length, 0);
+  } finally { t.restore(); }
+});
+
+test('the scheduled sender puts a scheduled LinkedIn post back to a draft and does not pick it up again (SC-1146)', async () => {
+  const t = setup();
+  try {
+    const created = await seed(t.store, 'post by hand', { channel: 'linkedin', status: 'scheduled', scheduledFor: new Date(Date.now() - 60000).toISOString() });
+    for (let pass = 0; pass < 3; pass++) await runPublishDue(t);
+    const after = await t.store.getPost(created.id, null);
+    assert.equal(after.status, 'draft');
+    assert.equal(after.scheduledFor || '', '');
+    const again = await runPublishDue(t);
+    assert.equal(again.filter((r) => r.id === created.id).length, 0, 'not due any more');
+    assert.equal(t.sent.length, 0);
+  } finally { t.restore(); }
+});
+
+test('Clone on a LinkedIn or YouTube post makes a plain draft with no time (SC-1146)', async () => {
+  const t = setup();
+  try {
+    const source = await seed(t.store, 'post by hand', { channel: 'youtube', status: 'draft', scheduledFor: '' });
+    const out = {};
+    const res = { statusCode: 0, setHeader() {}, writeHead(c) { this.statusCode = c; }, end(b) { out.body = b; } };
+    const url = `/api/promote/social/posts/${source.id}/clone`;
+    await t.engage.handle({ method: 'POST', url, headers: {}, ...ADMIN_REQ }, res, url, 'POST');
+    const parsed = JSON.parse(out.body);
+    const post = (parsed.data || parsed).post;
+    assert.equal(post.status, 'draft');
+    assert.equal(post.scheduledFor || '', '');
+  } finally { t.restore(); }
+});
