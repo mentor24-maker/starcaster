@@ -558,7 +558,7 @@ App.promoteSocial = (function () {
       const actionsTd = document.createElement('td');
       actionsTd.classList.add('promote-social-posts-actions-cell');
       const isAwaitingApproval = safeText(post.status).toLowerCase() === 'awaiting_approval';
-      const isDraftOnly = ['linkedin', 'youtube'].includes(safeText(post.channel).toLowerCase()); // posted by hand (SC-1146)
+      const isDraftOnly = ['linkedin', 'youtube'].includes(safeText(post.channel).toLowerCase()); // posted by hand (SC-1146); keep in step with DRAFT_ONLY_CHANNELS in lib/socialPostRules.js
       const canPublish = post.status !== 'published' && post.status !== 'publishing' && !isAwaitingApproval && !isDraftOnly;
       const actionButtons = [];
 
