@@ -8,6 +8,9 @@ const { listForms, getForm, createForm, updateForm, deleteForm, getLastFormStore
 const { logActivity } = require('../lib/activityLog');
 const { loadTimeline } = require('../lib/crmContactTimeline');
 const { addNote, deleteNote, deleteNotesForContact } = require('../lib/crmContactNotesStore');
+const contactEmail = require('../lib/crmContactEmail');
+const { getAppPublicOrigin } = require('../lib/appOrigin');
+const { checkEndpointLimit: checkSendLimit } = require('../lib/rateLimiter');
 const dealsStore = require('../lib/crmDealsStore');
 const pipelineRoutes = require('./crmPipeline');
 const tasksStore = require('../lib/crmTasksStore');
@@ -517,6 +520,37 @@ async function handle(req, res, pathname, method) {
       if (!gone.ok) return sendErr(res, gone.status || 500, gone.error, { code: gone.status === 404 ? 'NOT_FOUND' : 'SAVE_FAILED' }), true;
       return sendOk(res, 200, gone.data, gone.data), true;
     }
+  }
+
+  // ── Email a contact from the CRM (SC-1143) ────────────────────────────────
+  const emailMatch = pathname.match(/^\/api\/crm\/contacts\/([^/]+)\/email$/);
+  if (emailMatch && method === 'POST') {
+    const scope = { ...requestScope(req), userEmail: String(req?.authUser?.email || '') };
+    if (refuseWithoutProject(res, scope)) return true;
+    if (checkSendLimit(req, res, 'crm.email.send')) return true;
+    const contactId = decodeURIComponent(emailMatch[1]);
+    const owned = await getContact(contactId, null);
+    const ownCrm = owned ? await getConfig(owned.crmConfigId, scope) : null;
+    if (!owned || !ownCrm) return sendErr(res, 404, 'Contact not found', { code: 'NOT_FOUND' }), true;
+    const body = await parseJsonBody(req);
+    // {{firstName}}-style blanks are filled from the contact, so a template can be sent as it is.
+    const values = contactEmail.contactValues(owned);
+    const projectResult = await getPublicProjectById(scope.projectId).catch(() => null);
+    const siteName = String(projectResult?.data?.name || '').trim();
+    const sent = await contactEmail.sendContactEmail({
+      contact: owned,
+      subject: contactEmail.fillBlanks(body?.subject, values),
+      body: contactEmail.fillBlanks(body?.body, values),
+      scope,
+      origin: getAppPublicOrigin(req),
+      siteName,
+    });
+    if (!sent.ok) {
+      const code = sent.unsubscribed ? 'UNSUBSCRIBED' : sent.notSetUp ? 'NOT_SET_UP' : sent.status === 400 ? 'VALIDATION_ERROR' : (sent.code || 'SEND_FAILED');
+      return sendErr(res, sent.status || 500, sent.error, { code }), true;
+    }
+    logActivity({ action: 'crm_contact.emailed', entityType: 'crm_contact', entityId: contactId, summary: `CRM email sent to ${owned.email}` });
+    return sendOk(res, 200, sent.data, sent.data), true;
   }
 
   // ── CRM Forms ────────────────────────────────────────────────────────────
