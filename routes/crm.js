@@ -16,6 +16,7 @@ const pipelineRoutes = require('./crmPipeline');
 const tasksStore = require('../lib/crmTasksStore');
 const taskRoutes = require('./crmTasks');
 const findRoutes = require('./crmFind');
+const importRoutes = require('./crmImport');
 const { getContactAlertEmails } = require('../lib/projectSiteSettingsStore');
 const { getPublicProjectById } = require('../lib/projectsStore');
 const { sendEmail } = require('../lib/mailer');
@@ -186,6 +187,7 @@ async function handle(req, res, pathname, method) {
   if (pathname.startsWith('/api/crm/pipeline')) return pipelineRoutes.handle(req, res, pathname, method, urlObj);
   if (pathname === '/api/crm/tasks' || pathname.startsWith('/api/crm/tasks/')) return taskRoutes.handle(req, res, pathname, method, urlObj);
   if (pathname.startsWith('/api/crm/find/')) return findRoutes.handle(req, res, pathname, method, urlObj);
+  if (pathname.startsWith('/api/crm/import/')) return importRoutes.handle(req, res, pathname, method, urlObj);
 
   // ── CRM Configs ────────────────────────────────────────────────────────────
 
