@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import ActivityListPanel, {
   countLine,
+  tagResultMessage,
   emptyMessage,
   listQuery,
   NO_FILTERS,
@@ -86,16 +87,26 @@ describe("screen", () => {
         if (path === "/api/activity-items/tags") {
           if (failTag) throw new Error("database said no");
           const body = JSON.parse(options!.body!);
-          for (const ref of [...body.add, ...body.remove]) {
+          const unknownTags = (body.remove as string[]).filter((r) => !tags.some((t) => t.id === r || t.tag === r));
+          body.remove = (body.remove as string[]).filter((r) => !unknownTags.includes(r));
+          let tagged = 0;
+          let alreadyTagged = 0;
+          let untagged = 0;
+          for (const ref of body.add) {
             if (!tags.some((t) => t.id === ref || t.tag === ref)) tags.push({ id: `t${tags.length + 1}`, tag: ref });
           }
           const find = (ref: string) => tags.find((t) => t.id === ref || t.tag === ref)!.id;
           for (const id of body.itemIds as string[]) {
             const row = rows.find((r) => r.id === id)!;
-            for (const ref of body.add) if (!row.tagIds.includes(find(ref))) row.tagIds.push(find(ref));
+            for (const ref of body.add) {
+              if (row.tagIds.includes(find(ref))) alreadyTagged += 1;
+              else { row.tagIds.push(find(ref)); tagged += 1; }
+            }
+            const before = row.tagIds.length;
             row.tagIds = row.tagIds.filter((t) => !body.remove.map(find).includes(t));
+            untagged += before - row.tagIds.length;
           }
-          return { data: { items: (body.itemIds as string[]).map((id) => ({ id, tags: toItem(rows.find((r) => r.id === id)!).tags })) } };
+          return { data: { tagged, alreadyTagged, untagged, notFound: [], unknownTags, items: (body.itemIds as string[]).map((id) => ({ id, tags: toItem(rows.find((r) => r.id === id)!).tags })) } };
         }
         const q = new URLSearchParams(path.split("?")[1] || "");
         let list = rows.filter((r) => (!q.get("kind") || r.kind === q.get("kind")) && (!q.get("tag") || r.tagIds.includes(q.get("tag")!)));
@@ -203,6 +214,52 @@ describe("screen", () => {
     await click(host.querySelector('button[aria-label^="Remove tag pitch"]')!);
     expect(rows[0].tagIds).toEqual([]);
     expect(host.querySelectorAll(".activity-list-chip").length).toBe(0);
+  });
+
+  it("taking a tag off by its chip names the tag, not its id", async () => {
+    tags = [{ id: "t1", tag: "pitch" }];
+    rows[0].tagIds = ["t1"];
+    await mount();
+    await click(host.querySelector('button[aria-label^="Remove tag pitch"]')!);
+    expect(host.querySelector('[role="status"]')?.textContent).toBe('Took "pitch" off 1 item.');
+  });
+
+  it("untagging a tag that does not exist says so instead of claiming it removed it", async () => {
+    await mount();
+    await click(host.querySelector('input[aria-label="Tick Item 1"]')!);
+    await typeInto('input[aria-label="Tag for ticked rows"]', "junoir");
+    await click([...host.querySelectorAll("button")].find((b) => b.textContent === "Untag Ticked")!);
+    const text = host.querySelector('[role="status"]')?.textContent || "";
+    expect(text).toMatch(/There is no tag "junoir"/);
+    expect(text).toMatch(/Nothing changed/);
+    expect(text).not.toMatch(/Took/);
+  });
+
+  it("a failed tag-list read stays on screen after the list loads", async () => {
+    const real = (window as unknown as { App: { api: (p: string, o?: unknown) => Promise<unknown> } }).App.api;
+    (window as unknown as { App: unknown }).App = {
+      api: async (path: string, o?: unknown) => {
+        if (path.startsWith("/api/activity-tags")) throw new Error("tags down");
+        return real(path, o);
+      },
+    };
+    await mount();
+    expect(rowCount()).toBe(50);
+    expect(host.textContent).toMatch(/tag list could not be read.*tags down/);
+  });
+
+  it("a page that adds nothing new does not stop the next page loading", async () => {
+    await mount();
+    // Ten new items arrive newest-first, shifting everything down by ten.
+    const fresh = Array.from({ length: 10 }, (_, k) => ({ ...rows[0], id: `n${k}`, title: `New ${k}`, url: `https://new/${k}` }));
+    rows = [...fresh, ...rows];
+    await click([...host.querySelectorAll("button")].find((b) => b.textContent === "Load more")!);
+    expect(host.textContent).toMatch(/Item 60/);
+  });
+
+  it("tag messages come from the server's counts", () => {
+    expect(tagResultMessage({ tagged: 2, alreadyTagged: 1 }, { add: ["a"], remove: [] })).toBe('Tagged 2 items "a". 1 item already had "a".');
+    expect(tagResultMessage({}, { add: [], remove: ["x"] })).toBe("Nothing changed.");
   });
 
   it("a tag change that fails says so and changes nothing on screen", async () => {

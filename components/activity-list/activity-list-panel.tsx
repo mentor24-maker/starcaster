@@ -98,6 +98,28 @@ export function countLine(shown: number, total: number, ticked: number): string 
   return `${shown} of ${total} ${total === 1 ? 'item' : 'items'} · ${ticked} ticked`;
 }
 
+type TagReply = {
+  tagged?: number; alreadyTagged?: number; untagged?: number;
+  notFound?: string[]; unknownTags?: string[];
+};
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** What a tag change did, built from the server's own counts (never from what was asked). */
+export function tagResultMessage(r: TagReply, names: { add: string[]; remove: string[] }): string {
+  const quoted = (list: string[]) => list.map((n) => `"${n}"`).join(', ');
+  const parts: string[] = [];
+  if (r.tagged) parts.push(`Tagged ${plural(r.tagged, 'item')} ${quoted(names.add)}.`);
+  if (r.alreadyTagged) parts.push(`${plural(r.alreadyTagged, 'item')} already had ${quoted(names.add)}.`);
+  if (r.untagged) parts.push(`Took ${quoted(names.remove)} off ${plural(r.untagged, 'item')}.`);
+  if (r.unknownTags && r.unknownTags.length) {
+    parts.push(`There is no tag ${quoted(r.unknownTags)}, so nothing was removed for it.`);
+  }
+  if (r.notFound && r.notFound.length) parts.push(`${plural(r.notFound.length, 'item')} could not be found and was left alone.`);
+  if (!r.tagged && !r.alreadyTagged && !r.untagged) parts.unshift('Nothing changed.');
+  return parts.join(' ');
+}
+
 function whenText(iso: string | null): string {
   if (!iso) return '';
   const d = new Date(iso);
@@ -125,6 +147,9 @@ export default function ActivityListPanel() {
   const [loaded, setLoaded] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
+  const [tagError, setTagError] = useState('');
+  const tagSeq = useRef(0);
+  const nextOffset = useRef(0);
   const [message, setMessage] = useState('');
   const [tags, setTags] = useState<ActivityTag[]>([]);
   const [draft, setDraft] = useState<Filters>(NO_FILTERS);
@@ -136,11 +161,15 @@ export default function ActivityListPanel() {
   const loadTags = useCallback(async () => {
     const api = getApi();
     if (!api) return;
+    const mine = ++tagSeq.current;
     try {
       const reply = await api(TAGS_PATH);
+      if (mine !== tagSeq.current) return;
       setTags(Array.isArray(reply?.data) ? (reply.data as ActivityTag[]) : []);
+      setTagError('');
     } catch (err) {
-      setError(`The tag list could not be read: ${errorText(err, 'unknown error')}`);
+      if (mine !== tagSeq.current) return;
+      setTagError(`The tag list could not be read, so the Tag filter is empty: ${errorText(err, 'unknown error')}`);
     }
   }, []);
 
@@ -160,6 +189,7 @@ export default function ActivityListPanel() {
       if (mine !== seq.current) return;
       const data = (reply?.data || {}) as Partial<ListReply>;
       const page = Array.isArray(data.items) ? data.items : [];
+      nextOffset.current = offset + page.length;
       setItems((old) => {
         if (offset === 0) return page;
         const seen = new Set(old.map((i) => i.id));
@@ -185,8 +215,6 @@ export default function ActivityListPanel() {
 
   const appliedRef = useRef(applied);
   appliedRef.current = applied;
-  const countRef = useRef(0);
-  countRef.current = items.length;
 
   const reload = useCallback(() => {
     setTicked(new Set());
@@ -231,6 +259,9 @@ export default function ActivityListPanel() {
     const onSwitch = () => {
       seq.current += 1;
       epoch.current += 1;
+      tagSeq.current += 1;
+      nextOffset.current = 0;
+      setTagError('');
       setItems([]);
       setTags([]);
       setTotal(0);
@@ -253,7 +284,7 @@ export default function ActivityListPanel() {
 
   const more = useCallback(() => {
     if (busy.current || !hasMore) return;
-    void loadPage(appliedRef.current, countRef.current);
+    void loadPage(appliedRef.current, nextOffset.current);
   }, [hasMore, loadPage]);
 
   // Scrolling to the bottom loads the next page.
@@ -267,9 +298,9 @@ export default function ActivityListPanel() {
     return () => observer.disconnect();
   }, [hasMore, items.length, more]);
 
-  const changeTags = async (ids: string[], add: string[], remove: string[]) => {
+  const changeTags = async (ids: string[], add: string[], remove: string[]): Promise<boolean> => {
     const api = getApi();
-    if (!api || !ids.length) return;
+    if (!api || !ids.length) return false;
     const mine = epoch.current;
     setError('');
     setMessage('');
@@ -278,17 +309,21 @@ export default function ActivityListPanel() {
         method: 'POST',
         body: JSON.stringify({ itemIds: ids, add, remove }),
       });
-      if (mine !== epoch.current) return;
-      const saved = ((reply?.data || {}) as { items?: Array<{ id: string; tags: ActivityTag[] }> }).items || [];
+      if (mine !== epoch.current) return false;
+      const result = (reply?.data || {}) as TagReply & { items?: Array<{ id: string; tags: ActivityTag[] }> };
+      const saved = result.items || [];
       const byId = new Map(saved.map((s) => [s.id, s.tags]));
       setItems((list) => list.map((i) => (byId.has(i.id) ? { ...i, tags: byId.get(i.id) || [] } : i)));
-      const what = add.length ? `Tagged ${saved.length} ${saved.length === 1 ? 'item' : 'items'} "${add.join('", "')}".`
-        : `Took "${remove.join('", "')}" off ${saved.length} ${saved.length === 1 ? 'item' : 'items'}.`;
-      setMessage(what);
+      setMessage(tagResultMessage(result, {
+        add,
+        remove: remove.map((r) => tags.find((t) => t.id === r)?.tag || r),
+      }));
       void loadTags();
+      return true;
     } catch (err) {
-      if (mine !== epoch.current) return;
+      if (mine !== epoch.current) return false;
       setError(`The tag change did not save, so nothing was changed: ${errorText(err, 'unknown error')}`);
+      return false;
     }
   };
 
@@ -312,8 +347,9 @@ export default function ActivityListPanel() {
       setMessage('Tick at least one row first.');
       return;
     }
-    void changeTags(tickedIds, mode === 'add' ? [name] : [], mode === 'remove' ? [name] : []);
-    setBulkTag('');
+    void changeTags(tickedIds, mode === 'add' ? [name] : [], mode === 'remove' ? [name] : []).then((ok) => {
+      if (ok) setBulkTag('');
+    });
   };
 
   const submitRowTag = (id: string) => {
@@ -372,6 +408,7 @@ export default function ActivityListPanel() {
       </div>
 
       {error ? <p className="activity-list-error" role="alert">{error}</p> : null}
+      {tagError ? <p className="activity-list-error" role="alert">{tagError}</p> : null}
       {message ? <p className="activity-list-notice" role="status">{message}</p> : null}
 
       {!loaded ? (
