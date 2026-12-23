@@ -25,6 +25,7 @@ import ActivityListPanel from './components/activity-list/activity-list-panel';
 import CrmTimelinePanel from './components/crm-timeline/crm-timeline-panel';
 import CrmPipelineBoard from './components/crm-pipeline/crm-pipeline-board';
 import CrmTasksPanel from './components/crm-tasks/crm-tasks-panel';
+import CrmFindPanel from './components/crm-find/crm-find-panel';
 import OutreachWizardPanel from './components/outreach-wizard/outreach-wizard-panel';
 
 // Host ids that should receive an Associations panel. The vanilla screen names
@@ -155,6 +156,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (crmTasksHost) {
     createRoot(crmTasksHost).render(<CrmTasksPanel />);
+  }
+
+  const crmFindHost = document.getElementById('crmFindReactRoot');
+
+  if (crmFindHost) {
+    createRoot(crmFindHost).render(<CrmFindPanel />);
   }
 
   const substackMinerHost = document.getElementById('substackMinerReactRoot');
