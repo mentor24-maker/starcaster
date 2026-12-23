@@ -117,7 +117,7 @@ const {
 } = require('../lib/acquire/YoutubeCommentSuggestions');
 const { postYoutubeComment } = require('../lib/acquire/YoutubeCommentPost');
 const { getAccessToken, config: getGoogleDriveConfig } = require('../lib/googleDrive');
-const { PUBLISH_NOW_CHANNELS, postTextProblem } = require('../lib/socialPostRules');
+const { PUBLISH_NOW_CHANNELS, postTextProblem, isDraftOnlyChannel, channelName } = require('../lib/socialPostRules');
 const oauthBinding = require('../lib/oauthBrowserBinding');
 
 function safeText(value) {
@@ -1252,6 +1252,12 @@ async function publishStoredPost(post, req, ctx = {}) {
    */
   let publishCredOpts = { projectId: safeText(scope?.projectId), userId: safeText(scope?.userId) };
   const channel = String(post.channel || 'x').trim().toLowerCase();
+  // LinkedIn and YouTube posts are drafts Dane posts by hand. Refuse in plain words
+  // and leave the post exactly as it is: marking it failed would lock it out of
+  // scheduling and campaigns (SC-1146).
+  if (isDraftOnlyChannel(channel)) {
+    return { ok: false, status: 400, error: `StarCaster cannot send ${channelName(channel)} posts. This one stays a draft: copy it across and post it by hand`, post };
+  }
   let scheduledPlan = null;
   if (req?.cronPublish && PUBLISH_NOW_CHANNELS.includes(channel)) {
     scheduledPlan = await planScheduledCredentials(post, {
@@ -3191,6 +3197,14 @@ async function handle(req, res, pathname, method) {
           results.push({ id: post.id, ok: true, skipped: true, error: '' });
           continue;
         }
+        // A LinkedIn or YouTube post is posted by hand and is never sent. Found
+        // "scheduled" (an old clone, a stray edit), put it back to a draft with no
+        // time so it is not refused again on every pass (SC-1146).
+        if (isDraftOnlyChannel(String(post.channel || '').trim().toLowerCase())) {
+          await socialStore.updatePost(post.id, { status: 'draft', scheduledFor: '' }, requestScopeForPublish(req, post));
+          results.push({ id: post.id, ok: true, skipped: true, error: '' });
+          continue;
+        }
         const publishReq = enrichReqForPostPublish(req, post);
         result = await publishStoredPost(post, publishReq, ctx);
         if (result.skipped) {
@@ -3239,9 +3253,11 @@ async function handle(req, res, pathname, method) {
     const cloneRefusal = platformAccountRefusal(source.channel, scope?.projectId, isPlatformAdmin(req));
     if (cloneRefusal) return sendErr(res, 403, cloneRefusal, { code: 'PLATFORM_ADMIN_REQUIRED' }), true;
 
-    let scheduledFor = safeText(source.scheduledFor);
+    // LinkedIn and YouTube copies are drafts posted by hand: no time, never sent (SC-1146).
+    const handPosted = isDraftOnlyChannel(String(source.channel || '').trim().toLowerCase());
+    let scheduledFor = handPosted ? '' : safeText(source.scheduledFor);
     const scheduledMs = scheduledFor ? new Date(scheduledFor).getTime() : NaN;
-    if (!scheduledFor || !Number.isFinite(scheduledMs) || scheduledMs <= Date.now()) {
+    if (!handPosted && (!scheduledFor || !Number.isFinite(scheduledMs) || scheduledMs <= Date.now())) {
       scheduledFor = new Date(Date.now() + 60 * 60 * 1000).toISOString();
     }
 
@@ -3251,7 +3267,7 @@ async function handle(req, res, pathname, method) {
       campaignId: source.campaignId,
       imageUrl: source.imageUrl,
       imageAlt: source.imageAlt,
-      status: 'scheduled',
+      status: handPosted ? 'draft' : 'scheduled',
       scheduledFor,
       diagnostics: source.diagnostics,
     }, scope);

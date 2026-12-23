@@ -9,7 +9,7 @@
  *   GET  /api/phoebe/projects/<id>/channels   project.channels.read   (SC-1008, read only)
  *   GET  /api/phoebe/projects/<id>/posts      project.posts.read
  *   GET  /api/phoebe/projects/<id>/campaigns  project.campaigns.read
- *   POST /api/phoebe/projects/<id>/posts      project.post.add  { channel, text, imageUrl?, imageAlt? } (SC-1009: a DRAFT)
+ *   POST /api/phoebe/projects/<id>/posts      project.post.add  { channel, text, imageUrl?, imageAlt?, video? } (SC-1009: a DRAFT; linkedin/youtube are draft-only, SC-1146; a youtube post needs video = the name or id of a video the project already holds)
  *   POST /api/phoebe/projects/<id>/campaigns  project.campaign.create  { name, description? } (SC-1010: a DRAFT, no segment)
  *   POST /api/phoebe/projects/<id>/campaigns/<campaignId>/posts  project.campaign.posts.add  { postIds: [...] }
  *   POST /api/phoebe/projects/<id>/campaigns/<campaignId>/schedule  project.campaign.schedule  { posts: [{ id, at }] } (SC-1012: at = "2026-12-21 09:00" in the project's timezone, or null to unschedule)
@@ -58,6 +58,7 @@ const deps = {
   facebook: () => require('../lib/projectSocialCredentialsStore'),
   posts: () => require('../lib/promoteSocialStore'),
   activity: () => require('../lib/activityItemsStore'),
+  assets: () => require('../lib/assetsStore'),
   campaigns: () => require('../lib/store'),
   logActivity: (entry) => require('../lib/activityLog').logActivity(entry),
 };
@@ -172,11 +173,18 @@ const WRITES = {
     if (channelProblem) return bad(channelProblem, 'CHANNEL_NOT_SENDABLE');
     const textProblem = rules.postTextProblem(channel, text);
     if (textProblem) return bad(textProblem, 'VALIDATION_ERROR');
-    const res = await deps.posts().createPostResult({
-      channel, text, status: 'draft',
-      imageUrl: String(b.imageUrl || '').trim(),
-      imageAlt: String(b.imageAlt || '').trim(),
-    }, scope);
+    let imageUrl = String(b.imageUrl || '').trim();
+    let imageAlt = String(b.imageAlt || '').trim();
+    if (channel === 'youtube') {
+      // A YouTube post is a video the project already holds, named by name or
+      // id. Phoebe never uploads a file. The video's address goes in the post's
+      // media field and its name beside it, so Dane can find it to post by hand.
+      const found = await require('../lib/phoebeProjectVideo').findProjectVideo(deps.assets(), scope, b.video);
+      if (!found.ok) return found;
+      imageUrl = found.video.location;
+      imageAlt = found.video.assetName;
+    }
+    const res = await deps.posts().createPostResult({ channel, text, status: 'draft', imageUrl, imageAlt }, scope);
     if (!res.ok) return { ok: false, status: 502, message: 'The post was not saved', code: 'POST_NOT_SAVED' };
     const p = res.data;
     return {
@@ -270,6 +278,9 @@ const WRITES = {
       if (!post) return bad(404, `Post ${id} is not in this project`, 'NO_SUCH_POST');
       if (String(post.campaignId || '') !== String(campaignId)) return bad(409, `Post ${id} is not in this campaign, so it was left alone and nothing was changed`, 'POST_NOT_IN_CAMPAIGN');
       if (post.status !== 'draft' && post.status !== 'scheduled') return bad(409, `Post ${id} is ${post.status}, so it was left alone and nothing was changed`, 'POST_NOT_SCHEDULABLE');
+      if (rules.isDraftOnlyChannel(post.channel) && e.at !== null) {
+        return bad(400, `Post ${id} is a ${rules.channelName(post.channel)} post: StarCaster cannot send those, so it stays a draft you post by hand and takes no time. Nothing was changed`, 'CHANNEL_DRAFT_ONLY');
+      }
       if (e.at === null) {
         plan.push({ id, patch: { status: 'draft', scheduledFor: '', error: '' } });
         continue;

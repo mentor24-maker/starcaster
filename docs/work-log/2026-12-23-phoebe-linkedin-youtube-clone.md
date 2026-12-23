@@ -1,0 +1,3 @@
+## 2026-12-23 — Let Phoebe's door add LinkedIn and YouTube posts (round 3)
+
+Review found that pressing Clone on a LinkedIn or YouTube draft made a copy marked "Scheduled", which the five-minute sender then refused again and again, forever. Clone now makes these copies plain drafts with no time. As a second safety net, if the sender ever finds one of these posts marked Scheduled, it puts it back to a draft with no time instead of refusing it every pass. Two new tests cover both, and fail when the fix is removed. The LinkedIn/YouTube list in the frozen screen now has a comment pointing at the one list it must match.
