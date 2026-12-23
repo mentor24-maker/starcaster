@@ -168,11 +168,12 @@ describe("screen", () => {
         }
         if (path === "/api/activity-items" && options?.method === "POST") {
           posts += 1;
+          if (refuseFlag === "__saved_nothing__") return { data: { added: 0, updated: 0, unchanged: 1, linked: 0, refused: [] } };
           if (refuseFlag) return { data: { added: 0, refused: [{ reason: refuseFlag }] } };
           for (const it of JSON.parse(options.body!).items) {
             if (!activity.some((a) => a.url === it.url)) activity.push(it);
           }
-          return { data: { added: 1, refused: [] } };
+          return { data: { added: 1, linked: 0, refused: [] } };
         }
         return base(path, options);
       };
@@ -205,6 +206,14 @@ describe("screen", () => {
       expect(cannotFlagReason(ALL[2])).toMatch(/no profile link/);
       expect(cannotFlagReason(ALL[0])).toBe("");
       expect(flagItem(ALL[0]).linkedSocialContactId).toBe("1");
+    });
+
+    it("a reply that saved nothing does not read as Flagged", async () => {
+      refuseFlag = "__saved_nothing__";
+      await mount();
+      await act(async () => { flagButton("Ada Lovelace")!.click(); });
+      expect(flagButton("Ada Lovelace")).not.toBeNull();
+      expect(host.textContent).toMatch(/Ada Lovelace was not flagged: the list did not confirm it saved/);
     });
 
     it("a refused flag leaves the button and says why", async () => {

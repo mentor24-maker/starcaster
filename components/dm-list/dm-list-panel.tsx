@@ -52,7 +52,7 @@ function getApi(): ApiFn | null {
   return typeof app?.api === 'function' ? app.api : null;
 }
 
-export type FlagResult = { added?: number; updated?: number; unchanged?: number; refused?: Array<{ reason: string }> };
+export type FlagResult = { added?: number; updated?: number; unchanged?: number; linked?: number; refused?: Array<{ reason: string }> };
 
 /** The activity item a flag creates: the person's profile link, linked by id. */
 export function flagItem(c: DmContact) {
@@ -164,7 +164,7 @@ export default function DmListPanel() {
         const marks = await api(FLAGGED_PATH);
         if (mine !== seq.current) return;
         const ids = (marks?.data as { socialContactIds?: string[] } | undefined)?.socialContactIds;
-        setFlagged(new Set(Array.isArray(ids) ? ids : []));
+        setFlagged((prev) => new Set([...(Array.isArray(ids) ? ids : []), ...prev]));
       } catch (err) {
         if (mine !== seq.current) return;
         setFlagged(new Set());
@@ -256,6 +256,12 @@ export default function DmListPanel() {
       const why = result.refused?.[0]?.reason;
       if (why) {
         setError(`${contact.name} was not flagged: ${why}.`);
+        return;
+      }
+      // Only a reply that says the row was added or linked proves the flag was
+      // saved; anything else must not read as "Flagged".
+      if (!(result.added || result.linked)) {
+        setError(`${contact.name} was not flagged: the list did not confirm it saved. Try again.`);
         return;
       }
       setFlagged((s) => new Set(s).add(contact.id));

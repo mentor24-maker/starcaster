@@ -20,7 +20,7 @@ import ActivityListPanel, {
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-type Row = { id: string; kind: string; url: string; title: string; source: string; lastSeenAt: string; tagIds: string[]; linkedName?: string; linkedSocialContactId?: string };
+type Row = { id: string; kind: string; url: string; title: string; source: string; lastSeenAt: string; tagIds: string[]; linkedName?: string; linkedMissing?: boolean; linkedSocialContactId?: string };
 
 function makeRows(): Row[] {
   const rows: Row[] = [];
@@ -72,7 +72,7 @@ describe("screen", () => {
 
   const toItem = (r: Row): ActivityItem => ({
     id: r.id, kind: r.kind, url: r.url, title: r.title, source: r.source, lastSeenAt: r.lastSeenAt,
-    linkedName: r.linkedName, linkedSocialContactId: r.linkedSocialContactId,
+    linkedName: r.linkedName, linkedMissing: r.linkedMissing, linkedSocialContactId: r.linkedSocialContactId,
     tags: r.tagIds.map((id) => tags.find((t) => t.id === id)!).sort((a, b) => a.tag.localeCompare(b.tag)),
   });
 
@@ -176,7 +176,12 @@ describe("screen", () => {
     const link = host.querySelector('a[href="https://www.linkedin.com/in/ada"]') as HTMLAnchorElement;
     expect(link.textContent).toBe("Ada King");
     expect(link.closest("td")?.textContent).toMatch(/linked to a person in your DM list/);
+    // A person with a blank name still exists: not "no longer in your DM list".
     rows[0].linkedName = "";
+    act(() => root.unmount());
+    await mount();
+    expect(host.textContent).not.toMatch(/no longer in your DM list/);
+    rows[0].linkedMissing = true;
     act(() => root.unmount());
     await mount();
     expect(host.textContent).toMatch(/linked to a person no longer in your DM list/);

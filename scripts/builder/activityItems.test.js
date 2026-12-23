@@ -716,3 +716,21 @@ test('routes: the flagged-profiles answer is GET only and reaches the route', as
   assert.deepEqual((await call('GET')).body.data.socialContactIds, [id]);
   assert.equal((await call('POST')).status, 405);
 });
+
+test('a flag on a URL whose row is dated in the future is still linked, and reported as linked', async () => {
+  const w = world();
+  const id = await person(w, A, 'Ada Lovelace', 'https://www.linkedin.com/in/ada');
+  await w.store.addItems([{ kind: 'profile', url: 'https://www.linkedin.com/in/ada', seenAt: '2099-01-01T00:00:00Z' }], A);
+  assert.equal(w.items()[0].linked_social_contact_id ?? null, null);
+  const out = await w.store.addItems([{ kind: 'profile', url: 'https://www.linkedin.com/in/ada', linkedSocialContactId: id }], A);
+  assert.equal(out.data.added, 0);
+  assert.equal(out.data.unchanged, 1);
+  assert.equal(out.data.linked, 1);
+  assert.equal(w.items()[0].linked_social_contact_id, id);
+});
+
+test('a caller cannot store a CRM contact id: the field is ignored', async () => {
+  const w = world();
+  await w.store.addItems([{ kind: 'profile', url: 'https://www.linkedin.com/in/q', linkedCrmContactId: 'anything-or-another-projects-id' }], A);
+  assert.equal(w.items()[0].linked_crm_contact_id ?? null, null);
+});
