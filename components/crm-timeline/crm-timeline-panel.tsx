@@ -28,7 +28,7 @@ export type TimelineEvent = {
   deletable?: boolean;
 };
 
-export type TimelineSource = { key: string; label: string; ok: boolean; skipped?: boolean; error?: string };
+export type TimelineSource = { key: string; label: string; ok: boolean; skipped?: boolean; error?: string; notSetUp?: boolean };
 
 export type Timeline = { events: TimelineEvent[]; sources: TimelineSource[]; emptyReason: string };
 
@@ -67,9 +67,10 @@ export function eventTitle(ev: TimelineEvent): string {
   return Number.isFinite(ms) ? `${ev.title}${ev.startsAtJoin || ' for '}${formatWhen(ev.startsAt)}` : ev.title;
 }
 
-/** Only http(s) addresses become links; anything else shows as text. */
+/** Only http(s) addresses and site paths ("/contact-us") become links; anything else shows as text. */
 export function safeHref(url: string | undefined): string {
-  return /^https?:\/\//i.test(String(url || '')) ? String(url) : '';
+  const u = String(url || '');
+  return /^https?:\/\//i.test(u) || /^\/(?![/\\])/.test(u) ? u : '';
 }
 
 export function unreadSources(sources: TimelineSource[]): TimelineSource[] {
@@ -87,6 +88,9 @@ export default function CrmTimelinePanel() {
   // The contact that is open RIGHT NOW. A slow reply for a contact that has since
   // been closed must not replace the one on screen.
   const openId = useRef<string | null>(null);
+  // Counts every open event, so opening the contact that is already open
+  // (list, then Edit again) still loads: the id alone would not change.
+  const [openCount, setOpenCount] = useState(0);
 
   useEffect(() => {
     const onOpen = (e: Event) => {
@@ -97,6 +101,7 @@ export default function CrmTimelinePanel() {
       setKind('note');
       openId.current = id;
       setContactId(id);
+      setOpenCount((n) => n + 1);
     };
     window.addEventListener(CONTACT_OPENED_EVENT, onOpen);
     return () => window.removeEventListener(CONTACT_OPENED_EVENT, onOpen);
@@ -117,7 +122,7 @@ export default function CrmTimelinePanel() {
     }
   }, []);
 
-  useEffect(() => { if (contactId) void load(contactId); }, [contactId, load]);
+  useEffect(() => { if (contactId) void load(contactId); }, [contactId, openCount, load]);
 
   const addNote = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -131,8 +136,10 @@ export default function CrmTimelinePanel() {
         method: 'POST',
         body: JSON.stringify({ kind, body }),
       });
-      setBody('');
-      if (openId.current === contactId) await load(contactId); // show what the server kept, not what was typed
+      if (openId.current === contactId) {
+        setBody('');
+        await load(contactId);
+      } // show what the server kept, not what was typed
     } catch (err) {
       if (openId.current === contactId) setError((err as Error)?.message || 'The entry could not be saved.');
     } finally {
@@ -167,7 +174,7 @@ export default function CrmTimelinePanel() {
       </form>
       {error ? <p role="alert" className="crm-timeline-error">{error}</p> : null}
       {unread.length > 0 && timeline && timeline.events.length > 0 ? (
-        <p className="meta">Could not read {unread.map((s) => s.label).join(' and ')} just now, so some history may be missing.</p>
+        <p className="meta">{unread.map((s) => (s.notSetUp ? `${s.error}, so notes and calls are not shown.` : `Could not read ${s.label} just now, so some history may be missing.`)).join(' ')}</p>
       ) : null}
       {loading && !timeline ? <p className="meta">Loading history…</p> : null}
       {timeline && timeline.events.length === 0 ? <p className="meta">{timeline.emptyReason}</p> : null}

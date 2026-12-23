@@ -1,5 +1,5 @@
 -- crm_contact_notes.sql
--- FEATURE: CRM contact timeline — without this table a contact's history still shows forms, bookings and activity items, but notes, calls and emails typed by hand cannot be saved.
+-- FEATURE: CRM contact timeline — without this table a contact's history still shows forms and bookings, but notes, calls and emails typed by hand cannot be saved.
 --
 -- SC-1140 (CRM overhaul 2 of 7): one row per hand-typed entry on a contact's
 -- timeline: a note, a call, or an email logged by hand. The contact is named by

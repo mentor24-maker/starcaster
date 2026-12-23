@@ -70,3 +70,19 @@ test('a form whose name could not be read is not called deleted', () => {
   assert.match(ev[0].title, /could not be read/);
   assert.doesNotMatch(ev[0].title, /no longer exists/);
 });
+
+test('a missing notes table is said plainly, not as a read failure', () => {
+  const t = buildTimeline({
+    contact: { createdAt: '2026-11-02T00:00:00Z' },
+    sources: [{ key: 'notes', label: 'Notes', ok: false, notSetUp: true, error: 'Hand-typed history is not set up on this site yet' }],
+    events: [],
+  });
+  assert.match(t.emptyReason, /not set up on this site yet/);
+  assert.doesNotMatch(t.emptyReason, /could not be read/);
+});
+
+test('the notes store recognises a missing table', () => {
+  const { isMissingTable } = require('../../lib/crmContactNotesStore');
+  assert.equal(isMissingTable('relation "public.crm_contact_notes" does not exist'), true);
+  assert.equal(isMissingTable('connection refused'), false);
+});

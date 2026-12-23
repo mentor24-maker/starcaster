@@ -12,6 +12,10 @@ describe("helpers", () => {
     expect(safeHref("javascript:alert(1)")).toBe("");
     expect(safeHref(undefined)).toBe("");
   });
+  it("a site path becomes a link, a protocol-relative address does not", () => {
+    expect(safeHref("/contact-us")).toBe("/contact-us");
+    expect(safeHref("//evil.test/x")).toBe("");
+  });
   it("a skipped source is not unreadable", () => {
     expect(unreadSources([{ key: "a", label: "A", ok: false, skipped: true }, { key: "b", label: "B", ok: false }, { key: "c", label: "C", ok: true }]).map((s) => s.key)).toEqual(["b"]);
   });
@@ -123,5 +127,50 @@ describe("panel", () => {
     await act(async () => { resolvers.A(tl("A history")); });
     expect(host.textContent).toContain("B history");
     expect(host.textContent).not.toContain("A history");
+  });
+
+  it("opening the same contact a second time loads its history again", async () => {
+    notes.push({ id: "n1", kind: "note", body: "First visit note" });
+    await open("c1");
+    expect(host.textContent).toContain("First visit note");
+    await open("c1");
+    expect(host.textContent).toContain("First visit note");
+    expect(calls.filter((c) => c.startsWith("GET")).length).toBe(2);
+  });
+
+  it("a slow save for a closed contact does not erase what is typed for the open one", async () => {
+    let finishSave: () => void = () => {};
+    (window as unknown as { App: unknown }).App = {
+      api: (path: string, options?: { method?: string }) => {
+        if (options?.method === "POST") return new Promise((resolve) => { finishSave = () => resolve({ data: {} }); });
+        return Promise.resolve({ data: { events: [], sources: [], emptyReason: "none" } });
+      },
+    };
+    const type = async (text: string) => {
+      const area = host.querySelector("textarea")!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, text);
+        area.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+    await open("cA");
+    await type("note for A");
+    await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    await open("cB");
+    await type("typing for B");
+    await act(async () => { finishSave(); });
+    await act(async () => { await Promise.resolve(); });
+    expect(host.querySelector("textarea")!.value).toBe("typing for B");
+  });
+
+  it("says plainly when hand-typed history is not set up on this site", async () => {
+    reply = () => ({
+      events: [{ id: "x", type: "form", at: "2026-12-22T10:00:00Z", title: "Sent a form" }],
+      sources: [{ key: "notes", label: "Notes", ok: false, notSetUp: true, error: "Hand-typed history is not set up on this site yet" }],
+      emptyReason: "",
+    });
+    await open("c1");
+    expect(host.textContent).toContain("Hand-typed history is not set up on this site yet");
+    expect(host.textContent).not.toContain("Could not read Notes");
   });
 });

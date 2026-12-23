@@ -7,3 +7,5 @@ You can add a note, call or email to the history and delete it again. If there i
 Activity-list items are not in the history yet: nothing links an Activity item to a CRM contact today, so showing that source would always read empty. It comes when that link exists.
 
 Needs `docs/SQL/crm_contact_notes.sql` run once for hand-typed entries to save; everything else works without it. Emails received are only there if logged by hand: nothing reads an inbox yet.
+
+Second review round: opening the same contact twice in a row (list, then Edit again) used to show a blank History; it now reloads every time. A slow save for one contact no longer wipes what you are typing for the next. A form with an empty name reads "an unnamed form". Before the database file is run, the History says plainly that hand-typed history is not set up on this site yet, instead of showing a database error. Form pages saved as site paths (like /contact-us) are now links, and the booking email line says "Latest booking email sent".
