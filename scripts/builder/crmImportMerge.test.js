@@ -265,3 +265,39 @@ test('a table a site never set up is skipped, not a failure', async () => {
     assert.ok(out.steps.some((s) => s.notSetUp));
   } finally { db.restore(); }
 });
+
+// ── review fixes (send-back round 1) ────────────────────────────────────────
+function enforceOneEmailPerList(db) {
+  const supabase = require('../../lib/supabase');
+  const inner = supabase.sbQuery;
+  supabase.sbQuery = async (args) => {
+    if (args.method === 'PATCH' && args.table === 'crm_contacts' && args.body && args.body.email) {
+      const id = new URLSearchParams(args.query).get('id').slice(3);
+      const clash = db.rowsOf('crm_contacts').find((r) => r.id !== id && String(r.email || '').toLowerCase() === String(args.body.email).toLowerCase());
+      if (clash) return { ok: false, status: 409, error: 'duplicate key value violates unique constraint idx_crm_contacts_email_per_config' };
+    }
+    return inner(args);
+  };
+}
+
+test('a kept contact with no email can take the duplicate\'s email (the database allows one per list)', async () => {
+  const db = installFakeDb();
+  try {
+    seedMerge(db);
+    const contacts = db.rowsOf('crm_contacts');
+    contacts[0].email = null;
+    enforceOneEmailPerList(db);
+    const out = await mrg().mergeContacts({ keep: asContact(contacts[0]), others: [asContact(contacts[1])], scope: { projectId: 'p1', userId: 'u1' } });
+    assert.equal(out.ok, true, out.error);
+    const rows = db.rowsOf('crm_contacts');
+    assert.deepEqual(rows.map((r) => r.id), ['keep']);
+    assert.equal(rows[0].email, 'b@x.com');
+    assert.equal(rows[0].data.other_emails, undefined, 'the waiting copy is cleared once the email is on the contact');
+  } finally { db.restore(); }
+});
+
+test('the hidden __crm_meta__ field is not offered as an import target', () => {
+  const targets = imp().importTargets({ standardFields: ['phone'], customFields: [{ key: '__crm_meta__', label: '' }, { key: 'city', label: 'City' }] });
+  assert.equal(targets.some((t) => t.key === '__crm_meta__'), false);
+  assert.ok(targets.some((t) => t.key === 'city'));
+});
