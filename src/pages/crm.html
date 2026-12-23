@@ -16,6 +16,7 @@
             <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="fields">Field Config</button>
             <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="activity">Activity</button>
             <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="pipeline">Pipeline</button>
+            <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="tasks">Follow-ups</button>
           </div>
 
           <div id="crmContactsPanel">
@@ -74,6 +75,13 @@
             <p class="page-heading-desc">Follow each lead from first contact to won or lost. Drag a card to another column, or use its Move to menu. Every move is written on the contact's History.</p>
             <!-- React island. Mounted by react-entry.js; see components/crm-pipeline/crm-pipeline-board.tsx. -->
             <div id="crmPipelineReactRoot"></div>
+          </div>
+
+          <div id="crmTasksPanel" class="hidden">
+            <h3>Follow-ups</h3>
+            <p class="page-heading-desc">What you owe each lead, and by when. Overdue follow-ups are listed first. Ticking one off writes it onto the contact's History.</p>
+            <!-- React island. Mounted by react-entry.js; see components/crm-tasks/crm-tasks-panel.tsx. -->
+            <div id="crmTasksReactRoot"></div>
           </div>
         </div>
 

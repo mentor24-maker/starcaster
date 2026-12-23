@@ -1,0 +1,30 @@
+/* CRM › Follow-ups — the React island at #crmTasksReactRoot
+   (components/crm-tasks/crm-tasks-panel.tsx). SC-1142. */
+.crm-tasks-filter { margin: 8px 0 12px; }
+.crm-tasks-list { list-style: none; padding: 0; margin: 0 0 12px; }
+.crm-task {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0 0 6px;
+  padding: 8px;
+  border: 1px solid var(--border, #ccc);
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+.crm-task-late { border-left: 4px solid var(--btn-danger-flat); }
+.crm-task-done { opacity: 0.7; }
+.crm-task-main { display: flex; align-items: center; gap: 8px; flex: 1 1 260px; min-width: 0; }
+.crm-task-late-tag { color: var(--btn-danger-flat); font-weight: 600; }
+.crm-tasks-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 12px 0; }
+.crm-tasks-add select,
+.crm-tasks-add input[type="text"],
+.crm-tasks-add input[type="date"],
+.crm-tasks-forms select { width: auto; max-width: 100%; min-width: 0; }
+.crm-task-tick { width: auto; min-width: 1rem; flex: 0 0 auto; margin: 0; }
+.crm-tasks-field { display: flex; flex-direction: column; gap: 2px; font-weight: 600; }
+.crm-tasks-field input, .crm-tasks-field select { font-weight: 400; }
+.crm-tasks-error { color: var(--btn-danger-flat); margin: 8px 0; }
+.crm-tasks-forms { list-style: none; padding: 0; }
+.crm-tasks-forms li { margin: 0 0 8px; }

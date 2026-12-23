@@ -101,6 +101,12 @@ function setup(crmOptions, { counter = null, mail = null, alertEmails = ['team@e
         : { ok: true, projectId: PROJECT }
     ),
   });
+  followUps.length = 0;
+  swap(resolve('lib/crmTasksStore.js'), {
+    getSettings: async () => ({ ok: true, data: { bookingFollowUpDays: 1 } }),
+    addAutomaticFollowUp: async (input) => { followUps.push(input); return { added: true }; },
+  });
+  swap(resolve('lib/crmDealsStore.js'), { dropCardForContact: async () => ({ ok: true }) });
   swap(SWAPPED.crmConfig, crm.config);
   swap(SWAPPED.crmContacts, crm.contactsStore);
   for (const p of RELOADED) delete require.cache[p];
@@ -116,6 +122,7 @@ function setup(crmOptions, { counter = null, mail = null, alertEmails = ['team@e
   return { db, crm, route, store, restore };
 }
 
+const followUps = [];
 let nextIp = 1;
 function stampedBooking(url, body) {
   if (!url.startsWith('/api/public/booking/book') || !body || typeof body !== 'object' || '_stamp' in body) return body;
@@ -461,6 +468,21 @@ test('SC-1069: a booking with no, forged or too-fresh page-visit stamp is refuse
     assert.equal(old.payload.error.code, 'STAMP_EXPIRED');
     assert.equal((ctx.db.data.get('bookings') || []).length, 0);
     assert.equal(ctx.crm.contacts.length, 0);
+  } finally {
+    ctx.restore();
+  }
+});
+
+test('SC-1142: the booking follow-up is counted in the BOOKED calendar\'s time zone', async () => {
+  const ctx = setup();
+  try {
+    const cal = await openCalendar(ctx, { timeZone: 'Pacific/Auckland' });
+    const slot = await firstFreeSlot(ctx, cal.id);
+    const booked = await call(ctx.route, 'POST', '/api/public/booking/book', { calendarId: cal.id, startsAt: slot.startsAt, ...VISITOR });
+    assert.equal(booked.status, 200, JSON.stringify(booked.payload));
+    assert.equal(followUps.length, 1, 'one automatic follow-up was asked for');
+    assert.equal(followUps[0].timeZone, 'Pacific/Auckland');
+    assert.equal(followUps[0].from, slot.startsAt);
   } finally {
     ctx.restore();
   }
