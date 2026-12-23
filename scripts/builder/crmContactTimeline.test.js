@@ -5,7 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  buildTimeline, eventsFromSubmissions, eventsFromBookings, eventsFromNotes, eventsFromActivity,
+  buildTimeline, eventsFromSubmissions, eventsFromBookings, eventsFromNotes,
 } = require('../../lib/crmContactTimeline');
 const { addNote } = require('../../lib/crmContactNotesStore');
 
@@ -16,12 +16,11 @@ test('merges every source, newest first', () => {
     ...eventsFromSubmissions([{ id: 's1', crmFormId: 'f1', createdAt: '2026-12-01T10:00:00Z', data: { message: 'Hi' }, pageUrl: 'https://x.test/contact' }], { f1: 'Contact us' }),
     ...eventsFromBookings([{ id: 'b1', createdAt: '2026-12-03T10:00:00Z', startsAt: '2026-12-10T15:00:00Z', status: 'confirmed', notifiedAt: '2026-12-03T10:00:05Z', notifyStatus: 'sent' }]),
     ...eventsFromNotes([{ id: 'n1', kind: 'call', body: 'Left a voicemail', occurredAt: '2026-12-02T09:00:00Z', createdBy: 'a@b.c' }]),
-    ...eventsFromActivity([{ id: 'a1', kind: 'video', title: 'Serve tips', url: 'https://youtu.be/x', lastSeenAt: '2026-12-04T00:00:00Z' }]),
   ];
   const t = buildTimeline({ contact: {}, sources: OK, events });
-  assert.deepEqual(t.events.map((e) => e.id), ['activity:a1', 'booking-email:b1', 'booking:b1', 'note:n1', 'form:s1']);
+  assert.deepEqual(t.events.map((e) => e.id), ['booking-email:b1', 'booking:b1', 'note:n1', 'form:s1']);
   assert.equal(t.emptyReason, '');
-  assert.match(t.events[4].title, /Contact us/);
+  assert.match(t.events[3].title, /Contact us/);
 });
 
 test('an empty timeline says why, with the date and source', () => {
@@ -35,7 +34,7 @@ test('an unreadable source is named, never read as empty', () => {
   assert.doesNotMatch(t.emptyReason, /No activity yet/);
 });
 
-test('a skipped source (client admin) is not reported as unreadable', () => {
+test('a skipped source is not reported as unreadable', () => {
   const t = buildTimeline({ contact: {}, sources: [{ key: 'activity', label: 'Activity list', ok: false, skipped: true }], events: [] });
   assert.match(t.emptyReason, /No activity yet/);
 });
@@ -51,4 +50,23 @@ test('addNote refuses an empty body and an unknown kind before touching the data
   assert.equal((await addNote('c1', { body: '  ' }, scope)).status, 400);
   assert.equal((await addNote('c1', { body: 'x', kind: 'sms' }, scope)).status, 400);
   assert.equal((await addNote('c1', { body: 'x' }, {})).status, 400);
+});
+
+test('a booking line carries a time for the client to format, never a raw timestamp in its title', () => {
+  const ev = eventsFromBookings([{ id: 'b3', createdAt: '2026-12-01T00:00:00Z', startsAt: '2026-12-10T20:00:00.000Z' }]);
+  assert.equal(ev[0].title, 'Booked a meeting');
+  assert.equal(ev[0].startsAt, '2026-12-10T20:00:00.000Z');
+});
+
+test('after a move, the original Booked and Cancelled lines do not print the NEW time', () => {
+  const ev = eventsFromBookings([{ id: 'b4', createdAt: '2026-12-01T00:00:00Z', startsAt: '2026-12-12T20:00:00.000Z', rescheduledAt: '2026-12-02T00:00:00Z', cancelledAt: '2026-12-03T00:00:00Z' }]);
+  assert.equal(ev.find((e) => e.id === 'booking:b4').startsAt, undefined);
+  assert.equal(ev.find((e) => e.id === 'booking-cancelled:b4').startsAt, undefined);
+  assert.equal(ev.find((e) => e.id === 'booking-moved:b4').startsAt, '2026-12-12T20:00:00.000Z');
+});
+
+test('a form whose name could not be read is not called deleted', () => {
+  const ev = eventsFromSubmissions([{ id: 's2', crmFormId: 'f9', createdAt: '2026-12-01T00:00:00Z', data: {} }], { f9: null });
+  assert.match(ev[0].title, /could not be read/);
+  assert.doesNotMatch(ev[0].title, /no longer exists/);
 });

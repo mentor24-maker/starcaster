@@ -7,7 +7,7 @@ const { listContacts, getContact, createContact, updateContact, deleteContact, f
 const { listForms, getForm, createForm, updateForm, deleteForm, getLastFormStoreError } = require('../lib/crmFormsStore');
 const { logActivity } = require('../lib/activityLog');
 const { loadTimeline } = require('../lib/crmContactTimeline');
-const { addNote, deleteNote } = require('../lib/crmContactNotesStore');
+const { addNote, deleteNote, deleteNotesForContact } = require('../lib/crmContactNotesStore');
 const { getContactAlertEmails } = require('../lib/projectSiteSettingsStore');
 const { getPublicProjectById } = require('../lib/projectsStore');
 const { sendEmail } = require('../lib/mailer');
@@ -454,6 +454,9 @@ async function handle(req, res, pathname, method) {
     if (!owned || !ownCrm) return sendErr(res, 404, 'Contact not found', { code: 'NOT_FOUND' }), true;
     const deleted = await deleteContact(id, requestScope(req));
     if (!deleted) return sendErr(res, 404, 'Contact not found', { code: 'NOT_FOUND' }), true;
+    // The history goes with the person. A failure here is logged, not fatal: the contact is already gone.
+    const notesGone = await deleteNotesForContact(id, requestScope(req));
+    if (!notesGone.ok) console.error(`[crm] contact ${id} deleted but its history entries were not: ${notesGone.error}`);
     logActivity({ action: 'crm_contact.deleted', entityType: 'crm_contact', entityId: id, summary: `CRM contact deleted: ${id}` });
     return sendOk(res, 200, { deleted: true, id }, { deleted: true }), true;
   }
@@ -471,10 +474,8 @@ async function handle(req, res, pathname, method) {
     if (!owned || !ownCrm) return sendErr(res, 404, 'Contact not found', { code: 'NOT_FOUND' }), true;
 
     if (timelineMatch && method === 'GET') {
-      // The Activity list is the agency's own outreach and is denied to a client
-      // site admin everywhere else (lib/projectAdminApiAuth.js); keep it out here too.
-      const timeline = await loadTimeline(owned, scope, { includeActivity: !req.authUser?.isProjectAdmin });
-      return sendOk(res, 200, timeline, timeline), true;
+      const timeline = await loadTimeline(owned, scope);
+      return sendOk(res, 200, timeline), true;
     }
     if (timelineNoteMatch && !timelineNoteMatch[2] && method === 'POST') {
       const body = await parseJsonBody(req);

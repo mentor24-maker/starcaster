@@ -2,7 +2,7 @@
 import { act } from "react-dom/test-utils";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import CrmTimelinePanel, { CONTACT_OPENED_EVENT, safeHref, unreadSources, type Timeline } from "./crm-timeline-panel";
+import CrmTimelinePanel, { CONTACT_OPENED_EVENT, eventTitle, safeHref, unreadSources, type Timeline } from "./crm-timeline-panel";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -14,6 +14,17 @@ describe("helpers", () => {
   });
   it("a skipped source is not unreadable", () => {
     expect(unreadSources([{ key: "a", label: "A", ok: false, skipped: true }, { key: "b", label: "B", ok: false }, { key: "c", label: "C", ok: true }]).map((s) => s.key)).toEqual(["b"]);
+  });
+});
+
+describe("eventTitle", () => {
+  it("writes a meeting time for a person, not as a raw timestamp", () => {
+    const t = eventTitle({ id: "b", type: "booking", at: "2026-12-01T00:00:00Z", title: "Booked a meeting", startsAt: "2026-11-25T20:00:00.000Z", startsAtJoin: " for " });
+    expect(t).toContain("Booked a meeting for ");
+    expect(t).not.toContain("T20:00:00");
+  });
+  it("leaves a title with no time alone", () => {
+    expect(eventTitle({ id: "b", type: "booking", at: "x", title: "Cancelled the meeting" })).toBe("Cancelled the meeting");
   });
 });
 
@@ -98,5 +109,19 @@ describe("panel", () => {
     });
     await open("c1");
     expect(host.textContent).toContain("Could not read Bookings");
+  });
+
+  it("a slow reply for a contact that was closed does not replace the open one", async () => {
+    const resolvers: Record<string, (v: unknown) => void> = {};
+    (window as unknown as { App: unknown }).App = {
+      api: (path: string) => new Promise((resolve) => { resolvers[path.includes("/cA/") ? "A" : "B"] = resolve; }),
+    };
+    const tl = (title: string): { data: Timeline } => ({ data: { events: [{ id: title, type: "note", at: "2026-12-22T10:00:00Z", title }], sources: [], emptyReason: "" } });
+    await open("cA");
+    await open("cB");
+    await act(async () => { resolvers.B(tl("B history")); });
+    await act(async () => { resolvers.A(tl("A history")); });
+    expect(host.textContent).toContain("B history");
+    expect(host.textContent).not.toContain("A history");
   });
 });

@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
  * CRM › Contact › History (SC-1140, CRM overhaul 2 of 7). One timeline per
- * contact, newest first: forms, bookings, emails, notes and Activity-list items.
+ * contact, newest first: forms, bookings, emails and notes.
  * A React island mounted into #crmTimelineReactRoot by react-entry.js; the
  * vanilla contact screen (public/js/crm.js) announces the open contact with the
  * `crm:contact-opened` window event. Data: /api/crm/contacts/:id/timeline
@@ -22,6 +22,8 @@ export type TimelineEvent = {
   detail?: string;
   link?: string;
   by?: string;
+  startsAt?: string;
+  startsAtJoin?: string;
   noteId?: string;
   deletable?: boolean;
 };
@@ -43,7 +45,6 @@ const TYPE_LABELS: Record<string, string> = {
   email: 'Email',
   note: 'Note',
   call: 'Call',
-  activity: 'Activity',
 };
 
 type ApiFn = (path: string, options?: Record<string, unknown>) => Promise<{ data?: unknown }>;
@@ -57,6 +58,13 @@ export function formatWhen(iso: string): string {
   const ms = Date.parse(iso);
   if (!Number.isFinite(ms)) return iso;
   return new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+/** The title, with a meeting time written for a person (never the raw timestamp). */
+export function eventTitle(ev: TimelineEvent): string {
+  if (!ev.startsAt) return ev.title;
+  const ms = Date.parse(ev.startsAt);
+  return Number.isFinite(ms) ? `${ev.title}${ev.startsAtJoin || ' for '}${formatWhen(ev.startsAt)}` : ev.title;
 }
 
 /** Only http(s) addresses become links; anything else shows as text. */
@@ -76,6 +84,9 @@ export default function CrmTimelinePanel() {
   const [kind, setKind] = useState('note');
   const [body, setBody] = useState('');
   const [saving, setSaving] = useState(false);
+  // The contact that is open RIGHT NOW. A slow reply for a contact that has since
+  // been closed must not replace the one on screen.
+  const openId = useRef<string | null>(null);
 
   useEffect(() => {
     const onOpen = (e: Event) => {
@@ -83,6 +94,8 @@ export default function CrmTimelinePanel() {
       setTimeline(null);
       setError('');
       setBody('');
+      setKind('note');
+      openId.current = id;
       setContactId(id);
     };
     window.addEventListener(CONTACT_OPENED_EVENT, onOpen);
@@ -96,11 +109,11 @@ export default function CrmTimelinePanel() {
     setError('');
     try {
       const res = await api(`/api/crm/contacts/${encodeURIComponent(id)}/timeline`);
-      setTimeline(res.data as Timeline);
+      if (openId.current === id) setTimeline(res.data as Timeline);
     } catch (err) {
-      setError((err as Error)?.message || 'The history could not be loaded.');
+      if (openId.current === id) setError((err as Error)?.message || 'The history could not be loaded.');
     } finally {
-      setLoading(false);
+      if (openId.current === id) setLoading(false);
     }
   }, []);
 
@@ -119,9 +132,9 @@ export default function CrmTimelinePanel() {
         body: JSON.stringify({ kind, body }),
       });
       setBody('');
-      await load(contactId); // show what the server kept, not what was typed
+      if (openId.current === contactId) await load(contactId); // show what the server kept, not what was typed
     } catch (err) {
-      setError((err as Error)?.message || 'The entry could not be saved.');
+      if (openId.current === contactId) setError((err as Error)?.message || 'The entry could not be saved.');
     } finally {
       setSaving(false);
     }
@@ -132,9 +145,9 @@ export default function CrmTimelinePanel() {
     if (!api || !contactId || !window.confirm('Delete this entry? This cannot be undone.')) return;
     try {
       await api(`/api/crm/contacts/${encodeURIComponent(contactId)}/timeline/notes/${encodeURIComponent(noteId)}`, { method: 'DELETE' });
-      await load(contactId);
+      if (openId.current === contactId) await load(contactId);
     } catch (err) {
-      setError((err as Error)?.message || 'The entry could not be deleted.');
+      if (openId.current === contactId) setError((err as Error)?.message || 'The entry could not be deleted.');
     }
   };
 
@@ -165,7 +178,7 @@ export default function CrmTimelinePanel() {
             return (
               <li key={ev.id} data-type={ev.type} style={{ borderLeft: '3px solid var(--border, #ccc)', padding: '0.25rem 0.75rem', marginBottom: '0.75rem' }}>
                 <div className="meta">{TYPE_LABELS[ev.type] || ev.type} · {formatWhen(ev.at)}{ev.by ? ` · ${ev.by}` : ''}</div>
-                <div><strong>{href ? <a href={href} target="_blank" rel="noopener noreferrer">{ev.title}</a> : ev.title}</strong></div>
+                <div><strong>{href ? <a href={href} target="_blank" rel="noopener noreferrer">{ev.title}</a> : eventTitle(ev)}</strong></div>
                 {ev.detail ? <div style={{ whiteSpace: 'pre-wrap' }}>{ev.detail}</div> : null}
                 {ev.deletable && ev.noteId ? (
                   <button type="button" className="btn" style={{ padding: '0.1rem 0.4rem', fontSize: '0.75rem' }} onClick={() => void removeNote(ev.noteId as string)}>Delete</button>
