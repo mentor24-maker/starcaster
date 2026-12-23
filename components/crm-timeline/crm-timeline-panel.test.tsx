@@ -174,3 +174,65 @@ describe("panel", () => {
     expect(host.textContent).not.toContain("Could not read Notes");
   });
 });
+
+describe("email this contact (SC-1143)", () => {
+  let host: HTMLDivElement;
+  let root: Root;
+  let calls: Array<{ path: string; body?: string }>;
+  let unsubscribed: boolean | null;
+
+  const open = async () => {
+    await act(async () => { window.dispatchEvent(new CustomEvent(CONTACT_OPENED_EVENT, { detail: { contactId: "c1" } })); });
+    await act(async () => { await Promise.resolve(); });
+  };
+  const setValue = async (el: Element, value: string) => {
+    const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, value);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+
+  beforeEach(() => {
+    calls = [];
+    unsubscribed = false;
+    (window as unknown as { App: unknown }).App = {
+      api: async (path: string, options?: { body?: string }) => {
+        calls.push({ path, body: options?.body });
+        if (path.endsWith("/email")) return { data: { logged: true } };
+        return { data: { events: [], sources: [], emptyReason: "none", unsubscribed, emailTemplates: [{ id: "t1", name: "Follow up", subject: "Hi {{firstName}}", body: "Body text" }] } };
+      },
+    };
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    act(() => { root.render(<CrmTimelinePanel />); });
+  });
+  afterEach(() => { act(() => root.unmount()); host.remove(); });
+
+  it("a template fills the subject and message, and sending posts them", async () => {
+    await open();
+    const select = host.querySelector('select[aria-label="Start from a template"]') as HTMLSelectElement;
+    await act(async () => { select.value = "t1"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect((host.querySelector('input[aria-label="Subject"]') as HTMLInputElement).value).toBe("Hi {{firstName}}");
+    await act(async () => { host.querySelectorAll("form")[1].dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    await act(async () => { await Promise.resolve(); });
+    const post = calls.find((c) => c.path === "/api/crm/contacts/c1/email");
+    expect(JSON.parse(post!.body!)).toEqual({ subject: "Hi {{firstName}}", body: "Body text" });
+    expect(host.textContent).toContain("Email sent and added to the history.");
+  });
+
+  it("an unsubscribed contact cannot be emailed, and it says why", async () => {
+    unsubscribed = true;
+    await open();
+    expect(host.textContent).toContain("has unsubscribed");
+    expect((Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "Send email") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("when the unsubscribe list cannot be read, sending is off and it says so", async () => {
+    unsubscribed = null;
+    await open();
+    expect(host.textContent).toContain("Could not check whether this contact has unsubscribed");
+    expect((Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "Send email") as HTMLButtonElement).disabled).toBe(true);
+  });
+});

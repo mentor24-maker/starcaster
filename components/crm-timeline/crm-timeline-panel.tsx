@@ -30,7 +30,9 @@ export type TimelineEvent = {
 
 export type TimelineSource = { key: string; label: string; ok: boolean; skipped?: boolean; error?: string; notSetUp?: boolean };
 
-export type Timeline = { events: TimelineEvent[]; sources: TimelineSource[]; emptyReason: string };
+export type Timeline = { events: TimelineEvent[]; sources: TimelineSource[]; emptyReason: string; unsubscribed?: boolean | null; emailTemplates?: EmailTemplate[] };
+
+export type EmailTemplate = { id: string; name: string; subject: string; body: string };
 
 export const NOTE_KINDS: Array<{ value: string; label: string }> = [
   { value: 'note', label: 'Note' },
@@ -87,6 +89,12 @@ export default function CrmTimelinePanel() {
   const [kind, setKind] = useState('note');
   const [body, setBody] = useState('');
   const [saving, setSaving] = useState(false);
+  // Email this contact (SC-1143). {{firstName}} blanks are filled in on the server.
+  const [mailSubject, setMailSubject] = useState('');
+  const [mailBody, setMailBody] = useState('');
+  const [mailSending, setMailSending] = useState(false);
+  const [mailNote, setMailNote] = useState('');
+  const [mailError, setMailError] = useState('');
   // The contact that is open RIGHT NOW. A slow reply for a contact that has since
   // been closed must not replace the one on screen.
   const openId = useRef<string | null>(null);
@@ -101,6 +109,10 @@ export default function CrmTimelinePanel() {
       setError('');
       setBody('');
       setKind('note');
+      setMailSubject('');
+      setMailBody('');
+      setMailNote('');
+      setMailError('');
       openId.current = id;
       setContactId(id);
       setOpenCount((n) => n + 1);
@@ -149,6 +161,38 @@ export default function CrmTimelinePanel() {
     }
   };
 
+  const pickTemplate = (id: string) => {
+    const t = (timeline?.emailTemplates || []).find((x) => x.id === id);
+    if (t) { setMailSubject(t.subject); setMailBody(t.body); }
+  };
+
+  const sendMail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const api = getApi();
+    if (!api || !contactId) return;
+    setMailSending(true);
+    setMailError('');
+    setMailNote('');
+    try {
+      const res = await api(`/api/crm/contacts/${encodeURIComponent(contactId)}/email`, {
+        method: 'POST',
+        body: JSON.stringify({ subject: mailSubject, body: mailBody }),
+      });
+      if (openId.current !== contactId) return;
+      const data = (res.data || {}) as { logged?: boolean; logError?: string };
+      setMailSubject('');
+      setMailBody('');
+      setMailNote(data.logged === false
+        ? `The email was sent, but it could not be written to the history: ${data.logError || 'unknown reason'}.`
+        : 'Email sent and added to the history.');
+      await load(contactId);
+    } catch (err) {
+      if (openId.current === contactId) setMailError((err as Error)?.message || 'The email could not be sent.');
+    } finally {
+      setMailSending(false);
+    }
+  };
+
   const removeNote = async (noteId: string) => {
     const api = getApi();
     if (!api || !contactId || !window.confirm('Delete this entry? This cannot be undone.')) return;
@@ -175,6 +219,24 @@ export default function CrmTimelinePanel() {
         <button type="submit" className="btn" disabled={saving}>{saving ? 'Saving…' : 'Add to history'}</button>
       </form>
       {error ? <p role="alert" className="crm-timeline-error">{error}</p> : null}
+      <h3>Email this contact</h3>
+      {timeline && timeline.unsubscribed === true ? (
+        <p className="meta" role="status">This contact has unsubscribed, so emails cannot be sent to them.</p>
+      ) : null}
+      {timeline && timeline.unsubscribed === null ? (
+        <p className="meta" role="status">Could not check whether this contact has unsubscribed, so sending is switched off for now. Reload to try again.</p>
+      ) : null}
+      <form onSubmit={sendMail} className="crm-timeline-add">
+        <select aria-label="Start from a template" value="" onChange={(e) => pickTemplate(e.target.value)}>
+          <option value="">Start from a template…</option>
+          {(timeline?.emailTemplates || []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
+        <input type="text" aria-label="Subject" placeholder="Subject" value={mailSubject} onChange={(e) => setMailSubject(e.target.value)} />
+        <textarea aria-label="Message" rows={6} value={mailBody} onChange={(e) => setMailBody(e.target.value)} placeholder="Write your message. {{firstName}} is filled in for you." />
+        <button type="submit" className="btn" disabled={mailSending || !timeline || timeline.unsubscribed !== false}>{mailSending ? 'Sending…' : 'Send email'}</button>
+      </form>
+      {mailError ? <p role="alert" className="crm-timeline-error">{mailError}</p> : null}
+      {mailNote ? <p role="status" className="meta">{mailNote}</p> : null}
       {unread.length > 0 && timeline && timeline.events.length > 0 ? (
         <p className="meta">{unread.map((s) => (s.notSetUp ? `${s.error}, so notes and calls are not shown.` : `Could not read ${s.label} just now, so some history may be missing.`)).join(' ')}</p>
       ) : null}

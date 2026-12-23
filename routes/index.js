@@ -76,6 +76,7 @@ const crm         = require('./crm');
 const booking     = require('./booking');
 const bookingPublic = require('./bookingPublic');
 const bookingManage = require('./bookingManage');
+const crmUnsubscribe = require('./crmUnsubscribe');
 const bookingReminders = require('./bookingReminders');
 const blog        = require('./blog');
 const events      = require('./events');
@@ -199,6 +200,8 @@ const ROUTE_MODULES = [
   // bookingManage (SC-912) first: it owns /api/public/booking/manage, which
   // bookingPublic would otherwise answer 404.
   bookingManage,
+  // The emailed Unsubscribe link (SC-1143): ahead of publicSite, which would answer it 404.
+  crmUnsubscribe,
   bookingPublic,
   blog,
   events,
