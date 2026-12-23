@@ -122,6 +122,7 @@
     "spirality:where": "node scripts/spirality.mjs where",
     "broken-links": "doppler run --project starcaster --config dev --no-check-version -- node scripts/broken_links_check.mjs",
     "context": "doppler run --project starcaster --config dev --no-check-version -- node scripts/context.mjs",
+    "crm:inventory": "doppler run --project starcaster --config dev --no-check-version -- node scripts/crm_contacts_inventory.mjs",
     "stale-answer": "doppler run --project starcaster --config dev --no-check-version -- node scripts/stale_answer.mjs",
     "report:failure": "doppler run --project starcaster --config dev --no-check-version -- node scripts/report_job_failure.mjs",
     "provision:node": "bash scripts/provision_node.sh",
