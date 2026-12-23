@@ -111,6 +111,15 @@ describe("the panel", () => {
     expect(host.querySelector('section[aria-label="Overdue"]')?.textContent).toMatch(/days? overdue/);
   });
 
+  it("lays out with the standard radio group, a natural-size tick box and permanent labels (CSS measured in a browser, round 3)", async () => {
+    await open();
+    expect(host.querySelectorAll(".crm-tasks-filter.sc-radio-group .sc-radio-option input[type='radio']").length).toBe(2);
+    expect(host.querySelector("input[type='checkbox'].crm-task-tick")).not.toBeNull();
+    expect(host.querySelectorAll(".crm-tasks-add label.crm-tasks-field").length).toBe(4);
+    expect(host.querySelector(".crm-tasks-add button")?.textContent).toBe("Add Follow-up");
+    expect(host.querySelector(".crm-tasks-small")).toBeNull();
+  });
+
   it("ticking a task reloads from the server's copy and it leaves the list", async () => {
     await open();
     const box = host.querySelector("input[aria-label='Mark done: Task late']") as HTMLInputElement;

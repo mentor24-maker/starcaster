@@ -218,14 +218,14 @@ export default function CrmTasksPanel() {
   const row = (t: Task, late: boolean) => (
     <li key={t.id} className={`crm-task${late ? ' crm-task-late' : ''}`}>
       <label className="crm-task-main">
-        <input type="checkbox" checked={t.status === 'done'} onChange={(e) => void tick(t, e.target.checked)} aria-label={`Mark done: ${t.title}`} />
+        <input type="checkbox" className="crm-task-tick" checked={t.status === 'done'} onChange={(e) => void tick(t, e.target.checked)} aria-label={`Mark done: ${t.title}`} />
         <span><strong>{t.title}</strong> <span className="meta">for {nameOf(data!.contacts, t.crmContactId)}</span></span>
       </label>
       <div className="meta">
         {late ? <span className="crm-task-late-tag">{overdueWords(t.dueDate, today)} · </span> : null}
         Due {dueWords(t.dueDate)}{t.assignedTo ? ` · for ${t.assignedTo}` : ''}{t.source && t.source !== 'By hand' ? ` · added by ${t.source}` : ''}
       </div>
-      <button type="button" className="btn crm-tasks-small" onClick={() => void remove(t)}>Remove</button>
+      <button type="button" className="btn btn-sm" onClick={() => void remove(t)}>Remove</button>
     </li>
   );
 
@@ -244,9 +244,9 @@ export default function CrmTasksPanel() {
         <>
           {data.cappedOpen ? <p role="alert" className="crm-tasks-error"><strong>Only the first 2000 open follow-ups are shown.</strong> Later ones are not on this screen until some are finished or removed.</p> : null}
           {buckets.overdue.length ? <p role="alert" className="crm-tasks-error"><strong>{buckets.overdue.length} overdue.</strong> These leads were promised a follow-up by a day that has passed.</p> : null}
-          <div className="crm-tasks-filter">
-            <label><input type="radio" name="crm-tasks-who" checked={!onlyMine} onChange={() => setOnlyMine(false)} /> Everyone</label>{' '}
-            <label><input type="radio" name="crm-tasks-who" checked={onlyMine} onChange={() => setOnlyMine(true)} disabled={!data.me} /> Just Me{data.me ? ` (${data.me}) and unassigned` : ''}</label>
+          <div className="crm-tasks-filter sc-radio-group" role="radiogroup" aria-label="Whose follow-ups to show">
+            <label className="sc-radio-option"><input type="radio" name="crm-tasks-who" checked={!onlyMine} onChange={() => setOnlyMine(false)} /> <span className="sc-radio-label">Everyone</span></label>
+            <label className="sc-radio-option"><input type="radio" name="crm-tasks-who" checked={onlyMine} onChange={() => setOnlyMine(true)} disabled={!data.me} /> <span className="sc-radio-label">Just Me{data.me ? ` (${data.me}) and unassigned` : ''}</span></label>
           </div>
           {empty ? <p className="meta">{empty}</p> : null}
           {section('Overdue', buckets.overdue, true)}
@@ -254,24 +254,24 @@ export default function CrmTasksPanel() {
           {section('Coming up', buckets.upcoming)}
 
           <form onSubmit={addTask} className="crm-tasks-add">
-            <select aria-label="Contact to follow up with" value={contact} onChange={(e) => setContact(e.target.value)}>
+            <label className="crm-tasks-field">Contact <select value={contact} onChange={(e) => setContact(e.target.value)}>
               <option value="">{data.contacts.length ? 'Choose a contact…' : 'This CRM has no contacts'}</option>
               {data.contacts.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-            </select>
-            <input type="text" aria-label="What to do" placeholder="What to do, e.g. Call Maria back" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
-            <input type="date" aria-label="Due date" value={due} onChange={(e) => setDue(e.target.value)} />
-            <input type="text" aria-label="Who it is for" placeholder={data.me ? `Who it is for (e.g. ${data.me})` : 'Who it is for'} maxLength={200} value={who} onChange={(e) => setWho(e.target.value)} />
-            <button type="submit" className="btn" disabled={!contact || !title.trim() || !due}>Add follow-up</button>
+            </select></label>
+            <label className="crm-tasks-field">What to Do <input type="text" placeholder="e.g. Call Maria back" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+            <label className="crm-tasks-field">Due Date <input type="date" value={due} onChange={(e) => setDue(e.target.value)} /></label>
+            <label className="crm-tasks-field">Who It Is For <input type="text" placeholder={data.me ? `e.g. ${data.me}` : 'An email address'} maxLength={200} value={who} onChange={(e) => setWho(e.target.value)} /></label>
+            <button type="submit" className="btn btn-sm" disabled={!contact || !title.trim() || !due}>Add Follow-up</button>
           </form>
 
           {data.cappedDone ? <p className="meta">Only the 500 most recently due finished follow-ups are listed.</p> : null}
-          <p><button type="button" className="btn crm-tasks-small" onClick={() => setShowDone((v) => !v)}>{showDone ? 'Hide' : 'Show'} done ({done.length})</button></p>
+          <p><button type="button" className="btn btn-sm" onClick={() => setShowDone((v) => !v)}>{showDone ? 'Hide' : 'Show'} Done ({done.length})</button></p>
           {showDone ? (done.length ? (
             <ul className="crm-tasks-list">
               {done.map((t) => (
                 <li key={t.id} className="crm-task crm-task-done">
                   <label className="crm-task-main">
-                    <input type="checkbox" checked onChange={() => void tick(t, false)} aria-label={`Reopen: ${t.title}`} />
+                    <input type="checkbox" className="crm-task-tick" checked onChange={() => void tick(t, false)} aria-label={`Reopen: ${t.title}`} />
                     <span><s>{t.title}</s> <span className="meta">for {nameOf(data.contacts, t.crmContactId)}</span></span>
                   </label>
                 </li>
@@ -280,7 +280,7 @@ export default function CrmTasksPanel() {
           ) : <p className="meta">No follow-up has been ticked off yet.</p>) : null}
 
           <h4>Add follow-ups automatically</h4>
-          <p className="meta">A new contact can get a follow-up by themselves, due this many days later. 0 means none. A contact who already has an open follow-up from the same form or from bookings is not given a second one.</p>
+          <p className="meta">Anyone who sends a form or books a meeting can get a follow-up added by itself, due this many days later. 0 means none. A contact who already has an open follow-up from the same form or from bookings is not given a second one.</p>
           {data.settings ? (
             <p>
               <label>After a Booking, Follow Up In{' '}
