@@ -41,16 +41,16 @@ function sourceFiles(dir) {
 // The registry itself
 // ---------------------------------------------------------------------------
 
-test('all standing tickets are registered (nine names)', () => {
+test('all standing tickets are registered (eight names)', () => {
   // Eight names for seven tickets ("SQL waiting for you" joined on task 86bcwam1k,
-  // "Broken links on client sites" on 86bcxn69z, "Google Drive sign-in needed on
-  // the MacBook" on SC-879): the team chat is registered under its old
+  // "Broken links on client sites" on 86bcxn69z; "Mac Mini disk space" stays as a
+  // plain name after its job moved to Reel Spinner, SC-1152): the team chat is registered under its old
   // name too (task 86bc0mmyu). Until the first post from new code renames it,
   // the ticket still reads "Undelivered alarms", and dropping that name here
   // would make throughput count saving a message as a ticket that shipped.
   assert.deepEqual(
     [...noticeboards.NOTICEBOARD_NAMES].sort(),
-    ['Broken links on client sites', 'Google Drive sign-in needed on the MacBook', 'Mac Mini disk space', 'Node roll call', 'Pipeline pause switch', 'Pipeline pulse', 'SQL waiting for you', 'Team chat', 'Undelivered alarms'],
+    ['Broken links on client sites', 'Mac Mini disk space', 'Node roll call', 'Pipeline pause switch', 'Pipeline pulse', 'SQL waiting for you', 'Team chat', 'Undelivered alarms'],
   );
 });
 

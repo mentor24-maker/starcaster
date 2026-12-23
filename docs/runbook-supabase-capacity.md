@@ -280,13 +280,14 @@ The third is the one that cannot be fooled by a deleted file.
   project, and it is about 3% of the steady allowance. Do not chase it.
 - **325 indexes nothing has used since Nov 24.** Together they are 7 MB.
   Dropping them would save nothing worth the risk.
-- **The 30-second polls from the Mini** (the Reel Spinner worker, and the
+- **The 30-second polls from the Mini** (the
   outreach worker checking three settings rows for a "Check now" press, about
   360 reads an hour). Every one is answered from memory. They are not a disk
   cost.
-- **Reel Spinner's sixteen tables** are 9.5% of table reads, 0.6% of writes and
-  0.8% of disk reads. Moving them to their own database (SC-1006) is right for
-  other reasons and will not change this warning.
+- **Reel Spinner's sixteen tables** were 9.5% of table reads, 0.6% of writes and
+  0.8% of disk reads when this was measured (2026-12-15). Reel Spinner has its
+  own database now (SC-1006), so that share no longer comes from this one; the
+  old tables are dropped from StarCaster's by SC-1154.
 
 ### What the per-query statistics said, once they could be read
 
