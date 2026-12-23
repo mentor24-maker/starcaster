@@ -1,0 +1,45 @@
+/* CRM › Pipeline — the React island at #crmPipelineReactRoot
+   (components/crm-pipeline/crm-pipeline-board.tsx). SC-1141. */
+.crm-pipeline-columns {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  max-width: 100%;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  margin: 8px 0 16px;
+}
+.crm-pipeline-column {
+  flex: 0 0 220px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--border, #ccc);
+  border-radius: 6px;
+}
+.crm-pipeline-column[data-outcome="won"] { border-top: 3px solid var(--accent); }
+.crm-pipeline-column[data-outcome="lost"] { border-top: 3px solid var(--btn-danger-flat); }
+.crm-pipeline-column-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.crm-pipeline-card {
+  margin: 0 0 8px;
+  padding: 8px;
+  border: 1px solid var(--border, #ccc);
+  border-radius: 4px;
+  cursor: grab;
+  overflow-wrap: anywhere;
+}
+.crm-pipeline-move { display: flex; flex-direction: column; gap: 2px; margin: 6px 0; }
+.crm-pipeline-move select,
+.crm-pipeline-add select,
+.crm-pipeline-add input[type="text"],
+.crm-pipeline-forms select { width: auto; max-width: 100%; min-width: 0; }
+.crm-pipeline-small { padding: 0.1rem 0.4rem; font-size: var(--text-xs); }
+.crm-pipeline-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+.crm-pipeline-error { color: var(--btn-danger-flat); margin: 8px 0; }
+.crm-pipeline-forms { list-style: none; padding: 0; }
+.crm-pipeline-forms li { margin: 0 0 8px; }
