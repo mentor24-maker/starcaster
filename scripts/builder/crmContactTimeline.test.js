@@ -81,8 +81,39 @@ test('a missing notes table is said plainly, not as a read failure', () => {
   assert.doesNotMatch(t.emptyReason, /could not be read/);
 });
 
-test('the notes store recognises a missing table', () => {
-  const { isMissingTable } = require('../../lib/crmContactNotesStore');
-  assert.equal(isMissingTable('relation "public.crm_contact_notes" does not exist'), true);
-  assert.equal(isMissingTable('connection refused'), false);
+test('a confirmed missing table reads as not set up; a schema-cache hiccup does not', async () => {
+  const supabase = require('../../lib/supabase');
+  const store = require('../../lib/crmContactNotesStore');
+  const origQuery = supabase.sbQuery;
+  const origConfigured = supabase.isConfigured;
+  const scope = { projectId: 'p1', userId: 'u1', userEmail: 'a@b.c' };
+  try {
+    supabase.isConfigured = () => true;
+    // The store destructured at require time; reload it with the stubs in place.
+    delete require.cache[require.resolve('../../lib/crmContactNotesStore')];
+    const answer = (res) => { supabase.sbQuery = async () => res; return require('../../lib/crmContactNotesStore'); };
+
+    let s = answer({ ok: false, status: 404, error: 'Could not find the table', raw: { code: 'PGRST205' } });
+    let r = await s.listNotesForContact('c1', scope);
+    assert.equal(r.notSetUp, true);
+    assert.equal(r.error, store.NOT_SET_UP);
+
+    delete require.cache[require.resolve('../../lib/crmContactNotesStore')];
+    s = answer({ ok: false, status: 503, error: 'Could not query the database for the schema cache', raw: { code: 'PGRST002' } });
+    r = await s.listNotesForContact('c1', scope);
+    assert.notEqual(r.notSetUp, true);
+    assert.doesNotMatch(r.error, /not set up/);
+    r = await s.addNote('c1', { body: 'hi' }, scope);
+    assert.notEqual(r.notSetUp, true);
+    assert.doesNotMatch(r.error, /not set up/);
+
+    delete require.cache[require.resolve('../../lib/crmContactNotesStore')];
+    s = answer({ ok: false, status: 400, error: 'column "kind" of relation "crm_contact_notes" does not exist', raw: {} });
+    r = await s.listNotesForContact('c1', scope);
+    assert.notEqual(r.notSetUp, true);
+  } finally {
+    supabase.sbQuery = origQuery;
+    supabase.isConfigured = origConfigured;
+    delete require.cache[require.resolve('../../lib/crmContactNotesStore')];
+  }
 });
