@@ -9,6 +9,7 @@
  *   POST   /api/activity-items          { items: [...] } or one item — add, de-duplicated by URL
  *   PATCH  /api/activity-items/:id      { title?, notes? }
  *   DELETE /api/activity-items/:id
+ *   GET    /api/activity-items/flagged-profiles   ids of the people already flagged
  *   POST   /api/activity-items/tags     { itemIds, add: [tag], remove: [tag] } — tag a batch
  *   GET    /api/activity-tags           the tag list
  *   POST   /api/activity-tags           { tag }
@@ -95,6 +96,11 @@ async function handleItems(req, res, pathname, method, scope) {
       return reply(res, await store.addItems(items, scope));
     }
     return sendErr(res, 405, 'Method not allowed'), true;
+  }
+
+  if (pathname === `${ITEMS}/flagged-profiles`) {
+    if (method !== 'GET') return sendErr(res, 405, 'Method not allowed'), true;
+    return reply(res, await store.flaggedContacts(scope));
   }
 
   if (pathname === `${ITEMS}/tags`) {

@@ -26,7 +26,8 @@ const B = { projectId: 'proj_b', userId: 'ann' };
 
 /** A fresh database. `refuse` makes the next calls on a table fail, like a database that said no. */
 function world() {
-  const sql = fs.readFileSync(path.join(ROOT, 'docs', 'SQL', 'activity_items_setup.sql'), 'utf8');
+  const sql = ['activity_items_setup.sql', 'social_contacts_setup.sql']
+    .map((f) => fs.readFileSync(path.join(ROOT, 'docs', 'SQL', f), 'utf8')).join('\n');
   const db = createFakeDb(parseSchemaText(sql));
   const refusing = new Set();
   const sbQuery = async (call) => {
@@ -51,7 +52,7 @@ function world() {
     id: supabasePath, filename: supabasePath, loaded: true,
     exports: {
       isConfigured: () => true,
-      tableConfig: () => ({ activityItems: 'activity_items', activityTags: 'activity_tags', activityItemTags: 'activity_item_tags' }),
+      tableConfig: () => ({ socialContacts: 'social_contacts', activityItems: 'activity_items', activityTags: 'activity_tags', activityItemTags: 'activity_item_tags' }),
       sbQuery,
     },
   };
@@ -62,6 +63,7 @@ function world() {
     items: () => db.data.get('activity_items'),
     tags: () => db.data.get('activity_tags'),
     pairs: () => db.data.get('activity_item_tags'),
+    contacts: () => db.data.get('social_contacts'),
     refuse: (method, table) => refusing.add(`${method} ${table}`),
     calls: db.calls,
   };
@@ -648,4 +650,111 @@ test('a tag-filtered page past the end is an empty page with a notice', async ()
   assert.deepEqual(past.data.items, []);
   assert.equal(past.data.total, 2);
   assert.match(past.data.notice, /no more items/i);
+});
+
+// ── SC-1137: flagging a social profile ───────────────────────────────────
+
+async function person(w, scope, name, url, key) {
+  const sc = require('../../lib/projectScope.js');
+  const row = await sc.scopedInsertRow('social_contacts', { platform: 'LinkedIn', name, profile_url: url, identity_key: key || url }, scope);
+  const res = await require('../../lib/supabase.js').sbQuery({
+    method: 'POST', table: 'social_contacts', body: [row], headers: { Prefer: 'return=representation' },
+  });
+  assert.equal(res.ok, true, JSON.stringify(res));
+  return res.data[0].id;
+}
+
+test('flagging a person: one profile item linked by id, flagging again makes no second one', async () => {
+  const w = world();
+  const id = await person(w, A, 'Ada Lovelace', 'https://www.linkedin.com/in/ada');
+  const flag = () => w.store.addItems([{ kind: 'profile', url: 'https://www.linkedin.com/in/ada', title: 'Ada Lovelace', source: 'LinkedIn', linkedSocialContactId: id }], A);
+  const first = await flag();
+  assert.equal(first.data.added, 1, JSON.stringify(first));
+  const second = await flag();
+  assert.equal(second.data.added, 0);
+  assert.equal(w.items().length, 1);
+  assert.equal(w.items()[0].linked_social_contact_id, id);
+  assert.equal(w.items()[0].kind, 'profile');
+  assert.deepEqual((await w.store.flaggedContacts(A)).data.socialContactIds, [id]);
+  assert.deepEqual((await w.store.flaggedContacts(B)).data.socialContactIds, []);
+});
+
+test('renaming the person shows the new name on the activity item (linked by id)', async () => {
+  const w = world();
+  const id = await person(w, A, 'Ada Lovelace', 'https://www.linkedin.com/in/ada');
+  await w.store.addItems([{ kind: 'profile', url: 'https://www.linkedin.com/in/ada', title: 'Ada Lovelace', linkedSocialContactId: id }], A);
+  assert.equal((await w.store.listItems(100, A, {})).data.items[0].linkedName, 'Ada Lovelace');
+  w.contacts().find((c) => c.id === id).name = 'Ada King';
+  const after = (await w.store.listItems(100, A, {})).data.items[0];
+  assert.equal(after.linkedName, 'Ada King');
+  assert.equal(after.linkedSocialContactId, id);
+});
+
+test('REFUSED: a link to another project\'s person, or to something that is not an id', async () => {
+  const w = world();
+  const theirs = await person(w, B, 'Bee', 'https://www.linkedin.com/in/bee');
+  const out = await w.store.addItems([
+    { kind: 'profile', url: 'https://www.linkedin.com/in/bee', linkedSocialContactId: theirs },
+    { kind: 'profile', url: 'https://www.linkedin.com/in/x', linkedSocialContactId: 'not-an-id' },
+  ], A);
+  assert.equal(out.data.added, 0);
+  assert.equal(out.data.refused.length, 2);
+  assert.match(out.data.refused[0].reason, /not a person in this project/);
+  assert.equal(w.items().length, 0);
+});
+
+test('routes: the flagged-profiles answer is GET only and reaches the route', async () => {
+  const w = world();
+  const route = require('../../routes/activityItems.js');
+  const id = await person(w, A, 'Ada', 'https://www.linkedin.com/in/ada');
+  await w.store.addItems([{ kind: 'profile', url: 'https://www.linkedin.com/in/ada', linkedSocialContactId: id }], A);
+  const call = async (method) => {
+    const res = fakeRes();
+    await route.handle(fakeReq('/api/activity-items/flagged-profiles', method, 'proj_a'), res, '/api/activity-items/flagged-profiles', method);
+    return res;
+  };
+  assert.deepEqual((await call('GET')).body.data.socialContactIds, [id]);
+  assert.equal((await call('POST')).status, 405);
+});
+
+test('a flag on a URL whose row is dated in the future is still linked, and reported as linked', async () => {
+  const w = world();
+  const id = await person(w, A, 'Ada Lovelace', 'https://www.linkedin.com/in/ada');
+  await w.store.addItems([{ kind: 'profile', url: 'https://www.linkedin.com/in/ada', seenAt: '2099-01-01T00:00:00Z' }], A);
+  assert.equal(w.items()[0].linked_social_contact_id ?? null, null);
+  const out = await w.store.addItems([{ kind: 'profile', url: 'https://www.linkedin.com/in/ada', linkedSocialContactId: id }], A);
+  assert.equal(out.data.added, 0);
+  assert.equal(out.data.unchanged, 1);
+  assert.equal(out.data.linked, 1);
+  assert.equal(w.items()[0].linked_social_contact_id, id);
+});
+
+test('a caller cannot store a CRM contact id: the field is ignored', async () => {
+  const w = world();
+  await w.store.addItems([{ kind: 'profile', url: 'https://www.linkedin.com/in/q', linkedCrmContactId: 'anything-or-another-projects-id' }], A);
+  assert.equal(w.items()[0].linked_crm_contact_id ?? null, null);
+});
+
+test('a flag on a URL already stored as a site makes it a profile', async () => {
+  const w = world();
+  const id = await person(w, A, 'Ada Lovelace', 'https://www.linkedin.com/in/ada');
+  await w.store.addItems([{ kind: 'site', url: 'https://www.linkedin.com/in/ada', title: 'Ada | LinkedIn' }], A);
+  assert.equal(w.items()[0].kind, 'site');
+  const out = await w.store.addItems([{ kind: 'profile', url: 'https://www.linkedin.com/in/ada', title: 'Ada Lovelace', linkedSocialContactId: id }], A);
+  assert.equal(out.data.linked, 1, JSON.stringify(out));
+  assert.equal(w.items()[0].kind, 'profile');
+  assert.equal((await w.store.listItems(100, A, { kind: 'profile' })).data.items.length, 1);
+});
+
+test('a flag never takes a row away from another person who shares the URL', async () => {
+  const w = world();
+  const ada = await person(w, A, 'Ada', 'https://www.linkedin.com/in/shared');
+  const dup = await person(w, A, 'Ada (duplicate)', 'https://www.linkedin.com/in/shared', 'dup-key');
+  const item = (who) => ({ kind: 'profile', url: 'https://www.linkedin.com/in/shared', linkedSocialContactId: who });
+  await w.store.addItems([item(ada)], A);
+  const out = await w.store.addItems([item(dup)], A);
+  assert.equal(out.data.linked, 0, JSON.stringify(out));
+  assert.equal(out.data.refused.length, 1);
+  assert.match(out.data.refused[0].reason, /different person/);
+  assert.equal(w.items()[0].linked_social_contact_id, ada);
 });

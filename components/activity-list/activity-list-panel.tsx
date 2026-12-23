@@ -39,6 +39,9 @@ export type ActivityItem = {
   title: string;
   source: string;
   channelName?: string;
+  linkedName?: string;
+  linkedMissing?: boolean;
+  linkedSocialContactId?: string | null;
   lastSeenAt: string | null;
   tags: ActivityTag[];
 };
@@ -471,7 +474,8 @@ export default function ActivityListPanel() {
                   </td>
                   <td>{item.kind}</td>
                   <td className="activity-list-title">
-                    <a href={item.url} target="_blank" rel="noopener noreferrer">{item.title || item.url}</a>
+                    <a href={item.url} target="_blank" rel="noopener noreferrer">{item.linkedName || item.title || item.url}</a>
+                    {item.linkedSocialContactId ? <span className="meta"> · linked to {item.linkedMissing ? 'a person no longer in your DM list' : 'a person in your DM list'}</span> : null}
                     {item.channelName ? <span className="meta"> · {item.channelName}</span> : null}
                   </td>
                   <td>{item.source}</td>

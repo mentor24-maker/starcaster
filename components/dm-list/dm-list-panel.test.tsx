@@ -7,6 +7,8 @@ import DmListPanel, {
   emptyMessage,
   filterContacts,
   importSummary,
+  cannotFlagReason,
+  flagItem,
   tickedCsv,
   tickedText,
   type DmContact,
@@ -147,5 +149,91 @@ describe("screen", () => {
     store = [];
     await mount();
     expect(host.textContent).toMatch(/No contacts yet\. Import a file/);
+  });
+
+  describe("Flag (SC-1137)", () => {
+    // A fake /api/activity-items that keeps ONE row per URL, like the real store.
+    let activity: Array<{ url: string; kind: string; title: string; linkedSocialContactId: string }>;
+    let posts: number;
+    let refuseFlag: string;
+
+    beforeEach(() => {
+      activity = [];
+      posts = 0;
+      refuseFlag = "";
+      const base = (window as unknown as { App: { api: (p: string, o?: unknown) => Promise<unknown> } }).App.api;
+      (window as unknown as { App: { api: unknown } }).App.api = async (path: string, options?: { method?: string; body?: string }) => {
+        if (path === "/api/activity-items/flagged-profiles") {
+          return { data: { socialContactIds: activity.map((a) => a.linkedSocialContactId) } };
+        }
+        if (path === "/api/activity-items" && options?.method === "POST") {
+          posts += 1;
+          if (refuseFlag === "__saved_nothing__") return { data: { added: 0, updated: 0, unchanged: 1, linked: 0, refused: [] } };
+          if (refuseFlag) return { data: { added: 0, refused: [{ reason: refuseFlag }] } };
+          for (const it of JSON.parse(options.body!).items) {
+            if (!activity.some((a) => a.url === it.url)) activity.push(it);
+          }
+          return { data: { added: 1, linked: 0, refused: [] } };
+        }
+        return base(path, options);
+      };
+    });
+
+    const flagButton = (name: string) => ([...host.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === `Flag ${name}`) as HTMLButtonElement | undefined) ?? null;
+
+    it("flagging creates one profile item linked by id, and the button then says Flagged", async () => {
+      await mount();
+      await act(async () => { flagButton("Ada Lovelace")!.click(); });
+      expect(activity).toHaveLength(1);
+      expect(activity[0]).toMatchObject({
+        kind: "profile", url: "https://www.linkedin.com/in/ada", title: "Ada Lovelace", linkedSocialContactId: "1",
+      });
+      expect(flagButton("Ada Lovelace")).toBeNull();
+      expect(host.textContent).toMatch(/Flagged Ada Lovelace/);
+      // a remount re-reads who is flagged from the server
+      act(() => root.unmount());
+      await mount();
+      expect(flagButton("Ada Lovelace")).toBeNull();
+      expect(flagButton("Grace Hopper")).not.toBeNull();
+      expect(posts).toBe(1);
+    });
+
+    it("a person with no profile link cannot be flagged, and says why", async () => {
+      await mount();
+      const button = flagButton('Bo "B" Bluesky')!;
+      expect(button.disabled).toBe(true);
+      expect(button.title).toMatch(/no profile link/);
+      expect(cannotFlagReason(ALL[2])).toMatch(/no profile link/);
+      expect(cannotFlagReason(ALL[0])).toBe("");
+      expect(flagItem(ALL[0]).linkedSocialContactId).toBe("1");
+    });
+
+    it("a reply that saved nothing does not read as Flagged", async () => {
+      refuseFlag = "__saved_nothing__";
+      await mount();
+      await act(async () => { flagButton("Ada Lovelace")!.click(); });
+      expect(flagButton("Ada Lovelace")).not.toBeNull();
+      expect(host.textContent).toMatch(/Ada Lovelace was not flagged: the list did not confirm it saved/);
+    });
+
+    it("a refused flag leaves the button and says why", async () => {
+      refuseFlag = "linkedSocialContactId is not a person in this project";
+      await mount();
+      await act(async () => { flagButton("Ada Lovelace")!.click(); });
+      expect(flagButton("Ada Lovelace")).not.toBeNull();
+      expect(host.textContent).toMatch(/Ada Lovelace was not flagged: linkedSocialContactId is not a person/);
+    });
+
+    it("when the item is deleted in the Activity list, the next load shows the Flag button again", async () => {
+      host.className = "app-page";
+      await mount();
+      await act(async () => { flagButton("Ada Lovelace")!.click(); });
+      expect(flagButton("Ada Lovelace")).toBeNull();
+      activity = [];
+      await act(async () => { host.classList.add("hidden"); await Promise.resolve(); });
+      await act(async () => { host.classList.remove("hidden"); await Promise.resolve(); });
+      await act(async () => { await Promise.resolve(); });
+      expect(flagButton("Ada Lovelace")).not.toBeNull();
+    });
   });
 });
