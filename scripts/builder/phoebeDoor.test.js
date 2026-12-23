@@ -218,8 +218,8 @@ test('a path or method not on the list is 404, recorded, even with everything on
   assert.equal(logged.length, 4);
 }));
 
-test('the list: nine abilities, each with a plain sentence', () => {
-  assert.deepEqual(door.ABILITIES.map((a) => a.id), ['projects.read', 'project.domain.set', 'project.channels.read', 'project.posts.read', 'project.campaigns.read', 'project.post.add', 'project.campaign.create', 'project.campaign.posts.add', 'project.campaign.schedule']);
+test('the list: ten abilities, each with a plain sentence', () => {
+  assert.deepEqual(door.ABILITIES.map((a) => a.id), ['projects.read', 'project.domain.set', 'project.channels.read', 'project.posts.read', 'project.campaigns.read', 'project.post.add', 'project.campaign.create', 'project.campaign.posts.add', 'project.campaign.schedule', 'project.activity.add']);
   assert.ok(door.ABILITIES.every((a) => a.says.length > 10));
   assert.equal(door.allowedAbilities({}).size, 0);
   assert.deepEqual([...door.allowedAbilities({ PHOEBE_DOOR_ALLOWED: ' projects.read , ' })], ['projects.read']);
@@ -656,4 +656,141 @@ test('campaign.schedule: a refused write on the second post answers 502 and name
   assert.equal(res.status, 502);
   assert.match(res.body.error.message, /Post p_b could not be scheduled \(already changed: p_a\)/);
   assert.ok(logged.length > 0, 'the refusal left no audit line');
+}));
+
+// ── SC-1135: project.activity.add ───────────────────────────────────────────
+// The REAL activity store runs against a fake database built from the setup
+// SQL, so the assertions read the tables, not the handler's answer.
+
+const ACT_ON = { ...ALL, PHOEBE_DOOR_ALLOWED: 'project.activity.add' };
+
+function withActivity(env, fn) {
+  return withDoor(env, async (ctx) => {
+    const { parseSchemaText, createFakeDb } = require('./sqlSchemaFake.js');
+    const sql = fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'SQL', 'activity_items_setup.sql'), 'utf8');
+    const db = createFakeDb(parseSchemaText(sql));
+    const paths = ['../../lib/supabase.js', '../../lib/projectScope.js', '../../lib/activityItemsStore.js'].map((p) => require.resolve(p));
+    const saved = paths.map((p) => require.cache[p]);
+    require.cache[paths[0]] = {
+      id: paths[0], filename: paths[0], loaded: true,
+      exports: {
+        isConfigured: () => true,
+        tableConfig: () => ({ activityItems: 'activity_items', activityTags: 'activity_tags', activityItemTags: 'activity_item_tags' }),
+        sbQuery: db.sbQuery,
+      },
+    };
+    delete require.cache[paths[1]];
+    delete require.cache[paths[2]];
+    const store = require('../../lib/activityItemsStore.js');
+    route.deps.activity = () => store;
+    try {
+      await fn({ ...ctx, items: () => db.data.get('activity_items'), tags: () => db.data.get('activity_tags'), pairs: () => db.data.get('activity_item_tags') });
+    } finally {
+      paths.forEach((p, i) => { if (saved[i]) require.cache[p] = saved[i]; else delete require.cache[p]; });
+    }
+  });
+}
+const addActivity = (body) => call('Bearer k-secret', 'POST', '/api/phoebe/projects/p1/activity', body);
+const THREE = () => ({ items: [
+  { kind: 'video', url: 'https://youtube.com/watch?v=1', title: 'One', source: 'youtube', channelName: 'Chan', tags: ['Prospects'] },
+  { kind: 'site', url: 'https://example.com/two', title: 'Two', source: 'chrome:a' },
+  { kind: 'bookmark', url: 'https://example.com/three', title: 'Three', source: 'bookmarks', tags: ['prospects', 'Later'] },
+] });
+
+test('activity.add is 403 naming itself while off, and writes nothing', withActivity({ ...ALL, PHOEBE_DOOR_ALLOWED: 'projects.read' }, async ({ items }) => {
+  const { res } = await addActivity(THREE());
+  assert.equal(res.statusCode, 403);
+  assert.match(res.body.error.message, /project\.activity\.add/);
+  assert.equal(items().length, 0);
+}));
+
+test('activity.add: three items land as three rows; the same batch again leaves three', withActivity(ACT_ON, async ({ items, tags, pairs, logged }) => {
+  const first = await addActivity(THREE());
+  assert.equal(first.res.statusCode, 200, JSON.stringify(first.res.body));
+  assert.equal(first.res.body.data.added, 3);
+  assert.equal(items().length, 3);
+  assert.ok(items().every((r) => r.project_id === 'p1' && r.owner_user_id === 'u1'));
+  assert.deepEqual(tags().map((t) => t.tag).sort(), ['Later', 'Prospects']);
+  assert.equal(pairs().length, 3);
+  const again = await addActivity(THREE());
+  assert.equal(again.res.statusCode, 200);
+  assert.equal(again.res.body.data.added, 0);
+  assert.equal(again.res.body.data.updated + again.res.body.data.unchanged, 3);
+  assert.equal(items().length, 3);
+  assert.equal(pairs().length, 3);
+  assert.equal(logged.at(-1).actor, 'phoebe');
+}));
+
+test('activity.add: a batch over the limit is refused naming the limit, and writes nothing', withActivity(ACT_ON, async ({ items }) => {
+  const store = route.deps.activity();
+  const big = { items: Array.from({ length: store.MAX_BATCH + 1 }, (_, i) => ({ kind: 'site', url: `https://example.com/${i}` })) };
+  const { res } = await addActivity(big);
+  assert.equal(res.statusCode, 400);
+  assert.match(res.body.error.message, new RegExp(`at most ${store.MAX_BATCH}`));
+  assert.equal(items().length, 0);
+}));
+
+test('activity.add: an item with no URL is refused by name; the rest still land', withActivity(ACT_ON, async ({ items }) => {
+  const body = THREE();
+  body.items[1] = { kind: 'site', title: 'No address' };
+  const { res } = await addActivity(body);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.data.added, 2);
+  assert.equal(res.body.data.refused.length, 1);
+  assert.equal(res.body.data.refused[0].index, 1);
+  assert.match(res.body.data.refused[0].reason, /no URL/);
+  assert.equal(items().length, 2);
+}));
+
+test('activity.add: a bad tag name or no items is 400 and writes nothing', withActivity(ACT_ON, async ({ items, tags }) => {
+  const bad = THREE();
+  bad.items[0].tags = ['x'.repeat(200)];
+  assert.equal((await addActivity(bad)).res.statusCode, 400);
+  assert.equal((await addActivity({ items: [] })).res.statusCode, 400);
+  assert.equal((await addActivity({})).res.statusCode, 400);
+  assert.equal(items().length, 0);
+  assert.equal(tags().length, 0);
+}));
+
+test('activity.add: tags never land on an item the store refused', withActivity(ACT_ON, async ({ items, pairs }) => {
+  const first = await addActivity({ items: [{ kind: 'site', url: 'https://example.com/a' }] });
+  assert.equal(first.res.statusCode, 200);
+  const { res } = await addActivity({ items: [{ kind: 'tweet', url: 'https://example.com/a', tags: ['Prospects'] }] });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.data.refused.length, 1);
+  assert.equal(res.body.data.tagsAdded, 0);
+  assert.equal(pairs().length, 0);
+  assert.equal(items().length, 1);
+}));
+
+test('activity.add: a uuid-shaped tag name or too many distinct tags is 400 and writes nothing', withActivity(ACT_ON, async ({ items, tags }) => {
+  const uuid = await addActivity({ items: [{ kind: 'site', url: 'https://example.com/a', tags: ['3f2b8c1e-1a2b-4c3d-8e4f-123456789abc'] }] });
+  assert.equal(uuid.res.statusCode, 400);
+  assert.equal(uuid.res.body.error.code, 'TAGS_INVALID');
+  const many = { items: [{ kind: 'site', url: 'https://example.com/a', tags: Array.from({ length: route.deps.activity().MAX_TAG_REFS + 1 }, (_, i) => `t${i}`) }] };
+  const res = (await addActivity(many)).res;
+  assert.equal(res.statusCode, 400);
+  assert.equal(res.body.error.code, 'TOO_MANY_TAGS');
+  assert.equal(items().length, 0);
+  assert.equal(tags().length, 0);
+}));
+
+test('activity.add: a part-saved batch says so, and raw database text never reaches Phoebe', withActivity(ACT_ON, async () => {
+  const real = route.deps.activity();
+  const fail = (result) => { route.deps.activity = () => ({ ...real, addItems: async () => result }); };
+  try {
+    fail({ ok: false, status: 502, error: 'timeout (100 of 150 items had been added before it stopped; sending the same batch again is safe.)' });
+    let { res } = await addActivity(THREE());
+    assert.equal(res.statusCode, 502);
+    assert.match(res.body.error.message, /100 of 150 items had been added/);
+    assert.match(res.body.error.message, /safe/);
+    fail({ ok: false, status: 400, error: 'new row violates check constraint "activity_items_kind_check"' });
+    ({ res } = await addActivity(THREE()));
+    assert.equal(res.statusCode, 502);
+    assert.doesNotMatch(res.body.error.message, /constraint/);
+    fail({ ok: false, status: 400, error: 'Add at most 200 items at a time; this was 201.' });
+    ({ res } = await addActivity(THREE()));
+    assert.equal(res.statusCode, 400);
+    assert.match(res.body.error.message, /at most 200/);
+  } finally { route.deps.activity = () => real; }
 }));

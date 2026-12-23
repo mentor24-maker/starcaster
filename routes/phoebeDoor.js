@@ -13,6 +13,7 @@
  *   POST /api/phoebe/projects/<id>/campaigns  project.campaign.create  { name, description? } (SC-1010: a DRAFT, no segment)
  *   POST /api/phoebe/projects/<id>/campaigns/<campaignId>/posts  project.campaign.posts.add  { postIds: [...] }
  *   POST /api/phoebe/projects/<id>/campaigns/<campaignId>/schedule  project.campaign.schedule  { posts: [{ id, at }] } (SC-1012: at = "2026-12-21 09:00" in the project's timezone, or null to unschedule)
+ *   POST /api/phoebe/projects/<id>/activity  project.activity.add  { items: [{ kind, url, title?, source?, seenAt?, channelName?, channelUrl?, tags?: [name] }] } (SC-1135: de-duplicated by URL by the store)
  *
  * PUBLIC by necessity (Phoebe has no StarCaster login), so routes/index.js
  * exempts the /api/phoebe/ prefix. That grants nothing by itself. In order:
@@ -56,6 +57,7 @@ const deps = {
   connections: () => require('../lib/projectConnectionsStore'),
   facebook: () => require('../lib/projectSocialCredentialsStore'),
   posts: () => require('../lib/promoteSocialStore'),
+  activity: () => require('../lib/activityItemsStore'),
   campaigns: () => require('../lib/store'),
   logActivity: (entry) => require('../lib/activityLog').logActivity(entry),
 };
@@ -196,6 +198,12 @@ const WRITES = {
     if (!row) return { ok: false, status: 502, message: 'The campaign was not saved', code: 'CAMPAIGN_NOT_SAVED' };
     const c = store.rowToCampaign(row);
     return { ok: true, status: 201, data: { id: c.id, name: c.name, status: c.status, createdAt: c.createdAt || '' }, why: `campaign ${c.id}` };
+  },
+
+  // A batch of captured items. The store owns de-duplication by URL and the
+  // batch limit; this only adds the optional tag names, after the items exist.
+  async 'project.activity.add'(scope, body) {
+    return require('../lib/phoebeActivityAdd').addActivity(deps.activity(), scope, body);
   },
 
   // Sets each draft post's campaign. All-or-nothing: every post is checked
