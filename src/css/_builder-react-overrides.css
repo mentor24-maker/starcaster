@@ -14369,5 +14369,9 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
 .builder-word-cloud-discovery__files li > span { min-width: 0; overflow-wrap: anywhere; }
 .builder-word-cloud-discovery__sources li { overflow-wrap: anywhere; }
 .builder-word-cloud-discovery__keywords { max-height: 18rem; overflow-y: auto; }
-.builder-word-cloud-discovery__keywords label { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.builder-word-cloud-discovery__keyword { overflow-wrap: anywhere; }
+/* One row reads: tick box, word, count, on one line from the section's left edge. The panel's own
+   label and input rules stretch a checkbox and squeeze the word, so each part says what it is. */
+.builder-react-root .builder-word-cloud-discovery__keywords label { display: flex; flex-direction: row; align-items: baseline; justify-content: flex-start; gap: 8px; min-width: 0; width: 100%; padding: 0; }
+.builder-react-root .builder-word-cloud-discovery__keywords input[type="checkbox"] { flex: 0 0 auto; width: auto; min-width: 0; margin: 0; padding: 0; align-self: center; }
+.builder-react-root .builder-word-cloud-discovery__keyword { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.builder-react-root .builder-word-cloud-discovery__keywords label > .builder-word-cloud-settings__hint { flex: 0 0 auto; white-space: nowrap; }

@@ -11,3 +11,10 @@ The PDF and Word readers are large, so they are a separate file (`public/word-cl
 - **A crafted web page could freeze the server for about half a minute.** The page reader checked, for every footnote number, all the text collected so far. It now looks only at the last few characters it wrote. A page of 200,000 footnote numbers is read in well under a second, and the new test failed against the old code (it took 11 seconds) before it passed.
 - **A mistyped web address was shown twice** ("foo bar "foo bar" is not a web address."). The reason no longer repeats the address, and a test checks the line as it is drawn.
 - **"How many keywords" now uses the panel's standard number field** instead of a hand-set width, so the panel's layout check measures it.
+
+**Review round 3.**
+Review found the new Discovery section pushed the Word cloud panel's other settings (Label, Background, margins) far to the right, scattered its list of found keywords, and made "How Many Keywords" as wide as a text box.
+
+The cause was one thing: the panel treats any block that holds a field strip as a set of label-and-control pairs and merges it into the panel's shared grid, so the Discovery block's long hint text widened every column. "How Many Keywords" is now a proper field of the panel's own grid (the panel holds its value), and the Discovery block holds only prose, boxes and buttons, which the panel already lays out correctly. The keyword rows now say outright that the tick box stays small and the word, count and box sit on one line from the left edge.
+
+Checked in a real browser at 1920 wide: the other columns keep their normal width, "How Many Keywords" is digit-sized, and each keyword row is one line.

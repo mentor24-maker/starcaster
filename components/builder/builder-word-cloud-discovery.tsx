@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { builderAdminFetch } from "@/lib/builder-admin-fetch";
 import {
-  WORD_CLOUD_DISCOVERY_DEFAULT,
   WORD_CLOUD_DISCOVERY_SOURCES_MAX,
   WORD_CLOUD_WEIGHT_PLAIN,
   WORD_CLOUD_WORDS_MAX,
@@ -14,8 +13,6 @@ import {
   wordCloudKeywords,
   type WordCloudKeyword
 } from "@/lib/word-cloud";
-import { BuilderNumberSelectControl } from "./builder-inline-number-select";
-import { BuilderModuleField, BuilderModuleFieldStrip } from "./builder-module-field";
 import { WORD_CLOUD_DOCUMENT_BYTES_MAX, documentProblem, readDocumentText } from "@/lib/word-cloud-document-text";
 
 type Props = {
@@ -25,6 +22,8 @@ type Props = {
   onAdd: (texts: string[]) => string | null;
   /** True while something else (the AI weights) has the word list locked. */
   locked?: boolean;
+  /** "How many keywords", held by the panel: it is a field of the panel's own grid, not of this block. */
+  howMany: string;
 };
 
 /** What one source (a document or an address) came to. */
@@ -39,10 +38,9 @@ type Source = { label: string; problem?: string; note?: string };
  * anywhere; only the typed web addresses go to the server, which reads those
  * pages. The only thing that reaches the cloud is the words ticked and added.
  */
-export function BuilderWordCloudDiscovery({ words, onAdd, locked = false }: Props) {
+export function BuilderWordCloudDiscovery({ words, onAdd, locked = false, howMany }: Props) {
   const [files, setFiles] = useState<File[]>([]);
   const [addressText, setAddressText] = useState("");
-  const [howMany, setHowMany] = useState(String(WORD_CLOUD_DISCOVERY_DEFAULT));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [keywords, setKeywords] = useState<WordCloudKeyword[] | null>(null);
@@ -215,19 +213,6 @@ export function BuilderWordCloudDiscovery({ words, onAdd, locked = false }: Prop
           onChange={(event) => setAddressText(event.target.value)}
         />
       </div>
-
-      <BuilderModuleFieldStrip>
-        <BuilderModuleField label="How Many Keywords" width="num">
-          <BuilderNumberSelectControl
-            value={howMany}
-            min={1}
-            max={WORD_CLOUD_WORDS_MAX}
-            fallback={String(WORD_CLOUD_DISCOVERY_DEFAULT)}
-            disabled={busy}
-            onChange={setHowMany}
-          />
-        </BuilderModuleField>
-      </BuilderModuleFieldStrip>
 
       <div className="builder-word-cloud-settings__paste-actions">
         <button type="button" className="secondary-button" disabled={busy || nothingToRead} onClick={find}>

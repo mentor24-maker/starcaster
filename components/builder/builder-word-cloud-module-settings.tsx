@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import type { BuilderTemplateModule } from "@/lib/builder-template";
 import { builderAdminFetch } from "@/lib/builder-admin-fetch";
 import { BuilderModuleField } from "./builder-module-field";
+import { BuilderNumberSelectControl } from "./builder-inline-number-select";
 import { BuilderWordCloudDiscovery } from "./builder-word-cloud-discovery";
 import { BuilderSchemaModuleSettings, type BuilderSettingsSchema } from "./builder-settings-schema";
 import {
@@ -15,6 +16,7 @@ import {
   WORD_CLOUD_WEIGHT_MAX,
   WORD_CLOUD_WEIGHT_MIN,
   WORD_CLOUD_WEIGHT_PLAIN,
+  WORD_CLOUD_DISCOVERY_DEFAULT,
   WORD_CLOUD_WORDS_MAX,
   WORD_CLOUD_WORD_MAX,
   addWordCloudKeywords,
@@ -45,6 +47,7 @@ const WEIGHTS = Array.from({ length: WORD_CLOUD_WEIGHT_MAX - WORD_CLOUD_WEIGHT_M
  */
 export function BuilderWordCloudModuleSettings({ module, onUpdateModule }: Props) {
   const cloud = wordCloudSettings(module.settings, { asTyped: true });
+  const [howMany, setHowMany] = useState(String(WORD_CLOUD_DISCOVERY_DEFAULT));
   const [pasted, setPasted] = useState("");
   const [pasteProblem, setPasteProblem] = useState<string | null>(null);
   const [suggesting, setSuggesting] = useState(false);
@@ -238,12 +241,29 @@ export function BuilderWordCloudModuleSettings({ module, onUpdateModule }: Props
         strips: [
           [
             {
+              key: "discoveryHowMany",
+              label: "How Many Keywords",
+              width: "num",
+              control: "custom",
+              render: () => (
+                <BuilderNumberSelectControl
+                  value={howMany}
+                  min={1}
+                  max={WORD_CLOUD_WORDS_MAX}
+                  fallback={String(WORD_CLOUD_DISCOVERY_DEFAULT)}
+                  onChange={setHowMany}
+                />
+              )
+            }
+          ],
+          [
+            {
               key: "discovery",
               label: "Discovery",
               width: "full",
               control: "custom",
               bare: true,
-              render: () => <BuilderWordCloudDiscovery words={cloud.words} onAdd={addKeywords} locked={suggesting} />
+              render: () => <BuilderWordCloudDiscovery words={cloud.words} onAdd={addKeywords} locked={suggesting} howMany={howMany} />
             }
           ]
         ]
