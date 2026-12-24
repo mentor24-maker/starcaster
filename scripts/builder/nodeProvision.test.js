@@ -384,7 +384,9 @@ test('provision_node.sh dry run reads the real inventory through to the last sec
 
   assert.ok(!/is not a function|TypeError|Refusing to continue/.test(out), `the inventory could not be read:\n${out}`);
   assert.match(run.stdout, /REPOS/, 'the dry run must reach the sections after the toolchain');
-  assert.match(run.stdout, /this was a dry run/, 'the dry run must reach its verdict line');
+  // The tally prints on every completed run. "this was a dry run" prints only
+  // when something still needs changing, so a fully set-up machine failed here.
+  assert.match(run.stdout, /\d+ passed, \d+ fixed, .*waiting on Dane/, 'the dry run must reach its verdict line');
 });
 
 // --- the CANNOT DO YET headline states a meaning, never a cause -------------
