@@ -237,6 +237,11 @@ export type BuilderSettingsSchema = {
    * `advanced` still renders below, full width.
    */
   axes?: BuilderSchemaAxis[];
+  /**
+   * Which axis (by position) receives the shared module chrome. Left out, it is the first axis
+   * with anything showing. A panel whose axes are tabs says which tab the chrome belongs on.
+   */
+  chromeAxis?: number;
   content?: BuilderSchemaGroup;
   layout?: BuilderSchemaGroup;
   style?: BuilderSchemaGroup;
@@ -803,11 +808,14 @@ export function BuilderSchemaModuleSettings({
      * staggered, and the check would agree with the panel rather than with the
      * rule.
      */
-    const chromeSlotAxis = axes.findIndex(
-      (axis) =>
-        visibleStrips(axis.strips).length > 0 ||
-        (axis.sections ?? []).some((section) => visibleStrips(section.strips).length > 0)
-    );
+    const hasContent = (axis: BuilderSchemaAxis) =>
+      visibleStrips(axis.strips).length > 0 ||
+      (axis.sections ?? []).some((section) => visibleStrips(section.strips).length > 0);
+    const chosenAxis = schema.chromeAxis;
+    const chromeSlotAxis =
+      chosenAxis !== undefined && axes[chosenAxis] && hasContent(axes[chosenAxis])
+        ? chosenAxis
+        : axes.findIndex(hasContent);
 
     return (
       <>

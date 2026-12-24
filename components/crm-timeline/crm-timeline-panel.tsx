@@ -50,6 +50,7 @@ const TYPE_LABELS: Record<string, string> = {
   note: 'Note',
   call: 'Call',
   pipeline: 'Sales board',
+  change: 'Change',
   task: 'Follow-up',
 };
 
