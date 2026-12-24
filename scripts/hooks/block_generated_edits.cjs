@@ -53,6 +53,7 @@ const GENERATED = [
   { file: 'public/builder-bundle.js', source: 'components/** + lib/builder-client/**', cmd: 'npm run build:builder' },
   { file: 'public/bundle.js', source: 'react-entry.js + campaigns components', cmd: 'npx esbuild react-entry.js --bundle --outfile=public/bundle.js --loader:.js=jsx' },
   { file: 'public/js/richtext-vendor.js', source: 'public/js/richtext-vendor-entry.js', cmd: 'npm run build:richtext' },
+  { file: 'public/word-cloud-readers.js', source: 'lib/builder-client/word-cloud-readers-entry.ts', cmd: 'npm run build:word-cloud-readers' },
   { file: 'lib/builder/template.js', source: 'lib/builder-client/builder-template.ts', cmd: 'npm run build:builder-template' },
   { file: 'lib/builder/email-template.js', source: 'lib/builder-client/builder-email-template.ts', cmd: 'npm run build:builder-template' },
   { file: 'lib/builder/email-render.js', source: 'lib/builder-client (email render entry)', cmd: 'npm run build:builder-email-render' },

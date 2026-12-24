@@ -327,3 +327,191 @@ export async function requestWordCloudWeights(
     return { ok: false, error: WEIGHTS_UNREACHED };
   }
 }
+
+/*
+ * Discovery (SC-1149): keywords found in documents and web pages, by counting
+ * (no AI, so it costs nothing). Ported from WaveCenter's core/siteWordClouds.ts
+ * (WC-363). Reading the files and pages is word-cloud-document-text.ts (in the
+ * browser) and lib/wordCloudPageText.js (on the server); what counts as a
+ * keyword, how they rank and how ticked ones join the cloud is decided here.
+ */
+export const WORD_CLOUD_DISCOVERY_DEFAULT = 20;
+export const WORD_CLOUD_DISCOVERY_SOURCES_MAX = 10;
+export const WORD_CLOUD_ADDRESS_MAX = 2000;
+
+/** Common words that say nothing about a text. Apostrophes are written straight. */
+const FILLER = new Set(
+  (
+    "a about above across after again against ago all almost along already also although always am among an and another any anybody anyone anything are " +
+    "aren't around as at away back be became because become becomes been before behind being below beside besides best better between beyond both but by " +
+    "came can can't cannot come comes could couldn't did didn't do does doesn't doing don't done down during each either else enough etc even ever every " +
+    "everyone everything few first for from further get gets getting give given gives go goes going gone got had hadn't has hasn't have haven't having he " +
+    "he'd he'll her here hers herself him himself his how however i i'd i'll i'm i've if in instead into is isn't it it'll its itself just keep kept know " +
+    "known last later least less let like likely little made make makes making many may maybe me might mine more moreover most mostly much must mustn't " +
+    "my myself near nearly need needs neither never new next no nobody none nor not nothing now of off often oh on once one only onto or other others " +
+    "otherwise ought our ours ourselves out over own per perhaps put quite rather really said same say says see seem seemed seeming seems seen several " +
+    "shall shan't she she'd she'll should shouldn't show since so some somebody someone something sometimes still such take taken takes than that the " +
+    "their theirs them themselves then there therefore these they they'd they'll they're they've thing things this those though through throughout thus " +
+    "to together too took toward towards two under unless until up upon us use used uses using very via want wants was wasn't way ways we we'd we'll " +
+    "we're we've well went were weren't what whatever when where whereas whether which while who whoever whole whom whose why will with within without " +
+    "won't would wouldn't yes yet you you'd you'll you're you've your yours yourself yourselves"
+  ).split(" ")
+);
+
+const KEYWORD_PHRASE_WORDS = 3;
+const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const bare = (word: string) => word.replace(/'s$/i, "");
+/** A site named without "https://" or "www.", such as "example.org/page". Starts only at the head of a dotted run, so it stays quick. */
+const BARE_DOMAIN = /(?<![\p{L}\p{N}.-])(?:[\p{L}\p{N}-]{1,63}\.)+(?:com|org|net|edu|gov|io|co|uk|us|ca|au|de|fr|info|app|dev|ai)(?![\p{L}\p{N}-])(?:\/\S*)?/gu;
+
+/** How many suggestions to show for what was typed in the box: 1 to 100, 20 when it holds no number. */
+export function wordCloudKeywordCount(typed: unknown): number {
+  const n = typeof typed === "number" ? typed : typeof typed === "string" && typed.trim() ? Number(typed) : NaN;
+  if (!Number.isFinite(n)) return WORD_CLOUD_DISCOVERY_DEFAULT;
+  return Math.min(Math.max(Math.round(n), 1), WORD_CLOUD_WORDS_MAX);
+}
+
+export interface WordCloudKeyword {
+  text: string;
+  count: number;
+}
+
+/**
+ * The top `n` keywords of all the texts together, most used first, then in
+ * alphabetical order. A keyword is a word, or a phrase of two or three words
+ * in a row that appears at least twice; a word or shorter phrase that only
+ * ever appears inside a suggested longer one is left to it. Filler words, bare
+ * numbers, single letters, web and email addresses and anything too long for
+ * a cloud are never suggested. Capitals do not make two words, and a word
+ * hyphenated over a line end is one word. A possessive is counted as its word,
+ * but keeps its "'s" inside a phrase ("Dane's book").
+ */
+export function wordCloudKeywords(texts: readonly string[], n: number): WordCloudKeyword[] {
+  const found = new Map<string, { words: number; count: number; spellings: Map<string, number> }>();
+  const count = (raw: string[]) => {
+    const words = [...raw.slice(0, -1), bare(raw[raw.length - 1])];
+    const text = words.join(" ");
+    if (text.length > WORD_CLOUD_WORD_MAX) return;
+    const key = text.toLowerCase();
+    let entry = found.get(key);
+    if (!entry) found.set(key, (entry = { words: words.length, count: 0, spellings: new Map() }));
+    entry.count += 1;
+    entry.spellings.set(text, (entry.spellings.get(text) ?? 0) + 1);
+  };
+  for (const source of texts) {
+    // NFKC turns a PDF's joined letters ("ﬁ") back into the letters.
+    const plain = source
+      .normalize("NFKC")
+      .replace(/[­​]/g, "")
+      .replace(/’/g, "'")
+      .replace(/(?:https?:\/\/|www\.)\S+|[^\s@]{1,64}@[^\s@]{1,255}/gi, " | ")
+      .replace(BARE_DOMAIN, " | ")
+      // A word split over a line end by a hyphen is put back together.
+      .replace(/(\p{L})[-‐][^\S\n]*\n[^\S\n]*(?=\p{Ll})/gu, "$1");
+    let run: string[] = [];
+    let end = 0;
+    for (const match of plain.matchAll(/[\p{L}\p{M}\p{N}]+(?:['-][\p{L}\p{M}\p{N}]+)*/gu)) {
+      // A phrase runs on over spaces and one line break, never over punctuation or a paragraph.
+      if (!/^[^\S\n]*(?:\n[^\S\n]*)?$/.test(plain.slice(end, match.index))) run = [];
+      end = match.index + match[0].length;
+      const word = bare(match[0]);
+      const key = word.toLowerCase();
+      if (word.length < 2 || word.length > WORD_CLOUD_WORD_MAX || !/\p{L}/u.test(word) || FILLER.has(key)) {
+        run = [];
+        continue;
+      }
+      run = [...run.slice(1 - KEYWORD_PHRASE_WORDS), match[0]];
+      for (let size = 1; size <= run.length; size++) count(run.slice(-size));
+    }
+  }
+  const kept = [...found].filter(([, e]) => e.words === 1 || e.count > 1);
+  const inside = new Set<string>();
+  for (const [key, e] of kept) {
+    const words = key.split(" ");
+    for (let size = 1; size < words.length; size++) {
+      for (let at = 0; at + size <= words.length; at++) {
+        const part = bare(words.slice(at, at + size).join(" "));
+        if (found.get(part)?.count === e.count) inside.add(part);
+      }
+    }
+  }
+  return kept
+    .filter(([key]) => !inside.has(key))
+    .sort(([a, x], [b, y]) => y.count - x.count || byText(a, b))
+    .slice(0, wordCloudKeywordCount(n))
+    .map(([, e]) => ({
+      // The most used spelling; of equally used ones the lowercase sorts last, so take that.
+      text: [...e.spellings].sort(([a, x], [b, y]) => y - x || byText(b, a))[0][0],
+      count: e.count
+    }));
+}
+
+/** A web address as typed ("example.org" means https://example.org), or why it cannot be a source. The reason never repeats the address: the caller names it first. */
+export function wordCloudAddress(typed: string): { url: string } | { problem: string } {
+  const text = typed.trim();
+  let url: URL;
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(text) ? text : `https://${text}`);
+  } catch {
+    return { problem: "is not a web address" };
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return { problem: "is not an http or https address" };
+  if (url.href.length > WORD_CLOUD_ADDRESS_MAX) {
+    return { problem: `is too long: an address may be at most ${WORD_CLOUD_ADDRESS_MAX} characters` };
+  }
+  return { url: url.href };
+}
+
+const sameWord = (text: string) => tidyWord(text).normalize("NFKC").replace(/’/g, "'").toLowerCase();
+
+/** Whether the cloud already has this word, ignoring capitals. */
+export function wordCloudHasWord(words: readonly { text: string }[], text: string): boolean {
+  const wanted = sameWord(text);
+  return words.some((w) => sameWord(w.text) === wanted);
+}
+
+/**
+ * The cloud's words with the ticked keywords added at the end, at the plain
+ * weight; the words already there are left as they are and none is added
+ * twice. Over the limit, nothing is added.
+ */
+export function addWordCloudKeywords(words: readonly WordCloudWord[], ticked: readonly string[]): { words: WordCloudWord[] } | { problem: string } {
+  const next = [...words];
+  for (const keyword of ticked) {
+    const text = tidyWord(keyword);
+    if (!text || text.length > WORD_CLOUD_WORD_MAX || wordCloudHasWord(next, text)) continue;
+    next.push({ id: newWordCloudWordId(next), text, weight: WORD_CLOUD_WEIGHT_PLAIN });
+  }
+  if (next.length > WORD_CLOUD_WORDS_MAX && next.length > words.length) {
+    return { problem: `That would make ${next.length} words, and a cloud holds at most ${WORD_CLOUD_WORDS_MAX}. No words were added.` };
+  }
+  return { words: next };
+}
+
+/** What the server answers for one address: its words, or why it was not read. */
+export type WordCloudPageText = { address: string; text: string; partial?: boolean } | { address: string; problem: string };
+
+/** Ask the server to read these web pages. Never throws; a failure says so in plain words. */
+export async function requestWordCloudPages(
+  addresses: readonly string[],
+  post: (path: string, init: RequestInit) => Promise<Response>
+): Promise<{ ok: true; pages: WordCloudPageText[] } | { ok: false; error: string }> {
+  const unreached = "The web pages could not be read just now. Try again in a minute.";
+  try {
+    const response = await post("/api/admin/word-cloud-pages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ addresses })
+    });
+    const body = (await response.json().catch(() => ({}))) as { data?: { pages?: unknown }; error?: unknown };
+    if (!response.ok) {
+      const message = typeof body.error === "string" && body.error.trim() ? body.error : "";
+      return { ok: false, error: message || `${unreached} (status ${response.status})` };
+    }
+    const pages = body.data?.pages;
+    if (!Array.isArray(pages) || pages.length !== addresses.length) return { ok: false, error: unreached };
+    return { ok: true, pages: pages as WordCloudPageText[] };
+  } catch {
+    return { ok: false, error: unreached };
+  }
+}
