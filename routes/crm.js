@@ -8,6 +8,7 @@ const { listForms, getForm, createForm, updateForm, deleteForm, getLastFormStore
 const { logActivity } = require('../lib/activityLog');
 const { loadTimeline } = require('../lib/crmContactTimeline');
 const { addNote, deleteNote, deleteNotesForContact } = require('../lib/crmContactNotesStore');
+const { deleteChangesForContact } = require('../lib/crmChangesStore');
 const contactEmail = require('../lib/crmContactEmail');
 const { getAppPublicOrigin } = require('../lib/appOrigin');
 const { checkEndpointLimit: checkSendLimit } = require('../lib/rateLimiter');
@@ -470,7 +471,7 @@ async function handle(req, res, pathname, method) {
     if (body.data !== undefined) patch.data = (body.data && typeof body.data === 'object') ? body.data : {};
     if (body.source !== undefined) patch.source = String(body.source || '').trim();
     if (body.tags !== undefined) patch.tags = Array.isArray(body.tags) ? body.tags : [];
-    const updated = await updateContact(id, patch, requestScope(req));
+    const updated = await updateContact(id, patch, requestScope(req), { changedBy: String(req?.authUser?.email || '') });
     if (!updated) return sendErr(res, 404, 'Contact not found', { code: 'NOT_FOUND' }), true;
     logActivity({ action: 'crm_contact.updated', entityType: 'crm_contact', entityId: id, summary: `CRM contact updated: ${updated.email || id}` });
     return sendOk(res, 200, updated, { contact: updated }), true;
@@ -489,6 +490,8 @@ async function handle(req, res, pathname, method) {
     // The history goes with the person. A failure here is logged, not fatal: the contact is already gone.
     const notesGone = await deleteNotesForContact(id, requestScope(req));
     if (!notesGone.ok) console.error(`[crm] contact ${id} deleted but its history entries were not: ${notesGone.error}`);
+    const changesGone = await deleteChangesForContact(id, requestScope(req));
+    if (!changesGone.ok) console.error(`[crm] contact ${id} deleted but its change history was not: ${changesGone.error}`);
     const dealsGone = await dealsStore.deleteDealsForContact(id, requestScope(req));
     if (!dealsGone.ok) console.error(`[crm] contact ${id} deleted but its pipeline cards were not: ${dealsGone.error}`);
     const tasksGone = await tasksStore.deleteTasksForContact(id, requestScope(req));
