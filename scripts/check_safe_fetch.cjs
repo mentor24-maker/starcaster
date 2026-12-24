@@ -46,7 +46,6 @@ const SKIP_FILES = new Set([
 /** The guard itself, and files whose every address is a fixed provider host. */
 const ALLOWED = new Map([
   ['lib/safeFetchUrl.js', 'the guard itself: fetchPublic and checkPublicUrl'],
-  ['lib/aiClient.js', 'the AI door: fixed provider hosts (api.anthropic.com, api.openai.com, generativelanguage.googleapis.com, api.moonshot.ai)'],
   ['lib/mailer.js', 'always api.resend.com/emails'],
   ['lib/vercelEnvAudit.js', 'always api.vercel.com'],
   ['lib/config.js', 'always api.vercel.com (reads the project env list)'],
@@ -56,7 +55,10 @@ const ALLOWED = new Map([
   ['lib/connections/adapters/x.js', 'always api.x.com (token, me and revoke addresses are constants)'],
   ['lib/redditClient.js', 'always www.reddit.com and oauth.reddit.com'],
   ['lib/redditPostReader.js', 'always www.reddit.com; the address is rebuilt from a parsed post id, never the pasted text'],
-  ['lib/supabase.js', "the project's own Supabase URL, read from the server's environment"],
+  ['lib/supabase.js', "the project's own Supabase URL, read from the server's environment, or from the saved setting (saved.url) when the environment value is a placeholder"],
+  ['lib/googleCalendar.js', 'always Google: oauth2.googleapis.com, www.googleapis.com (userinfo and Calendar) and the revoke address; every address is a constant'],
+  ['lib/anthropicBilling.js', 'always api.anthropic.com/v1/organizations (API_BASE is a constant)'],
+  ['lib/browserDoorClient.js', "always the door keeper's address, BROWSER_DOOR_URL, read from the server's environment"],
   ['lib/trackerForward.js', "the ticket tracker's address, read from the server's environment or spirality.project.json"],
   ['lib/acquire/YoutubeCommentPost.js', 'always www.googleapis.com/youtube/v3'],
   ['lib/acquire/YoutubeCommentMiner.js', 'always www.googleapis.com/youtube/v3'],
@@ -74,6 +76,12 @@ const ALLOWED = new Map([
  * check prints it on every run so it is not forgotten.
  */
 const WAITING = new Map([
+  ['lib/aiClient.js', "the AI door: built-in providers are fixed hosts, but an AI service added on Settings > APIs brings its own baseUrl (orderFromSettings, sent with that service's key), and readPage opens a page address a user supplied (it has its own address check, not the shared guard)"],
+  ['lib/aiKeys.js', "the key checks for Anthropic, OpenAI and Gemini are fixed hosts, but the check for any other provider opens req.url built from that provider's stored baseUrl (an AI service added on Settings > APIs)"],
+  ['lib/aiModelList.js', "Anthropic and Gemini are fixed hosts; any other provider lists models at its stored baseUrl, which an AI service added on Settings > APIs supplies (only https:// is required)"],
+  ['lib/openclawSignIn.js', 'probeGateway opens the gateway address it is handed, a stored base_url setting'],
+  ['lib/resendInbound.js', "download opens an attachment address taken from Resend's reply (its other call is always api.resend.com)"],
+  ['lib/spiralityTracker.js', 'the tracker address is passed in as baseUrl; its caller routes/spirality.js passes the spiralityTrackerUrl setting, editable in the admin app'],
   ['lib/directAcquire.js', 'fetchPage opens page and sitemap addresses found on sites a user searched or entered; fetchJson uses a stored Bluesky service address'],
   ['lib/substackNotesDrafter.js', 'opens the Note or article address a user pasted'],
   ['lib/substackNotesContentWatch.js', 'opens feed addresses stored for each watched publication'],
@@ -107,6 +115,22 @@ function isCommentLine(text) {
 
 const FETCH_CALL = /\bfetch\(/;
 
+// This codebase's own way of writing a testable network call never says
+// `fetch(`: `{ fetchImpl = fetch }`, `deps.fetchImpl || fetch`, `globalThis.fetch`.
+// The name is then handed over as a value and called later as `fetchImpl(url)`.
+// That is the same open, so it counts. Words inside strings and comments
+// ("fetch first", "git fetch") do not, so strings and trailing comments are
+// blanked out before the value test.
+const STRING_LITERAL = /'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`/g;
+const FETCH_VALUE = /(?:^|[=(,:?{]|\|\||&&|\?\?|\breturn)\s*fetch\s*(?:[,;)}\]]|\|\||\?\?|$)|\b(?:globalThis|global|window)\.fetch\b(?!\s*\()/;
+
+function usesFetch(text) {
+  if (isCommentLine(text)) return false;
+  if (FETCH_CALL.test(text)) return true;
+  const code = text.replace(STRING_LITERAL, "''").replace(/\/\/.*$/, '');
+  return FETCH_VALUE.test(code);
+}
+
 function walk(dir, root, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue;
@@ -123,7 +147,7 @@ function walk(dir, root, out = []) {
   return out;
 }
 
-/** Every non-comment line with a fetch( call, by file: Map<rel, number[]>. */
+/** Every non-comment line that calls fetch( or hands fetch on as a value, by file: Map<rel, number[]>. */
 function findFetchCalls(root = ROOT) {
   const calls = new Map();
   for (const dir of SCAN_DIRS) {
@@ -132,7 +156,7 @@ function findFetchCalls(root = ROOT) {
     for (const { full, rel } of walk(abs, root)) {
       const lines = fs.readFileSync(full, 'utf8').split('\n');
       lines.forEach((text, index) => {
-        if (isCommentLine(text) || !FETCH_CALL.test(text)) return;
+        if (!usesFetch(text)) return;
         if (!calls.has(rel)) calls.set(rel, []);
         calls.get(rel).push(index + 1);
       });
@@ -158,7 +182,7 @@ function check(root = ROOT, lists = { allowed: ALLOWED, waiting: WAITING }) {
     for (const [rel, reason] of map) {
       if (!String(reason || '').trim()) empty.push({ rel, list: name });
       if (!fs.existsSync(path.join(root, rel))) stale.push({ rel, list: name, why: 'the file no longer exists' });
-      else if (!calls.has(rel)) stale.push({ rel, list: name, why: 'the file no longer calls fetch(' });
+      else if (!calls.has(rel)) stale.push({ rel, list: name, why: 'the file no longer calls or hands on fetch' });
     }
   }
   if (allowed && waiting) {
@@ -186,7 +210,7 @@ function main(argv = process.argv.slice(2)) {
   }
   console.error('Safe fetch FAILED:\n');
   for (const f of unlisted) {
-    console.error(`  ${f.rel}:${f.line}  calls fetch( and is not guarded or listed${f.count > 1 ? ` (${f.count} calls)` : ''}`);
+    console.error(`  ${f.rel}:${f.line}  opens an address with fetch and is not guarded or listed${f.count > 1 ? ` (${f.count} calls)` : ''}`);
   }
   for (const s of stale) console.error(`  ${s.rel}  is on the ${s.list} but ${s.why}: remove the entry`);
   for (const e of empty) console.error(`  ${e.rel}  has no reason on the ${e.list}`);
@@ -215,4 +239,4 @@ things only the server can reach (docs/DOCTRINE.md, safe fetch).`);
 
 if (require.main === module) process.exit(main());
 
-module.exports = { check, findFetchCalls, main, ALLOWED, WAITING, SKIP_FILES, SKIP_DIRS };
+module.exports = { check, findFetchCalls, usesFetch, main, ALLOWED, WAITING, SKIP_FILES, SKIP_DIRS };

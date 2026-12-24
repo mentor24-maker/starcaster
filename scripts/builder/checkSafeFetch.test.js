@@ -101,3 +101,46 @@ test('--root with a missing folder answers 2', () => {
   const run = spawnSync(process.execPath, [SCRIPT, '--root', '/nonexistent-safe-fetch'], { encoding: 'utf8' });
   assert.equal(run.status, 2);
 });
+
+test('fetch handed over as a value is read as a fetch, in every form this repo writes it', () => {
+  const forms = {
+    'lib/zzDefault.js': 'module.exports = async (u, { fetchImpl = fetch } = {}) => fetchImpl(u);\n',
+    'lib/zzOr.js': 'module.exports = (deps) => { const f = deps.fetchImpl || fetch; return (u) => f(u); };\n',
+    'lib/zzGlobal.js': 'module.exports = (u, { fetchImpl = globalThis.fetch } = {}) => fetchImpl(u);\n',
+    'lib/zzArg.js': 'const run = require("./run");\nmodule.exports = (u) => run(u, fetch);\n',
+    'lib/zzReturn.js': 'module.exports = () => {\n  return fetch;\n};\n',
+  };
+  const root = plant(forms);
+  const found = check(root, lists()).unlisted.map((f) => f.rel).sort();
+  assert.deepEqual(found, Object.keys(forms).sort());
+  // each is a failure through the command line too, naming file and line
+  const cli = spawnSync(process.execPath, [SCRIPT, '--root', root], { encoding: 'utf8' });
+  assert.equal(cli.status, 1);
+  assert.match(cli.stderr, /lib\/zzReturn\.js:2/);
+  // and each passes once listed
+  const listed = Object.fromEntries(Object.keys(forms).map((rel) => [rel, 'always example.com']));
+  const ok = check(root, lists(listed));
+  assert.equal(ok.unlisted.length + ok.stale.length + ok.empty.length, 0);
+});
+
+test('the word fetch in a string, a comment or another name is not a fetch', () => {
+  const root = plant({
+    'lib/words.js': [
+      "const a = 'Failed to fetch replies';",
+      'const b = `git fetch <file> first`;',
+      'if (/fetch first|non-fast-forward/.test(text)) b();',
+      'const c = 1; // then fetch',
+      'const { fetchImpl: deps } = x; fetchPage(u); const fetchedAt = 1;',
+      "const d = require('node-fetch');",
+      '',
+    ].join('\n'),
+  });
+  const r = check(root, lists());
+  assert.equal(r.unlisted.length, 0, JSON.stringify(r.unlisted));
+});
+
+test('a file listed for a value-form fetch is not called stale', () => {
+  const root = plant({ 'lib/zzDefault.js': 'module.exports = ({ fetchImpl = fetch } = {}) => fetchImpl;\n' });
+  const r = check(root, lists({ 'lib/zzDefault.js': 'always example.com' }));
+  assert.equal(r.stale.length, 0);
+});
