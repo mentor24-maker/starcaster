@@ -132,6 +132,8 @@ export default function CrmFindPanel() {
   const [showMail, setShowMail] = useState(false);
   const [bulkOut, setBulkOut] = useState<BulkResult | null>(null);
   const [bulkNote, setBulkNote] = useState('');
+  const [exportNote, setExportNote] = useState('');
+  const exportingRef = useRef(false);
   const current = useRef<string | null>(null);
   const seq = useRef(0);
 
@@ -274,27 +276,39 @@ export default function CrmFindPanel() {
   };
 
   const exportCsv = async () => {
+    if (exportingRef.current) return; // a second click while one runs would make a second file
     const chosen = picked.size ? rows.filter((r) => picked.has(r.id)) : rows;
     if (!chosen.length) return;
+    exportingRef.current = true;
     // The extra columns come from the server. If they cannot be had, say so and
     // write no file: a quiet file without them would look like a complete one.
     // The server answers at most MAX_BULK people at a time, so a longer list goes in batches.
     // Any batch failing means no file: a partial file would look like a complete one.
-    const extras: ExportExtras = { columns: [], people: {} };
-    for (let i = 0; i < chosen.length; i += MAX_BULK) {
-      const ids = chosen.slice(i, i + MAX_BULK).map((r) => r.id);
-      const res = await act('/api/crm/find/export-details', { method: 'POST', body: JSON.stringify({ configId, contactIds: ids }) }, 'The export could not be prepared, so no file was made.');
-      if (!res) return;
-      const part = res.data as ExportExtras;
-      if (i === 0) extras.columns = part.columns;
-      Object.assign(extras.people, part.people);
+    try {
+      const extras: ExportExtras = { columns: [], people: {} };
+      for (let i = 0; i < chosen.length; i += MAX_BULK) {
+        setExportNote(`Preparing the file: ${i} of ${chosen.length} people`);
+        const ids = chosen.slice(i, i + MAX_BULK).map((r) => r.id);
+        const res = await act('/api/crm/find/export-details', { method: 'POST', body: JSON.stringify({ configId, contactIds: ids }) }, 'The export could not be prepared, so no file was made.');
+        if (!res) {
+          // act() shows the server's own message; with no api at all it shows nothing, so say it here.
+          if (!getApi() || !configId) setError('The export could not be prepared, so no file was made.');
+          return;
+        }
+        const part = res.data as ExportExtras;
+        if (i === 0) extras.columns = part.columns;
+        Object.assign(extras.people, part.people);
+      }
+      const blob = new Blob([toCsv(chosen, extras)], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'crm-contacts.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    } finally {
+      exportingRef.current = false;
+      setExportNote('');
     }
-    const blob = new Blob([toCsv(chosen, extras)], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = 'crm-contacts.csv';
-    document.body.appendChild(a); a.click(); a.remove();
-    URL.revokeObjectURL(url);
   };
 
   const sendMail = async () => {
@@ -413,7 +427,8 @@ export default function CrmFindPanel() {
                 </select>
                 <button type="button" className="btn btn-sm" disabled={!picked.size || !stageId} onClick={() => void bulk({ action: 'move_stage', stageId }, 'Move to column')}>Move to Column</button>
                 <button type="button" className="btn btn-sm" disabled={!picked.size} onClick={() => setShowMail((v) => !v)}>Email…</button>
-                <button type="button" className="btn btn-sm" onClick={() => void exportCsv()}>Export {picked.size ? `${picked.size} Chosen` : `All ${rows.length} Shown`}</button>
+                <button type="button" className="btn btn-sm" disabled={!!exportNote} onClick={() => void exportCsv()}>{exportNote ? 'Exporting…' : `Export ${picked.size ? `${picked.size} Chosen` : `All ${rows.length} Shown`}`}</button>
+                {exportNote ? <span role="status" className="crm-find-note">{exportNote}</span> : null}
               </div>
               {showMail ? (
                 <div className="crm-find-mail">

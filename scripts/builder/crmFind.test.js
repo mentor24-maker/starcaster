@@ -163,10 +163,11 @@ test('export details: field values, newest History date, and unreadable History 
   };
   try {
     const service = require('../../lib/crmFindService');
-    const config = { id: 'cfg', customFields: [{ key: 'company', label: 'Company' }], standardFields: ['phone'] };
+    const config = { id: 'cfg', customFields: [{ key: 'company', label: 'Company' }, { key: 'surface', label: 'Surface' }], standardFields: ['phone'] };
     const mk = (id, data = {}) => ({ id, email: `${id}@x.com`, data, tags: [] });
-    const out = await service.exportDetails({ config, scope: {}, stages: [], contacts: [mk('ann', { company: 'Acme' }), mk('bob'), mk('cat'), mk('dee')] });
-    assert.deepEqual(out.columns, [{ key: 'company', label: 'Company' }]);
+    const out = await service.exportDetails({ config, scope: {}, stages: [], contacts: [mk('ann', { company: 'Acme', surface: ['Clay', 'Grass'] }), mk('bob'), mk('cat'), mk('dee')] });
+    assert.deepEqual(out.columns, [{ key: 'company', label: 'Company' }, { key: 'surface', label: 'Surface' }]);
+    assert.equal(out.people.ann.values.surface, 'Clay, Grass'); // a list reads the way Find reads it
     assert.equal(out.people.ann.values.company, 'Acme');
     assert.equal(out.people.ann.lastActivity, '2026-12-09T10:00:00.000Z');
     assert.equal(out.people.bob.lastActivity, '');

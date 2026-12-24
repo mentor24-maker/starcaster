@@ -141,18 +141,68 @@ describe("the panel", () => {
     let text = "";
     const origBlob = globalThis.Blob;
     (globalThis as unknown as { Blob: unknown }).Blob = class { constructor(parts: string[]) { text = parts.join(""); } };
+    const origCreate = URL.createObjectURL;
+    const origRevoke = URL.revokeObjectURL;
     URL.createObjectURL = () => "blob:x";
     URL.revokeObjectURL = () => {};
     try {
       await open();
       await act(async () => { (Array.from(host.querySelectorAll("button")).find((b) => /^Export All 501/.test(b.textContent || "")) as HTMLButtonElement).click(); });
       await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
-    } finally { globalThis.Blob = origBlob; }
+    } finally { globalThis.Blob = origBlob; URL.createObjectURL = origCreate; URL.revokeObjectURL = origRevoke; }
     const sent = calls.filter((c) => c.path === "/api/crm/find/export-details").map((c) => (c.body.contactIds as string[]).length);
     expect(sent).toEqual([500, 1]);
     const lines = text.split("\r\n");
     expect(lines.length).toBe(502);
     expect(lines[501]).toMatch(/Acme/);
+  });
+
+  it("a second click while an export runs makes no second file, and the button says it is working", async () => {
+    const app = (window as unknown as { App: { api: (p: string, o?: { method?: string; body?: string }) => Promise<unknown> } }).App;
+    const inner = app.api;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    app.api = async (path, options) => {
+      const body = options?.body ? JSON.parse(options.body) : {};
+      if (path === "/api/crm/find/export-details") {
+        calls.push({ path, body });
+        await gate;
+        return { data: { ok: true, columns: [], people: {} } };
+      }
+      return inner(path, options);
+    };
+    let files = 0;
+    const origCreate = URL.createObjectURL;
+    const origRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = () => { files++; return "blob:x"; };
+    URL.revokeObjectURL = () => {};
+    try {
+      await open();
+      const btn = () => Array.from(host.querySelectorAll("button")).find((b) => /^Export|^Exporting/.test(b.textContent || "")) as HTMLButtonElement;
+      await act(async () => { btn().click(); });
+      expect(btn().disabled).toBe(true);
+      expect(host.textContent).toMatch(/Preparing the file: 0 of 3 people/);
+      await act(async () => { btn().click(); });
+      await act(async () => { release(); await new Promise((r) => setTimeout(r, 50)); });
+    } finally { URL.createObjectURL = origCreate; URL.revokeObjectURL = origRevoke; }
+    expect(calls.filter((c) => c.path === "/api/crm/find/export-details").length).toBe(1);
+    expect(files).toBe(1);
+    expect(host.textContent).not.toMatch(/Preparing the file/);
+  });
+
+  it("says no file was made when the app's api is not available", async () => {
+    await open();
+    const app = (window as unknown as { App: { api?: unknown } }).App;
+    const saved = app.api;
+    let files = 0;
+    const origCreate = URL.createObjectURL;
+    URL.createObjectURL = () => { files++; return "blob:x"; };
+    try {
+      delete app.api;
+      await act(async () => { (Array.from(host.querySelectorAll("button")).find((b) => /^Export/.test(b.textContent || "")) as HTMLButtonElement).click(); });
+    } finally { app.api = saved; URL.createObjectURL = origCreate; }
+    expect(files).toBe(0);
+    expect(host.textContent).toMatch(/The export could not be prepared, so no file was made\./);
   });
 
   it("tags the chosen people and reads the list back", async () => {
