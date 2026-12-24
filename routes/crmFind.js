@@ -20,7 +20,6 @@ const { getConfig } = require('../lib/crmConfigStore');
 const { listContactsChecked } = require('../lib/crmContactsStore');
 const lists = require('../lib/crmSavedListsStore');
 const service = require('../lib/crmFindService');
-const dealsStore = require('../lib/crmDealsStore');
 const contactEmail = require('../lib/crmContactEmail');
 const { getPublicProjectById } = require('../lib/projectsStore');
 const { getAppPublicOrigin } = require('../lib/appOrigin');
@@ -161,8 +160,7 @@ async function handle(req, res, pathname, method) {
     const byId = new Map(all.data.map((c) => [c.id, c]));
     const missing = ids.filter((id) => !byId.has(id));
     if (missing.length) return sendErr(res, 404, `${missing.length} of the chosen people are not in this CRM list any more. Refresh and choose again.`, { code: 'NOT_FOUND' }), true;
-    const stages = await dealsStore.listStages(config.id, scope);
-    const out = await service.exportDetails({ config, scope, contacts: ids.map((id) => byId.get(id)), stages: stages.ok ? stages.data : [] });
+    const out = await service.exportDetails({ config, scope, contacts: ids.map((id) => byId.get(id)), stages: [] });
     return sendOk(res, 200, out), true;
   }
 

@@ -38,6 +38,14 @@ describe("helpers", () => {
     expect(lines[3]).toMatch(/,could not be read \(Notes\)$/);
   });
 
+  it("escapes a field name that holds a comma, a quote or a leading equals sign in the header row", () => {
+    const extras = { columns: [{ key: "c", label: "City, State" }, { key: "q", label: 'The "Big" one' }, { key: "f", label: "=HYPERLINK(1)" }], people: {} };
+    const head = toCsv([], extras).split("\r\n")[0];
+    expect(head).toContain('"City, State"');
+    expect(head).toContain('"The ""Big"" one"');
+    expect(head).toContain("'=HYPERLINK(1)");
+  });
+
   it("never reads unreadable History as no activity", () => {
     expect(lastActivityCell(undefined)).toBe("could not be read");
     expect(lastActivityCell({ values: {}, lastActivity: "2026-12-10T00:00:00Z", unread: ["Bookings"] })).toContain("may be later");
@@ -114,6 +122,37 @@ describe("the panel", () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
     expect(host.textContent).toMatch(/Condition 1 is not finished/);
     expect(calls.filter((c) => c.path === "/api/crm/find/query").length).toBe(before);
+  });
+
+  it("exports a list longer than 500 people in batches and writes one file", async () => {
+    const many = Array.from({ length: 501 }, (_, i) => row(`p${i}`));
+    const app = (window as unknown as { App: { api: (p: string, o?: { method?: string; body?: string }) => Promise<unknown> } }).App;
+    const inner = app.api;
+    app.api = async (path, options) => {
+      const body = options?.body ? JSON.parse(options.body) : {};
+      if (path === "/api/crm/find/query") return { data: { rows: many, total: 501, matched: 501, explanation: "", stages: [], tags: [], fields, notes: [], pipelineError: "" } };
+      if (path === "/api/crm/find/export-details") {
+        calls.push({ path, body });
+        if (body.contactIds.length > 500) throw new Error("too many");
+        return { data: { ok: true, columns: [{ key: "company", label: "Company" }], people: Object.fromEntries(body.contactIds.map((id: string) => [id, { values: { company: "Acme" }, lastActivity: "", unread: [] }])) } };
+      }
+      return inner(path, options);
+    };
+    let text = "";
+    const origBlob = globalThis.Blob;
+    (globalThis as unknown as { Blob: unknown }).Blob = class { constructor(parts: string[]) { text = parts.join(""); } };
+    URL.createObjectURL = () => "blob:x";
+    URL.revokeObjectURL = () => {};
+    try {
+      await open();
+      await act(async () => { (Array.from(host.querySelectorAll("button")).find((b) => /^Export All 501/.test(b.textContent || "")) as HTMLButtonElement).click(); });
+      await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    } finally { globalThis.Blob = origBlob; }
+    const sent = calls.filter((c) => c.path === "/api/crm/find/export-details").map((c) => (c.body.contactIds as string[]).length);
+    expect(sent).toEqual([500, 1]);
+    const lines = text.split("\r\n");
+    expect(lines.length).toBe(502);
+    expect(lines[501]).toMatch(/Acme/);
   });
 
   it("tags the chosen people and reads the list back", async () => {

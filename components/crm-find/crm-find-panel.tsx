@@ -98,7 +98,7 @@ export function toCsv(rows: Row[], extras?: ExportExtras): string {
     }
     return base.map(csvCell).join(',');
   });
-  return [head.join(','), ...lines].join('\r\n');
+  return [head.map(csvCell).join(','), ...lines].join('\r\n');
 }
 
 export function describeFilter(f: Filter, fields: FieldDef[], stages: Stage[]): string {
@@ -278,9 +278,18 @@ export default function CrmFindPanel() {
     if (!chosen.length) return;
     // The extra columns come from the server. If they cannot be had, say so and
     // write no file: a quiet file without them would look like a complete one.
-    const res = await act('/api/crm/find/export-details', { method: 'POST', body: JSON.stringify({ configId, contactIds: chosen.map((r) => r.id) }) }, 'The export could not be prepared, so no file was made.');
-    if (!res) return;
-    const blob = new Blob([toCsv(chosen, res.data as ExportExtras)], { type: 'text/csv;charset=utf-8' });
+    // The server answers at most MAX_BULK people at a time, so a longer list goes in batches.
+    // Any batch failing means no file: a partial file would look like a complete one.
+    const extras: ExportExtras = { columns: [], people: {} };
+    for (let i = 0; i < chosen.length; i += MAX_BULK) {
+      const ids = chosen.slice(i, i + MAX_BULK).map((r) => r.id);
+      const res = await act('/api/crm/find/export-details', { method: 'POST', body: JSON.stringify({ configId, contactIds: ids }) }, 'The export could not be prepared, so no file was made.');
+      if (!res) return;
+      const part = res.data as ExportExtras;
+      if (i === 0) extras.columns = part.columns;
+      Object.assign(extras.people, part.people);
+    }
+    const blob = new Blob([toCsv(chosen, extras)], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = 'crm-contacts.csv';
