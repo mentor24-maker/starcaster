@@ -162,6 +162,12 @@ export const MODULE_GROUP_ICONS: Partial<Record<ModulePaletteGroup, ReactNode>> 
       <path d="M9.8 8.8a2.2 2.2 0 1 1 3.2 2c-.7.4-1 .8-1 1.5M12 14h.01" />
     </Icon>
   ),
+  // A cloud outline.
+  "word-cloud": (
+    <Icon>
+      <path d="M7 18a4 4 0 0 1-.6-7.95A5.5 5.5 0 0 1 17 8.5a4.75 4.75 0 0 1 .5 9.5z" />
+    </Icon>
+  ),
   // A list of rows: the questions, one line each, the last one shorter.
   faq: (
     <Icon>

@@ -1796,6 +1796,72 @@ export const RENDER_CONTRACTS = [
       return null;
     },
   })),
+  // Word cloud (SC-1147): a heavier word is drawn larger than a lighter one.
+  {
+    id: 'word-cloud-heavier-word-is-drawn-larger',
+    why:
+      'SC-1147: each word has a weight from 1 to 10 that sets its size. Three words here, listed lightest ' +
+      'to heaviest in the order listed; the font size of each is read from the page and must rise with the weight.',
+    module: {
+      id: 'word-cloud-contract',
+      type: 'word-cloud',
+      settings: {
+        words: JSON.stringify([
+          { id: 'a', text: 'light', weight: 2 },
+          { id: 'b', text: 'middle', weight: 6 },
+          { id: 'c', text: 'heavy', weight: 10 },
+        ]),
+        arrangement: 'listed',
+      },
+    },
+    emulate: { liveSite: true },
+    selector: '.builder-word-cloud',
+    read: ['display'],
+    series: {
+      count: 1, everyMs: 0, read: ['fontSize'],
+      selectors: {
+        root: '.builder-word-cloud',
+        light: '.builder-word-cloud-word:nth-child(1)',
+        middle: '.builder-word-cloud-word:nth-child(2)',
+        heavy: '.builder-word-cloud-word:nth-child(3)',
+      },
+    },
+    expect(sample) {
+      const f = sample.series?.[0];
+      if (!f || !f.root) return 'the word cloud did not render, so nothing was measured.';
+      if (!f.light || !f.middle || !f.heavy) return 'one of the three words did not render.';
+      const [a, b, c] = [f.light, f.middle, f.heavy].map((w) => parseFloat(w.fontSize));
+      if (!(a < b && b < c)) return `the words are drawn at ${a}px, ${b}px and ${c}px for weights 2, 6 and 10 — a heavier word is not larger.`;
+      return null;
+    },
+  },
+  // Word cloud (SC-1147 rework): a 40-character word at the heaviest weight must not widen the page.
+  {
+    id: 'word-cloud-long-word-stays-inside-the-page',
+    why:
+      'SC-1147 review: a 40-character word at weight 10 measured 1715px inside a 640px cloud and gave the page a ' +
+      'sideways scrollbar (white-space: nowrap). A long word must break inside the cloud, as WaveCenter does.',
+    module: {
+      id: 'word-cloud-long-contract',
+      type: 'word-cloud',
+      settings: {
+        words: JSON.stringify([
+          { id: 'a', text: 'A rather long word cloud phrase here ok!', weight: 10 },
+          { id: 'b', text: 'short', weight: 3 },
+        ]),
+        arrangement: 'listed',
+      },
+    },
+    emulate: { liveSite: true, viewport: { width: 375, height: 800 } },
+    selector: '.builder-word-cloud',
+    read: ['display'],
+    expect(sample) {
+      if (sample.page.scrollWidth > sample.page.clientWidth) {
+        return `the page is ${sample.page.scrollWidth}px wide on a ${sample.page.clientWidth}px screen — a long word runs off the side.`;
+      }
+      return null;
+    },
+  },
   // Questions and answers (SC-1122)
   ...[
     { id: 'faq-starts-folded-shut', clicks: [], settings: {}, expect: { open: 0, expanded: ['false', 'false', 'false'] } },

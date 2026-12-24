@@ -111,6 +111,7 @@ import { BookingCalendarModule } from "./builder/builder-booking-calendar-module
 import { NewsHeadlinesModule } from "./builder/builder-news-headlines-module";
 import { QuizModule } from "./builder/builder-quiz-module";
 import { FaqModule } from "./builder/builder-faq-module";
+import { WordCloudModule } from "./builder/builder-word-cloud-module";
 import { AudioModule } from "./builder/builder-audio-module";
 import { BuilderOnlyNote } from "./builder/builder-only-note";
 import {
@@ -3733,6 +3734,10 @@ function BuilderModulePreviewBody({
 
   if (module.type === "admin-related-articles") {
     return <AdminRelatedArticlesPreview settings={module.settings} projectId={projectId} />;
+  }
+
+  if (module.type === "word-cloud") {
+    return <WordCloudModule settings={module.settings} liveSite={liveSite} />;
   }
 
   if (module.type === "faq") {

@@ -131,6 +131,7 @@ export const modulePaletteGroups: Array<{
   { value: "booking-calendar", label: "Booking", icon: "📅", description: "A calendar visitors use to book a meeting with you; each booking lands in the project CRM." },
   { value: "news-headlines", label: "News Headlines", icon: "📰", description: "The newest headlines from news feeds you choose, kept current on their own." },
   { value: "quiz", label: "Quiz", icon: "?", description: "Multiple-choice questions a visitor answers one at a time, with the right answer marked, an explanation and a score at the end." },
+  { value: "word-cloud", label: "Word cloud", icon: "☁", description: "Words sized by weight, in a font and colours you choose." },
   { value: "faq", label: "Questions and answers", icon: "▾", description: "A list of questions whose answers fold open and shut, usable by keyboard." },
   { value: "audio", label: "Audio player", icon: "♪", description: "A recording from Media that plays right on the page, with an optional transcript folded under it." },
   { value: "bug-report", label: "Bug Report", icon: "🐞", description: "A small floating icon visitors click to report a problem on the page." },
@@ -1312,6 +1313,17 @@ export const modulePaletteItems: ModulePaletteItem[] = [
     label: "Quiz",
     icon: "?",
     description: "A short quiz: one question at a time, the visitor picks an answer and sees at once whether it was right, with an explanation and a source link, then a score at the end. Nothing they pick is saved.",
+    name: "",
+    text: "",
+    settings: {}
+  },
+  {
+    id: "word-cloud-default",
+    type: "word-cloud",
+    group: "word-cloud",
+    label: "Word cloud",
+    icon: "☁",
+    description: "A list of words, each with a weight from 1 to 10 that sets its size. Pick the font, colours and spacing; the cloud draws the same on every screen.",
     name: "",
     text: "",
     settings: {}
