@@ -72,11 +72,33 @@ function csvCell(v: string): string {
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
+/** What the server adds for the file: each person's own field values and newest History date. */
+export type ExportExtras = {
+  columns: { key: string; label: string }[];
+  people: Record<string, { values: Record<string, string>; lastActivity: string; unread: string[] }>;
+};
+
+/** The "Last activity" cell. Empty History and unreadable History must never read the same. */
+export function lastActivityCell(p: ExportExtras['people'][string] | undefined): string {
+  if (!p) return 'could not be read';
+  const date = p.lastActivity.slice(0, 10);
+  if (!date) return p.unread.length ? `could not be read (${p.unread.join(', ')})` : 'No activity';
+  return p.unread.length ? `${date} (may be later: ${p.unread.join(', ')} could not be read)` : date;
+}
+
 /** The people shown, as a spreadsheet file's text. */
-export function toCsv(rows: Row[]): string {
-  const head = ['Name', 'Email', 'Phone', 'Tags', 'Pipeline stage', 'Source', 'Added'];
-  const lines = rows.map((r) => [r.label, r.email, r.phone, r.tags.join('; '), r.stageName, r.source, r.createdAt.slice(0, 10)].map(csvCell).join(','));
-  return [head.join(','), ...lines].join('\r\n');
+export function toCsv(rows: Row[], extras?: ExportExtras): string {
+  const cols = extras?.columns || [];
+  const head = ['Name', 'Email', 'Phone', 'Tags', 'Pipeline stage', 'Source', 'Added', ...(extras ? [...cols.map((c) => c.label), 'Last activity'] : [])];
+  const lines = rows.map((r) => {
+    const base = [r.label, r.email, r.phone, r.tags.join('; '), r.stageName, r.source, r.createdAt.slice(0, 10)];
+    if (extras) {
+      const p = extras.people[r.id];
+      base.push(...cols.map((c) => p?.values[c.key] || ''), lastActivityCell(p));
+    }
+    return base.map(csvCell).join(',');
+  });
+  return [head.map(csvCell).join(','), ...lines].join('\r\n');
 }
 
 export function describeFilter(f: Filter, fields: FieldDef[], stages: Stage[]): string {
@@ -110,6 +132,8 @@ export default function CrmFindPanel() {
   const [showMail, setShowMail] = useState(false);
   const [bulkOut, setBulkOut] = useState<BulkResult | null>(null);
   const [bulkNote, setBulkNote] = useState('');
+  const [exportNote, setExportNote] = useState('');
+  const exportingRef = useRef(false);
   const current = useRef<string | null>(null);
   const seq = useRef(0);
 
@@ -251,14 +275,40 @@ export default function CrmFindPanel() {
     return true;
   };
 
-  const exportCsv = () => {
+  const exportCsv = async () => {
+    if (exportingRef.current) return; // a second click while one runs would make a second file
     const chosen = picked.size ? rows.filter((r) => picked.has(r.id)) : rows;
-    const blob = new Blob([toCsv(chosen)], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = 'crm-contacts.csv';
-    document.body.appendChild(a); a.click(); a.remove();
-    URL.revokeObjectURL(url);
+    if (!chosen.length) return;
+    exportingRef.current = true;
+    // The extra columns come from the server. If they cannot be had, say so and
+    // write no file: a quiet file without them would look like a complete one.
+    // The server answers at most MAX_BULK people at a time, so a longer list goes in batches.
+    // Any batch failing means no file: a partial file would look like a complete one.
+    try {
+      const extras: ExportExtras = { columns: [], people: {} };
+      for (let i = 0; i < chosen.length; i += MAX_BULK) {
+        setExportNote(`Preparing the file: ${i} of ${chosen.length} people`);
+        const ids = chosen.slice(i, i + MAX_BULK).map((r) => r.id);
+        const res = await act('/api/crm/find/export-details', { method: 'POST', body: JSON.stringify({ configId, contactIds: ids }) }, 'The export could not be prepared, so no file was made.');
+        if (!res) {
+          // act() shows the server's own message; with no api at all it shows nothing, so say it here.
+          if (!getApi() || !configId) setError('The export could not be prepared, so no file was made.');
+          return;
+        }
+        const part = res.data as ExportExtras;
+        if (i === 0) extras.columns = part.columns;
+        Object.assign(extras.people, part.people);
+      }
+      const blob = new Blob([toCsv(chosen, extras)], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'crm-contacts.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    } finally {
+      exportingRef.current = false;
+      setExportNote('');
+    }
   };
 
   const sendMail = async () => {
@@ -377,7 +427,8 @@ export default function CrmFindPanel() {
                 </select>
                 <button type="button" className="btn btn-sm" disabled={!picked.size || !stageId} onClick={() => void bulk({ action: 'move_stage', stageId }, 'Move to column')}>Move to Column</button>
                 <button type="button" className="btn btn-sm" disabled={!picked.size} onClick={() => setShowMail((v) => !v)}>Email…</button>
-                <button type="button" className="btn btn-sm" onClick={exportCsv}>Export {picked.size ? `${picked.size} Chosen` : `All ${rows.length} Shown`}</button>
+                <button type="button" className="btn btn-sm" disabled={!!exportNote} onClick={() => void exportCsv()}>{exportNote ? 'Exporting…' : `Export ${picked.size ? `${picked.size} Chosen` : `All ${rows.length} Shown`}`}</button>
+                {exportNote ? <span role="status" className="crm-find-note">{exportNote}</span> : null}
               </div>
               {showMail ? (
                 <div className="crm-find-mail">
