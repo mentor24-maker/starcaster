@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { BuilderTemplateModule } from "@/lib/builder-template";
 import { builderAdminFetch } from "@/lib/builder-admin-fetch";
 import { BuilderModuleField } from "./builder-module-field";
@@ -36,6 +36,16 @@ type Props = {
   onUpdateModule: (updater: (current: BuilderTemplateModule) => BuilderTemplateModule) => void;
 };
 
+// The four tabs (SC-1151), in the order WaveCenter shows them. Each tab is one axis of the schema,
+// in the same order, so the tab at position N shows the column at position N.
+const TABS = [
+  { key: "keywords", label: "Keywords" },
+  { key: "discovery", label: "Discovery" },
+  { key: "settings", label: "Settings" },
+  { key: "style", label: "Style" }
+] as const;
+type TabKey = (typeof TABS)[number]["key"];
+
 const RENDERS_VIA = "WordCloudModule (builder-word-cloud-module.tsx)";
 const WEIGHTS = Array.from({ length: WORD_CLOUD_WEIGHT_MAX - WORD_CLOUD_WEIGHT_MIN + 1 }, (_, i) => WORD_CLOUD_WEIGHT_MIN + i);
 
@@ -47,6 +57,9 @@ const WEIGHTS = Array.from({ length: WORD_CLOUD_WEIGHT_MAX - WORD_CLOUD_WEIGHT_M
  */
 export function BuilderWordCloudModuleSettings({ module, onUpdateModule }: Props) {
   const cloud = wordCloudSettings(module.settings, { asTyped: true });
+  const [tab, setTab] = useState<TabKey>("keywords");
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const idBase = useId();
   const [howMany, setHowMany] = useState(String(WORD_CLOUD_DISCOVERY_DEFAULT));
   const [pasted, setPasted] = useState("");
   const [pasteProblem, setPasteProblem] = useState<string | null>(null);
@@ -134,9 +147,12 @@ export function BuilderWordCloudModuleSettings({ module, onUpdateModule }: Props
   }
 
   const schema: BuilderSettingsSchema = {
+    // The module's own Label, Background, margins and so on belong with the look, so they sit on
+    // the Style tab (the last of the four axes), not under Keywords.
+    chromeAxis: TABS.length - 1,
     axes: [
       {
-        title: "Words",
+        title: "Keywords",
         strips: [
           [
             {
@@ -269,7 +285,41 @@ export function BuilderWordCloudModuleSettings({ module, onUpdateModule }: Props
         ]
       },
       {
-        title: "Look",
+        title: "Settings",
+        strips: [
+          [
+            {
+              key: "rotation",
+              label: "Turned Words",
+              width: "select-md",
+              control: "select",
+              fallback: "none",
+              options: WORD_CLOUD_ROTATIONS.map((o) => ({ value: o.key, label: o.label })),
+              rendersVia: RENDERS_VIA
+            },
+            {
+              key: "spacing",
+              label: "Spacing",
+              width: "select-sm",
+              control: "select",
+              fallback: "normal",
+              options: WORD_CLOUD_SPACINGS.map((o) => ({ value: o.key, label: o.label })),
+              rendersVia: RENDERS_VIA
+            },
+            {
+              key: "arrangement",
+              label: "Arrangement",
+              width: "select-md",
+              control: "select",
+              fallback: "middle",
+              options: WORD_CLOUD_ARRANGEMENTS.map((o) => ({ value: o.key, label: o.label })),
+              rendersVia: RENDERS_VIA
+            }
+          ]
+        ]
+      },
+      {
+        title: "Style",
         strips: [
           [
             {
@@ -354,44 +404,57 @@ export function BuilderWordCloudModuleSettings({ module, onUpdateModule }: Props
                 </span>
               )
             }
-          ],
-          [
-            {
-              key: "rotation",
-              label: "Turned Words",
-              width: "select-md",
-              control: "select",
-              fallback: "none",
-              options: WORD_CLOUD_ROTATIONS.map((o) => ({ value: o.key, label: o.label })),
-              rendersVia: RENDERS_VIA
-            },
-            {
-              key: "spacing",
-              label: "Spacing",
-              width: "select-sm",
-              control: "select",
-              fallback: "normal",
-              options: WORD_CLOUD_SPACINGS.map((o) => ({ value: o.key, label: o.label })),
-              rendersVia: RENDERS_VIA
-            },
-            {
-              key: "arrangement",
-              label: "Arrangement",
-              width: "select-md",
-              control: "select",
-              fallback: "middle",
-              options: WORD_CLOUD_ARRANGEMENTS.map((o) => ({ value: o.key, label: o.label })),
-              rendersVia: RENDERS_VIA
-            }
           ]
         ]
       }
     ]
   };
 
+  const tabId = (key: TabKey) => `${idBase}-tab-${key}`;
+  const panelId = `${idBase}-panel`;
+  // Arrow keys, Home and End move between tabs, and focus goes with them.
+  function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const last = TABS.length - 1;
+    const to =
+      event.key === "ArrowRight" ? (index === last ? 0 : index + 1)
+      : event.key === "ArrowLeft" ? (index === 0 ? last : index - 1)
+      : event.key === "Home" ? 0
+      : event.key === "End" ? last
+      : null;
+    if (to === null) return;
+    event.preventDefault();
+    setTab(TABS[to].key);
+    tabRefs.current[to]?.focus();
+  }
+
   return (
-    <div className="builder-word-cloud-settings">
-      <BuilderSchemaModuleSettings schema={schema} module={module} onUpdateModule={onUpdateModule} />
+    <div className="builder-word-cloud-settings" data-tab={tab}>
+      <div className="builder-settings-section-tabs" role="tablist" aria-label="Word cloud settings">
+        {TABS.map((t, index) => (
+          <button
+            key={t.key}
+            ref={(el) => {
+              tabRefs.current[index] = el;
+            }}
+            type="button"
+            role="tab"
+            id={tabId(t.key)}
+            aria-selected={tab === t.key}
+            aria-controls={panelId}
+            tabIndex={tab === t.key ? 0 : -1}
+            className={`builder-settings-section-tab${tab === t.key ? " is-active" : ""}`}
+            onClick={() => setTab(t.key)}
+            onKeyDown={(event) => onTabKeyDown(event, index)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {/* Every tab stays mounted; the stylesheet only hides the other columns, so typed text and
+          Discovery results survive a switch. One panel whose columns change is what the tabs control. */}
+      <div role="tabpanel" id={panelId} aria-labelledby={tabId(tab)}>
+        <BuilderSchemaModuleSettings schema={schema} module={module} onUpdateModule={onUpdateModule} />
+      </div>
     </div>
   );
 }
