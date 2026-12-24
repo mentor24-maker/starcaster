@@ -149,7 +149,7 @@
     "check:drilldown": "node scripts/ui/check_drilldown.mjs",
     "fonts:autotag": "node scripts/fonts_autotag.mjs",
     "fonts:import": "node scripts/fonts_import_fontsource.mjs",
-    "verify": "npm run typecheck && npm run test:builder-ui && npm run build && npm run test:builder && npm run test:hooks && npm run check:syntax && node scripts/check_conventions.cjs && npm run check:ui && npm run check:models && npm run check:paths && npm run check:ai-door && npm run check:missing-table && npm run check:innerhtml && npm run check:safe-fetch"
+    "verify": "npm run typecheck && npm run test:builder-ui && npm run build && npm run test:builder && npm run test:hooks && npm run check:syntax && node scripts/check_conventions.cjs && npm run check:ui && npm run check:models && npm run check:paths && npm run check:ai-door && npm run check:ai-metering && npm run check:missing-table && npm run check:innerhtml && npm run check:safe-fetch"
   },
   "devDependencies": {
     "@types/canvas-confetti": "^1.9.0",
