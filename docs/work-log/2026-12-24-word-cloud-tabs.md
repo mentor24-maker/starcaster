@@ -18,3 +18,5 @@ a saved Word cloud is byte-for-byte what it was. No other module's panel looks
 different. To let the Builder's usual style controls land under Style rather
 than under Keywords, the shared settings-panel builder gained one optional
 `chromeAxis` setting; panels that do not use it behave exactly as before.
+
+**Review fix (same day).** Review asked for two test changes, nothing else. A new test now fills the Discovery results list, switches to another tab and back, and checks the same results are still listed, with no second web request. It was broken on purpose (Discovery unmounted when hidden) and failed as it should. A loose check that matched any dropdown now finds the Spacing dropdown specifically.

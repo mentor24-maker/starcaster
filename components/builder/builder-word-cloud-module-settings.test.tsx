@@ -399,9 +399,33 @@ describe("Word cloud tabs (SC-1151)", () => {
     expect(container.querySelector("[data-tab]")?.getAttribute("data-tab")).toBe("style");
     // The other tabs' controls are still mounted, only hidden by the stylesheet.
     expect(container.querySelector('select[aria-label="Font"]')).not.toBeNull();
-    expect(container.querySelector('select[aria-label="Spacing"], select')).not.toBeNull();
+    // Spacing is the one dropdown whose options are Tight / Normal / Loose.
+    const spacing = Array.from(container.querySelectorAll("select")).find((sel) => Array.from(sel.options).map((o) => o.value).join() === "tight,normal,loose");
+    expect(spacing).toBeTruthy();
     await act(async () => tabs()[0].click());
     expect(paste().value).toBe("Ideas, 7");
+    await close();
+  });
+
+  it("keeps a Discovery result list on screen after switching tabs and back", async () => {
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ ok: true, data: { pages: [{ address: "https://example.org/", text: "tide pool. Tide pool. reef reef. kelp kelp kelp" }] } }), { status: 200 }));
+    const { container, tabs, close } = await mount();
+    await act(async () => tabs()[1].click());
+    const addresses = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Web addresses"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(addresses, "example.org");
+      addresses.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const find = Array.from(container.querySelectorAll("button")).find((b) => /Find Keywords/.test(b.textContent ?? ""))!;
+    await act(async () => find.click());
+    const listText = () => container.querySelector('[aria-label="Keywords found, most used first"]')?.textContent ?? "";
+    expect(listText()).toMatch(/kelp.*3 times/);
+    const before = listText();
+    await act(async () => tabs()[3].click());
+    await act(async () => tabs()[1].click());
+    expect(listText()).toBe(before);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
     await close();
   });
 
