@@ -226,14 +226,13 @@ test('logUsage writes a real zero instead of coercing it to 1', async () => {
   stub(observePath, { logUsage: (...args) => logUsageImpl(...args) });
 });
 
-test('recordAiUsage names the recording a call was for (SC-969), and adds nothing otherwise', async () => {
+test('recordAiUsage no longer records a Reel Spinner recording or edit, and still records the spending (SC-1154)', async () => {
   logged.length = 0;
   logUsageImpl = async (...args) => { logged.push(args); };
   const usage = { promptTokens: 1, completionTokens: 1, totalTokens: 2 };
-  await recordAiUsage({ provider: 'anthropic', model: 'm', feature: 'studio_recut', usage, subject: { sourceId: 'AB', editId: 'CD' } });
-  await recordAiUsage({ provider: 'anthropic', model: 'm', feature: 'other', usage });
-  assert.equal(logged[0][4].source_id, 'ab');
-  assert.equal(logged[0][4].edit_id, 'cd');
-  assert.equal('source_id' in logged[1][4], false);
-  assert.equal('edit_id' in logged[1][4], false);
+  const result = await recordAiUsage({ provider: 'anthropic', model: 'm', feature: 'other', usage, subject: { sourceId: 'AB', editId: 'CD' } });
+  assert.deepEqual(result, { recorded: true, totalTokens: 2 });
+  assert.equal(logged.length, 1);
+  assert.equal(logged[0][2], 2);
+  assert.deepEqual(Object.keys(logged[0][4]).sort(), ['cached_tokens', 'completion_tokens', 'feature', 'model', 'prompt_tokens']);
 });
