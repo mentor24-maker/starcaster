@@ -33,12 +33,15 @@ const TARGETS = [
   ['directAcquire.stripStructuralHtml', directAcquire.stripStructuralHtml],
   ['builderPageContentExtract.htmlToPlainText', htmlToPlainText],
   ['blogAutoTag.stripHtml', blogAutoTag.stripHtml],
-  ['contextReadout.htmlToText', (t) => htmlToText(t)],
+  // cheerio parses the whole page into a tree: about 0.2 s per 30,000 repeats and
+  // still linear (0.18 s, 0.30 s, 0.56 s at 30,000, 60,000, 120,000), but 5.2 s on the
+  // CI machine at 230,000. A quadratic here would take minutes, so the limit is raised.
+  ['contextReadout.htmlToText', (t) => htmlToText(t), 20000],
 ];
 
-for (const [name, fn] of TARGETS) {
+for (const [name, fn, limitMs] of TARGETS) {
   test(`${name} stays fast on large hostile input`, () => {
-    report(name, assertFastOnHostileInput(fn, { name: `${name}()` }));
+    report(name, assertFastOnHostileInput(fn, { name: `${name}()`, ...(limitMs ? { limitMs } : {}) }));
   });
 }
 
