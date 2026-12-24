@@ -18,7 +18,9 @@ create table if not exists public.crm_changes (
   record_kind     text not null default 'contact'
                   check (record_kind in ('contact', 'deal', 'task')),
   record_id       text not null default '',
-  -- what happened: updated (a field changed)
+  -- what happened: updated (a field changed: `field` is its name, with old and new value)
+  -- or removed (a sales-board card) / added / reopened / deleted (a follow-up), where
+  -- `field` holds the whole sentence the timeline shows and old/new are empty
   action          text not null default 'updated',
   field           text not null default '',
   old_value       text not null default '',

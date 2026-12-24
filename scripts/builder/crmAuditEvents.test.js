@@ -15,11 +15,13 @@ function installFakeDb() {
   const supabase = require('../../lib/supabase');
   const tables = { crm_deal_stages: [], crm_deals: [], crm_deal_moves: [], crm_tasks: [], crm_task_settings: [], crm_changes: [], crm_contacts: [] };
   let changesRefuse = false;
+  let readsRefuse = false;
   const originalQuery = supabase.sbQuery;
   const originalConfigured = supabase.isConfigured;
   supabase.isConfigured = () => true;
   supabase.sbQuery = async ({ method = 'GET', table, query = '', body }) => {
     if (table === 'crm_changes' && changesRefuse && method === 'POST') return { ok: false, status: 500, error: 'disk is full' };
+    if (readsRefuse && method === 'GET' && table !== 'crm_changes') return { ok: false, status: 500, error: 'read failed' };
     const rows = tables[table];
     if (!rows) return { ok: false, status: 404, error: 'Could not find the table', raw: { code: 'PGRST205' } };
     const params = new URLSearchParams(query);
@@ -39,6 +41,7 @@ function installFakeDb() {
   return {
     tables,
     setChangesRefuse(v) { changesRefuse = v; },
+    setReadsRefuse(v) { readsRefuse = v; },
     restore() { supabase.sbQuery = originalQuery; supabase.isConfigured = originalConfigured; },
   };
 }
@@ -155,5 +158,64 @@ test('a card this request made and undid (the double-drop rollback) leaves no en
     const made = await deals.createDeal({ crmConfigId: 'c1', crmContactId: 'k1', title: 'Twin' }, scope);
     assert.equal((await deals.deleteDeal(made.data.id, scope, { record: false })).ok, true);
     assert.equal(db.tables.crm_changes.length, 0);
+  } finally { db.restore(); }
+});
+
+test('reopening a follow-up that is already open records nothing and hands the row back', async () => {
+  const db = installFakeDb();
+  try {
+    const tasks = require('../../lib/crmTasksStore');
+    const made = await tasks.createTask(taskInput, scope);
+    const again = await tasks.setTaskDone(made.data.id, false, scope);
+    assert.equal(again.ok, true);
+    assert.equal(again.data.status, 'open');
+    await tasks.setTaskDone(made.data.id, false, scope);
+    assert.deepEqual(db.tables.crm_changes.map((r) => r.field), ['Follow-up added: Call back']);
+    await tasks.setTaskDone(made.data.id, true, scope);
+    await tasks.setTaskDone(made.data.id, false, scope);
+    await tasks.setTaskDone(made.data.id, false, scope);
+    assert.deepEqual(db.tables.crm_changes.map((r) => r.field), ['Follow-up added: Call back', 'Follow-up reopened: Call back']);
+  } finally { db.restore(); }
+});
+
+test('removing a card or follow-up still records its line when every read fails: the line comes from the DELETE itself', async () => {
+  const db = installFakeDb();
+  try {
+    const deals = require('../../lib/crmDealsStore');
+    const tasks = require('../../lib/crmTasksStore');
+    const card = await deals.createDeal({ crmConfigId: 'c1', crmContactId: 'k1', title: 'Roof job' }, scope);
+    const task = await tasks.createTask(taskInput, scope);
+    db.setReadsRefuse(true);
+    assert.equal((await deals.deleteDeal(card.data.id, scope)).ok, true);
+    assert.equal((await tasks.deleteTask(task.data.id, scope)).ok, true);
+    const fields = db.tables.crm_changes.map((r) => r.field);
+    assert.ok(fields.includes('Removed the card "Roof job" from the sales board'));
+    assert.ok(fields.includes('Follow-up deleted: Call back'));
+  } finally { db.restore(); }
+});
+
+test('a long title is shortened before the sentence is built, so the line is whole and under 200 characters', async () => {
+  const db = installFakeDb();
+  try {
+    const deals = require('../../lib/crmDealsStore');
+    const tasks = require('../../lib/crmTasksStore');
+    const long = 'x'.repeat(190);
+    const card = await deals.createDeal({ crmConfigId: 'c1', crmContactId: 'k1', title: long }, scope);
+    await deals.deleteDeal(card.data.id, scope);
+    await tasks.createTask({ ...taskInput, title: long }, scope);
+    const [removed, added] = db.tables.crm_changes.map((r) => r.field);
+    assert.match(removed, /^Removed the card "x+…" from the sales board$/);
+    assert.ok(removed.length < 200);
+    assert.match(added, /^Follow-up added: x+…$/);
+  } finally { db.restore(); }
+});
+
+test('a card with no title reads as the contact\'s card, not "untitled"', async () => {
+  const db = installFakeDb();
+  try {
+    const deals = require('../../lib/crmDealsStore');
+    const card = await deals.createDeal({ crmConfigId: 'c1', crmContactId: 'k1' }, scope);
+    await deals.deleteDeal(card.data.id, scope);
+    assert.deepEqual(db.tables.crm_changes.map((r) => r.field), ["Removed this contact's card from the sales board"]);
   } finally { db.restore(); }
 });
