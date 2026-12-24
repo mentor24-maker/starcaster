@@ -25,3 +25,14 @@ work. Each function now also gets pages made of its own tags (`<p`, `<time`,
 blog body cleaner, the first-paragraph reader, the news feed reader, the
 `<![CDATA[` unwrapper and the `<script` remover. They are fixed in the same helper
 file, each one checked against its old pattern on 30,000 random pages.
+
+A second review found the blog body cleaner was still slow on three kinds of page
+(up to two minutes): a page full of `<p class="entry-meta" ` openers with one lone
+`</p>` at the end, and a page full of `<img src="pixel.wp.com" ` tags with no `>`
+anywhere. Both are fixed: the cleaner now checks whether a closing `>` or `</p>`
+is left before trying each opener, so it stops at once instead of re-reading the
+rest of the page from every one. The review also found one odd input
+(`<p class="entry-meta" class="entry-meta > </p> ">tail`) where the new code
+returned something different from the old pattern. That is fixed too, the new
+code now backs up to a shorter opener the way the old pattern did, and the input
+is in the comparison test. Each fix was reverted on purpose and its test failed.

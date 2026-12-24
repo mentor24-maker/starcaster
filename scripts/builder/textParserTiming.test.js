@@ -41,6 +41,11 @@ const BODY_INPUTS = [
   { name: '<p class="entry-meta" openers then one >', size: 100000, build: (n) => `${'<p class="entry-meta" '.repeat(n)}>` },
   { name: '</p> inside each opener', size: 50000, build: (n) => `${'<p class="entry-meta" </p>'.repeat(n)}>` },
   { name: 'unclosed img with pixel.wp.com repeated', size: 50000, build: (n) => `<img src="${'pixel.wp.com'.repeat(n)}` },
+  // Review round 3: openers that DO match but have nothing to close them.
+  { name: '<p class="entry-meta" openers then one </p>', size: 100000, build: (n) => `${'<p class="entry-meta" '.repeat(n)}</p>` },
+  { name: '<p class="entry-meta" x=" openers then one </p>', size: 100000, build: (n) => `${'<p class="entry-meta" x="'.repeat(n)}</p>` },
+  { name: '<img src="pixel.wp.com" openers, no > anywhere', size: 100000, build: (n) => '<img src="pixel.wp.com" '.repeat(n) },
+  { name: '<img src="pixel.wp.com"/ openers, no > anywhere', size: 100000, build: (n) => '<img src="pixel.wp.com"/'.repeat(n) },
 ];
 const FEED_INPUTS = [
   own('<item> never closed', 300000, '<item>'),

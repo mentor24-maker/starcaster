@@ -66,6 +66,7 @@ const TAG_FRAGMENTS = [
   '</p>', '</P>', '</span>', '<p>Filed Under:', '<p> Tagged With:', '<time>', '<time datetime="x">', '</time>', '<img src="', '<img src="https://pixel.wp.com/x.gif">',
   '<img alt="a" src=\'/g.gif\' />', 'pixel.wp.com', '/g.gif', '">', '"', "'", '>', '<', ' ', '\n', 'word', 'class="entry-meta', '<![CDATA[', ']]>', 'x',
   '<item>', '</item>', '<item ', '</item >', '<entry>', '</entry>', '<title>', '</title>', '<title ', '<link ', '<link href="a"/>', '<link rel="self" href="b">', '<link>', '</link>', '<link/>',
+  '<p class="entry-meta" ', 'class="entry-meta > ', '<p class="entry-meta" x="', '<img src="pixel.wp.com" ', '<img src="pixel.wp.com"/',
   '<description>', '</description>', '<TITLE x=1>', '</title >', '<titles>', 'A longer sentence so a paragraph is over forty characters long. ',
 ];
 
@@ -125,6 +126,21 @@ test('unwrapCdata matches /<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g', () => {
 
 test('cleanBody returns what its four patterns returned', () => {
   for (const text of tagSamples()) assert.equal(cleanBody(text), legacyCleanBody(text), JSON.stringify(text));
+});
+
+test('cleanBody backs up to a shorter opener the way the pattern did (review of round 3)', () => {
+  // The byline opener can end in more than one place (a `>` inside a quoted class value);
+  // with nothing to close the longest, the old pattern matched the shorter one.
+  for (const text of [
+    '<p class="entry-meta" class="entry-meta > </p> ">tail',
+    '<span class="byline" class="byline > </span> ">x',
+    '<p class="entry-meta" class="entry-meta > </p> "> a </p> end',
+    '<p class="entry-meta" </p>',
+    '<p class="entry-meta" x="</p>',
+    '<img src="pixel.wp.com" src="a">tail',
+    '<img src="pixel.wp.com" <img src="pixel.wp.com">tail',
+  ]) assert.equal(cleanBody(text), legacyCleanBody(text), JSON.stringify(text));
+  assert.equal(cleanBody('<p class="entry-meta" class="entry-meta > </p> ">tail'), '">tail');
 });
 
 test('firstParagraphText returns the paragraph the pattern found', () => {
