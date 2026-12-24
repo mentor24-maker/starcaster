@@ -1,0 +1,3 @@
+## 2026-12-24 — Add a timing guard test for web page text extraction
+
+A page with 230,000 footnote markers once took 28 seconds to read and froze the server. A reviewer found it by hand. Now a test finds it. There is one shared helper (`scripts/builder/timingGuard.js`) that feeds a text function twelve kinds of large, awkward page (footnote floods, unclosed tags and quotes, comment and entity floods, long runs of spaces) and fails, naming the function, the input and the seconds taken, if a run goes over five seconds. Its own test proves it can fail by running a deliberately slow function. The Word cloud's page reader runs through it. Nothing a client or builder sees changes. The other server parsers are the next ticket.
