@@ -14352,6 +14352,12 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
 .builder-word-cloud-word.is-upright { writing-mode: vertical-rl; }
 
 .builder-word-cloud-settings { display: flex; flex-direction: column; gap: 12px; }
+/* The four tabs (SC-1151): the schema's four columns are the tabs' four panes, in order. Only the
+   open one shows; the rest stay in the page, so what was typed in them is still there. */
+.builder-react-root .builder-word-cloud-settings[data-tab="keywords"] .builder-schema-panel-columns > .builder-schema-panel-column:not(:nth-child(1)),
+.builder-react-root .builder-word-cloud-settings[data-tab="discovery"] .builder-schema-panel-columns > .builder-schema-panel-column:not(:nth-child(2)),
+.builder-react-root .builder-word-cloud-settings[data-tab="settings"] .builder-schema-panel-columns > .builder-schema-panel-column:not(:nth-child(3)),
+.builder-react-root .builder-word-cloud-settings[data-tab="style"] .builder-schema-panel-columns > .builder-schema-panel-column:not(:nth-child(4)) { display: none; }
 .builder-word-cloud-settings__hint { margin: 0; font-size: var(--text-xs); opacity: 0.75; }
 .builder-word-cloud-settings__problem { margin: 0; font-size: var(--text-xs); color: var(--danger, #b42318); }
 .builder-word-cloud-settings__paste { display: flex; flex-direction: column; gap: 6px; grid-column: 1 / -1; }

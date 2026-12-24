@@ -359,3 +359,77 @@ describe("Word cloud web search (SC-1150)", () => {
   });
 });
 
+
+describe("Word cloud tabs (SC-1151)", () => {
+  async function mount() {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    function Harness() {
+      const [mod, setMod] = useState(() => createEmptyModule("word-cloud"));
+      return <BuilderWordCloudModuleSettings module={mod as never} onUpdateModule={(fn) => setMod((c) => fn(c as never) as never)} />;
+    }
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    await act(async () => root.render(<Harness />));
+    const tabs = () => Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const key = (el: Element, k: string) =>
+      act(async () => { el.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true })); });
+    const close = async () => { await act(async () => root.unmount()); container.remove(); };
+    return { container, tabs, key, close };
+  }
+
+  it("shows Keywords, Discovery, Settings and Style, with Keywords open first", async () => {
+    const { container, tabs, close } = await mount();
+    expect(tabs().map((t) => t.textContent)).toEqual(["Keywords", "Discovery", "Settings", "Style"]);
+    expect(tabs().map((t) => t.getAttribute("aria-selected"))).toEqual(["true", "false", "false", "false"]);
+    expect(container.querySelector("[data-tab]")?.getAttribute("data-tab")).toBe("keywords");
+    await close();
+  });
+
+  it("keeps every tab's controls in the page, so typed text survives a switch", async () => {
+    const { container, tabs, close } = await mount();
+    const paste = () => container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Paste words"]')!;
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
+    await act(async () => {
+      setter.call(paste(), "Ideas, 7");
+      paste().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(paste().value).toBe("Ideas, 7");
+    await act(async () => tabs()[3].click());
+    expect(container.querySelector("[data-tab]")?.getAttribute("data-tab")).toBe("style");
+    // The other tabs' controls are still mounted, only hidden by the stylesheet.
+    expect(container.querySelector('select[aria-label="Font"]')).not.toBeNull();
+    expect(container.querySelector('select[aria-label="Spacing"], select')).not.toBeNull();
+    await act(async () => tabs()[0].click());
+    expect(paste().value).toBe("Ideas, 7");
+    await close();
+  });
+
+  it("moves between tabs with the arrow keys, Home and End, and focus follows", async () => {
+    const { tabs, key, close } = await mount();
+    await key(tabs()[0], "ArrowRight");
+    expect(tabs()[1].getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(tabs()[1]);
+    await key(tabs()[1], "End");
+    expect(tabs()[3].getAttribute("aria-selected")).toBe("true");
+    await key(tabs()[3], "ArrowRight");
+    expect(tabs()[0].getAttribute("aria-selected")).toBe("true");
+    await key(tabs()[0], "ArrowLeft");
+    expect(tabs()[3].getAttribute("aria-selected")).toBe("true");
+    await key(tabs()[3], "Home");
+    expect(tabs()[0].getAttribute("aria-selected")).toBe("true");
+    // Only the open tab is in the Tab order.
+    expect(tabs().map((t) => t.tabIndex)).toEqual([0, -1, -1, -1]);
+    await close();
+  });
+
+  it("puts each control on the tab the ticket names", () => {
+    const html = panelHtml();
+    const at = (s: string) => html.indexOf(s);
+    const cols = [at("Words and weights"), at("How Many Keywords"), at("Turned Words"), at('aria-label="Font"')];
+    expect(cols.every((n) => n >= 0)).toBe(true);
+    expect(cols).toEqual([...cols].sort((a, b) => a - b));
+    expect(at("Spacing")).toBeGreaterThan(cols[2]);
+    expect(at("Spacing")).toBeLessThan(cols[3]);
+  });
+});
