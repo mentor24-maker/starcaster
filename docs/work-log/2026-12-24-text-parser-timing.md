@@ -6,7 +6,7 @@ with patterns. The Word cloud review found one of those patterns could take 28
 seconds on an odd page and freeze the server. This change runs the same timing
 test over the rest.
 
-Nine of the eleven functions it covered turned out to be slow on a page built to
+Nine of the twelve functions it covered turned out to be slow on a page built to
 be slow (a page with 200,000 tags that never close took them over 80 seconds).
 They are fixed with a small shared helper, `lib/linearHtmlStrip.js`, that gives
 the same answer as the old patterns without re-reading the page from every tag.
@@ -17,3 +17,11 @@ Two functions are still slow and are marked as known failures in the test, with
 their measured times, so a ticket can be filed: `extractTags` on a page full of
 unclosed `rel="tag"` links, and `analyzeRunPages` on a page with a very long run
 of spaces. Nothing any of these functions returns has changed.
+
+Review then found the first round had tested some functions with pages that never
+contained the tags they read, so they passed in 0.00 seconds without doing any
+work. Each function now also gets pages made of its own tags (`<p`, `<time`,
+`<img`, `<item`, `<link`, `<![CDATA[`), and that showed five more slow spots: the
+blog body cleaner, the first-paragraph reader, the news feed reader, the
+`<![CDATA[` unwrapper and the `<script` remover. They are fixed in the same helper
+file, each one checked against its old pattern on 30,000 random pages.
