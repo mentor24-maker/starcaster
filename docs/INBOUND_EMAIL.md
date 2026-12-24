@@ -45,6 +45,15 @@ row in `crm_contact_emails` by Resend's email id. An event for an email the
 CRM did not send (a booking email, a form alert) is answered 200 and changes
 nothing. They never touch the forwarding below.
 
+**It also carries `email.opened`** (SC-1162): the first open and a running
+count go on the same row (`docs/SQL/crm_contact_email_opens.sql`), and the
+timeline shows "Email opened". Resend re-sends a delivery under the same
+`svix-id`, so a repeat is not counted twice. Resend only sends the event once
+**open tracking is switched on for the sending domain** (Resend, Domains) and
+`email.opened` is ticked on the webhook; an agent session does both after the
+merge and reads them back. An open is a hint, not proof: some mail programs
+open every email automatically and others block the tracking picture.
+
 ## 2. Adding a domain: who does each step
 
 Each step names who does it. Dane's steps need his browser login (DNS host,
@@ -62,7 +71,7 @@ Gmail) or a secret value. An agent session does the rest.
    hours after the records are already correct, so read it again later rather
    than re-adding records.
 3. **Only once, already done:** the webhook in Resend
-   (`email.received`, plus `email.delivered` and `email.bounced` since SC-1155,
+   (`email.received`, plus `email.delivered` and `email.bounced` since SC-1155 and `email.opened` since SC-1162,
    endpoint above) and `RESEND_WEBHOOK_SECRET` in
    **both** Doppler `prd` and Vercel Production, followed by a redeploy.
    Doppler does not copy secrets into Vercel (`docs/DOCTRINE.md` §4.5).

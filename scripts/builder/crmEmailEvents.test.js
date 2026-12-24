@@ -14,7 +14,7 @@ const scope = { projectId: 'p1', userId: 'u1', userEmail: 'staff@site.test' };
 const SECRET = `whsec_${Buffer.from('a-test-signing-secret-of-some-length').toString('base64')}`;
 
 /** A tiny stand-in for the database: eq / is.null / or(not.is.null) filters, insert and patch. */
-function fakeDb({ missing = false, broken = false } = {}) {
+function fakeDb({ missing = false, broken = false, noOpenColumns = false } = {}) {
   const rows = [];
   const writes = [];
   const origQuery = supabase.sbQuery;
@@ -34,7 +34,7 @@ function fakeDb({ missing = false, broken = false } = {}) {
       }
       return true;
     };
-    if (method === 'POST') { writes.push({ method, body }); rows.push(...body.map((b) => ({ ...b }))); return { ok: true, status: 201, data: body }; }
+    if (method === 'POST') { writes.push({ method, body }); rows.push(...body.map((b) => ({ ...(noOpenColumns ? {} : { first_opened_at: null, open_count: 0, open_event_ids: [] }), ...b }))); return { ok: true, status: 201, data: body }; }
     if (method === 'PATCH') {
       const hit = rows.filter(match);
       writes.push({ method, body, count: hit.length });
@@ -222,6 +222,81 @@ test('loadTimeline names the delivery source, carries the bounce, and skips a si
     assert.equal(t.bounceChecked, false);
     assert.equal(t.sources.find((s) => s.key === 'delivery').ok, false);
   } finally { broken.restore(); patches.forEach((undo) => undo()); }
+});
+
+// ── Opens (SC-1162) ─────────────────────────────────────────────────────────
+
+const opened = (at, id = 're_1') => ({ type: 'email.opened', created_at: at, data: { email_id: id } });
+
+test('an open stamps the first-open time and counts; a second, different open counts and keeps the first time', async () => {
+  const db = fakeDb();
+  try {
+    await sentRow(db);
+    assert.equal((await events.applyEvent(opened('2026-12-23T10:00:00Z'), { deliveryId: 'msg_1' })).data.outcome, 'opened');
+    assert.equal((await events.applyEvent(opened('2026-12-23T12:00:00Z'), { deliveryId: 'msg_2' })).data.outcome, 'opened');
+    assert.equal(db.rows[0].open_count, 2);
+    assert.equal(db.rows[0].first_opened_at, '2026-12-23T10:00:00.000Z');
+  } finally { db.restore(); }
+});
+
+test('the same delivery sent twice counts once', async () => {
+  const db = fakeDb();
+  try {
+    await sentRow(db);
+    await events.applyEvent(opened('2026-12-23T10:00:00Z'), { deliveryId: 'msg_1' });
+    const again = await events.applyEvent(opened('2026-12-23T10:00:00Z'), { deliveryId: 'msg_1' });
+    assert.equal(again.data.outcome, 'duplicate');
+    assert.equal(db.rows[0].open_count, 1);
+  } finally { db.restore(); }
+});
+
+test('an open for an email the CRM did not send is answered ok and changes nothing', async () => {
+  const db = fakeDb();
+  try {
+    await sentRow(db);
+    const before = db.writes.length;
+    const r = await events.applyEvent(opened('2026-12-23T10:00:00Z', 're_booking'), { deliveryId: 'msg_1' });
+    assert.equal(r.ok, true);
+    assert.equal(r.data.outcome, 'ignored');
+    assert.equal(db.writes.length, before);
+  } finally { db.restore(); }
+});
+
+test('with the open columns missing an open is answered ok and nothing is written', async () => {
+  const db = fakeDb({ noOpenColumns: true });
+  try {
+    await sentRow(db);
+    const before = db.writes.length;
+    const r = await events.applyEvent(opened('2026-12-23T10:00:00Z'), { deliveryId: 'msg_1' });
+    assert.equal(r.ok, true);
+    assert.equal(r.data.outcome, 'ignored');
+    assert.equal(db.writes.length, before);
+  } finally { db.restore(); }
+});
+
+test('the timeline shows "Email opened" with subject, count and the hint; an unopened email shows no such line; missing columns still show delivered', () => {
+  const ev = eventsFromEmailResults([
+    { id: 'm1', subject: 'Hello', deliveredAt: '2026-12-23T10:00:00Z', firstOpenedAt: '2026-12-23T11:00:00Z', openCount: 3, bouncedAt: '', bounceReason: '' },
+    { id: 'm2', subject: 'Other', deliveredAt: '2026-12-23T10:00:00Z', bouncedAt: '', bounceReason: '' },
+  ]);
+  const o = ev.find((e) => e.id === 'email-opened:m1');
+  assert.equal(o.title, 'Email opened');
+  assert.match(o.detail, /Hello/);
+  assert.match(o.detail, /3 times/);
+  assert.match(o.detail, /hint, not proof/);
+  assert.equal(ev.some((e) => e.id === 'email-opened:m2'), false);
+  assert.ok(ev.some((e) => e.id === 'email-delivered:m2'));
+});
+
+test('webhook: a signed open is counted once even when Resend sends the delivery twice', async () => {
+  const db = fakeDb();
+  try {
+    await sentRow(db);
+    const ev = { type: 'email.opened', created_at: '2026-12-23T10:00:00Z', data: { email_id: 're_1' } };
+    assert.equal((await post(ev, { id: 'msg_o1' })).payload.data.outcome, 'opened');
+    assert.equal((await post(ev, { id: 'msg_o1' })).payload.data.outcome, 'duplicate');
+    assert.equal(db.rows[0].open_count, 1);
+  } finally { db.restore(); }
 });
 
 // ── Through the webhook ─────────────────────────────────────────────────────
