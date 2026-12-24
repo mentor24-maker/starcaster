@@ -150,3 +150,29 @@ test('bulk email stops above the cap and names who was unsubscribed', async () =
   assert.equal(out.failed, 1);
   assert.equal(out.results.find((r) => r.id === 'bo').detail, 'has unsubscribed');
 });
+
+test('export details: field values, newest History date, and unreadable History is never "no activity" (SC-1156)', async () => {
+  const timeline = require('../../lib/crmContactTimeline');
+  const orig = timeline.loadTimeline;
+  delete require.cache[require.resolve('../../lib/crmFindService')];
+  timeline.loadTimeline = async (contact) => {
+    if (contact.id === 'ann') return { sources: [{ ok: true, label: 'Notes' }], events: [{ at: '2026-12-01T10:00:00Z' }, { at: '2026-12-09T10:00:00Z' }] };
+    if (contact.id === 'bob') return { sources: [{ ok: true, label: 'Notes' }], events: [] };
+    if (contact.id === 'cat') return { sources: [{ ok: false, label: 'Notes', error: 'down' }, { ok: false, skipped: true, label: 'Tasks' }], events: [] };
+    throw new Error('boom');
+  };
+  try {
+    const service = require('../../lib/crmFindService');
+    const config = { id: 'cfg', customFields: [{ key: 'company', label: 'Company' }, { key: 'surface', label: 'Surface' }], standardFields: ['phone'] };
+    const mk = (id, data = {}) => ({ id, email: `${id}@x.com`, data, tags: [] });
+    const out = await service.exportDetails({ config, scope: {}, stages: [], contacts: [mk('ann', { company: 'Acme', surface: ['Clay', 'Grass'] }), mk('bob'), mk('cat'), mk('dee')] });
+    assert.deepEqual(out.columns, [{ key: 'company', label: 'Company' }, { key: 'surface', label: 'Surface' }]);
+    assert.equal(out.people.ann.values.surface, 'Clay, Grass'); // a list reads the way Find reads it
+    assert.equal(out.people.ann.values.company, 'Acme');
+    assert.equal(out.people.ann.lastActivity, '2026-12-09T10:00:00.000Z');
+    assert.equal(out.people.bob.lastActivity, '');
+    assert.deepEqual(out.people.bob.unread, []);
+    assert.deepEqual(out.people.cat.unread, ['Notes']); // a skipped source is not unreadable
+    assert.deepEqual(out.people.dee.unread, ['History']); // a throw is reported, not swallowed
+  } finally { timeline.loadTimeline = orig; delete require.cache[require.resolve('../../lib/crmFindService')]; }
+});
