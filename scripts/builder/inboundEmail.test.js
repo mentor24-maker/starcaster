@@ -426,6 +426,32 @@ function registerTests() {
     assert.equal(w.deliveries()[0].outcome, 'no_route');
   });
 
+  test('a failed lookup of the reply key (not a missing column) is refused back to Resend, not dropped as no_route', async () => {
+    const crm = crmTables({ emails: [crmEmail()] });
+    const real = crm.query;
+    // An error text that echoes the request, which names reply_key too.
+    crm.query = async (q) => (q.table === 'crm_contact_emails' && (q.method || 'GET') === 'GET'
+      ? { ok: false, status: 500, error: `timeout on ${q.query}` } : real(q));
+    const w = withWorld({ crm });
+    w.deps.replyDomain = 'reply.test';
+    const out = await call(w, replyEvent());
+    assert.equal(out.status, 502, JSON.stringify(out.payload));
+    assert.equal(w.sent.length, 0);
+    assert.notEqual(w.deliveries()[0].outcome, 'no_route');
+  });
+
+  test('a missing reply_key column (PGRST204) means no CRM email can carry a reply address: no_route', async () => {
+    const crm = crmTables({ emails: [crmEmail()] });
+    const real = crm.query;
+    crm.query = async (q) => (q.table === 'crm_contact_emails' && (q.method || 'GET') === 'GET'
+      ? { ok: false, status: 400, error: 'column does not exist', raw: { code: 'PGRST204' } } : real(q));
+    const w = withWorld({ crm });
+    w.deps.replyDomain = 'reply.test';
+    const out = await call(w, replyEvent());
+    assert.equal(out.status, 200, JSON.stringify(out.payload));
+    assert.equal(w.deliveries()[0].outcome, 'no_route');
+  });
+
   test('a timeline entry that cannot be saved refuses the delivery back to Resend; the retry then logs once and forwards once', async () => {
     const w = replyWorld({ emails: [crmEmail()], failNoteInserts: 1 });
     const first = await call(w, replyEvent());

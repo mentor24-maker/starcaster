@@ -75,27 +75,56 @@ test('a send goes out through the mail path, then is logged as "Email sent"', as
   assert.match(notes[0].body, /^Subject: Hello/);
 });
 
-test('SC-1163: with the reply domain set each email gets its own Reply address, saved with the staff address; unset, the staff address as before', async () => {
-  const run = async (replyDomain) => {
-    const sent = []; const recorded = [];
-    await email.sendContactEmail({ contact, subject: 'Hello', body: 'Body', scope, origin: 'https://app.test' }, {
-      replyDomain,
-      isUnsubscribed: async () => ({ ok: true, data: false }),
-      sendEmail: async (m) => { sent.push(m); return { ok: true }; },
-      addNote: async () => ({ ok: true }),
-      recordSent: async (r) => { recorded.push(r); return { ok: true }; },
-    });
-    return { sent: sent[0], recorded: recorded[0] };
-  };
-  const a = await run('reply.test');
-  const b = await run('reply.test');
+const replyRun = async (replyDomain, over = {}) => {
+  const sent = []; const reserved = []; const attached = []; const recorded = []; const discarded = [];
+  const r = await email.sendContactEmail({ contact, subject: 'Hello', body: 'Body', scope, origin: 'https://app.test' }, {
+    replyDomain,
+    isUnsubscribed: async () => ({ ok: true, data: false }),
+    sendEmail: async (m) => { sent.push(m); return { ok: true, data: { id: 'em_1' } }; },
+    addNote: async () => ({ ok: true }),
+    reserveReply: async (x) => { reserved.push(x); return { ok: true, data: { id: 'crmmail_1' } }; },
+    attachSent: async (row, id) => { attached.push({ row, id }); return { ok: true }; },
+    recordSent: async (x) => { recorded.push(x); return { ok: true }; },
+    discardReserved: async (row) => { discarded.push(row); return { ok: true }; },
+    ...over,
+  });
+  return { r, sent: sent[0], reserved: reserved[0], attached: attached[0], recorded: recorded[0], discarded };
+};
+
+test('SC-1163: with the reply domain set each email gets its own Reply address, saved before it goes with the staff address; unset, the staff address as before', async () => {
+  const a = await replyRun('reply.test');
+  const b = await replyRun('reply.test');
   assert.match(a.sent.replyTo, /^r-[0-9a-f]{32}@reply\.test$/);
   assert.notEqual(a.sent.replyTo, b.sent.replyTo);
-  assert.equal(`r-${a.recorded.replyKey}@reply.test`, a.sent.replyTo);
-  assert.equal(a.recorded.staffEmail, 'staff@site.test');
-  const off = await run('');
+  assert.equal(`r-${a.reserved.replyKey}@reply.test`, a.sent.replyTo);
+  assert.equal(a.reserved.staffEmail, 'staff@site.test');
+  assert.equal(a.attached.id, 'em_1');
+  assert.equal(a.recorded, undefined);
+  const off = await replyRun('');
   assert.equal(off.sent.replyTo, 'staff@site.test');
-  assert.ok(!('replyKey' in off.recorded));
+  assert.equal(off.reserved, undefined);
+  assert.ok(off.recorded && !('replyKey' in off.recorded));
+});
+
+test('SC-1163: when the reply key cannot be saved first, the email goes with the staff member\'s own Reply address', async () => {
+  const x = await replyRun('reply.test', { reserveReply: async () => ({ ok: false, status: 500, error: 'column reply_key does not exist' }) });
+  assert.equal(x.r.ok, true);
+  assert.equal(x.sent.replyTo, 'staff@site.test');
+  assert.equal(x.attached, undefined);
+  assert.ok(x.recorded, 'the plain delivery record is still kept');
+});
+
+test('SC-1163: an email that failed to send gives its reserved reply key back', async () => {
+  const x = await replyRun('reply.test', { sendEmail: async () => ({ ok: false, status: 500, error: 'no key' }) });
+  assert.equal(x.r.ok, false);
+  assert.deepEqual(x.discarded, [{ id: 'crmmail_1' }]);
+});
+
+test('SC-1163: a reply address whose delivery record could not be finished still sends and says it is untracked', async () => {
+  const x = await replyRun('reply.test', { attachSent: async () => ({ ok: false, error: 'down' }) });
+  assert.equal(x.r.ok, true);
+  assert.match(x.sent.replyTo, /^r-/);
+  assert.equal(x.r.data.tracked, false);
 });
 
 test('an unsubscribed address is refused and nothing is sent or logged', async () => {

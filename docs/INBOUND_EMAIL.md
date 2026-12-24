@@ -206,12 +206,17 @@ read when the server starts: on Vercel a changed value needs a redeploy
 **Switching it on, in this order:**
 
 1. Run `docs/SQL/crm_contact_email_replies.sql` (adds the two columns). Do this
-   first: an email sent with a reply address whose row cannot be saved has a
-   reply nobody can match.
-2. DNS for the reply domain, at the DNS host, once: the same MX record Resend
-   gives for receiving (section 2), on the reply domain (a subdomain such as
-   `reply.starcaster.pro` keeps it away from the main domain's mail). A browser
-   login at the DNS host, so it is Dane's step; an agent session then checks it.
+   first. If the columns are missing when an email is sent, it goes out with the
+   sender's own address as Reply (the key is saved before sending, and a failed
+   save falls back), so nothing is lost, but no reply is recorded either.
+2. Add the reply domain to Resend **exactly as in section 2, with every record
+   it lists**, for receiving and for sending both. Receiving needs the MX record;
+   sending needs the others, because the forward to the staff member is sent
+   FROM the reply address, and Resend refuses to send from a domain it has not
+   verified. With only the MX record every forward is refused and retried until
+   Resend gives up. Use a subdomain such as `reply.starcaster.pro` to keep it
+   away from the main domain's mail. This is a browser login at the DNS host, so
+   it is Dane's step; an agent session then checks it.
 3. Resend's receiving webhook already points at
    `https://app.starcaster.pro/api/webhooks/resend/inbound`; nothing new there.
 4. Set `CRM_REPLY_DOMAIN` and redeploy.
