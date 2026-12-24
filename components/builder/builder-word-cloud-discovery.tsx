@@ -13,6 +13,7 @@ import {
   wordCloudKeywords,
   type WordCloudKeyword
 } from "@/lib/word-cloud";
+import { BuilderWordCloudWebSearch } from "./builder-word-cloud-web-search";
 import { WORD_CLOUD_DOCUMENT_BYTES_MAX, documentProblem, readDocumentText } from "@/lib/word-cloud-document-text";
 
 type Props = {
@@ -144,6 +145,7 @@ export function BuilderWordCloudDiscovery({ words, onAdd, locked = false, howMan
   const tickedHere = (keywords ?? []).filter((k) => ticked.has(k.text)).length;
 
   return (
+    <>
     <div className="builder-word-cloud-discovery">
       <div className="builder-schema-group-title">Find keywords</div>
       <p className="builder-word-cloud-settings__hint">
@@ -274,5 +276,7 @@ export function BuilderWordCloudDiscovery({ words, onAdd, locked = false, howMan
         </p>
       ) : null}
     </div>
+    <BuilderWordCloudWebSearch words={words} onAdd={onAdd} locked={locked} howMany={howMany} />
+    </>
   );
 }

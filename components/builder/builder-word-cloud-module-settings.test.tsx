@@ -301,3 +301,61 @@ describe("Word cloud Discovery", () => {
     container.remove();
   });
 });
+
+describe("Word cloud web search (SC-1150)", () => {
+  const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+  async function mount() {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    let latest: Record<string, unknown> = {};
+    function Harness() {
+      const [mod, setMod] = useState(() => {
+        const m = createEmptyModule("word-cloud");
+        return { ...m, settings: { ...m.settings, words: JSON.stringify([{ id: "a", text: "tennis", weight: 9 }, { id: "b", text: "coaching", weight: 5 }]) } };
+      });
+      latest = mod.settings;
+      return <BuilderWordCloudModuleSettings module={mod as never} onUpdateModule={(fn) => setMod((cur) => fn(cur as never) as never)} />;
+    }
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    await act(async () => root.render(<Harness />));
+    return { container, root, words: () => JSON.parse(String(latest.words)) as { text: string; weight: number }[] };
+  }
+  const button = (c: HTMLElement, re: RegExp) => Array.from(c.querySelectorAll("button")).find((b) => re.test(b.textContent ?? "")) as HTMLButtonElement;
+  const box = (c: Element, name: string) => Array.from(c.querySelectorAll("label")).find((l) => l.textContent?.startsWith(name))!.querySelector("input") as HTMLInputElement;
+
+  it("searches only from the ticked words, lists the related ones, and adds the ticked at weight 5", async () => {
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue(json(200, { ok: true, data: { terms: ["junior tennis", "Tennis", "serve tips"], searches: 2 } }));
+    const { container, root, words } = await mount();
+    expect(button(container, /Search the Web/).disabled).toBe(true);
+    await act(async () => box(container.querySelector('[aria-label="Cloud words to search from"]')!, "tennis").click());
+    await act(async () => button(container, /Search the Web/).click());
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toEqual({ words: ["tennis"], count: 20 });
+    const list = container.querySelector('[aria-label="Related words found, most related first"]')!;
+    expect(list.textContent).toBe("junior tennisserve tips");
+    await act(async () => box(list, "serve tips").click());
+    await act(async () => button(container, /Add Ticked Words/).click());
+    expect(words().map((w) => [w.text, w.weight])).toEqual([["tennis", 9], ["coaching", 5], ["serve tips", 5]]);
+    await act(async () => root.unmount());
+    container.remove();
+  });
+
+  it("Select All and Clear All tick every cloud word, and a failed search lists nothing", async () => {
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue(json(502, { error: "The web search did not work, so no words were suggested. Try again in a minute. Nothing was changed." }));
+    const { container, root } = await mount();
+    await act(async () => button(container, /Select All/).click());
+    expect(JSON.parse(JSON.stringify(Array.from(container.querySelectorAll('[aria-label="Cloud words to search from"] input')).map((i) => (i as HTMLInputElement).checked)))).toEqual([true, true]);
+    await act(async () => button(container, /Clear All/).click());
+    expect(button(container, /Search the Web/).disabled).toBe(true);
+    await act(async () => button(container, /Select All/).click());
+    await act(async () => button(container, /Search the Web/).click());
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1].body)).words).toEqual(["tennis", "coaching"]);
+    expect(container.querySelector('[role="alert"]')!.textContent).toMatch(/web search did not work/);
+    expect(container.querySelector('[aria-label="Related words found, most related first"]')).toBeNull();
+    await act(async () => root.unmount());
+    container.remove();
+  });
+});
+
