@@ -1,23 +1,14 @@
 'use strict';
 
 /**
- * SC-1100 — a client's site admin is kept out of the old Studio addresses, and
- * the two old routes (tasks, screenshots) refuse an ordinary account. (The daily
- * limit and Pause AI switch checks left with Reel Spinner, SC-1029.)
+ * SC-1100 — the two old routes (tasks, screenshots) refuse an ordinary account
+ * and a client's site admin. (The Studio addresses, the daily limit and the
+ * Pause AI switch checks left with Reel Spinner, SC-1029 and SC-1152.)
  */
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Readable } = require('node:stream');
-
-const { acceptsProjectAdminSession } = require('../../lib/projectAdminApiAuth.js');
-
-test("a site admin's login is never accepted on any Studio address", () => {
-  for (const p of ['/api/studio/footage', '/api/studio/daily-limit', '/api/studio/ai-pause', '/api/studio/rough-cuts/1/approve']) {
-    assert.equal(acceptsProjectAdminSession(p, { method: 'GET' }), false, p);
-    assert.equal(acceptsProjectAdminSession(p, { method: 'PUT' }), false, p);
-  }
-});
 
 function fakeRes() {
   const out = { status: 0, body: '' };

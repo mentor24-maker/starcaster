@@ -86,26 +86,18 @@ which is why this is checked first.
 ### Toolchain
 
 `brew`, `git`, `node`, `npm`, `gh`, `doppler`, `supabase`, `jq`, `ffmpeg`,
-`whisper-cli`, `claude`.
+`claude`.
 
-`ffmpeg` is on the list because the Studio reads what a video file actually
-is with `ffprobe`, and the node suite that gates every `npm run ship` probes
-real generated files rather than skipping that proof — so a node without it
-fails the ship of an unrelated ticket.
-
-`whisper-cli` (Homebrew `whisper.cpp`) is the Studio's on-machine
-speech-to-text.
+`ffmpeg` is on the list because the YouTube media worker reads what a video
+file actually is with `ffprobe`, and the node suite that gates every
+`npm run ship` probes real generated files rather than skipping that proof — so
+a node without it fails the ship of an unrelated ticket.
 
 ### Models
 
-Large files no package manager installs, listed in `REQUIRED_MODELS` in
-`lib/nodeProvision.js`. Each belongs to a job, and only the machine that owns
-that job carries it — today, the whisper model
-(`~/Studio/models/ggml-large-v3-turbo.bin`, 1.6 GB) on the `studio-worker`
-machine. A model is **present only when its size and SHA-256 match the
-published ones**; a file with the right name and the wrong bytes is a FAIL.
-The provisioner downloads to `<name>.partial`, checks that, and only then
-renames it, so a download that died part way never wears the real name.
+None. A list of large model files once lived here, for the whisper
+speech-to-text model; it left with Reel Spinner (SC-1152), which carries its own
+copy. Nothing checks for model files on a machine now.
 
 `brew` and `claude` install by piping a URL into a shell, so the script prints
 them and never runs them — that is a decision with a person's name on it, not
@@ -191,7 +183,7 @@ needs on its machine:
   `brew upgrade node@22` (they share a library); the installer refuses to go on
   until it does.
 - **Google Chrome** in `/Applications`.
-- **Doppler's `prd` key at `~/Studio`** (the Studio worker's), from which the
+- **Doppler's `prd` key at `~/Studio`** (the folder the Mini's production key is scoped to), from which the
   installer copies one key per AI provider OpenClaw uses (today `OPENAI_API_KEY`
   and `ANTHROPIC_API_KEY`) into `~/.openclaw/.env` without printing them. It
   copies them on **every** run, so after a key is rotated in Doppler, running
@@ -463,25 +455,3 @@ item, that item's check is wrong — not its fix.
 - `lib/nodeProvision.js` — the inventory both commands read
 - `docs/LOCAL_DEVELOPMENT.md` — is this *folder* able to run (`npm run doctor`)
 - vault `doctrine/NODES.md` — the plan this is Slice D of
-
-## The disk keeper (Mac Mini, SC-988)
-
-Reel Spinner's worker refuses a new recording when less than 50 GB is free on the
-Mini. The cause of the slide is macOS's hourly local Time Machine snapshots, which
-hold every block deleted or rewritten since (three held 14.9 GiB on 2026-12-11).
-
-`scripts/disk_keeper.mjs` (role `disk-keeper`, owned by `mac-mini`) runs every 15
-minutes. If free space is under floor + 20 GB (70 GB by default; the floor is the
-worker's own `STUDIO_DISK_FLOOR_BYTES`) it runs `tmutil thinlocalsnapshots / <shortfall> 4`
-and prints one line: free before, what it did, free after.
-
-```
-npm run disk-keeper -- --dry-run          # what it would do
-./scripts/install_disk_keeper.sh --status # schedule loaded? last run? last beat?
-npm run heartbeat                         # disk-keeper should show a beat within ~15 minutes
-```
-
-Exit 0 = at or above the floor, 1 = still below it after thinning, 2 = could not tell,
-3 = another machine's job. A run that ends below the floor does not beat, so the
-roll call notices. Telling Dane when it cannot free enough is SC-989.
-Install from the MAIN checkout (the installer refuses a worktree).
