@@ -371,6 +371,22 @@ test('provision_node.sh exits non-zero when it cannot read the inventory', () =>
   assert.ok(!/passed,.*fixed/.test(run.stdout), 'it must not print a tally it did not earn');
 });
 
+test('provision_node.sh dry run reads the real inventory through to the last section', () => {
+  // SC-1152 removed the model list from lib/nodeProvision.js but left four calls
+  // to it inside `node -e` strings in this script. No syntax check or unit test
+  // runs those strings, so the dry run crashed at its MODELS step and never
+  // reached REPOS. This runs the real script against the real inventory and
+  // asks only that it gets all the way through: it does not judge what this
+  // machine has installed, which differs between machines.
+  const { spawnSync } = require('node:child_process');
+  const run = spawnSync('bash', [path.join(__dirname, '..', 'provision_node.sh')], { encoding: 'utf8' });
+  const out = `${run.stdout}\n${run.stderr}`;
+
+  assert.ok(!/is not a function|TypeError|Refusing to continue/.test(out), `the inventory could not be read:\n${out}`);
+  assert.match(run.stdout, /REPOS/, 'the dry run must reach the sections after the toolchain');
+  assert.match(run.stdout, /this was a dry run/, 'the dry run must reach its verdict line');
+});
+
 // --- the CANNOT DO YET headline states a meaning, never a cause -------------
 
 /**

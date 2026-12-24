@@ -59,6 +59,12 @@ No feature that never moved and was not one of these was found.
 - The `/api/studio` entry in `lib/projectAdminApiAuth.js`, and the test that checked it. StarCaster serves nothing at `/api/studio` any more. The test that checks a site admin is refused on `/api/tasks` and `/api/platform-screenshots`, which StarCaster still serves, was kept and renamed `scripts/builder/siteAdminKeepOut.test.js`.
 - Wording in `CLAUDE.md` (the count of jobs that report a heartbeat, six now), `docs/NODE_PROVISIONING.md` (the whisper tool and model, and the Mac Mini disk keeper section, whose scripts no longer exist here) and `docs/runbook-supabase-capacity.md`.
 
+- `scripts/provision_node.sh`: its "model files" section, which called the removed model-list functions (found in review: the dry run crashed there). A new test runs the dry run against the real inventory.
+
+## Left in place on purpose
+
+- One comment in `lib/nodeHeartbeat.js` (`renderFailurePost`) uses Reel Spinner scoring as an example of a stopped job. It is wording about a generic feature, not a dependency, so it stays.
+
 ## Two things to close or change by hand
 
 - **The ticket "Mac Mini disk space" (SC-1016) is still in Live.** Its name stays in the list of standing tickets in `lib/loopNoticeboards.js` as a plain string, so the throughput count does not read it as shipped work. Dane can close it, and the line comes out after that.
