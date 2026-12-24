@@ -345,3 +345,12 @@ thread's code. Give each folder its own port:
 PORT=3057 node server.js
 UI_HARNESS_BASE_URL=http://localhost:3057 npm run check:panels
 ```
+
+**Why `check:panels` is not part of `npm run verify`.** `verify` is the set of
+checks GitHub also runs on every pull request, so it has to work with nothing
+but the code. `check:panels` drives a real browser against a running local app
+and a seeded fixture project, and GitHub's checks have neither. So it stays a
+step you run by hand whenever you touch a settings panel or its CSS
+(CLAUDE.md, Definition of done, item 7). `check:ai-metering` is different: it
+only reads files, so it is part of `verify` and a missing spend record is
+caught before the push.
