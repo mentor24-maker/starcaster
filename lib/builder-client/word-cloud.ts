@@ -361,7 +361,6 @@ const FILLER = new Set(
 const KEYWORD_PHRASE_WORDS = 3;
 const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const bare = (word: string) => word.replace(/'s$/i, "");
-const shown = (value: string) => (value.length > 60 ? `${value.slice(0, 57)}…` : value);
 /** A site named without "https://" or "www.", such as "example.org/page". Starts only at the head of a dotted run, so it stays quick. */
 const BARE_DOMAIN = /(?<![\p{L}\p{N}.-])(?:[\p{L}\p{N}-]{1,63}\.)+(?:com|org|net|edu|gov|io|co|uk|us|ca|au|de|fr|info|app|dev|ai)(?![\p{L}\p{N}-])(?:\/\S*)?/gu;
 
@@ -447,18 +446,18 @@ export function wordCloudKeywords(texts: readonly string[], n: number): WordClou
     }));
 }
 
-/** A web address as typed ("example.org" means https://example.org), or why it cannot be a source. */
+/** A web address as typed ("example.org" means https://example.org), or why it cannot be a source. The reason never repeats the address: the caller names it first. */
 export function wordCloudAddress(typed: string): { url: string } | { problem: string } {
   const text = typed.trim();
   let url: URL;
   try {
     url = new URL(/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(text) ? text : `https://${text}`);
   } catch {
-    return { problem: `"${shown(text)}" is not a web address.` };
+    return { problem: "is not a web address" };
   }
-  if (url.protocol !== "http:" && url.protocol !== "https:") return { problem: `"${shown(text)}" is not an http or https address.` };
+  if (url.protocol !== "http:" && url.protocol !== "https:") return { problem: "is not an http or https address" };
   if (url.href.length > WORD_CLOUD_ADDRESS_MAX) {
-    return { problem: `"${shown(text)}" is too long: an address may be at most ${WORD_CLOUD_ADDRESS_MAX} characters.` };
+    return { problem: `is too long: an address may be at most ${WORD_CLOUD_ADDRESS_MAX} characters` };
   }
   return { url: url.href };
 }

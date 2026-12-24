@@ -14362,7 +14362,6 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
 /* Word cloud Discovery (SC-1149): documents and web pages in, ticked keywords out. */
 .builder-word-cloud-discovery { display: flex; flex-direction: column; gap: 10px; min-width: 0; grid-column: 1 / -1; }
 .builder-word-cloud-discovery__block { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.builder-word-cloud-discovery__how-many input { max-width: 8ch; }
 .builder-word-cloud-discovery__files,
 .builder-word-cloud-discovery__sources,
 .builder-word-cloud-discovery__keywords { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }

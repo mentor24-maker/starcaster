@@ -223,7 +223,7 @@ describe("Word cloud Discovery", () => {
     expect(html).toContain("Find keywords");
     expect(html).toContain('aria-label="Choose documents"');
     expect(html).toContain('aria-label="Web addresses"');
-    expect(html).toContain('aria-label="How many keywords"');
+    expect(html).toContain("How Many Keywords");
     expect(html).toContain("Find Keywords");
     expect(html).toContain("never uploaded");
   });
@@ -272,6 +272,16 @@ describe("Word cloud Discovery", () => {
     const read = container.querySelector('[aria-label="What was read"]')!.textContent!;
     expect(read).toContain("ftp://x.org");
     expect(read).toContain("Sign in to read web pages.");
+    await act(async () => root.unmount());
+    container.remove();
+  });
+
+  it("names a mistyped address once, with its reason and without repeating it", async () => {
+    fetchMock.mockReset();
+    const { container, root } = await mount();
+    await type(container.querySelector('textarea[aria-label="Web addresses"]') as HTMLTextAreaElement, "foo bar");
+    await act(async () => button(container, /Find Keywords/).click());
+    expect(container.querySelector('[aria-label="What was read"]')!.textContent).toBe("foo bar is not a web address.");
     await act(async () => root.unmount());
     container.remove();
   });

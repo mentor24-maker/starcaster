@@ -97,6 +97,13 @@ test('a redirect to another public page is followed', async () => {
   assert.equal(r.text, 'moved here');
 });
 
+test('a page of 200,000 footnote markers is read in about a second, not half a minute', () => {
+  const started = Date.now();
+  const text = htmlText('ab<sup>1</sup> '.repeat(200000));
+  assert.ok(Date.now() - started < 2000, `took ${Date.now() - started} ms`);
+  assert.match(text, /^ab 1/);
+});
+
 test('a page that cannot be reached, an address too long and a non-address are each named', async () => {
   const down = await readWebPage('https://example.org/down', { fetchImpl: async () => { throw new Error('ECONNRESET'); }, lookup: lookupPublic });
   assert.match(down.problem, /could not be reached/);

@@ -14,6 +14,8 @@ import {
   wordCloudKeywords,
   type WordCloudKeyword
 } from "@/lib/word-cloud";
+import { BuilderNumberSelectControl } from "./builder-inline-number-select";
+import { BuilderModuleField, BuilderModuleFieldStrip } from "./builder-module-field";
 import { WORD_CLOUD_DOCUMENT_BYTES_MAX, documentProblem, readDocumentText } from "@/lib/word-cloud-document-text";
 
 type Props = {
@@ -85,7 +87,7 @@ export function BuilderWordCloudDiscovery({ words, onAdd, locked = false }: Prop
     const goodAddresses = checked.flatMap((c) => ("url" in c.read ? [c.read.url] : []));
     setBusy(true);
     const texts: string[] = [];
-    const result: Source[] = checked.flatMap((c) => ("problem" in c.read ? [{ label: c.typed, problem: c.read.problem }] : []));
+    const result: Source[] = checked.flatMap((c) => ("problem" in c.read ? [{ label: c.typed.length > 60 ? `${c.typed.slice(0, 57)}…` : c.typed, problem: c.read.problem }] : []));
     // One document at a time: each is held in memory while it is read.
     for (const file of files) {
       const read = await readDocumentText(file);
@@ -214,19 +216,18 @@ export function BuilderWordCloudDiscovery({ words, onAdd, locked = false }: Prop
         />
       </div>
 
-      <div className="builder-word-cloud-discovery__block builder-word-cloud-discovery__how-many">
-        <label className="builder-word-cloud-settings__paste-label" htmlFor="word-cloud-discovery-count">How Many Keywords</label>
-        <input
-          id="word-cloud-discovery-count"
-          type="number"
-          min={1}
-          max={WORD_CLOUD_WORDS_MAX}
-          aria-label="How many keywords"
-          value={howMany}
-          disabled={busy}
-          onChange={(event) => setHowMany(event.target.value)}
-        />
-      </div>
+      <BuilderModuleFieldStrip>
+        <BuilderModuleField label="How Many Keywords" width="num">
+          <BuilderNumberSelectControl
+            value={howMany}
+            min={1}
+            max={WORD_CLOUD_WORDS_MAX}
+            fallback={String(WORD_CLOUD_DISCOVERY_DEFAULT)}
+            disabled={busy}
+            onChange={setHowMany}
+          />
+        </BuilderModuleField>
+      </BuilderModuleFieldStrip>
 
       <div className="builder-word-cloud-settings__paste-actions">
         <button type="button" className="secondary-button" disabled={busy || nothingToRead} onClick={find}>
