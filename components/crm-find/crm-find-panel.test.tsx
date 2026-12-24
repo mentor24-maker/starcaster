@@ -2,7 +2,7 @@
 import { act } from "react-dom/test-utils";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import CrmFindPanel, { FIND_OPENED_EVENT, toCsv, unfinishedRule, describeFilter, type Row } from "./crm-find-panel";
+import CrmFindPanel, { FIND_OPENED_EVENT, toCsv, lastActivityCell, unfinishedRule, describeFilter, type Row } from "./crm-find-panel";
 
 /** SC-1144. The screen runs against a fake /api/crm/find that applies the filter it is sent. */
 
@@ -20,6 +20,27 @@ describe("helpers", () => {
     expect(csv).toContain("'=SUM(A1)");
     expect(csv).toContain('"Smith, ""Jo"""');
     expect(csv).toContain("x; y");
+  });
+
+  it("adds field columns and a last-activity column when the server supplies them", () => {
+    const extras = {
+      columns: [{ key: "company", label: "Company" }],
+      people: {
+        a: { values: { company: "Acme" }, lastActivity: "2026-12-10T15:00:00.000Z", unread: [] },
+        b: { values: { company: "" }, lastActivity: "", unread: [] },
+        c: { values: { company: "" }, lastActivity: "", unread: ["Notes"] },
+      },
+    };
+    const lines = toCsv([row("a"), row("b"), row("c")], extras).split("\r\n");
+    expect(lines[0]).toBe("Name,Email,Phone,Tags,Pipeline stage,Source,Added,Company,Last activity");
+    expect(lines[1]).toBe("Person a,a@x.com,,,,,2026-12-01,Acme,2026-12-10");
+    expect(lines[2]).toMatch(/,No activity$/);
+    expect(lines[3]).toMatch(/,could not be read \(Notes\)$/);
+  });
+
+  it("never reads unreadable History as no activity", () => {
+    expect(lastActivityCell(undefined)).toBe("could not be read");
+    expect(lastActivityCell({ values: {}, lastActivity: "2026-12-10T00:00:00Z", unread: ["Bookings"] })).toContain("may be later");
   });
 
   it("names the first unfinished condition", () => {

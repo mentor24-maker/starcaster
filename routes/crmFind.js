@@ -12,6 +12,7 @@
  *   GET  /api/crm/find/lists/:id/contacts the people a list holds RIGHT NOW
  *                                         (what campaigns, the DM picker and email read)
  *   POST /api/crm/find/bulk               tag, move a stage, or email many people
+ *   POST /api/crm/find/export-details     each chosen person's field values and last activity, for the CSV
  */
 
 const { sendOk, sendErr, parseJsonBody } = require('./http');
@@ -19,6 +20,7 @@ const { getConfig } = require('../lib/crmConfigStore');
 const { listContactsChecked } = require('../lib/crmContactsStore');
 const lists = require('../lib/crmSavedListsStore');
 const service = require('../lib/crmFindService');
+const dealsStore = require('../lib/crmDealsStore');
 const contactEmail = require('../lib/crmContactEmail');
 const { getPublicProjectById } = require('../lib/projectsStore');
 const { getAppPublicOrigin } = require('../lib/appOrigin');
@@ -144,6 +146,23 @@ async function handle(req, res, pathname, method) {
     const out = await service.applyBulk({ config, scope, contacts, action, tag: body?.tag, stageId: body?.stageId, send });
     if (!out.ok) return failure(res, out);
     logActivity({ action: `crm_contact.bulk_${action}`, entityType: 'crm_config', entityId: config.id, summary: `CRM bulk ${action}: ${out.succeeded} done, ${out.failed} failed` });
+    return sendOk(res, 200, out), true;
+  }
+
+  if (pathname === '/api/crm/find/export-details' && method === 'POST') {
+    const body = await parseJsonBody(req);
+    const config = await ownConfig(body?.configId);
+    if (!config) return sendErr(res, 404, 'CRM not found', { code: 'NOT_FOUND' }), true;
+    const ids = [...new Set((Array.isArray(body?.contactIds) ? body.contactIds : []).map((x) => String(x || '').trim()).filter(Boolean))];
+    if (!ids.length) return sendErr(res, 400, 'Choose at least one person first', { code: 'VALIDATION_ERROR' }), true;
+    if (ids.length > service.MAX_BULK) return sendErr(res, 400, `At most ${service.MAX_BULK} people can be exported with their History dates; you chose ${ids.length}. Narrow the list first.`, { code: 'VALIDATION_ERROR' }), true;
+    const all = await listContactsChecked(config.id, null);
+    if (!all.ok) return sendErr(res, 503, `The contacts could not be read: ${all.error}`, { code: 'CONTACTS_UNREADABLE' }), true;
+    const byId = new Map(all.data.map((c) => [c.id, c]));
+    const missing = ids.filter((id) => !byId.has(id));
+    if (missing.length) return sendErr(res, 404, `${missing.length} of the chosen people are not in this CRM list any more. Refresh and choose again.`, { code: 'NOT_FOUND' }), true;
+    const stages = await dealsStore.listStages(config.id, scope);
+    const out = await service.exportDetails({ config, scope, contacts: ids.map((id) => byId.get(id)), stages: stages.ok ? stages.data : [] });
     return sendOk(res, 200, out), true;
   }
 
