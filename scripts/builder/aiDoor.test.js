@@ -1548,3 +1548,91 @@ test('the live page reader refuses a private address at connect time, even when 
     server.close();
   }
 });
+
+// ── The door searches the web (SC-1150) ─────────────────────────────────────
+
+const searchReply = ({ results = [[{ type: 'web_search_result', url: 'https://e.com/', title: 'e' }]], text = '["a"]', stop = 'end_turn', billed } = {}) => () => ({
+  status: 200,
+  body: {
+    model: 'claude-haiku-5-5',
+    content: [
+      { type: 'text', text: 'Let me search.' },
+      ...results.flatMap((content, i) => [
+        { type: 'server_tool_use', id: `s${i}`, name: 'web_search', input: { query: `q${i}` } },
+        { type: 'web_search_tool_result', tool_use_id: `s${i}`, content },
+      ]),
+      { type: 'text', text },
+    ],
+    stop_reason: stop,
+    usage: { input_tokens: 10, output_tokens: 5, ...(billed === undefined ? {} : { server_tool_use: { web_search_requests: billed } }) },
+  },
+});
+
+test('a call that asks for a web search sends the search tool, and only to a provider that can search', async () => {
+  const h = harness({ order: 'openai,anthropic', script: { anthropic: searchReply({ billed: 1 }), openai: REPLIES.openaiOk } });
+  const r = await generate({ ...ASK, webSearch: { maxUses: 3 } }, h.deps);
+  assert.equal(r.ok, true);
+  assert.equal(r.provider, 'anthropic');
+  assert.deepEqual(h.sent.map((s) => s.provider), ['anthropic'], 'OpenAI is never asked: its memory would pass for search results');
+  assert.deepEqual(h.sent[0].body.tools, [{ type: 'web_search_20250305', name: 'web_search', max_uses: 3 }]);
+  assert.equal(r.skipped[0].verdict, 'CANNOT SEARCH');
+  assert.deepEqual(r.searches, { ran: 1, billed: 1, queries: ['q0'], errors: [] });
+  assert.equal(r.text, '["a"]', 'the answer is what the model wrote after its last search');
+});
+
+test('the search is metered on the same row as the tokens, at the count the provider billed', async () => {
+  const h = harness({ order: 'anthropic', script: { anthropic: searchReply({ results: [[{ type: 'web_search_result' }], [{ type: 'web_search_result' }]], billed: 2 }) } });
+  await generate({ ...ASK, webSearch: { maxUses: 3 } }, h.deps);
+  assert.equal(h.metered.length, 1);
+  assert.equal(h.metered[0].webSearches, 2);
+  // Its own count missing, the searches that ran are what is billed.
+  const h2 = harness({ order: 'anthropic', script: { anthropic: searchReply({ results: [[{ type: 'web_search_result' }]] }) } });
+  await generate({ ...ASK, webSearch: { maxUses: 3 } }, h2.deps);
+  assert.equal(h2.metered[0].webSearches, 1);
+});
+
+test('a reply in which no search ran is search_not_run, never an answer', async () => {
+  const none = harness({ order: 'anthropic', script: { anthropic: () => REPLIES.anthropicOk('["from","memory"]') } });
+  const a = await generate({ ...ASK, webSearch: { maxUses: 3 } }, none.deps);
+  assert.equal(a.ok, false);
+  assert.equal(a.code, 'search_not_run');
+  assert.match(a.error, /did not search/);
+  assert.equal(none.metered.length, 1, 'the call was billed, so it is metered');
+
+  // A failed search still answers HTTP 200, with the error inside the result block.
+  const failed = harness({ order: 'anthropic', script: { anthropic: searchReply({ results: [{ type: 'web_search_tool_result_error', error_code: 'too_many_requests' }] }) } });
+  const b = await generate({ ...ASK, webSearch: { maxUses: 3 } }, failed.deps);
+  assert.equal(b.code, 'search_not_run');
+  assert.match(b.error, /its search failed \(too_many_requests\)/);
+});
+
+test('a search that stopped part-way is no_answer, and no provider that can search is a plain no_provider', async () => {
+  const paused = harness({ order: 'anthropic', script: { anthropic: searchReply({ stop: 'pause_turn' }) } });
+  const a = await generate({ ...ASK, webSearch: { maxUses: 3 } }, paused.deps);
+  assert.equal(a.code, 'no_answer');
+  assert.match(a.error, /still searching/);
+
+  const nobody = harness({ order: 'openai,gemini', script: {} });
+  const b = await generate({ ...ASK, webSearch: { maxUses: 3 } }, nobody.deps);
+  assert.equal(b.code, 'no_provider');
+  assert.match(b.error, /could both search the web and answer/);
+  assert.equal(nobody.sent.length, 0);
+});
+
+test('a web search asked for badly is refused before anything is sent; none asked leaves the request as it was', async () => {
+  for (const webSearch of [{ maxUses: 0 }, { maxUses: 6 }, { maxUses: 1.5 }, {}, 'yes']) {
+    const h = harness({ script: { anthropic: REPLIES.anthropicOk } });
+    const r = await generate({ ...ASK, webSearch }, h.deps);
+    assert.equal(r.code, 'bad_request', JSON.stringify(webSearch));
+    assert.equal(h.sent.length, 0);
+  }
+  const plain = harness({ order: 'anthropic', script: { anthropic: REPLIES.anthropicOk } });
+  await generate(ASK, plain.deps);
+  assert.equal(plain.sent[0].body.tools, undefined);
+  assert.equal(plain.metered[0].webSearches, undefined);
+});
+
+test('a search and a page to read go in one request, as two tools', () => {
+  const req = buildRequest(AI_PROVIDERS.anthropic, 'claude-haiku-5-5', 'k', { messages: 'hi', maxTokens: 10, pages: [{ url: 'https://e.com/' }], webSearch: { maxUses: 2 } });
+  assert.deepEqual(req.body.tools.map((t) => t.name), ['web_fetch', 'web_search']);
+});

@@ -236,3 +236,11 @@ test('recordAiUsage no longer records a Reel Spinner recording or edit, and stil
   assert.equal(logged[0][2], 2);
   assert.deepEqual(Object.keys(logged[0][4]).sort(), ['cached_tokens', 'completion_tokens', 'feature', 'model', 'prompt_tokens']);
 });
+
+test('web searches are kept on the meter row as web_searches, and left off when there were none (SC-1150)', async () => {
+  reset();
+  await recordAiUsage({ provider: 'anthropic', model: 'claude-haiku-5-5', feature: 'word_cloud_related', usage: { promptTokens: 10, completionTokens: 5 }, webSearches: 2 });
+  await recordAiUsage({ provider: 'anthropic', model: 'claude-haiku-5-5', feature: 'x', usage: { promptTokens: 10, completionTokens: 5 } });
+  assert.equal(logged[0][4].web_searches, 2);
+  assert.equal('web_searches' in logged[1][4], false);
+});
