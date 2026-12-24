@@ -63,9 +63,10 @@ test('a send goes out through the mail path, then is logged as "Email sent"', as
     isUnsubscribed: async () => ({ ok: true, data: false }),
     sendEmail: async (m) => { sent.push(m); return { ok: true }; },
     addNote: async (id, n) => { notes.push({ id, ...n }); return { ok: true }; },
+    recordSent: async () => ({ ok: true }),
   });
   assert.equal(r.ok, true);
-  assert.deepEqual(r.data, { logged: true });
+  assert.deepEqual(r.data, { logged: true, tracked: true });
   assert.equal(sent[0].to, 'maria@example.com');
   assert.equal(sent[0].replyTo, 'staff@site.test');
   assert.match(sent[0].html, /api\/public\/crm-unsubscribe\?t=/);
@@ -115,9 +116,10 @@ test('an email that went out but could not be logged says so', async () => {
     isUnsubscribed: async () => ({ ok: true, data: false }),
     sendEmail: async () => ({ ok: true }),
     addNote: async () => ({ ok: false, error: 'table missing' }),
+    recordSent: async () => ({ ok: true }),
   });
   assert.equal(r.ok, true);
-  assert.deepEqual(r.data, { logged: false, logError: 'table missing' });
+  assert.deepEqual(r.data, { logged: false, logError: 'table missing', tracked: true });
 });
 
 test('empty subject, empty message and a contact with no address are refused', async () => {
