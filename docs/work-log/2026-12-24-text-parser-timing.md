@@ -1,0 +1,19 @@
+## 2026-12-24 — Run the timing guard on the other server text parsers
+
+The server has several places that take web page text from outside (an imported
+blog, a news feed, a fetched page, an uploaded note) and strip the HTML out of it
+with patterns. The Word cloud review found one of those patterns could take 28
+seconds on an odd page and freeze the server. This change runs the same timing
+test over the rest.
+
+Nine of the eleven functions it covered turned out to be slow on a page built to
+be slow (a page with 200,000 tags that never close took them over 80 seconds).
+They are fixed with a small shared helper, `lib/linearHtmlStrip.js`, that gives
+the same answer as the old patterns without re-reading the page from every tag.
+A separate test checks the helper against the old patterns on 20,000 random
+inputs per pattern. `extractTags` got a smaller fix for the common case.
+
+Two functions are still slow and are marked as known failures in the test, with
+their measured times, so a ticket can be filed: `extractTags` on a page full of
+unclosed `rel="tag"` links, and `analyzeRunPages` on a page with a very long run
+of spaces. Nothing any of these functions returns has changed.
