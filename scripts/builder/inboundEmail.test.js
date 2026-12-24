@@ -77,14 +77,15 @@ function registerTests() {
     }
     return db.sbQuery(opts);
   };
-  function withWorld({ routes = [], sendFails = 0, resendDown = false } = {}) {
+  function withWorld({ routes = [], sendFails = 0, resendDown = false, crm = null } = {}) {
     const sql = fs.readFileSync(path.join(ROOT, 'docs', 'SQL', 'inbound_email_setup.sql'), 'utf8');
     const db = createFakeDb(parseSchemaText(sql));
     require.cache[supabasePath] = {
       id: supabasePath, filename: supabasePath, loaded: true,
-      exports: { isConfigured: () => true, tableConfig: () => ({}), sbQuery: withProjects(db) },
+      exports: { isConfigured: () => true, tableConfig: () => ({}), sbQuery: (opts) => (crm && crm.handles(opts.table) ? crm.query(opts) : withProjects(db)(opts)) },
     };
     delete require.cache[storePath];
+    for (const m of ['crmEmailEvents', 'crmContactNotesStore']) delete require.cache[require.resolve(`../../lib/${m}.js`)];
     const store = require('../../lib/inboundEmailStore.js');
     for (const r of routes) {
       db.data.get('inbound_email_routes').push({
@@ -333,6 +334,121 @@ function registerTests() {
     assert.equal(row.owner_user_id, 'user_dane');
     const dup = await w.store.addRoute({ address: 'admin@alphire.agency', forwardTo: 'b@gmail.example' }, { projectId: 'other', userId: 'u2' });
     assert.equal(dup.status, 409);
+  });
+
+  // SC-1163: replies to a CRM email. A small stand-in for the two CRM tables.
+  function crmTables({ emails = [], failNoteInserts = 0 } = {}) {
+    const tables = { crm_contact_emails: emails, crm_contact_notes: [] };
+    let failing = failNoteInserts;
+    return {
+      tables,
+      handles: (t) => t in tables,
+      query: async ({ method = 'GET', table, query = '', body }) => {
+        const rows = tables[table];
+        if (method === 'POST') {
+          if (failing > 0 && table === 'crm_contact_notes') { failing -= 1; return { ok: false, status: 500, error: 'disk full' }; }
+          for (const r of body) { if (rows.some((x) => x.id === r.id)) return { ok: false, status: 409, error: 'duplicate key' }; rows.push({ ...r }); }
+          return { ok: true, status: 201, data: body };
+        }
+        const params = new URLSearchParams(query);
+        let hit = rows;
+        for (const [k, v] of params) {
+          if (['select', 'limit', 'order'].includes(k)) continue;
+          if (v.startsWith('eq.')) hit = hit.filter((r) => String(r[k]) === v.slice(3));
+          else if (v.startsWith('in.(')) { const set = v.slice(4, -1).split(','); hit = hit.filter((r) => set.includes(String(r[k]))); }
+        }
+        return { ok: true, status: 200, data: hit };
+      },
+    };
+  }
+  const KEY_A = 'a'.repeat(32);
+  const KEY_B = 'b'.repeat(32);
+  const crmEmail = (over) => ({ id: 'crmmail_1', project_id: 'pA', owner_user_id: 'uA', crm_contact_id: 'c1', email: 'ann@outside.example', reply_key: KEY_A, reply_to_email: 'staff@site.test', ...over });
+  const replyEvent = (key = KEY_A) => sampleEvent({ to: [`r-${key}@reply.test`], received_for: [`r-${key}@reply.test`], subject: 'Re: Hello' });
+  const replyWorld = (opts) => {
+    const crm = crmTables(opts);
+    const w = withWorld({ crm });
+    w.deps.replyDomain = 'reply.test';
+    return { ...w, crm };
+  };
+
+  test('a reply to a CRM email goes on the right contact\'s timeline and is forwarded to the staff member who sent it', async () => {
+    const w = replyWorld({ emails: [crmEmail()] });
+    const out = await call(w, replyEvent());
+    assert.equal(out.status, 200, JSON.stringify(out.payload));
+    assert.equal(out.payload.data.outcome, 'forwarded');
+    const notes = w.crm.tables.crm_contact_notes;
+    assert.equal(notes.length, 1);
+    assert.equal(notes[0].kind, 'email_received');
+    assert.equal(notes[0].project_id, 'pA');
+    assert.equal(notes[0].crm_contact_id, 'c1');
+    assert.match(notes[0].body, /Subject: Question about your privacy policy/);
+    assert.match(notes[0].body, /Hello there/);
+    assert.equal(w.sent.length, 1);
+    assert.deepEqual(w.sent[0].to, ['staff@site.test']);
+    assert.deepEqual(w.sent[0].replyTo, ['ann@outside.example']);
+    assert.equal(w.sent[0].fromEmail, `r-${KEY_A}@reply.test`);
+    assert.equal(w.sent[0].attachments.length, 1);
+    assert.equal(w.deliveries()[0].outcome, 'forwarded');
+    assert.equal(w.deliveries()[0].project_id, 'pA');
+  });
+
+  test('the same reply delivered twice logs once and forwards once', async () => {
+    const w = replyWorld({ emails: [crmEmail()] });
+    await call(w, replyEvent());
+    const again = await call(w, replyEvent());
+    assert.equal(again.status, 200);
+    assert.equal(again.payload.data.duplicate, true);
+    assert.equal(w.crm.tables.crm_contact_notes.length, 1);
+    assert.equal(w.sent.length, 1);
+  });
+
+  test('a reply key from project A writes nothing under project B', async () => {
+    const w = replyWorld({ emails: [crmEmail(), crmEmail({ id: 'crmmail_2', project_id: 'pB', owner_user_id: 'uB', reply_key: KEY_B, reply_to_email: 'other@site.test' })] });
+    await call(w, replyEvent(KEY_A));
+    const notes = w.crm.tables.crm_contact_notes;
+    assert.equal(notes.length, 1);
+    assert.equal(notes.filter((n) => n.project_id === 'pB').length, 0);
+    assert.deepEqual(w.sent.map((m) => m.to), [['staff@site.test']]);
+    // And the other way round: B's key lands in B, with B's staff member.
+    await call(w, replyEvent(KEY_B), { id: 'msg_2' });
+    assert.deepEqual(notes.map((n) => n.project_id).sort(), ['pA', 'pB']);
+    assert.deepEqual(w.sent.map((m) => m.to), [['staff@site.test'], ['other@site.test']]);
+  });
+
+  test('a reply key that matches nothing logs nothing, forwards nothing and is recorded as no_route', async () => {
+    const w = replyWorld({ emails: [crmEmail()] });
+    const out = await call(w, replyEvent(KEY_B));
+    assert.equal(out.status, 200);
+    assert.equal(out.payload.data.outcome, 'no_route');
+    assert.equal(w.crm.tables.crm_contact_notes.length, 0);
+    assert.equal(w.sent.length, 0);
+    assert.equal(w.deliveries()[0].outcome, 'no_route');
+  });
+
+  test('a timeline entry that cannot be saved refuses the delivery back to Resend; the retry then logs once and forwards once', async () => {
+    const w = replyWorld({ emails: [crmEmail()], failNoteInserts: 1 });
+    const first = await call(w, replyEvent());
+    assert.equal(first.status, 502);
+    assert.equal(w.sent.length, 0);
+    assert.equal(w.deliveries()[0].outcome, 'failed');
+    const retry = await call(w, replyEvent());
+    assert.equal(retry.status, 200, JSON.stringify(retry.payload));
+    assert.equal(w.crm.tables.crm_contact_notes.length, 1);
+    assert.equal(w.sent.length, 1);
+  });
+
+  test('a forward that fails after the entry was logged is refused, and the retry does not log it twice', async () => {
+    const crm = crmTables({ emails: [crmEmail()] });
+    const w = withWorld({ crm, sendFails: 1 });
+    w.deps.replyDomain = 'reply.test';
+    const first = await call(w, replyEvent());
+    assert.equal(first.status, 502);
+    assert.equal(crm.tables.crm_contact_notes.length, 1);
+    const retry = await call(w, replyEvent());
+    assert.equal(retry.status, 200, JSON.stringify(retry.payload));
+    assert.equal(crm.tables.crm_contact_notes.length, 1);
+    assert.equal(w.sent.length, 1);
   });
 
   test('an event that is not email.received is acknowledged and ignored', async () => {

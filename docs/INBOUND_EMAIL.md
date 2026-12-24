@@ -171,3 +171,50 @@ address fields no longer count: any member can type anything into them.
 Because only a platform owner or admin sets the forward-to address, no
 separate confirmation link is sent; if that rule ever widens, a link sent to
 the new forward-to address must come first.
+
+## 6. Reply addresses: replies to CRM emails (SC-1163, 2026-12-24)
+
+An email sent from a contact's **Send email** box used to carry the staff
+member's own address as its Reply address, so a reply went straight to their
+inbox and StarCaster never saw it. With a **reply domain** set, each CRM email
+gets its own Reply address, `r-<32 random letters and digits>@<reply domain>`.
+The random part is saved on that email's row in `crm_contact_emails`
+(`reply_key`) next to the sender's address (`reply_to_email`).
+
+When Resend receives a message for such an address, `lib/resendInbound.js`
+checks it **before** any forwarding route:
+
+1. The key is looked up. No match: recorded as `no_route`, nothing logged or sent.
+2. A match adds an **Email received** entry to that contact's timeline, in the
+   email's own project, holding who wrote, the subject and the text (cut to the
+   note length limit).
+3. The whole message, attachments included, is forwarded to the staff member
+   who sent the original, with Reply set to the contact so their answer goes
+   back to the contact.
+
+The delivery is recorded in `inbound_email_deliveries` under Resend's delivery
+id, so a repeat logs and forwards nothing more. If the timeline entry cannot be
+saved, or the forward fails, the delivery is recorded as failed and Resend is
+told to try again; the timeline entry's id is made from the delivery, so a
+retry never writes it twice.
+
+**The setting:** `CRM_REPLY_DOMAIN`, for example `reply.starcaster.pro`. **Empty
+or unset, CRM emails go out exactly as before** and none of the above runs. It is
+read when the server starts: on Vercel a changed value needs a redeploy
+(CLAUDE.md landmine 10).
+
+**Switching it on, in this order:**
+
+1. Run `docs/SQL/crm_contact_email_replies.sql` (adds the two columns). Do this
+   first: an email sent with a reply address whose row cannot be saved has a
+   reply nobody can match.
+2. DNS for the reply domain, at the DNS host, once: the same MX record Resend
+   gives for receiving (section 2), on the reply domain (a subdomain such as
+   `reply.starcaster.pro` keeps it away from the main domain's mail). A browser
+   login at the DNS host, so it is Dane's step; an agent session then checks it.
+3. Resend's receiving webhook already points at
+   `https://app.starcaster.pro/api/webhooks/resend/inbound`; nothing new there.
+4. Set `CRM_REPLY_DOMAIN` and redeploy.
+
+Not covered: only a reply sent to the CRM email's own Reply address is recorded.
+The later back-and-forth between the staff member and the contact is not.

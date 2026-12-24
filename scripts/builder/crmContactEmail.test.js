@@ -75,6 +75,29 @@ test('a send goes out through the mail path, then is logged as "Email sent"', as
   assert.match(notes[0].body, /^Subject: Hello/);
 });
 
+test('SC-1163: with the reply domain set each email gets its own Reply address, saved with the staff address; unset, the staff address as before', async () => {
+  const run = async (replyDomain) => {
+    const sent = []; const recorded = [];
+    await email.sendContactEmail({ contact, subject: 'Hello', body: 'Body', scope, origin: 'https://app.test' }, {
+      replyDomain,
+      isUnsubscribed: async () => ({ ok: true, data: false }),
+      sendEmail: async (m) => { sent.push(m); return { ok: true }; },
+      addNote: async () => ({ ok: true }),
+      recordSent: async (r) => { recorded.push(r); return { ok: true }; },
+    });
+    return { sent: sent[0], recorded: recorded[0] };
+  };
+  const a = await run('reply.test');
+  const b = await run('reply.test');
+  assert.match(a.sent.replyTo, /^r-[0-9a-f]{32}@reply\.test$/);
+  assert.notEqual(a.sent.replyTo, b.sent.replyTo);
+  assert.equal(`r-${a.recorded.replyKey}@reply.test`, a.sent.replyTo);
+  assert.equal(a.recorded.staffEmail, 'staff@site.test');
+  const off = await run('');
+  assert.equal(off.sent.replyTo, 'staff@site.test');
+  assert.ok(!('replyKey' in off.recorded));
+});
+
 test('an unsubscribed address is refused and nothing is sent or logged', async () => {
   let called = false;
   const r = await email.sendContactEmail({ contact, subject: 'Hello', body: 'Body', scope, origin: 'https://a.test' }, {
