@@ -180,6 +180,9 @@ describe("email this contact (SC-1143)", () => {
   let root: Root;
   let calls: Array<{ path: string; body?: string }>;
   let unsubscribed: boolean | null;
+  let bounce: { email: string; at: string; reason: string } | null;
+  let bounceChecked: boolean;
+  let sendResult: Record<string, unknown>;
 
   const open = async () => {
     await act(async () => { window.dispatchEvent(new CustomEvent(CONTACT_OPENED_EVENT, { detail: { contactId: "c1" } })); });
@@ -196,11 +199,14 @@ describe("email this contact (SC-1143)", () => {
   beforeEach(() => {
     calls = [];
     unsubscribed = false;
+    bounce = null;
+    bounceChecked = true;
+    sendResult = { logged: true, tracked: true };
     (window as unknown as { App: unknown }).App = {
       api: async (path: string, options?: { body?: string }) => {
         calls.push({ path, body: options?.body });
-        if (path.endsWith("/email")) return { data: { logged: true } };
-        return { data: { events: [], sources: [], emptyReason: "none", unsubscribed, emailTemplates: [{ id: "t1", name: "Follow up", subject: "Hi {{firstName}}", body: "Body text" }] } };
+        if (path.endsWith("/email")) return { data: sendResult };
+        return { data: { events: [], sources: [], emptyReason: "none", unsubscribed, bounce, bounceChecked, emailTemplates: [{ id: "t1", name: "Follow up", subject: "Hi {{firstName}}", body: "Body text" }] } };
       },
     };
     host = document.createElement("div");
@@ -234,5 +240,37 @@ describe("email this contact (SC-1143)", () => {
     await open();
     expect(host.textContent).toContain("Could not check whether this contact has unsubscribed");
     expect((Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "Send email") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("a contact whose address bounced shows the date and reason above the Send button", async () => {
+    bounce = { email: "maria@example.com", at: "2026-12-20T10:00:00Z", reason: "The address does not exist or does not accept email." };
+    await open();
+    const warning = host.querySelector(".crm-timeline-bounce") as HTMLElement;
+    expect(warning.textContent).toContain("maria@example.com bounced");
+    expect(warning.textContent).toContain("does not exist");
+    const send = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "Send email") as HTMLButtonElement;
+    expect(warning.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(send.disabled).toBe(false); // it warns; it does not refuse
+  });
+
+  it("a contact with no bounce shows nothing extra", async () => {
+    await open();
+    expect(host.querySelector(".crm-timeline-bounce")).toBeNull();
+  });
+
+  it("when the bounce record cannot be read it says so, never 'fine'", async () => {
+    bounceChecked = false;
+    await open();
+    expect(host.querySelector(".crm-timeline-bounce")!.textContent).toContain("Could not check whether the last email");
+  });
+
+  it("a send whose delivery record was not kept says so", async () => {
+    sendResult = { logged: true, tracked: false, trackError: "Email delivery tracking is not set up on this site yet" };
+    await open();
+    const select = host.querySelector('select[aria-label="Start from a template"]') as HTMLSelectElement;
+    await act(async () => { select.value = "t1"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    await act(async () => { host.querySelectorAll("form")[1].dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    await act(async () => { await Promise.resolve(); });
+    expect(host.textContent).toContain("delivery record was not kept");
   });
 });

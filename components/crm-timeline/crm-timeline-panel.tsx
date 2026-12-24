@@ -30,7 +30,9 @@ export type TimelineEvent = {
 
 export type TimelineSource = { key: string; label: string; ok: boolean; skipped?: boolean; error?: string; notSetUp?: boolean };
 
-export type Timeline = { events: TimelineEvent[]; sources: TimelineSource[]; emptyReason: string; unsubscribed?: boolean | null; emailTemplates?: EmailTemplate[] };
+export type Timeline = { events: TimelineEvent[]; sources: TimelineSource[]; emptyReason: string; unsubscribed?: boolean | null; bounce?: EmailBounce | null; bounceChecked?: boolean; emailTemplates?: EmailTemplate[] };
+
+export type EmailBounce = { email: string; at: string; reason: string };
 
 export type EmailTemplate = { id: string; name: string; subject: string; body: string };
 
@@ -179,12 +181,14 @@ export default function CrmTimelinePanel() {
         body: JSON.stringify({ subject: mailSubject, body: mailBody }),
       });
       if (openId.current !== contactId) return;
-      const data = (res.data || {}) as { logged?: boolean; logError?: string };
+      const data = (res.data || {}) as { logged?: boolean; logError?: string; tracked?: boolean; trackError?: string };
       setMailSubject('');
       setMailBody('');
-      setMailNote(data.logged === false
+      const notes = [data.logged === false
         ? `The email was sent, but it could not be written to the history: ${data.logError || 'unknown reason'}.`
-        : 'Email sent and added to the history.');
+        : 'Email sent and added to the history.'];
+      if (data.tracked === false) notes.push(`Its delivery record was not kept, so this page will not say whether it arrived: ${data.trackError || 'unknown reason'}.`);
+      setMailNote(notes.join(' '));
       await load(contactId);
     } catch (err) {
       if (openId.current === contactId) setMailError((err as Error)?.message || 'The email could not be sent.');
@@ -233,6 +237,14 @@ export default function CrmTimelinePanel() {
         </select>
         <input type="text" aria-label="Subject" placeholder="Subject" value={mailSubject} onChange={(e) => setMailSubject(e.target.value)} />
         <textarea aria-label="Message" rows={6} value={mailBody} onChange={(e) => setMailBody(e.target.value)} placeholder="Write your message. {{firstName}} is filled in for you." />
+        {timeline && timeline.bounce ? (
+          <p className="meta crm-timeline-bounce" role="status">
+            The last email to {timeline.bounce.email} bounced on {formatWhen(timeline.bounce.at)}. {timeline.bounce.reason}
+          </p>
+        ) : null}
+        {timeline && timeline.bounceChecked === false ? (
+          <p className="meta crm-timeline-bounce" role="status">Could not check whether the last email to this address bounced.</p>
+        ) : null}
         <button type="submit" className="btn" disabled={mailSending || !timeline || timeline.unsubscribed !== false}>{mailSending ? 'Sending…' : 'Send email'}</button>
       </form>
       {mailError ? <p role="alert" className="crm-timeline-error">{mailError}</p> : null}
