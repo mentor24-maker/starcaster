@@ -36,3 +36,13 @@ rest of the page from every one. The review also found one odd input
 returned something different from the old pattern. That is fixed too, the new
 code now backs up to a shorter opener the way the old pattern did, and the input
 is in the comparison test. Each fix was reverted on purpose and its test failed.
+
+A third review found three more pages that still froze the blog body cleaner for
+17 to 38 seconds: a page full of `<p ` openers followed by one class value that
+holds a `>` and `</p>`, the same with `<span `, and a class value made of the word
+`byline` repeated with nothing to end the tag. Two small fixes: when the pattern
+fails at one opener, other openers of the same name before the next `>` are
+skipped (they could only match what it just failed to), and the class value is
+checked for a keyword once before it is read, not once per keyword. Compared
+against the old patterns on 300,000 random pages with 0 differences, and each
+fix was reverted on purpose and its row failed (17.4 s and 26.8 s).

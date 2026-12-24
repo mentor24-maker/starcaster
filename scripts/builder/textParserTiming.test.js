@@ -46,6 +46,11 @@ const BODY_INPUTS = [
   { name: '<p class="entry-meta" x=" openers then one </p>', size: 100000, build: (n) => `${'<p class="entry-meta" x="'.repeat(n)}</p>` },
   { name: '<img src="pixel.wp.com" openers, no > anywhere', size: 100000, build: (n) => '<img src="pixel.wp.com" '.repeat(n) },
   { name: '<img src="pixel.wp.com"/ openers, no > anywhere', size: 100000, build: (n) => '<img src="pixel.wp.com"/'.repeat(n) },
+  // Review round 4: openers that share ONE class attribute whose value runs past the only closer,
+  // and one class value holding many keywords with nothing after it to end the tag.
+  { name: '<p openers then one class value holding > and </p>', size: 100000, build: (n) => '<p '.repeat(n) + 'class="entry-meta > </p> ">' },
+  { name: '<p class=" then byline repeated then </p>"', size: 100000, build: (n) => '<p class="' + 'byline'.repeat(n) + '</p>"' },
+  { name: '<span openers then one class value holding > and </span>', size: 100000, build: (n) => '<span '.repeat(n) + "class='byline > </span> '>" },
 ];
 const FEED_INPUTS = [
   own('<item> never closed', 300000, '<item>'),

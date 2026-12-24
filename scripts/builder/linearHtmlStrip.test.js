@@ -143,6 +143,19 @@ test('cleanBody backs up to a shorter opener the way the pattern did (review of 
   assert.equal(cleanBody('<p class="entry-meta" class="entry-meta > </p> ">tail'), '">tail');
 });
 
+test('cleanBody steps over openers that share a failed class attribute without changing what it returns (round 4)', () => {
+  // When the ordinary pattern fails at one opener, same-name openers before the next `>` fail too.
+  // Mixed p/span openers must keep each name's own closer.
+  for (const text of [
+    '<p <p <p class="entry-meta > </p> ">tail',
+    "<span <span class='byline > </span> '>tail",
+    '<span <p <span class="byline > </p> </span> ">tail',
+    '<p <span <p class="entry-meta > </span> </p> ">tail',
+    '<p <p class="entry-meta > </p> "> x </p> end',
+    '<p class="byline</p>"',
+  ]) assert.equal(cleanBody(text), legacyCleanBody(text), JSON.stringify(text));
+});
+
 test('firstParagraphText returns the paragraph the pattern found', () => {
   for (const text of tagSamples()) {
     assert.equal(firstParagraphText(text, ''), legacyFirstParagraphText(text, ''), JSON.stringify(text));
