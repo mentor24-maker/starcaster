@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   WORD_CLOUD_PLACEHOLDER_WORDS,
   WORD_CLOUD_WORDS_MAX,
+  applyWordCloudWeights,
   parseWordCloudWords,
+  readWordCloudWeights,
+  requestWordCloudWeights,
   wordCloudFontUrl,
   wordCloudFontWeight,
   wordCloudLayout,
@@ -102,5 +105,42 @@ describe("word cloud rules (ported from WaveCenter)", () => {
       "https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&display=swap"
     );
     expect(wordCloudFontUrl("evil&x=1", 700)).toMatch(/family=Montserrat:/);
+  });
+});
+
+describe("Suggest weights with AI (SC-1148)", () => {
+  const words = [1, 2, 3].map((n) => ({ id: `w${n}`, text: `w${n}`, weight: 5 }));
+  const answering = (status: number, body: unknown) => async () =>
+    new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+  it("cuts every weight back to a whole number from 1 to 10", () => {
+    const read = readWordCloudWeights([0, 99, 4.6], 3);
+    expect(read).toEqual({ ok: true, weights: [1, 10, 5] });
+  });
+
+  it("refuses an answer that misses a word or is not numbers, changing nothing", () => {
+    for (const bad of [[5, 5], [5, "x", 5], [5, null, 5], "no", null, { weights: [5, 5, 5] }]) {
+      const read = readWordCloudWeights(bad, 3);
+      expect(read.ok).toBe(false);
+    }
+    expect(applyWordCloudWeights(words, [9, 9])).toEqual(words);
+  });
+
+  it("puts the weights on the words in order", () => {
+    expect(applyWordCloudWeights(words, [2, 8, 10]).map((w) => w.weight)).toEqual([2, 8, 10]);
+  });
+
+  it("reads the server's answer, and says so in plain words when the call fails", async () => {
+    const ok = await requestWordCloudWeights(["a", "b", "c"], answering(200, { ok: true, data: { weights: [3, 4, 5] } }));
+    expect(ok).toEqual({ ok: true, weights: [3, 4, 5] });
+    const partial = await requestWordCloudWeights(["a", "b", "c"], answering(200, { ok: true, data: { weights: [3, 4] } }));
+    expect(partial.ok).toBe(false);
+    const refused = await requestWordCloudWeights(["a"], answering(502, { error: "The AI said no." }));
+    expect(refused).toEqual({ ok: false, error: "The AI said no." });
+    const down = await requestWordCloudWeights(["a"], async () => {
+      throw new Error("offline");
+    });
+    expect(down.ok).toBe(false);
+    expect((down as { error: string }).error).toMatch(/left as they were/);
   });
 });

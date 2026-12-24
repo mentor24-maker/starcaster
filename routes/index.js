@@ -98,6 +98,7 @@ const themeWizard = require('./themeWizard');
 const themeUsage  = require('./themeUsage');
 const builderPageLinks = require('./builderPageLinks');
 const newsHeadlines = require('./newsHeadlines');
+const wordCloudWeights = require('./wordCloudWeights');
 const fonts       = require('./fonts');
 const context     = require('./context');
 const publicSite  = require('./publicSite');
@@ -175,6 +176,8 @@ const ROUTE_MODULES = [
   // Ahead of `builder` (it owns '/api/builder/news-headlines') and of
   // `publicSite` (it owns '/api/public/news-headlines'), which would answer 404.
   newsHeadlines,
+  // Ahead of `builder` (it owns '/api/builder/word-cloud-weights', SC-1148).
+  wordCloudWeights,
   builder,
   siteImport,
   siteExport,

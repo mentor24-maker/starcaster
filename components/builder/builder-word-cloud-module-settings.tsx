@@ -1,7 +1,8 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { BuilderTemplateModule } from "@/lib/builder-template";
+import { builderAdminFetch } from "@/lib/builder-admin-fetch";
 import { BuilderModuleField } from "./builder-module-field";
 import { BuilderSchemaModuleSettings, type BuilderSettingsSchema } from "./builder-settings-schema";
 import {
@@ -15,8 +16,10 @@ import {
   WORD_CLOUD_WEIGHT_PLAIN,
   WORD_CLOUD_WORDS_MAX,
   WORD_CLOUD_WORD_MAX,
+  applyWordCloudWeights,
   newWordCloudWordId,
   parseWordCloudWords,
+  requestWordCloudWeights,
   serializeWordCloudColors,
   serializeWordCloudWords,
   wordCloudFontWeight,
@@ -42,6 +45,16 @@ export function BuilderWordCloudModuleSettings({ module, onUpdateModule }: Props
   const cloud = wordCloudSettings(module.settings, { asTyped: true });
   const [pasted, setPasted] = useState("");
   const [pasteProblem, setPasteProblem] = useState<string | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestProblem, setSuggestProblem] = useState<string | null>(null);
+  // An answer that lands after the panel has closed must not change the weights behind it.
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
   const font = WORD_CLOUD_FONTS.find((f) => f.name === cloud.font) ?? WORD_CLOUD_FONTS[0];
 
   // Build from the module as the updater receives it, so two quick edits cannot undo each other.
@@ -85,6 +98,24 @@ export function BuilderWordCloudModuleSettings({ module, onUpdateModule }: Props
     setPasteProblem(null);
   }
 
+  // SC-1148: the AI proposes a weight for every word; the boxes are only filled, never saved here.
+  async function suggestWeights() {
+    // A blank row is never drawn, so it is never sent; the rest are matched back by id.
+    const sent = cloud.words.filter((w) => w.text.trim());
+    if (sent.length === 0) return setSuggestProblem("Type at least one word first, so there is something to weigh.");
+    setSuggesting(true);
+    setSuggestProblem(null);
+    const answer = await requestWordCloudWeights(sent.map((w) => w.text), builderAdminFetch);
+    if (!open.current) return;
+    setSuggesting(false);
+    if (!answer.ok) return setSuggestProblem(answer.error);
+    // By id, over the words as they are now, so a late answer cannot undo a removal.
+    changeWords((list) => {
+      const weightOf = new Map(applyWordCloudWeights(sent, answer.weights).map((w) => [w.id, w.weight]));
+      return list.map((w) => (weightOf.has(w.id) ? { ...w, weight: weightOf.get(w.id)! } : w));
+    });
+  }
+
   const schema: BuilderSettingsSchema = {
     axes: [
       {
@@ -109,9 +140,9 @@ export function BuilderWordCloudModuleSettings({ module, onUpdateModule }: Props
                         <div className="builder-card-editor-head">
                           <span className="builder-card-editor-name">Word {index + 1}</span>
                           <div className="builder-item-grid-actions">
-                            <button type="button" className="builder-icon-button" onClick={() => move(index, -1)} disabled={index === 0} aria-label={`Move word ${index + 1} up`} title="Move up">↑</button>
-                            <button type="button" className="builder-icon-button" onClick={() => move(index, 1)} disabled={index === cloud.words.length - 1} aria-label={`Move word ${index + 1} down`} title="Move down">↓</button>
-                            <button type="button" className="builder-icon-button builder-icon-button-danger" onClick={() => changeWords((list) => list.filter((w) => w.id !== word.id))} aria-label={`Remove word ${index + 1}`} title="Remove">✕</button>
+                            <button type="button" className="builder-icon-button" onClick={() => move(index, -1)} disabled={suggesting || index === 0} aria-label={`Move word ${index + 1} up`} title="Move up">↑</button>
+                            <button type="button" className="builder-icon-button" onClick={() => move(index, 1)} disabled={suggesting || index === cloud.words.length - 1} aria-label={`Move word ${index + 1} down`} title="Move down">↓</button>
+                            <button type="button" className="builder-icon-button builder-icon-button-danger" disabled={suggesting} onClick={() => changeWords((list) => list.filter((w) => w.id !== word.id))} aria-label={`Remove word ${index + 1}`} title="Remove">✕</button>
                           </div>
                         </div>
                         <BuilderModuleField label="Word" width="text-md" className="builder-card-field--a">
@@ -120,6 +151,7 @@ export function BuilderWordCloudModuleSettings({ module, onUpdateModule }: Props
                             aria-label={`Word ${index + 1} text`}
                             maxLength={WORD_CLOUD_WORD_MAX}
                             value={word.text}
+                            disabled={suggesting}
                             onChange={(event) => editWord(word.id, { text: event.target.value })}
                           />
                         </BuilderModuleField>
@@ -127,6 +159,7 @@ export function BuilderWordCloudModuleSettings({ module, onUpdateModule }: Props
                           <select
                             aria-label={`Weight of word ${index + 1}`}
                             value={String(word.weight)}
+                            disabled={suggesting}
                             onChange={(event) => editWord(word.id, { weight: Number(event.target.value) })}
                           >
                             {WEIGHTS.map((w) => (
@@ -140,13 +173,23 @@ export function BuilderWordCloudModuleSettings({ module, onUpdateModule }: Props
                   <button
                     type="button"
                     className="secondary-button"
-                    disabled={cloud.words.length >= WORD_CLOUD_WORDS_MAX}
+                    disabled={suggesting || cloud.words.length >= WORD_CLOUD_WORDS_MAX}
                     onClick={() =>
                       changeWords((list) => [...list, { id: newWordCloudWordId(list), text: "", weight: WORD_CLOUD_WEIGHT_PLAIN }])
                     }
                   >
                     Add Word
                   </button>
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    disabled={suggesting || cloud.words.length === 0}
+                    onClick={suggestWeights}
+                  >
+                    {suggesting ? "Suggesting Weights…" : "Suggest Weights With AI"}
+                  </button>
+                  {suggesting ? <p className="builder-word-cloud-settings__hint" role="status">The AI is working out a weight for each word. The fields are locked until it answers.</p> : null}
+                  {suggestProblem ? <p className="builder-word-cloud-settings__problem" role="alert">{suggestProblem}</p> : null}
                   <p className="builder-word-cloud-settings__hint">
                     A weight runs from {WORD_CLOUD_WEIGHT_MIN} (smallest) to {WORD_CLOUD_WEIGHT_MAX} (largest). Up to {WORD_CLOUD_WORDS_MAX} words.
                   </p>
@@ -161,10 +204,10 @@ export function BuilderWordCloudModuleSettings({ module, onUpdateModule }: Props
                       onChange={(event) => setPasted(event.target.value)}
                     />
                     <div className="builder-word-cloud-settings__paste-actions">
-                      <button type="button" className="secondary-button" disabled={!pasted.trim()} onClick={() => addPasted(false)}>
+                      <button type="button" className="secondary-button" disabled={suggesting || !pasted.trim()} onClick={() => addPasted(false)}>
                         Add These Words
                       </button>
-                      <button type="button" className="secondary-button" disabled={!pasted.trim()} onClick={() => addPasted(true)}>
+                      <button type="button" className="secondary-button" disabled={suggesting || !pasted.trim()} onClick={() => addPasted(true)}>
                         Replace All With These
                       </button>
                     </div>
