@@ -54,7 +54,9 @@ const PATH_REWRITES: Array<[RegExp, string, string]> = [
   // resolution (routes/index.js), so it would have no tenant to filter by.
   [/^\/api\/admin\/booking(\/|$)/, '/api/booking$1', 'booking'],
   // News Headlines preview (SC-1113): reads the feeds in unsaved settings.
-  [/^\/api\/admin\/news-headlines$/, '/api/builder/news-headlines', 'news-headlines']
+  [/^\/api\/admin\/news-headlines$/, '/api/builder/news-headlines', 'news-headlines'],
+  // Word cloud "Suggest weights with AI" (SC-1148).
+  [/^\/api\/admin\/word-cloud-weights$/, '/api/builder/word-cloud-weights', 'word-cloud-weights']
 ];
 
 function jsonResponse(body: JsonObject, status = 200): Response {

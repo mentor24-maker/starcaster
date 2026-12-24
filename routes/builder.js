@@ -631,6 +631,38 @@ async function handle(req, res, pathname, method) {
     pathname = pathname.replace('/api/develop/', '/api/builder/');
   }
 
+  // Word cloud: "Suggest weights with AI" (SC-1148). Signed-in only; the call is
+  // metered through the AI door under the project's scope. Nothing is saved here.
+  if (pathname === '/api/builder/word-cloud-weights' && requestMethod === 'POST') {
+    if (!req.authUser || !req.authUser.id) return sendErr(res, 401, 'Sign in to use AI suggestions.', { code: 'UNAUTHENTICATED' }), true;
+    const cloud = require('../lib/wordCloudWeights');
+    const read = cloud.readWords(await parseJsonBody(req));
+    if (read.problem) return sendErr(res, 400, read.problem, { code: 'VALIDATION_ERROR' }), true;
+    const q = cloud.weightPrompt(read.words);
+    const aiRes = await require('../lib/aiClient').generate({
+      feature: cloud.FEATURE,
+      tier: 'fast',
+      system: q.system,
+      messages: q.user,
+      schema: cloud.WEIGHTS_SCHEMA,
+      maxTokens: 1024,
+      timeoutMs: 30000,
+      scope: {
+        projectId: String(req.projectContext?.project?.id || '').trim(),
+        userId: String(req.authUser.id || '').trim(),
+        projectIds: Array.isArray(req.projectContext?.projects)
+          ? req.projectContext.projects.map((p) => String(p?.id || '').trim()).filter(Boolean)
+          : [],
+      },
+    });
+    if (!aiRes.ok) {
+      return sendErr(res, require('../lib/aiDoorStatus').doorFailureStatus(aiRes), `The AI could not suggest weights, so they were left as they were. ${aiRes.error || ''}`.trim()), true;
+    }
+    const weights = cloud.readWeights(aiRes.json, read.words.length);
+    if (weights.problem) return sendErr(res, 502, weights.problem, { code: 'BAD_ANSWER' }), true;
+    return sendOk(res, 200, { weights: weights.weights }, { weights: weights.weights }), true;
+  }
+
   if (pathname === '/api/builder/forms' && requestMethod === 'GET') {
     const formsRes = await listForms(scope);
     if (!formsRes.ok) return sendErr(res, formsRes.status || 500, `Could not load forms: the database refused the read (${formsRes.error})`), true;

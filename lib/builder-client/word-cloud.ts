@@ -279,3 +279,51 @@ export const WORD_CLOUD_SPACING_MARGIN: Record<WordCloudSpacing, string> = {
   normal: "0.1em 0.22em",
   loose: "0.3em 0.45em"
 };
+
+/*
+ * "Suggest weights with AI" (SC-1148). The server cuts the AI's answer back to
+ * whole weights from 1 to 10 and refuses one that misses a word; these two
+ * functions hold the same line on this side, so a bad reply can never change a
+ * weight, whatever sent it.
+ */
+
+export type WordCloudWeightSuggestion = { ok: true; weights: number[] } | { ok: false; error: string };
+
+const WEIGHTS_REFUSED = "The AI did not answer with one weight for every word, so the weights were left as they were. Try again.";
+const WEIGHTS_UNREACHED = "The AI could not be reached, so the weights were left as they were. Try again in a minute.";
+
+/** The weights in an answer: one whole weight from 1 to 10 per word, or a plain refusal that names why. */
+export function readWordCloudWeights(answer: unknown, count: number): WordCloudWeightSuggestion {
+  if (!Array.isArray(answer) || answer.length !== count || answer.some((n) => typeof n !== "number" || !Number.isFinite(n))) {
+    return { ok: false, error: WEIGHTS_REFUSED };
+  }
+  return { ok: true, weights: (answer as number[]).map(weightOf) };
+}
+
+/** Put suggested weights on the words, in order. A list that does not fit changes nothing. */
+export function applyWordCloudWeights(words: readonly WordCloudWord[], weights: readonly number[]): WordCloudWord[] {
+  if (weights.length !== words.length) return words.slice();
+  return words.map((w, i) => ({ ...w, weight: weightOf(weights[i]) }));
+}
+
+/** Ask the server for weights for these words. Never throws; a failure says so in plain words. */
+export async function requestWordCloudWeights(
+  words: readonly string[],
+  post: (path: string, init: RequestInit) => Promise<Response>
+): Promise<WordCloudWeightSuggestion> {
+  try {
+    const response = await post("/api/admin/word-cloud-weights", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ words })
+    });
+    const body = (await response.json().catch(() => ({}))) as { data?: { weights?: unknown }; weights?: unknown; error?: unknown };
+    if (!response.ok) {
+      const message = typeof body.error === "string" && body.error.trim() ? body.error : "";
+      return { ok: false, error: message || `${WEIGHTS_UNREACHED} (status ${response.status})` };
+    }
+    return readWordCloudWeights(body.data?.weights ?? body.weights, words.length);
+  } catch {
+    return { ok: false, error: WEIGHTS_UNREACHED };
+  }
+}

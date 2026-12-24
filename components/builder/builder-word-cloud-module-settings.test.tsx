@@ -3,7 +3,10 @@ import { act } from "react-dom/test-utils";
 import { createRoot } from "react-dom/client";
 import { useState } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+const fetchMock = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/builder-admin-fetch", () => ({ builderAdminFetch: fetchMock }));
 import { BuilderWordCloudModuleSettings } from "./builder-word-cloud-module-settings";
 import { WordCloudModule } from "./builder-word-cloud-module";
 import { createEmptyModule } from "@/lib/builder-template";
@@ -99,5 +102,55 @@ describe("Word cloud word field typing", () => {
     expect(JSON.parse(String(latest.words))[0].text).toBe("Ice cream");
     await act(async () => root.unmount());
     container.remove();
+  });
+});
+
+describe("Word cloud Suggest weights with AI", () => {
+  async function mount(answer: Promise<Response>) {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    fetchMock.mockReturnValue(answer);
+    let latest: Record<string, unknown> = {};
+    function Harness() {
+      const [mod, setMod] = useState(() => {
+        const m = createEmptyModule("word-cloud");
+        return { ...m, settings: { ...m.settings, words: JSON.stringify([{ id: "a", text: "Alpha", weight: 5 }, { id: "b", text: "Beta", weight: 5 }]) } };
+      });
+      latest = mod.settings;
+      return <BuilderWordCloudModuleSettings module={mod as never} onUpdateModule={(fn) => setMod((cur) => fn(cur as never) as never)} />;
+    }
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    await act(async () => root.render(<Harness />));
+    const button = () => Array.from(container.querySelectorAll("button")).find((b) => /Suggest Weights/i.test(b.textContent ?? "")) as HTMLButtonElement;
+    return { container, root, button, weights: () => JSON.parse(String(latest.words)).map((w: { weight: number }) => w.weight) };
+  }
+  const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+
+  it("locks the word and weight fields while the AI answers, then fills the weights", async () => {
+    let release!: (r: Response) => void;
+    const { container, root, button, weights } = await mount(new Promise<Response>((r) => (release = r)));
+    expect(button()).toBeTruthy();
+    await act(async () => button().click());
+    expect((container.querySelector('input[aria-label="Word 1 text"]') as HTMLInputElement).disabled).toBe(true);
+    expect((container.querySelector('select[aria-label="Weight of word 1"]') as HTMLSelectElement).disabled).toBe(true);
+    expect(container.textContent).toContain("The AI is working");
+    await act(async () => release(json(200, { ok: true, data: { weights: [9, 2] } })));
+    expect((container.querySelector('input[aria-label="Word 1 text"]') as HTMLInputElement).disabled).toBe(false);
+    expect(weights()).toEqual([9, 2]);
+    await act(async () => root.unmount());
+    container.remove();
+  });
+
+  it("changes nothing and says why when the call fails or the answer misses a word", async () => {
+    for (const reply of [json(502, { error: "The AI said no." }), json(200, { ok: true, data: { weights: [9] } })]) {
+      const { container, root, button, weights } = await mount(Promise.resolve(reply));
+      await act(async () => button().click());
+      expect(weights()).toEqual([5, 5]);
+      expect(container.querySelector('[role="alert"]')?.textContent ?? "").toMatch(/AI/);
+      expect((container.querySelector('select[aria-label="Weight of word 1"]') as HTMLSelectElement).disabled).toBe(false);
+      await act(async () => root.unmount());
+      container.remove();
+    }
   });
 });
