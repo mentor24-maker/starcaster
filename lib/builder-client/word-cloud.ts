@@ -317,12 +317,12 @@ export async function requestWordCloudWeights(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ words })
     });
-    const body = (await response.json().catch(() => ({}))) as { data?: { weights?: unknown }; weights?: unknown; error?: unknown };
+    const body = (await response.json().catch(() => ({}))) as { data?: { weights?: unknown }; error?: unknown };
     if (!response.ok) {
       const message = typeof body.error === "string" && body.error.trim() ? body.error : "";
       return { ok: false, error: message || `${WEIGHTS_UNREACHED} (status ${response.status})` };
     }
-    return readWordCloudWeights(body.data?.weights ?? body.weights, words.length);
+    return readWordCloudWeights(body.data?.weights, words.length);
   } catch {
     return { ok: false, error: WEIGHTS_UNREACHED };
   }

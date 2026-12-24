@@ -106,24 +106,25 @@ describe("Word cloud word field typing", () => {
 });
 
 describe("Word cloud Suggest weights with AI", () => {
-  async function mount(answer: Promise<Response>) {
+  async function mount(answer: Promise<Response>, startWords: unknown[] = [{ id: "a", text: "Alpha", weight: 5 }, { id: "b", text: "Beta", weight: 5 }]) {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     fetchMock.mockReturnValue(answer);
     let latest: Record<string, unknown> = {};
+    let updates = 0;
     function Harness() {
       const [mod, setMod] = useState(() => {
         const m = createEmptyModule("word-cloud");
-        return { ...m, settings: { ...m.settings, words: JSON.stringify([{ id: "a", text: "Alpha", weight: 5 }, { id: "b", text: "Beta", weight: 5 }]) } };
+        return { ...m, settings: { ...m.settings, words: JSON.stringify(startWords) } };
       });
       latest = mod.settings;
-      return <BuilderWordCloudModuleSettings module={mod as never} onUpdateModule={(fn) => setMod((cur) => fn(cur as never) as never)} />;
+      return <BuilderWordCloudModuleSettings module={mod as never} onUpdateModule={(fn) => { updates += 1; setMod((cur) => fn(cur as never) as never); }} />;
     }
     const container = document.createElement("div");
     document.body.appendChild(container);
     const root = createRoot(container);
     await act(async () => root.render(<Harness />));
     const button = () => Array.from(container.querySelectorAll("button")).find((b) => /Suggest Weights/i.test(b.textContent ?? "")) as HTMLButtonElement;
-    return { container, root, button, weights: () => JSON.parse(String(latest.words)).map((w: { weight: number }) => w.weight) };
+    return { container, root, button, updates: () => updates, weights: () => JSON.parse(String(latest.words)).map((w: { weight: number }) => w.weight) };
   }
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
@@ -152,5 +153,39 @@ describe("Word cloud Suggest weights with AI", () => {
       await act(async () => root.unmount());
       container.remove();
     }
+  });
+
+  it("locks Add, Remove, reorder and paste too while the AI answers", async () => {
+    let release!: (r: Response) => void;
+    const { container, root, button } = await mount(new Promise<Response>((r) => (release = r)));
+    await act(async () => button().click());
+    const labelled = (re: RegExp) => Array.from(container.querySelectorAll("button")).filter((b) => re.test(`${b.textContent} ${b.getAttribute("aria-label")}`));
+    for (const b of [...labelled(/Add Word/), ...labelled(/Remove word/), ...labelled(/Move word/), ...labelled(/Replace All|Add These/)]) expect(b.disabled).toBe(true);
+    expect(labelled(/Remove word/).length).toBe(2);
+    await act(async () => release(json(200, { ok: true, data: { weights: [4, 4] } })));
+    await act(async () => root.unmount());
+    container.remove();
+  });
+
+  it("sends only words that have text, and weighs them by id (a blank row keeps its weight)", async () => {
+    fetchMock.mockClear();
+    const { container, root, button, weights } = await mount(Promise.resolve(json(200, { ok: true, data: { weights: [9, 2] } })), [
+      { id: "a", text: "Alpha", weight: 5 }, { id: "blank", text: "", weight: 6 }, { id: "b", text: "Beta", weight: 5 }
+    ]);
+    await act(async () => button().click());
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toEqual({ words: ["Alpha", "Beta"] });
+    expect(weights()).toEqual([9, 6, 2]);
+    await act(async () => root.unmount());
+    container.remove();
+  });
+
+  it("drops an answer that arrives after the panel has closed", async () => {
+    let release!: (r: Response) => void;
+    const { container, root, button, updates } = await mount(new Promise<Response>((r) => (release = r)));
+    await act(async () => button().click());
+    await act(async () => root.unmount());
+    await act(async () => release(json(200, { ok: true, data: { weights: [9, 9] } })));
+    expect(updates()).toBe(0);
+    container.remove();
   });
 });
