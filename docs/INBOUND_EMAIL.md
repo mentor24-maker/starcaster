@@ -38,6 +38,13 @@ alphire.agency) and SC-928 (the settings screen). The table definitions are in
 **One secret covers every domain.** All domains share one webhook, so adding a
 domain later needs no new secret and no Vercel change.
 
+**The same webhook also carries two reports about emails the CRM sent**
+(SC-1155): `email.delivered` and `email.bounced`. They are signature-checked
+the same way and handled by `lib/crmEmailEvents.js`, which matches them to the
+row in `crm_contact_emails` by Resend's email id. An event for an email the
+CRM did not send (a booking email, a form alert) is answered 200 and changes
+nothing. They never touch the forwarding below.
+
 ## 2. Adding a domain: who does each step
 
 Each step names who does it. Dane's steps need his browser login (DNS host,
@@ -55,7 +62,8 @@ Gmail) or a secret value. An agent session does the rest.
    hours after the records are already correct, so read it again later rather
    than re-adding records.
 3. **Only once, already done:** the webhook in Resend
-   (`email.received` only, endpoint above) and `RESEND_WEBHOOK_SECRET` in
+   (`email.received`, plus `email.delivered` and `email.bounced` since SC-1155,
+   endpoint above) and `RESEND_WEBHOOK_SECRET` in
    **both** Doppler `prd` and Vercel Production, followed by a redeploy.
    Doppler does not copy secrets into Vercel (`docs/DOCTRINE.md` §4.5).
 4. **Agent session:** add the route (address → destination inbox) on
