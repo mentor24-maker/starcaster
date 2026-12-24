@@ -4,6 +4,8 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import type { BuilderTemplateModule } from "@/lib/builder-template";
 import { builderAdminFetch } from "@/lib/builder-admin-fetch";
 import { BuilderModuleField } from "./builder-module-field";
+import { BuilderNumberSelectControl } from "./builder-inline-number-select";
+import { BuilderWordCloudDiscovery } from "./builder-word-cloud-discovery";
 import { BuilderSchemaModuleSettings, type BuilderSettingsSchema } from "./builder-settings-schema";
 import {
   WORD_CLOUD_ARRANGEMENTS,
@@ -14,8 +16,10 @@ import {
   WORD_CLOUD_WEIGHT_MAX,
   WORD_CLOUD_WEIGHT_MIN,
   WORD_CLOUD_WEIGHT_PLAIN,
+  WORD_CLOUD_DISCOVERY_DEFAULT,
   WORD_CLOUD_WORDS_MAX,
   WORD_CLOUD_WORD_MAX,
+  addWordCloudKeywords,
   applyWordCloudWeights,
   newWordCloudWordId,
   parseWordCloudWords,
@@ -43,6 +47,7 @@ const WEIGHTS = Array.from({ length: WORD_CLOUD_WEIGHT_MAX - WORD_CLOUD_WEIGHT_M
  */
 export function BuilderWordCloudModuleSettings({ module, onUpdateModule }: Props) {
   const cloud = wordCloudSettings(module.settings, { asTyped: true });
+  const [howMany, setHowMany] = useState(String(WORD_CLOUD_DISCOVERY_DEFAULT));
   const [pasted, setPasted] = useState("");
   const [pasteProblem, setPasteProblem] = useState<string | null>(null);
   const [suggesting, setSuggesting] = useState(false);
@@ -114,6 +119,18 @@ export function BuilderWordCloudModuleSettings({ module, onUpdateModule }: Props
       const weightOf = new Map(applyWordCloudWeights(sent, answer.weights).map((w) => [w.id, w.weight]));
       return list.map((w) => (weightOf.has(w.id) ? { ...w, weight: weightOf.get(w.id)! } : w));
     });
+  }
+
+  // SC-1149: ticked keywords join the cloud. Judged on the words as shown, applied by the updater
+  // on the words as they are by then; the same rule both times, so the two cannot disagree.
+  function addKeywords(texts: string[]): string | null {
+    const result = addWordCloudKeywords(cloud.words, texts);
+    if ("problem" in result) return result.problem;
+    changeWords((list) => {
+      const next = addWordCloudKeywords(list, texts);
+      return "words" in next ? next.words : list;
+    });
+    return null;
   }
 
   const schema: BuilderSettingsSchema = {
@@ -215,6 +232,38 @@ export function BuilderWordCloudModuleSettings({ module, onUpdateModule }: Props
                   </div>
                 </>
               )
+            }
+          ]
+        ]
+      },
+      {
+        title: "Discovery",
+        strips: [
+          [
+            {
+              key: "discoveryHowMany",
+              label: "How Many Keywords",
+              width: "num",
+              control: "custom",
+              render: () => (
+                <BuilderNumberSelectControl
+                  value={howMany}
+                  min={1}
+                  max={WORD_CLOUD_WORDS_MAX}
+                  fallback={String(WORD_CLOUD_DISCOVERY_DEFAULT)}
+                  onChange={setHowMany}
+                />
+              )
+            }
+          ],
+          [
+            {
+              key: "discovery",
+              label: "Discovery",
+              width: "full",
+              control: "custom",
+              bare: true,
+              render: () => <BuilderWordCloudDiscovery words={cloud.words} onAdd={addKeywords} locked={suggesting} howMany={howMany} />
             }
           ]
         ]

@@ -189,3 +189,115 @@ describe("Word cloud Suggest weights with AI", () => {
     container.remove();
   });
 });
+
+describe("Word cloud Discovery", () => {
+  const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+  async function mount(startWords: unknown[] = [{ id: "a", text: "Reef", weight: 9 }]) {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    let latest: Record<string, unknown> = {};
+    function Harness() {
+      const [mod, setMod] = useState(() => {
+        const m = createEmptyModule("word-cloud");
+        return { ...m, settings: { ...m.settings, words: JSON.stringify(startWords) } };
+      });
+      latest = mod.settings;
+      return <BuilderWordCloudModuleSettings module={mod as never} onUpdateModule={(fn) => setMod((cur) => fn(cur as never) as never)} />;
+    }
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    await act(async () => root.render(<Harness />));
+    return { container, root, words: () => JSON.parse(String(latest.words)) as { text: string; weight: number }[] };
+  }
+  const type = async (el: HTMLTextAreaElement | HTMLInputElement, value: string) => {
+    const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(proto, "value")!.set!.call(el, value);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+  const button = (c: HTMLElement, re: RegExp) => Array.from(c.querySelectorAll("button")).find((b) => re.test(b.textContent ?? "")) as HTMLButtonElement;
+
+  it("shows the Discovery section with its limits", () => {
+    const html = panelHtml();
+    expect(html).toContain("Find keywords");
+    expect(html).toContain('aria-label="Choose documents"');
+    expect(html).toContain('aria-label="Web addresses"');
+    expect(html).toContain("How Many Keywords");
+    expect(html).toContain("Find Keywords");
+    expect(html).toContain("never uploaded");
+  });
+
+  it("finds keywords on a web page, adds the ticked ones at weight 5, and never twice", async () => {
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue(json(200, { ok: true, data: { pages: [{ address: "https://example.org/", text: "tide pool. Tide pool. reef reef. kelp kelp kelp" }] } }));
+    const { container, root, words } = await mount();
+    expect(button(container, /Find Keywords/).disabled).toBe(true);
+    await type(container.querySelector('textarea[aria-label="Web addresses"]') as HTMLTextAreaElement, "example.org");
+    await act(async () => button(container, /Find Keywords/).click());
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toEqual({ addresses: ["https://example.org/"] });
+    const list = container.querySelector('[aria-label="Keywords found, most used first"]')!;
+    expect(list.textContent).toMatch(/kelp.*3 times/);
+    expect(list.textContent).toMatch(/reef.*already in the cloud/);
+    const box = (name: string) => Array.from(list.querySelectorAll("label")).find((l) => l.textContent?.startsWith(name))!.querySelector("input") as HTMLInputElement;
+    await act(async () => box("kelp").click());
+    await act(async () => box("reef").click());
+    await act(async () => button(container, /Add Ticked Words/).click());
+    expect(words().map((w) => [w.text, w.weight])).toEqual([["Reef", 9], ["kelp", 5]]);
+    expect(container.textContent).toContain("Added 1 word");
+    await act(async () => root.unmount());
+    container.remove();
+  });
+
+  it("names an address that could not be read, and says nothing could be read rather than 'no keywords'", async () => {
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue(json(200, { ok: true, data: { pages: [{ address: "http://localhost:3001/", problem: "points to a private or local machine, so it was not read" }] } }));
+    const { container, root } = await mount();
+    await type(container.querySelector('textarea[aria-label="Web addresses"]') as HTMLTextAreaElement, "http://localhost:3001/");
+    await act(async () => button(container, /Find Keywords/).click());
+    expect(container.querySelector('[aria-label="What was read"]')!.textContent).toContain("private or local machine");
+    expect(container.textContent).toContain("Nothing could be read");
+    expect(container.querySelector('[aria-label="Keywords found, most used first"]')).toBeNull();
+    await act(async () => root.unmount());
+    container.remove();
+  });
+
+  it("refuses an address that is not one without asking the server, and a failed call names the reason", async () => {
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue(json(401, { error: "Sign in to read web pages." }));
+    const { container, root } = await mount();
+    await type(container.querySelector('textarea[aria-label="Web addresses"]') as HTMLTextAreaElement, "ftp://x.org\nexample.org");
+    await act(async () => button(container, /Find Keywords/).click());
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toEqual({ addresses: ["https://example.org/"] });
+    const read = container.querySelector('[aria-label="What was read"]')!.textContent!;
+    expect(read).toContain("ftp://x.org");
+    expect(read).toContain("Sign in to read web pages.");
+    await act(async () => root.unmount());
+    container.remove();
+  });
+
+  it("names a mistyped address once, with its reason and without repeating it", async () => {
+    fetchMock.mockReset();
+    const { container, root } = await mount();
+    await type(container.querySelector('textarea[aria-label="Web addresses"]') as HTMLTextAreaElement, "foo bar");
+    await act(async () => button(container, /Find Keywords/).click());
+    expect(container.querySelector('[aria-label="What was read"]')!.textContent).toBe("foo bar is not a web address.");
+    await act(async () => root.unmount());
+    container.remove();
+  });
+
+  it("will not take more than 100 words in total", async () => {
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue(json(200, { ok: true, data: { pages: [{ address: "https://example.org/", text: "tide tide kelp kelp" }] } }));
+    const full = Array.from({ length: 99 }, (_, i) => ({ id: `w${i}`, text: `word${i}`, weight: 1 }));
+    const { container, root, words } = await mount(full);
+    await type(container.querySelector('textarea[aria-label="Web addresses"]') as HTMLTextAreaElement, "example.org");
+    await act(async () => button(container, /Find Keywords/).click());
+    for (const input of Array.from(container.querySelectorAll('[aria-label="Keywords found, most used first"] input'))) await act(async () => (input as HTMLInputElement).click());
+    await act(async () => button(container, /Add Ticked Words/).click());
+    expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/at most 100.*No words were added/);
+    expect(words()).toHaveLength(99);
+    await act(async () => root.unmount());
+    container.remove();
+  });
+});

@@ -2,12 +2,19 @@ import { describe, expect, it } from "vitest";
 import {
   WORD_CLOUD_PLACEHOLDER_WORDS,
   WORD_CLOUD_WORDS_MAX,
+  WORD_CLOUD_WORD_MAX,
+  addWordCloudKeywords,
   applyWordCloudWeights,
   parseWordCloudWords,
   readWordCloudWeights,
   requestWordCloudWeights,
+  requestWordCloudPages,
+  wordCloudAddress,
   wordCloudFontUrl,
   wordCloudFontWeight,
+  wordCloudHasWord,
+  wordCloudKeywordCount,
+  wordCloudKeywords,
   wordCloudLayout,
   wordCloudSettings,
   wordCloudSize,
@@ -142,5 +149,104 @@ describe("Suggest weights with AI (SC-1148)", () => {
     });
     expect(down.ok).toBe(false);
     expect((down as { error: string }).error).toMatch(/left as they were/);
+  });
+});
+
+describe("word cloud Discovery rules (ported from WaveCenter, WC-363)", () => {
+  const found = (texts: string[], n = 20) => wordCloudKeywords(texts, n).map((k) => [k.text, k.count]);
+
+  it("keywords are counted over all the sources and ranked, the same way every time", () => {
+    const texts = ["ocean. Reef! Ocean?", "ocean, reef, tide"];
+    expect(found(texts)).toEqual([["ocean", 3], ["reef", 2], ["tide", 1]]);
+    expect(found([...texts].reverse())).toEqual(found(texts));
+    expect(found(["zebra, apple"])).toEqual([["apple", 1], ["zebra", 1]]);
+    expect(found(texts, 2)).toEqual([["ocean", 3], ["reef", 2]]);
+  });
+
+  it("filler, numbers, single letters, addresses and over-long words are never suggested", () => {
+    const long = "x".repeat(WORD_CLOUD_WORD_MAX + 1);
+    const text = `The and of it's don\u2019t we\u2019re 2024 1,000 3.5 q ${long} https://example.org/path me@example.org www.example.org`;
+    expect(found([text])).toEqual([]);
+    expect(found([""])).toEqual([]);
+  });
+
+  it("capitals do not make two words, and the commonest spelling is shown", () => {
+    expect(found(["Reef. REEF. Reef. reef."])).toEqual([["Reef", 4]]);
+    expect(found(["Dane's, Dane"])).toEqual([["Dane", 2]]);
+  });
+
+  it("a phrase used twice stands for the words only ever seen inside it", () => {
+    expect(found(["Coral reef. Coral reef. Reef."])).toEqual([["reef", 3], ["Coral reef", 2]]);
+    expect(found(["coral, reef. coral. reef."])).toEqual([["coral", 2], ["reef", 2]]);
+    expect(found(["coral\n\nreef\n\ncoral\n\nreef"])).toEqual([["coral", 2], ["reef", 2]]);
+    expect(found(["great barrier\nreef. great barrier reef."])).toEqual([["great barrier reef", 2]]);
+    const long = "extraordinarily complicated administration";
+    expect(found([`${long}. ${long}.`]).every(([text]) => String(text).length <= WORD_CLOUD_WORD_MAX)).toBe(true);
+  });
+
+  it("how many: 1 to 100, 20 when the box holds no number", () => {
+    expect(["", "x", "0", "7", 500, 2.6].map(wordCloudKeywordCount)).toEqual([20, 20, 1, 7, 100, 3]);
+  });
+
+  it("ticked keywords join at weight 5, never twice, and never past 100", () => {
+    const words = [{ id: "a", text: "Reef", weight: 9 }];
+    const added = addWordCloudKeywords(words, ["reef", "tide", "Tide"]);
+    expect("words" in added && added.words.map((w) => [w.text, w.weight])).toEqual([["Reef", 9], ["tide", 5]]);
+    expect(wordCloudHasWord(words, "REEF")).toBe(true);
+    expect(wordCloudHasWord(words, "tide")).toBe(false);
+    const nearly = Array.from({ length: WORD_CLOUD_WORDS_MAX - 1 }, (_, i) => ({ id: `w${i}`, text: `word${i}`, weight: 1 }));
+    expect("words" in addWordCloudKeywords(nearly, ["one"])).toBe(true);
+    const over = addWordCloudKeywords(nearly, ["one", "two"]);
+    expect("problem" in over && over.problem).toMatch(/at most 100.*No words were added/);
+  });
+
+  it("a web address is http or https; a bare one is taken as https", () => {
+    expect(wordCloudAddress(" example.org/a ")).toEqual({ url: "https://example.org/a" });
+    expect(wordCloudAddress("http://localhost")).toEqual({ url: "http://localhost/" });
+    expect(wordCloudAddress("localhost:3000")).toEqual({ url: "https://localhost:3000/" });
+    for (const bad of ["ftp://example.org", "javascript:alert(1)", "http://", "two words"]) expect(wordCloudAddress(bad)).toHaveProperty("problem");
+    expect(wordCloudAddress(`https://example.org/${"a".repeat(2100)}`)).toEqual({ problem: expect.stringMatching(/too long/) });
+  });
+
+  it("a very long run of spaces does not stall the counting", () => {
+    const at = Date.now();
+    expect(found([`reef${" ".repeat(200_000)}. reef`])[0][1]).toBe(2);
+    expect(Date.now() - at).toBeLessThan(2000);
+  });
+
+  it("a word hyphenated over a line end is one word", () => {
+    expect(found(["commu-\nnity. commu\u2010 \r\n nity. community"])).toEqual([["community", 3]]);
+    // Before a capital the hyphen is left alone: two names, not "JeanPaul".
+    expect(found(["Jean-\nPaul"]).map(([t]) => t)).toEqual(["Jean", "Paul"]);
+  });
+
+  it("a site named without https or www is not suggested, and a long dotted run does not stall", () => {
+    expect(found(["example.org, sub.example.co.uk/path"])).toEqual([]);
+    expect(found(["reef.Coral"]).map(([t]) => t)).toEqual(["Coral", "reef"]);
+    const at = Date.now();
+    wordCloudKeywords(["a.".repeat(100_000)], 5);
+    expect(Date.now() - at).toBeLessThan(2000);
+  });
+
+  it("a possessive keeps its 's inside a phrase", () => {
+    expect(found(["Dane's book. Dane's book."])).toEqual([["Dane's book", 2]]);
+    expect(found(["Dane's book. Dane's book. Dane."])).toEqual([["Dane", 3], ["Dane's book", 2]]);
+  });
+
+  describe("asking the server to read web pages", () => {
+    const answering = (status: number, body: unknown) => async () => new Response(JSON.stringify(body), { status });
+    it("returns one answer per address, in order", async () => {
+      const pages = [{ address: "https://a.org/", text: "hello" }, { address: "https://b.org/", problem: "could not be found" }];
+      expect(await requestWordCloudPages(["https://a.org/", "https://b.org/"], answering(200, { ok: true, data: { pages } }))).toEqual({ ok: true, pages });
+    });
+    it("says why when the server refuses, and when it cannot be reached", async () => {
+      expect(await requestWordCloudPages(["https://a.org/"], answering(401, { error: "Sign in." }))).toEqual({ ok: false, error: "Sign in." });
+      const down = await requestWordCloudPages(["https://a.org/"], async () => { throw new Error("offline"); });
+      expect(down.ok).toBe(false);
+    });
+    it("refuses an answer that does not cover every address", async () => {
+      const r = await requestWordCloudPages(["https://a.org/", "https://b.org/"], answering(200, { data: { pages: [] } }));
+      expect(r.ok).toBe(false);
+    });
   });
 });
