@@ -14358,3 +14358,17 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
 .builder-word-cloud-settings__paste-label { font-size: var(--text-xs); opacity: 0.85; }
 .builder-word-cloud-settings__paste-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .builder-word-cloud-settings__colors { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* Word cloud Discovery (SC-1149): documents and web pages in, ticked keywords out. */
+.builder-word-cloud-discovery { display: flex; flex-direction: column; gap: 10px; min-width: 0; grid-column: 1 / -1; }
+.builder-word-cloud-discovery__block { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.builder-word-cloud-discovery__how-many input { max-width: 8ch; }
+.builder-word-cloud-discovery__files,
+.builder-word-cloud-discovery__sources,
+.builder-word-cloud-discovery__keywords { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.builder-word-cloud-discovery__files li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.builder-word-cloud-discovery__files li > span { min-width: 0; overflow-wrap: anywhere; }
+.builder-word-cloud-discovery__sources li { overflow-wrap: anywhere; }
+.builder-word-cloud-discovery__keywords { max-height: 18rem; overflow-y: auto; }
+.builder-word-cloud-discovery__keywords label { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.builder-word-cloud-discovery__keyword { overflow-wrap: anywhere; }

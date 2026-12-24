@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import type { BuilderTemplateModule } from "@/lib/builder-template";
 import { builderAdminFetch } from "@/lib/builder-admin-fetch";
 import { BuilderModuleField } from "./builder-module-field";
+import { BuilderWordCloudDiscovery } from "./builder-word-cloud-discovery";
 import { BuilderSchemaModuleSettings, type BuilderSettingsSchema } from "./builder-settings-schema";
 import {
   WORD_CLOUD_ARRANGEMENTS,
@@ -16,6 +17,7 @@ import {
   WORD_CLOUD_WEIGHT_PLAIN,
   WORD_CLOUD_WORDS_MAX,
   WORD_CLOUD_WORD_MAX,
+  addWordCloudKeywords,
   applyWordCloudWeights,
   newWordCloudWordId,
   parseWordCloudWords,
@@ -114,6 +116,18 @@ export function BuilderWordCloudModuleSettings({ module, onUpdateModule }: Props
       const weightOf = new Map(applyWordCloudWeights(sent, answer.weights).map((w) => [w.id, w.weight]));
       return list.map((w) => (weightOf.has(w.id) ? { ...w, weight: weightOf.get(w.id)! } : w));
     });
+  }
+
+  // SC-1149: ticked keywords join the cloud. Judged on the words as shown, applied by the updater
+  // on the words as they are by then; the same rule both times, so the two cannot disagree.
+  function addKeywords(texts: string[]): string | null {
+    const result = addWordCloudKeywords(cloud.words, texts);
+    if ("problem" in result) return result.problem;
+    changeWords((list) => {
+      const next = addWordCloudKeywords(list, texts);
+      return "words" in next ? next.words : list;
+    });
+    return null;
   }
 
   const schema: BuilderSettingsSchema = {
@@ -215,6 +229,21 @@ export function BuilderWordCloudModuleSettings({ module, onUpdateModule }: Props
                   </div>
                 </>
               )
+            }
+          ]
+        ]
+      },
+      {
+        title: "Discovery",
+        strips: [
+          [
+            {
+              key: "discovery",
+              label: "Discovery",
+              width: "full",
+              control: "custom",
+              bare: true,
+              render: () => <BuilderWordCloudDiscovery words={cloud.words} onAdd={addKeywords} locked={suggesting} />
             }
           ]
         ]

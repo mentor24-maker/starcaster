@@ -56,7 +56,9 @@ const PATH_REWRITES: Array<[RegExp, string, string]> = [
   // News Headlines preview (SC-1113): reads the feeds in unsaved settings.
   [/^\/api\/admin\/news-headlines$/, '/api/builder/news-headlines', 'news-headlines'],
   // Word cloud "Suggest weights with AI" (SC-1148).
-  [/^\/api\/admin\/word-cloud-weights$/, '/api/builder/word-cloud-weights', 'word-cloud-weights']
+  [/^\/api\/admin\/word-cloud-weights$/, '/api/builder/word-cloud-weights', 'word-cloud-weights'],
+  // Word cloud Discovery (SC-1149): the server reads the web pages typed into the panel.
+  [/^\/api\/admin\/word-cloud-pages$/, '/api/builder/word-cloud-pages', 'word-cloud-pages']
 ];
 
 function jsonResponse(body: JsonObject, status = 200): Response {

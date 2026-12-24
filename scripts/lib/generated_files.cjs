@@ -31,6 +31,7 @@ const GENERATED = [
   'public/bundle.js',
   'public/builder-bundle.js',
   'public/js/richtext-vendor.js',
+  'public/word-cloud-readers.js',
   'lib/builder/template.js',
   'lib/builder/email-template.js',
   'lib/builder/template-frame.js',
