@@ -1,0 +1,9 @@
+## 2026-12-23 — Add a check that outbound fetches use the safe guard
+
+Our server has a guard (`lib/safeFetchUrl.js`) that refuses to open web addresses pointing inside our own network. Only a handful of files used it, and nothing stopped a new file from opening a visitor's address without it.
+
+A new automatic check, `npm run check:safe-fetch`, now reads every server file that opens a web address. Each one must be the guard itself, sit on a reviewed list of files that only talk to fixed provider hosts, or sit on a named "waiting" list of files that still open a user's or a stored record's address without the guard. A new file on none of those fails the check, and so does a list entry for a file that no longer exists or no longer opens an address. It runs in `npm run verify` and in CI. No existing code was changed; the 25 waiting-list files are the follow-up work.
+
+### Send-back fix (same day)
+
+The review found the check was blind to the way this codebase usually writes a testable network call: `{ fetchImpl = fetch }` or `deps.fetchImpl || fetch`. Those files never contain the text `fetch(`, so the check never read them, and a new unguarded one would have slipped through. The check now also counts `fetch` handed over as a value (words inside strings and comments still do not count). That surfaced eight more files, each read and sorted: Google Calendar, Anthropic billing and the browser door are fixed hosts; the AI key check, the AI model list, the OpenClaw sign-in probe, the Resend attachment download and the tracker client open addresses that can come from a setting or a record, so they are on the waiting list. The AI door (`lib/aiClient.js`) moved from allowed to waiting, because an AI service added on Settings > APIs brings its own address. Nothing that opens an address was changed.

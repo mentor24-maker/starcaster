@@ -272,6 +272,13 @@ jobs:
         # by hand. Reads source only (SC-847).
         run: npm run check:ai-door
 
+      - name: Outbound fetches use the safe guard (blocking)
+        # Every server file that calls fetch( is the guard, on a reviewed
+        # allow-list of fixed provider hosts, or on a named waiting list of
+        # files that still open a user's or a record's address unguarded
+        # (SC-1158). A new unlisted fetch( fails here. Reads source only.
+        run: npm run check:safe-fetch
+
       - name: Convention checks (blocking)
         # Was advisory (continue-on-error) from the day it was added, waiting on
         # "the 7 pre-existing button-in-<th> violations". Six of those seven
