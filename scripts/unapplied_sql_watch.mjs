@@ -155,7 +155,7 @@ console.log(`sql:unapplied: ${judged.verdict} — ${judged.reason}`);
 console.log(`  read ${files.length} files in docs/SQL: ${expected.length} tables and columns to look for`
   + (superseded ? `, ${superseded} skipped because a later file renames or drops them` : ''));
 for (const f of judged.files) {
-  console.log(`  MISSING  ${f.file}: ${f.missing.map(unapplied.describeMissing).join(', ')}`);
+  console.log(`  NOT RUN  ${f.file}: ${unapplied.describeGap(f.missing)}`);
 }
 for (const f of judged.excused) {
   console.log(`  explained  ${f.file}: ${f.missing.map(unapplied.describeMissing).join(', ')} — ${f.reason}`);

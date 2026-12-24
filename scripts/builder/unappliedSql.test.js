@@ -447,3 +447,51 @@ test('the scheduled script asks whether a read is due BEFORE it reads production
   assert.ok(read < stamp, 'the stamp follows the read');
   assert.match(src, /if \(errors\.length\) forgetReading\(\)/, 'an undelivered post clears the stamp so the next wake retries');
 });
+
+// ── files that only delete (SC-1154) ─────────────────────────────────────────
+
+const DROP_FILE = { file: 'drop.sql', sql: 'begin; drop table if exists public.old_a; drop table if exists public.old_b; alter table if exists public.notes drop column if exists used_by; commit;' };
+
+test('a file that only deletes waits while production still has any of it, and is done once all of it is gone', () => {
+  const { expected } = unapplied.expectedObjects([DROP_FILE]);
+  const before = unapplied.judge({ expected, live: live('old_a.id', 'notes.id', 'notes.used_by'), explained: {} });
+  assert.equal(before.verdict, unapplied.VERDICT.UNAPPLIED);
+  assert.deepEqual(before.files[0].missing.map(unapplied.describeMissing), ['old_a (table)', 'notes.used_by']);
+
+  const after = unapplied.judge({ expected, live: live('notes.id'), explained: {} });
+  assert.equal(after.verdict, unapplied.VERDICT.OK);
+  const decided = unapplied.plan({ judged: after, state: { alarmed: { 'drop.sql': new Date(NOW).toISOString() } }, now: NOW });
+  assert.deepEqual(decided.cleared, ['drop.sql'], 'running it earns the all-clear, not "no longer checked"');
+});
+
+test('a table that some file also creates is never expected to be gone (setup_influencers.sql drops and remakes its own)', () => {
+  const { expected } = unapplied.expectedObjects([
+    { file: 'a.sql', sql: 'drop table if exists public.remade cascade; create table public.remade (id int);' },
+  ]);
+  assert.equal(expected.some((o) => o.gone), false);
+});
+
+test('a waiting deletion is worded as a deletion, never as something missing', () => {
+  const { expected } = unapplied.expectedObjects([DROP_FILE]);
+  const judged = unapplied.judge({ expected, live: live('old_a.id', 'notes.id'), explained: {} });
+  const alarm = unapplied.renderAlarm({ files: judged.files, node: 'n', at: 'x' });
+  assert.match(alarm, /production still has old_a \(table\), which this file deletes/);
+  assert.doesNotMatch(alarm, /production is missing|fails on the live site/);
+  const { body, assign } = unapplied.renderSqlTicket({ judged, waiting: [{ file: 'drop.sql', addedAt: '' }], now: NOW });
+  assert.equal(assign, true);
+  assert.match(body, /\*\*Will be permanently deleted from production:\*\* old_a \(table\)/);
+  assert.doesNotMatch(body, /Missing on production/);
+});
+
+test('reel_spinner_tables_drop.sql deletes exactly the 16 tables and one column on SC-1154, with no CASCADE', () => {
+  const sql = fs.readFileSync(path.join(__dirname, '..', '..', 'docs', 'SQL', 'reel_spinner_tables_drop.sql'), 'utf8');
+  const parsed = unapplied.parseSql(sql);
+  assert.deepEqual([...parsed.droppedTables].sort(), [
+    'teleprompter_scripts', 'video_audio_pairs', 'video_broll_labels', 'video_cut_marks', 'video_edit_sound_requests',
+    'video_edit_start_requests', 'video_edits', 'video_hand_edit_renders', 'video_hand_edit_versions', 'video_hand_edits',
+    'video_moments', 'video_sessions', 'video_sources', 'video_studio_ai_pause', 'video_studio_step_requests', 'video_transcripts',
+  ]);
+  assert.deepEqual(parsed.droppedColumns, [{ table: 'context_entries', column: 'used_by' }]);
+  assert.doesNotMatch(sql.replace(/--[^\n]*/g, ''), /cascade/i);
+  assert.equal(unapplied.featureOf(sql).guessed, false);
+});
