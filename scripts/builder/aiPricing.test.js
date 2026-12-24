@@ -238,3 +238,22 @@ test('totals the last 24 hours and 7 days out of the same read', async () => {
   assert.equal(short.data.recent.last7d.covered, false);
   assert.equal(short.data.recent.last24h.covered, true);
 });
+
+// ---------------------------------------------------------------------------
+// Web searches are billed apart from tokens (SC-1150)
+// ---------------------------------------------------------------------------
+
+test('each web search adds $10 per 1,000 to the call, on top of its tokens', () => {
+  const tokens = priceCall({ provider: 'anthropic', model: 'claude-haiku-5-5', promptTokens: 1000, completionTokens: 100, onDate: '2026-12-24' });
+  const withSearches = priceCall({ provider: 'anthropic', model: 'claude-haiku-5-5', promptTokens: 1000, completionTokens: 100, webSearches: 3, onDate: '2026-12-24' });
+  assert.equal(withSearches.priced, true);
+  assert.ok(Math.abs(withSearches.costUsd - tokens.costUsd - 0.03) < 1e-9);
+  assert.equal(priceCall({ provider: 'anthropic', model: 'claude-haiku-5-5', promptTokens: 1000, completionTokens: 100, webSearches: 0, onDate: '2026-12-24' }).costUsd, tokens.costUsd);
+});
+
+test('searches never make an unknown model or provider priced: unpriced stays unpriced, never $0 plus a search', () => {
+  const model = priceCall({ provider: 'anthropic', model: 'claude-nothing', promptTokens: 10, webSearches: 2 });
+  assert.equal(model.priced, false);
+  assert.equal(model.costUsd, 0);
+  assert.equal(priceCall({ provider: 'openai', model: 'gpt-5.5', webSearches: 2 }).priced, false);
+});
