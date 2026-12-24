@@ -1,0 +1,5 @@
+## 2026-12-24 — Add a related-words web search to the Word cloud
+
+The Word cloud's Discovery section now has "Search the web for related words". The builder ticks some of the cloud's words and presses Search the Web. The AI searches the web, up to 3 searches and at most 90 seconds, and lists related words, most related first. The builder ticks the ones they want, and Add Ticked Words puts them in the cloud at weight 5, never twice and never past 100 words.
+
+To make this possible, StarCaster's shared AI door (`lib/aiClient.js`) learned to ask for a web search. Only Anthropic can do it, so any other provider is skipped for that call. If the reply shows that no search actually ran, the door says so and the panel suggests nothing, so words the AI made up from memory never appear. Each search is billed at $10 per 1,000. The count is saved on the same usage row as the tokens and added to the cost on Observe, under the new feature name `word_cloud_related`. The route refuses anyone not signed in and allows 5 searches a minute.

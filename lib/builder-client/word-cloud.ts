@@ -515,3 +515,63 @@ export async function requestWordCloudPages(
     return { ok: false, error: unreached };
   }
 }
+
+/*
+ * Discovery, web search (SC-1150): the AI searches the web for words related to
+ * the ticked words of the cloud (WaveCenter's WC-365). The search itself is on
+ * the server (lib/wordCloudRelated.js, through the AI door); these functions
+ * hold the same line on this side: only a list of words is ever used, the
+ * ones the cloud already has are never offered, and a failure suggests nothing.
+ */
+export type WordCloudRelated = { ok: true; terms: string[] } | { ok: false; error: string };
+
+/** The longest the whole search may take, in seconds. The server stops at the same time. */
+export const WORD_CLOUD_SEARCH_SECONDS = 90;
+/** The most searches one click runs, and so the most that is billed. */
+export const WORD_CLOUD_SEARCHES_MAX = 3;
+
+const RELATED_REFUSED = "The AI did not answer with a list of words, so nothing was suggested. Try again.";
+const RELATED_UNREACHED = "The AI could not be reached, so nothing was suggested. Try again in a minute.";
+const RELATED_TOO_SLOW = "The web search took too long, so it was stopped and nothing was suggested. Try again with fewer words.";
+
+/** The related words in an answer: a list of words, tidied and each once, or a plain refusal. */
+export function readWordCloudRelated(answer: unknown): WordCloudRelated {
+  if (!Array.isArray(answer) || answer.some((t) => typeof t !== "string")) return { ok: false, error: RELATED_REFUSED };
+  const terms: { text: string }[] = [];
+  for (const raw of answer as string[]) {
+    const text = tidyWord(raw);
+    if (text && text.length <= WORD_CLOUD_WORD_MAX && !wordCloudHasWord(terms, text)) terms.push({ text });
+  }
+  return { ok: true, terms: terms.map((t) => t.text) };
+}
+
+/** The first `n` related words the cloud does not already have, in the order they came (most related first). */
+export function wordCloudNewRelated(terms: readonly string[], words: readonly { text: string }[], n: unknown): string[] {
+  return terms.filter((t) => !wordCloudHasWord(words, t)).slice(0, wordCloudKeywordCount(n));
+}
+
+/** Ask the server to search the web for words related to these. Never throws; a failure says so in plain words. */
+export async function requestWordCloudRelated(
+  words: readonly string[],
+  count: number,
+  post: (path: string, init: RequestInit) => Promise<Response>,
+  seconds = WORD_CLOUD_SEARCH_SECONDS + 5
+): Promise<WordCloudRelated> {
+  const signal = AbortSignal.timeout(seconds * 1000);
+  try {
+    const response = await post("/api/admin/word-cloud-related", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ words, count }),
+      signal
+    });
+    const body = (await response.json().catch(() => ({}))) as { data?: { terms?: unknown }; error?: unknown };
+    if (!response.ok) {
+      const message = typeof body.error === "string" && body.error.trim() ? body.error : "";
+      return { ok: false, error: message || `${RELATED_UNREACHED} (status ${response.status})` };
+    }
+    return readWordCloudRelated(body.data?.terms);
+  } catch {
+    return { ok: false, error: signal.aborted ? RELATED_TOO_SLOW : RELATED_UNREACHED };
+  }
+}

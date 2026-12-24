@@ -58,7 +58,9 @@ const PATH_REWRITES: Array<[RegExp, string, string]> = [
   // Word cloud "Suggest weights with AI" (SC-1148).
   [/^\/api\/admin\/word-cloud-weights$/, '/api/builder/word-cloud-weights', 'word-cloud-weights'],
   // Word cloud Discovery (SC-1149): the server reads the web pages typed into the panel.
-  [/^\/api\/admin\/word-cloud-pages$/, '/api/builder/word-cloud-pages', 'word-cloud-pages']
+  [/^\/api\/admin\/word-cloud-pages$/, '/api/builder/word-cloud-pages', 'word-cloud-pages'],
+  // Word cloud Discovery (SC-1150): the AI searches the web for words related to the cloud's own.
+  [/^\/api\/admin\/word-cloud-related$/, '/api/builder/word-cloud-related', 'word-cloud-related']
 ];
 
 function jsonResponse(body: JsonObject, status = 200): Response {

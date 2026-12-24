@@ -8,6 +8,7 @@ const { readWebPage, htmlText, readAddresses, PAGE_TEXT_MAX } = require('../../l
 const route = require('../../routes/wordCloudPageText');
 const { ROUTE_MODULES } = require('../../routes/index');
 const { LIMITS } = require('../../lib/rateLimiter');
+const { assertFastOnHostileInput } = require('./timingGuard');
 
 const PATH = '/api/builder/word-cloud-pages';
 const PUBLIC = [{ address: '93.184.216.34', family: 4 }];
@@ -102,6 +103,10 @@ test('a page of 200,000 footnote markers is read in about a second, not half a m
   const text = htmlText('ab<sup>1</sup> '.repeat(200000));
   assert.ok(Date.now() - started < 2000, `took ${Date.now() - started} ms`);
   assert.match(text, /^ab 1/);
+});
+
+test('the page reader is fast on every standard hostile input (SC-1160)', () => {
+  assertFastOnHostileInput(htmlText, { name: 'htmlText()' });
 });
 
 test('a page that cannot be reached, an address too long and a non-address are each named', async () => {
