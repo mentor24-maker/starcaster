@@ -9,6 +9,9 @@ import {
   readWordCloudWeights,
   requestWordCloudWeights,
   requestWordCloudPages,
+  requestWordCloudRelated,
+  readWordCloudRelated,
+  wordCloudNewRelated,
   wordCloudAddress,
   wordCloudFontUrl,
   wordCloudFontWeight,
@@ -247,6 +250,32 @@ describe("word cloud Discovery rules (ported from WaveCenter, WC-363)", () => {
     it("refuses an answer that does not cover every address", async () => {
       const r = await requestWordCloudPages(["https://a.org/", "https://b.org/"], answering(200, { data: { pages: [] } }));
       expect(r.ok).toBe(false);
+    });
+  });
+
+  describe("related words from a web search (SC-1150)", () => {
+    const answering = (status: number, body: unknown) => async () => new Response(JSON.stringify(body), { status });
+    it("reads only a list of words, tidied and each once", () => {
+      expect(readWordCloudRelated([" junior  tennis", "Junior Tennis", "serve", ""])).toEqual({ ok: true, terms: ["junior tennis", "serve"] });
+      for (const bad of [undefined, "tennis", [1], { a: 1 }]) expect(readWordCloudRelated(bad).ok).toBe(false);
+    });
+    it("offers the first N words the cloud lacks, most related first", () => {
+      const have = [{ text: "tennis" }];
+      expect(wordCloudNewRelated(["Tennis", "a", "b", "c"], have, 2)).toEqual(["a", "b"]);
+    });
+    it("sends only the ticked words and the count, and returns the list", async () => {
+      let sent: unknown;
+      const post = async (_p: string, init: RequestInit) => { sent = JSON.parse(String(init.body)); return new Response(JSON.stringify({ data: { terms: ["x"] } })); };
+      expect(await requestWordCloudRelated(["tennis"], 5, post)).toEqual({ ok: true, terms: ["x"] });
+      expect(sent).toEqual({ words: ["tennis"], count: 5 });
+    });
+    it("says why when refused, and suggests nothing when it cannot be reached or runs too long", async () => {
+      expect(await requestWordCloudRelated(["a"], 5, answering(502, { error: "The web search did not work, so no words were suggested." }))).toEqual({ ok: false, error: "The web search did not work, so no words were suggested." });
+      const down = await requestWordCloudRelated(["a"], 5, async () => { throw new Error("offline"); });
+      expect(down.ok).toBe(false);
+      const slow = await requestWordCloudRelated(["a"], 5, (_p, init) => new Promise((_, reject) => init.signal!.addEventListener("abort", () => reject(new Error("aborted")))), 0.01);
+      expect(slow).toMatchObject({ ok: false });
+      expect((slow as { error: string }).error).toMatch(/took too long/);
     });
   });
 });
