@@ -181,6 +181,7 @@ describe("email this contact (SC-1143)", () => {
   let calls: Array<{ path: string; body?: string }>;
   let unsubscribed: boolean | null;
   let bounce: { email: string; at: string; reason: string } | null;
+  let emailDesigns: Array<{ id: string; name: string; subject: string }> | null | undefined;
   let bounceChecked: boolean;
   let sendResult: Record<string, unknown>;
 
@@ -206,7 +207,7 @@ describe("email this contact (SC-1143)", () => {
       api: async (path: string, options?: { body?: string }) => {
         calls.push({ path, body: options?.body });
         if (path.endsWith("/email")) return { data: sendResult };
-        return { data: { events: [], sources: [], emptyReason: "none", unsubscribed, bounce, bounceChecked, emailTemplates: [{ id: "t1", name: "Follow up", subject: "Hi {{firstName}}", body: "Body text" }] } };
+        return { data: { events: [], sources: [], emptyReason: "none", unsubscribed, bounce, bounceChecked, emailTemplates: [{ id: "t1", name: "Follow up", subject: "Hi {{firstName}}", body: "Body text" }], emailDesigns } };
       },
     };
     host = document.createElement("div");
@@ -272,5 +273,35 @@ describe("email this contact (SC-1143)", () => {
     await act(async () => { host.querySelectorAll("form")[1].dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
     await act(async () => { await Promise.resolve(); });
     expect(host.textContent).toContain("delivery record was not kept");
+  });
+
+  const pick = async (value: string) => {
+    const select = host.querySelector('select[aria-label="Start from a template"]') as HTMLSelectElement;
+    await act(async () => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); });
+  };
+
+  it("SC-1169: choosing a design sends the design, not a typed message", async () => {
+    emailDesigns = [{ id: "7", name: "Gift", subject: "For you" }];
+    await open();
+    await pick("design:7");
+    expect(host.querySelector('textarea[aria-label="Message"]')).toBeNull();
+    expect(host.textContent).toContain("Gift");
+    await act(async () => { host.querySelectorAll("form")[1].dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+    const post = calls.find((c) => c.path.endsWith("/email"));
+    expect(JSON.parse(post!.body!)).toEqual({ subject: "For you", designId: "7" });
+  });
+
+  it("SC-1169: a design chosen for one contact is not carried to the next", async () => {
+    emailDesigns = [{ id: "7", name: "Gift", subject: "For you" }];
+    await open();
+    await pick("design:7");
+    await open();
+    expect(host.querySelector('textarea[aria-label="Message"]')).not.toBeNull();
+  });
+
+  it("SC-1169: designs that could not be read are said, not shown as none", async () => {
+    emailDesigns = null;
+    await open();
+    expect(host.textContent).toContain("Could not read the emails designed in the Builder");
   });
 });

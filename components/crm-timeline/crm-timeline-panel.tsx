@@ -30,9 +30,12 @@ export type TimelineEvent = {
 
 export type TimelineSource = { key: string; label: string; ok: boolean; skipped?: boolean; error?: string; notSetUp?: boolean };
 
-export type Timeline = { events: TimelineEvent[]; sources: TimelineSource[]; emptyReason: string; unsubscribed?: boolean | null; bounce?: EmailBounce | null; bounceChecked?: boolean; emailTemplates?: EmailTemplate[] };
+export type Timeline = { events: TimelineEvent[]; sources: TimelineSource[]; emptyReason: string; unsubscribed?: boolean | null; bounce?: EmailBounce | null; bounceChecked?: boolean; emailTemplates?: EmailTemplate[]; emailDesigns?: EmailDesign[] | null };
 
 export type EmailBounce = { email: string; at: string; reason: string };
+
+/** An email designed in the Builder (SC-1169). */
+export type EmailDesign = { id: string; name: string; subject: string };
 
 export type EmailTemplate = { id: string; name: string; subject: string; body: string };
 
@@ -95,6 +98,7 @@ export default function CrmTimelinePanel() {
   // Email this contact (SC-1143). {{firstName}} blanks are filled in on the server.
   const [mailSubject, setMailSubject] = useState('');
   const [mailBody, setMailBody] = useState('');
+  const [mailDesign, setMailDesign] = useState<EmailDesign | null>(null);
   const [mailSending, setMailSending] = useState(false);
   const [mailNote, setMailNote] = useState('');
   const [mailError, setMailError] = useState('');
@@ -114,6 +118,7 @@ export default function CrmTimelinePanel() {
       setKind('note');
       setMailSubject('');
       setMailBody('');
+      setMailDesign(null); // a design chosen for one contact is never carried to the next
       setMailNote('');
       setMailError('');
       openId.current = id;
@@ -165,8 +170,10 @@ export default function CrmTimelinePanel() {
   };
 
   const pickTemplate = (id: string) => {
+    const design = (timeline?.emailDesigns || []).find((x) => `design:${x.id}` === id);
+    if (design) { setMailDesign(design); setMailSubject(design.subject); return; }
     const t = (timeline?.emailTemplates || []).find((x) => x.id === id);
-    if (t) { setMailSubject(t.subject); setMailBody(t.body); }
+    if (t) { setMailDesign(null); setMailSubject(t.subject); setMailBody(t.body); }
   };
 
   const sendMail = async (e: React.FormEvent) => {
@@ -179,12 +186,13 @@ export default function CrmTimelinePanel() {
     try {
       const res = await api(`/api/crm/contacts/${encodeURIComponent(contactId)}/email`, {
         method: 'POST',
-        body: JSON.stringify({ subject: mailSubject, body: mailBody }),
+        body: JSON.stringify(mailDesign ? { subject: mailSubject, designId: mailDesign.id } : { subject: mailSubject, body: mailBody }),
       });
       if (openId.current !== contactId) return;
       const data = (res.data || {}) as { logged?: boolean; logError?: string; tracked?: boolean; trackError?: string };
       setMailSubject('');
       setMailBody('');
+      setMailDesign(null);
       const notes = [data.logged === false
         ? `The email was sent, but it could not be written to the history: ${data.logError || 'unknown reason'}.`
         : 'Email sent and added to the history.'];
@@ -235,9 +243,24 @@ export default function CrmTimelinePanel() {
         <select aria-label="Start from a template" value="" onChange={(e) => pickTemplate(e.target.value)}>
           <option value="">Start from a template…</option>
           {(timeline?.emailTemplates || []).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          {timeline?.emailDesigns?.length ? (
+            <optgroup label="Designed in the Builder">
+              {timeline.emailDesigns.map((d) => <option key={d.id} value={`design:${d.id}`}>{d.name}</option>)}
+            </optgroup>
+          ) : null}
         </select>
         <input type="text" aria-label="Subject" placeholder="Subject" value={mailSubject} onChange={(e) => setMailSubject(e.target.value)} />
-        <textarea aria-label="Message" rows={6} value={mailBody} onChange={(e) => setMailBody(e.target.value)} placeholder="Write your message. {{firstName}} is filled in for you." />
+        {timeline && timeline.emailDesigns === null ? (
+          <p className="meta" role="status">Could not read the emails designed in the Builder just now, so they are not listed.</p>
+        ) : null}
+        {mailDesign ? (
+          <p className="meta" role="status">
+            This sends the design “{mailDesign.name}” as it was made in the Builder.{' '}
+            <button type="button" className="btn" onClick={() => setMailDesign(null)}>Write a message instead</button>
+          </p>
+        ) : (
+          <textarea aria-label="Message" rows={6} value={mailBody} onChange={(e) => setMailBody(e.target.value)} placeholder="Write your message. {{firstName}} is filled in for you." />
+        )}
         {timeline && timeline.bounce ? (
           <p className="meta crm-timeline-bounce" role="status">
             The last email to {timeline.bounce.email} bounced on {formatWhen(timeline.bounce.at)}. {timeline.bounce.reason}

@@ -1064,6 +1064,10 @@ ${contextDump}`;
     const v    = validate(CONTACT_UPDATE_SCHEMA, body);
     if (!v.ok) return sendErr(res, 400, v.errors[0], { code: 'VALIDATION_ERROR', details: v.errors }), true;
 
+    // validate() drops empty values. An explicit null means "clear the email";
+    // a blank string still changes nothing, as before (SC-1168).
+    if (body.email === null) v.data.email = null;
+
     const id     = decodeURIComponent(contactMatch[1]);
     const result = await updateContact(id, v.data, requestScope(req));
     if (!result.ok) return sendErr(res, result.status || 500, result.error), true;
