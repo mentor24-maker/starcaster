@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
 
-const { replaceAssetFile, typeMismatch, hasNoStoredFile } = require(path.join(__dirname, '..', '..', 'lib', 'assetReplaceFile'));
+const { replaceAssetFile, parseSize, typeMismatch, hasNoStoredFile } = require(path.join(__dirname, '..', '..', 'lib', 'assetReplaceFile'));
 
 const B64 = Buffer.from('new file bytes').toString('base64');
 
@@ -33,6 +33,7 @@ function fakeStore(rows) {
         return { ok: true, data: { location: `https://x.public.blob.vercel-storage.com/${input.fileName}`, sizeBytes: 14 } };
       },
       deleteUploadedAsset: async (loc) => { deleted.push(loc); return { ok: true }; },
+      assetLocationInUse: async () => ({ ok: true, inUse: false }),
     },
   };
 }
@@ -149,14 +150,46 @@ test('an old spelling of the type is read as the current type', async () => {
   assert.strictEqual(r.ok, true, r.error);
 });
 
-test('direct path: if the record update fails the already-uploaded file is removed', async () => {
-  const video = { ...pdfRow(), asset_type: 'Video', location: 'https://x.public.blob.vercel-storage.com/old.mp4' };
-  const rows = { p1: { 5: video }, __failUpdate: true };
-  const s = fakeStore(rows);
-  const loc = 'https://x.public.blob.vercel-storage.com/APP/Assets/Video/Uploads/a.mp4';
-  const r = await replaceAssetFile(5, { location: loc, size: 9 }, scope, s.deps);
+const directVideo = () => ({ ...pdfRow(), asset_type: 'Video', location: 'https://x.public.blob.vercel-storage.com/old.mp4' });
+const directLoc = 'https://x.public.blob.vercel-storage.com/APP/Assets/Video/Uploads/a.mp4';
+
+test('direct path: a failed record update never removes anything from storage', async () => {
+  const s = fakeStore({ p1: { 5: directVideo() }, __failUpdate: true });
+  const r = await replaceAssetFile(5, { location: directLoc, size: 9 }, scope, s.deps);
   assert.strictEqual(r.ok, false);
-  assert.deepStrictEqual(s.deleted, [loc]);
+  assert.deepStrictEqual(s.deleted, []);
+});
+
+test('direct path: a size that is not a whole number of bytes is 400 and nothing is written', async () => {
+  for (const size of [1e30, -1, 'abc', 1.5, '1e3', Infinity]) {
+    const s = fakeStore({ p1: { 5: directVideo() } });
+    const r = await replaceAssetFile(5, { location: directLoc, size }, scope, s.deps);
+    assert.strictEqual(r.status, 400, `size ${String(size)}`);
+    assert.strictEqual(s.writes.length, 0);
+    assert.deepStrictEqual(s.deleted, []);
+  }
+  assert.strictEqual(parseSize(0), 0);
+  assert.strictEqual(parseSize('4096'), 4096);
+  assert.strictEqual(parseSize(undefined), 0);
+});
+
+test('direct path: an address another asset already uses is refused with 400', async () => {
+  const s = fakeStore({ p1: { 5: directVideo() } });
+  s.deps.assetLocationInUse = async () => ({ ok: true, inUse: true });
+  const r = await replaceAssetFile(5, { location: directLoc, size: 9 }, scope, s.deps);
+  assert.strictEqual(r.status, 400);
+  assert.match(r.error, /already used/);
+  assert.strictEqual(s.writes.length, 0);
+  assert.deepStrictEqual(s.deleted, []);
+});
+
+test('direct path: if the in-use check cannot be answered nothing is written', async () => {
+  const s = fakeStore({ p1: { 5: directVideo() } });
+  s.deps.assetLocationInUse = async () => ({ ok: false, status: 502, error: 'db down' });
+  const r = await replaceAssetFile(5, { location: directLoc, size: 9 }, scope, s.deps);
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.status, 502);
+  assert.strictEqual(s.writes.length, 0);
 });
 
 test('the wrong-kind message uses "an" before a vowel', () => {
