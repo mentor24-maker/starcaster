@@ -34,6 +34,7 @@ function fakeStore(rows) {
       },
       deleteUploadedAsset: async (loc) => { deleted.push(loc); return { ok: true }; },
       assetLocationInUse: async () => ({ ok: true, inUse: false }),
+      rewriteAssetReferences: async () => ({ pagesUpdated: 0, sectionsUpdated: 0, pageNames: [], sectionNames: [], failed: [] }),
     },
   };
 }

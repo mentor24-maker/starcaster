@@ -1291,13 +1291,16 @@ App.assets = (function () {
       const result = await sendReplacementFile(asset, file);
       const updated = result?.asset || result?.data?.asset || null;
       if (!updated?.id) throw new Error('The file was sent but the asset record did not come back, so the replace is not confirmed.');
+      // What happened to the pages that showed the old file (the server names any it could not update).
+      const referencesMessage = String(result?.referencesMessage || result?.data?.referencesMessage || '').trim();
+      const referencesFailed = ((result?.references || result?.data?.references || {}).failed || []).length > 0;
       const idx = (state.assets || []).findIndex((item) => Number(item.id || 0) === Number(updated.id));
       if (idx >= 0) state.assets[idx] = { ...state.assets[idx], ...updated };
       // The upload can take minutes. If the page has moved to another asset
       // meanwhile, the list is updated but nothing on the page is touched,
       // or the other asset's Edit page would show (and later overwrite) this one.
       if (Number(editingAssetId || 0) !== Number(asset.id)) {
-        notify(`File replaced on "${String(asset.assetName || `asset ${asset.id}`)}"`);
+        notify(`File replaced on "${String(asset.assetName || `asset ${asset.id}`)}". ${referencesMessage}`.trim(), referencesFailed);
         if (els.assetsTable) renderAssets();
         return;
       }
@@ -1310,7 +1313,7 @@ App.assets = (function () {
       }
       if (els.assetReplaceFileInput) els.assetReplaceFileInput.value = '';
       setReplaceFileStatus('');
-      notify('File replaced');
+      notify(`File replaced. ${referencesMessage}`.trim(), referencesFailed);
       if (els.assetsTable) renderAssets();
     } catch (err) {
       if (Number(editingAssetId || 0) === Number(asset.id)) setReplaceFileStatus('');
