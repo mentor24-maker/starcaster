@@ -222,3 +222,15 @@ test('a page is re-read before writing, and the save names the version it read',
   assert.strictEqual(s.pageOptions[0].expectedUpdatedAt, 'T2');
   assert.strictEqual(s.live.get('1').layoutSections.length, 2, 'the newer section is kept, not overwritten by the listed copy');
 });
+
+test('a page whose re-read throws is named and the run carries on', async () => {
+  const { deps } = fakeStores({ pages: [page('1'), page('2')] });
+  let calls = 0;
+  const getPage = deps.getPage;
+  deps.getPage = async (id, s) => { calls += 1; if (calls === 1) throw new Error('boom'); return getPage(id, s); };
+  const r = await rewriteAssetReferences(oldAsset, newAsset, scope, deps);
+  assert.strictEqual(r.failed.length, 1);
+  assert.strictEqual(r.failed[0].id, '1');
+  assert.strictEqual(r.failed[0].error, 'boom');
+  assert.strictEqual(r.pagesUpdated, 1);
+});
