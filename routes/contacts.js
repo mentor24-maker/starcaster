@@ -806,6 +806,14 @@ ${contextDump}`;
     const v    = validate(CONTACT_CREATE_SCHEMA, body);
     if (!v.ok) return sendErr(res, 400, v.errors[0], { code: 'VALIDATION_ERROR', details: v.errors }), true;
 
+    // Email is optional, but a contact needs SOMETHING to be found by (SC-1168).
+    const hasIdentity = ['firstName', 'lastName', 'company', 'email']
+      .some((k) => String(v.data[k] || '').trim());
+    if (!hasIdentity) {
+      return sendErr(res, 400, 'Enter a first name, last name, company or email for this contact.',
+        { code: 'VALIDATION_ERROR' }), true;
+    }
+
     // Email is optional but must be valid if provided
     const email = v.data.email ? normalizeEmail(v.data.email) : null;
 
@@ -1066,7 +1074,7 @@ ${contextDump}`;
 
     // validate() drops empty values. An explicit null means "clear the email";
     // a blank string still changes nothing, as before (SC-1168).
-    if (body.email === null) v.data.email = null;
+    if (body && body.email === null) v.data.email = null;
 
     const id     = decodeURIComponent(contactMatch[1]);
     const result = await updateContact(id, v.data, requestScope(req));
