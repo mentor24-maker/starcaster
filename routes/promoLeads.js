@@ -116,6 +116,30 @@ function leadBodyToContact(body) {
   };
 }
 
+/**
+ * The change an EDIT carries: only the fields the request actually sent.
+ *
+ * leadBodyToContact fills every missing field with a blank, which is right
+ * for creating a lead and wrong for editing one — the Promo Leads grid sends
+ * just the box that changed, and the blanks were saved over every other
+ * detail (SC-1171). A field that is absent, blank, an empty list or an empty
+ * object counts as "not sent" and is left out, the same rule SC-1168 set for
+ * email. The contact type is not re-stamped on an edit either.
+ */
+function leadBodyToPatch(body) {
+  const full = leadBodyToContact(body || {});
+  const patch = {};
+  for (const [key, value] of Object.entries(full)) {
+    if (key === 'contactType') continue;
+    if (value == null) continue;
+    if (typeof value === 'string' && !value.trim()) continue;
+    if (Array.isArray(value) && value.length === 0) continue;
+    if (typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 0) continue;
+    patch[key] = value;
+  }
+  return patch;
+}
+
 // ---------------------------------------------------------------------------
 // Route handler
 // ---------------------------------------------------------------------------
@@ -292,10 +316,9 @@ async function handle(req, res, pathname, method) {
     const v    = validate(LEAD_UPDATE_SCHEMA, body);
     if (!v.ok) return sendErr(res, 400, v.errors[0], { code: 'VALIDATION_ERROR', details: v.errors }), true;
 
-    // A one-field edit sends no email; leave the stored address alone rather
-    // than reading that as "clear it" (SC-1168).
-    const patch = leadBodyToContact(body);
-    if (!(body.email || body.Email)) delete patch.email;
+    // A one-field edit sends one field; every other detail stays as stored
+    // rather than being read as "clear it" (SC-1168 email, SC-1171 the rest).
+    const patch = leadBodyToPatch(body);
     const result = await updateContact(decodeURIComponent(leadMatch[1]), patch, scope);
     if (!result.ok) return sendErr(res, result.status || 500, result.error), true;
     const updated = Array.isArray(result.data) ? result.data[0] : result.data;
