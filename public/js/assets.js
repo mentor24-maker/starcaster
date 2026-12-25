@@ -1227,7 +1227,7 @@ App.assets = (function () {
     const ok = accept.split(',').some((ext) => name.endsWith(ext));
     if (ok) return '';
     const label = assetType === 'Lead Magnet' ? 'PDF' : assetType;
-    return `This is a ${label} asset, so the new file must be ${accept.split(',').join(', ')}.`;
+    return `This is ${/^[aeiou]/i.test(label) ? 'an' : 'a'} ${label} asset, so the new file must be ${accept.split(',').join(', ')}.`;
   }
 
   async function sendReplacementFile(asset, file) {
@@ -1293,6 +1293,14 @@ App.assets = (function () {
       if (!updated?.id) throw new Error('The file was sent but the asset record did not come back, so the replace is not confirmed.');
       const idx = (state.assets || []).findIndex((item) => Number(item.id || 0) === Number(updated.id));
       if (idx >= 0) state.assets[idx] = { ...state.assets[idx], ...updated };
+      // The upload can take minutes. If the page has moved to another asset
+      // meanwhile, the list is updated but nothing on the page is touched,
+      // or the other asset's Edit page would show (and later overwrite) this one.
+      if (Number(editingAssetId || 0) !== Number(asset.id)) {
+        notify(`File replaced on "${String(asset.assetName || `asset ${asset.id}`)}"`);
+        if (els.assetsTable) renderAssets();
+        return;
+      }
       editingAssetRecord = { ...asset, ...updated };
       // Only the file details change; anything typed in the other fields stays.
       renderFileDetails(editingAssetRecord);
@@ -1305,7 +1313,7 @@ App.assets = (function () {
       notify('File replaced');
       if (els.assetsTable) renderAssets();
     } catch (err) {
-      setReplaceFileStatus('');
+      if (Number(editingAssetId || 0) === Number(asset.id)) setReplaceFileStatus('');
       notify(`File was not replaced: ${err.message}`, true);
     } finally {
       if (els.assetReplaceFileBtn) els.assetReplaceFileBtn.disabled = false;

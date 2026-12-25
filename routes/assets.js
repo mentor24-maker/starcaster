@@ -1081,7 +1081,7 @@ async function handle(req, res, pathname, method) {
         const allowedContentTypes = assetType === 'Video'
           ? ['video/mp4', 'video/webm', 'video/ogg', 'video/quicktime']
           : assetType === 'Audio'
-            ? ['audio/mpeg', 'audio/mp3', 'audio/x-mpeg', 'audio/x-aac', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/wav', 'audio/x-wav', 'audio/wave', 'audio/flac', 'audio/x-flac']
+            ? ['audio/mpeg', 'audio/mp3', 'audio/x-mpeg', 'audio/x-aac', 'audio/mp4', 'audio/x-m4a', 'audio/aac', 'audio/ogg', 'audio/wav', 'audio/x-wav', 'audio/wave', 'audio/flac', 'audio/x-flac']
             : ['application/octet-stream'];
         return {
           allowedContentTypes,
