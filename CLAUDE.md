@@ -5,6 +5,8 @@ Read this file plus the `CLAUDE.md` nearest the files you are editing
 Architecture, known issues, and roadmap: `docs/FABLE_OVERHAUL_PLAN.md`.
 Every prompt Dane has given in a thread, verbatim, with what it produced:
 `docs/OPERATOR_PROMPTS.md` (written by `/doc-it`).
+The admin screens' Alphire UX base values, and the fence that keeps them off
+clients' published pages: `docs/ALPHIRE_UX.md`.
 **Hard-won rules, each with the incident that produced it: `docs/DOCTRINE.md`.**
 Read it before diagnosing a "it worked yesterday" failure, writing an error
 message, adding a check that could silently not run, or reporting that
@@ -1214,7 +1216,7 @@ project; never mixed.
   never as Dane.
 - A pull request's title is the ticket's name, byte for byte, and its body
   carries the ticket link (`pr-opened` prints the exact line it accepts).
-  `npm run verify` is the definition of done. It runs `npm run typecheck && npm run test:builder-ui && npm run build && npm run test:builder && npm run test:hooks && npm run check:syntax && node scripts/check_conventions.cjs && npm run check:ui && npm run check:models && npm run check:paths && npm run check:ai-door && npm run check:ai-metering && npm run check:missing-table && npm run check:innerhtml && npm run check:safe-fetch`, the same thing CI's `verify` check runs on every
+  `npm run verify` is the definition of done. It runs `npm run typecheck && npm run test:builder-ui && npm run build && npm run test:builder && npm run test:hooks && npm run check:syntax && node scripts/check_conventions.cjs && npm run check:ui && npm run check:alphire-ux && npm run check:models && npm run check:paths && npm run check:ai-door && npm run check:ai-metering && npm run check:missing-table && npm run check:innerhtml && npm run check:safe-fetch`, the same thing CI's `verify` check runs on every
   pull request.
 - Two statuses are Dane's: `Needs your input` and `Ready to launch`. Only
   `ask` may set them, and no loop takes a ticket back out of them.

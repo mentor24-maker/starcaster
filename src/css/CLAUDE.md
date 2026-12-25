@@ -25,6 +25,13 @@ editing CSS, because the rule was already in `docs/MODULE_UI_DOCTRINE.md`
 R2 and agents still fell into it repeatedly (operator, 2026-08-15) — the
 doctrine is not what anyone reads at the moment they reach for a stylesheet.
 
+## Alphire UX values: admin screens only
+
+`public/styles.css` is also what clients' published sites load. The Alphire UX
+base values live in `_alphire-admin.css` under `body.alphire-admin`, never in
+the bare `:root`; `npm run check:alphire-ux` (in `verify`) fails otherwise.
+Read `docs/ALPHIRE_UX.md` before touching a token.
+
 ## Two CSS traps that cost real time here
 
 **An invalid value drops the WHOLE declaration, silently.**

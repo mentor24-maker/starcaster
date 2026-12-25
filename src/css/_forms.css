@@ -133,6 +133,14 @@ select.field-w-short { width: calc(var(--field-w-short) + 2rem); }
 input.field-w-long,
 select.field-w-long,
 textarea.field-w-long { width: calc(var(--field-w-long) + 2rem); }
+/* Alphire UX (src/css/_alphire-admin.css): on the admin screens the three
+   tokens already include the 2rem, so the box takes the token as it is. */
+body.alphire-admin input.field-w-number { width: var(--field-w-number); }
+body.alphire-admin input.field-w-short,
+body.alphire-admin select.field-w-short { width: var(--field-w-short); }
+body.alphire-admin input.field-w-long,
+body.alphire-admin select.field-w-long,
+body.alphire-admin textarea.field-w-long { width: var(--field-w-long); }
 
 /*
  * Several short boxes on one row (W7): each label sits beside its box, the

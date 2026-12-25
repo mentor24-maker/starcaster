@@ -584,6 +584,8 @@
   max-width: 100%;
   min-width: 0;
 }
+/* Alphire UX: the token includes the 2rem on the admin screens. */
+body.alphire-admin .yt-creators-keywords { width: var(--field-w-long); }
 
 .yt-creators-table-wrap {
   margin-top: 0;
