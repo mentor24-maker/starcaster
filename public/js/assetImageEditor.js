@@ -367,7 +367,9 @@ App.assetImageEditor = (function () {
         body: JSON.stringify(payload),
       });
       const updatedAsset = result?.asset || result?.data?.asset || null;
-      notify('Edited image saved');
+      const referencesMessage = String(result?.referencesMessage || result?.data?.referencesMessage || '').trim();
+      const referencesFailed = ((result?.references || result?.data?.references || {}).failed || []).length > 0;
+      notify(`Edited image saved. ${referencesMessage}`.trim(), referencesFailed);
       if (typeof onSaved === 'function') {
         await onSaved(updatedAsset);
       }
