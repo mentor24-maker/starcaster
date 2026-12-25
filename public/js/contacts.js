@@ -651,14 +651,32 @@ App.contacts = (function () {
     return payload;
   }
 
-  // Blank boxes are left out of the payload, so an emptied Email box has to be
-  // sent as null: that is what tells the server to clear the address (SC-1168).
+  // Blank boxes are left out of the payload, so an emptied box has to be sent
+  // as null: that is what tells the server to clear the value (SC-1168 for
+  // Email, SC-1170 for the rest). Only boxes that are on this form, and only
+  // when the contact HAD a value that the box was emptied of; a box the form
+  // does not show is never mentioned, so it is left alone.
+  const CONTACT_CLEARABLE_BOXES = {
+    first_name: 'firstName', last_name: 'lastName', company: 'company', email: 'email',
+    phone: 'phone', city: 'city', country: 'country', website: 'website', youtube: 'youtube',
+    instagram: 'instagram', tiktok: 'tiktok', facebook: 'facebook', x: 'x', bluesky: 'bluesky',
+    patreon: 'patreon', linkedin: 'linkedin', tags: 'tags', notes: 'notes',
+  };
+  let editFormContact = null; // the contact the edit form was last filled from
   function toContactEditPayload(form, id) {
     const payload = toContactPayload(form);
-    const email = form.elements.namedItem('email');
-    // Only when the contact HAD an address that the box was emptied of.
-    const loaded = findContactById(id);
-    if (email && !String(email.value || '').trim() && loaded && String(loaded.email || '').trim()) payload.email = null;
+    // Compare against the contact the form was filled from, which may not be
+    // in the list (openEditPage fetches it by id then).
+    const loaded = (editFormContact && String(editFormContact.id || '') === String(id || ''))
+      ? editFormContact : findContactById(id);
+    if (!loaded) return payload;
+    for (const [box, key] of Object.entries(CONTACT_CLEARABLE_BOXES)) {
+      const input = form.elements.namedItem(box);
+      if (!input || String(input.value || '').trim()) continue;
+      const had = loaded[key] !== undefined ? loaded[key] : loaded[box];
+      const hadValue = Array.isArray(had) ? had.length > 0 : Boolean(String(had || '').trim());
+      if (hadValue) payload[key] = null;
+    }
     return payload;
   }
 
@@ -1946,6 +1964,7 @@ App.contacts = (function () {
     activeContactId = String(contact.id || '');
     if (els.contactEditId) els.contactEditId.value = activeContactId;
     fillContactForm(els.contactEditForm, contact);
+    editFormContact = contact;
     App.setActivePage('editContactPage');
     loadContactEditRightPanel(activeContactId);
   }
@@ -4052,9 +4071,13 @@ App.contacts = (function () {
         const id = String(els.contactEditId?.value || activeContactId || '').trim();
         if (!id) return notify('Missing contact id', true);
         try {
+          const editPayload = toContactEditPayload(els.contactEditForm, id);
+          // Blank boxes are left out and emptied ones are null, so what is
+          // left in the payload is exactly what the contact will have.
+          if (!payloadHasIdentity(editPayload)) { notify(NEEDS_SOMETHING_MSG, true); return; }
           await api(`/api/contacts/${encodeURIComponent(id)}`, {
             method: 'PUT',
-            body: JSON.stringify(toContactEditPayload(els.contactEditForm, id)),
+            body: JSON.stringify(editPayload),
           });
           notify('Contact updated');
           await App.refresh();
