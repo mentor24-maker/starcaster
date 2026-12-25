@@ -651,14 +651,28 @@ App.contacts = (function () {
     return payload;
   }
 
-  // Blank boxes are left out of the payload, so an emptied Email box has to be
-  // sent as null: that is what tells the server to clear the address (SC-1168).
+  // Blank boxes are left out of the payload, so an emptied box has to be sent
+  // as null: that is what tells the server to clear the value (SC-1168 for
+  // Email, SC-1170 for the rest). Only boxes that are on this form, and only
+  // when the contact HAD a value that the box was emptied of; a box the form
+  // does not show is never mentioned, so it is left alone.
+  const CONTACT_CLEARABLE_BOXES = {
+    first_name: 'firstName', last_name: 'lastName', company: 'company', email: 'email',
+    phone: 'phone', city: 'city', country: 'country', website: 'website', youtube: 'youtube',
+    instagram: 'instagram', tiktok: 'tiktok', facebook: 'facebook', x: 'x', bluesky: 'bluesky',
+    patreon: 'patreon', linkedin: 'linkedin', tags: 'tags', notes: 'notes',
+  };
   function toContactEditPayload(form, id) {
     const payload = toContactPayload(form);
-    const email = form.elements.namedItem('email');
-    // Only when the contact HAD an address that the box was emptied of.
     const loaded = findContactById(id);
-    if (email && !String(email.value || '').trim() && loaded && String(loaded.email || '').trim()) payload.email = null;
+    if (!loaded) return payload;
+    for (const [box, key] of Object.entries(CONTACT_CLEARABLE_BOXES)) {
+      const input = form.elements.namedItem(box);
+      if (!input || String(input.value || '').trim()) continue;
+      const had = loaded[key] !== undefined ? loaded[key] : loaded[box];
+      const hadValue = Array.isArray(had) ? had.length > 0 : Boolean(String(had || '').trim());
+      if (hadValue) payload[key] = null;
+    }
     return payload;
   }
 

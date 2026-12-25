@@ -122,6 +122,14 @@ const CONTACT_CREATE_SCHEMA = {
   customFields:{ type: 'object', required: false, default: {} },
 };
 
+// Boxes on the Contacts edit form that a PUT may empty with an explicit null.
+// Deliberately a list, not "every schema key": a field the form does not show
+// (contactType, customFields, substack, ...) must not be wipeable this way.
+const CONTACT_CLEARABLE_FIELDS = [
+  'firstName', 'lastName', 'company', 'phone', 'city', 'country', 'website', 'youtube',
+  'instagram', 'tiktok', 'facebook', 'x', 'bluesky', 'patreon', 'linkedin', 'tags', 'notes',
+];
+
 const CONTACT_UPDATE_SCHEMA = { ...CONTACT_CREATE_SCHEMA };
 // Make all fields optional for updates
 Object.keys(CONTACT_UPDATE_SCHEMA).forEach(k => {
@@ -1075,6 +1083,13 @@ ${contextDump}`;
     // validate() drops empty values. An explicit null means "clear the email";
     // a blank string still changes nothing, as before (SC-1168).
     if (body && body.email === null) v.data.email = null;
+    // The same for the other boxes on the edit form (SC-1170): an explicit null
+    // empties the value; a blank string or a missing key still changes nothing.
+    if (body) {
+      for (const key of CONTACT_CLEARABLE_FIELDS) {
+        if (body[key] === null) v.data[key] = key === 'tags' ? [] : '';
+      }
+    }
 
     const id     = decodeURIComponent(contactMatch[1]);
     const result = await updateContact(id, v.data, requestScope(req));
