@@ -1316,7 +1316,9 @@ App.assets = (function () {
       if (Number(editingAssetId || 0) === Number(asset.id)) setReplaceFileStatus('');
       notify(`File was not replaced: ${err.message}`, true);
     } finally {
-      if (els.assetReplaceFileBtn) els.assetReplaceFileBtn.disabled = false;
+      // Only when the page is still on the asset that just finished; otherwise a
+      // replace running on another asset would have its button switched on.
+      if (els.assetReplaceFileBtn && Number(editingAssetId || 0) === Number(asset.id)) els.assetReplaceFileBtn.disabled = false;
     }
   }
 

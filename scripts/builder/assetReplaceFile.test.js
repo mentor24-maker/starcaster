@@ -113,10 +113,10 @@ test('direct large-file path accepts only this app\'s blob host and a matching e
   const s = fakeStore({ p1: { 5: video } });
   const bad = await replaceAssetFile(5, { location: 'https://evil.example.com/a.mp4', size: 9 }, scope, s.deps);
   assert.strictEqual(bad.ok, false);
-  const wrongExt = await replaceAssetFile(5, { location: 'https://x.public.blob.vercel-storage.com/APP/Assets/Video/Uploads/a.pdf', size: 9 }, scope, s.deps);
+  const wrongExt = await replaceAssetFile(5, { location: 'https://x.public.blob.vercel-storage.com/a-AbCdEf123456.pdf', size: 9 }, scope, s.deps);
   assert.strictEqual(wrongExt.ok, false);
   assert.match(wrongExt.error, /Video/);
-  const good = await replaceAssetFile(5, { location: 'https://x.public.blob.vercel-storage.com/APP/Assets/Video/Uploads/a-AbC.mp4', size: 9 }, scope, s.deps);
+  const good = await replaceAssetFile(5, { location: 'https://x.public.blob.vercel-storage.com/new%20clip-AbCdEf123456.mp4', size: 9 }, scope, s.deps);
   assert.strictEqual(good.ok, true);
   assert.strictEqual(s.writes[0].patch.size, 9);
 });
@@ -126,20 +126,19 @@ test('File assets accept any extension; typed assets do not', () => {
   assert.notStrictEqual(typeMismatch('Audio', 'x.mp4'), '');
 });
 
-test('a direct address outside APP/Assets/ is refused (it could be another file)', async () => {
+test('a real direct upload address (top of the store, random suffix) is accepted; the old APP/Assets-only rule is gone', async () => {
   const video = { ...pdfRow(), asset_type: 'Video', location: 'https://x.public.blob.vercel-storage.com/old.mp4' };
   const s = fakeStore({ p1: { 5: video } });
-  const r = await replaceAssetFile(5, { location: 'https://x.public.blob.vercel-storage.com/other/a.mp4', size: 9 }, scope, s.deps);
-  assert.strictEqual(r.ok, false);
-  assert.strictEqual(r.status, 400);
-  assert.strictEqual(s.writes.length, 0);
+  const r = await replaceAssetFile(5, { location: 'https://x.public.blob.vercel-storage.com/my%20clip-kQzXpLmNoPqR.mp4', size: 9 }, scope, s.deps);
+  assert.strictEqual(r.ok, true, r.error);
+  assert.strictEqual(s.writes.length, 1);
   assert.strictEqual(s.deleted.length, 0);
 });
 
 test('a malformed address answers 400, not 500', async () => {
   const video = { ...pdfRow(), asset_type: 'Video', location: 'https://x.public.blob.vercel-storage.com/old.mp4' };
   const s = fakeStore({ p1: { 5: video } });
-  const r = await replaceAssetFile(5, { location: 'https://x.public.blob.vercel-storage.com/APP/Assets/Video/Uploads/a%E0.mp4', size: 9 }, scope, s.deps);
+  const r = await replaceAssetFile(5, { location: 'https://x.public.blob.vercel-storage.com/a%E0.mp4', size: 9 }, scope, s.deps);
   assert.strictEqual(r.ok, false);
   assert.strictEqual(r.status, 400);
 });
@@ -151,7 +150,7 @@ test('an old spelling of the type is read as the current type', async () => {
 });
 
 const directVideo = () => ({ ...pdfRow(), asset_type: 'Video', location: 'https://x.public.blob.vercel-storage.com/old.mp4' });
-const directLoc = 'https://x.public.blob.vercel-storage.com/APP/Assets/Video/Uploads/a.mp4';
+const directLoc = 'https://x.public.blob.vercel-storage.com/new%20clip-AbCdEf123456.mp4';
 
 test('direct path: a failed record update never removes anything from storage', async () => {
   const s = fakeStore({ p1: { 5: directVideo() }, __failUpdate: true });
