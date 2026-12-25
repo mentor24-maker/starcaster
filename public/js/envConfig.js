@@ -70,7 +70,7 @@ App.envConfig = (function () {
              </td>
              <td class="env-action-cell">
                <button class="btn btn-save btn-sm" onclick="App.envConfig.save('${entry.key}')">Save</button>
-               <button class="btn btn-sm btn-ghost" onclick="App.envConfig.cancelEdit()">Cancel</button>
+               <button class="btn btn-sm" onclick="App.envConfig.cancelEdit()">Cancel</button>
              </td>`
           : `<td class="env-value-cell">
                <code class="env-value ${entry.isSet ? '' : 'env-value--missing'}">${
@@ -78,8 +78,8 @@ App.envConfig = (function () {
                }</code>
              </td>
              <td class="env-action-cell">
-               ${App.iconButtonMarkup('edit', 'Edit', 'btn btn-sm btn-ghost')
-                 .replace('<button ', `<button onclick="App.envConfig.startEdit('${entry.key}')" `)}
+               ${App.iconButtonMarkup('edit', 'Edit', 'btn btn-sm')
+                 .replace('<button ', `<button data-btn-exception="the class comes from iconButtonMarkup" onclick="App.envConfig.startEdit('${entry.key}')" `)}
              </td>`;
 
         html += `

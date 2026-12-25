@@ -265,7 +265,7 @@ App.assetPicker = (function () {
 
     const clearBtn = document.createElement('button');
     clearBtn.type = 'button';
-    clearBtn.className = 'btn btn-ghost';
+    clearBtn.className = 'btn';
     clearBtn.textContent = 'Clear Selection';
 
     toolbar.appendChild(filterInput);

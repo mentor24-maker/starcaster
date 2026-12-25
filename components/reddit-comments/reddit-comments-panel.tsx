@@ -403,7 +403,7 @@ function DraftCard({ item, busy, error, onApprove, onReject, onRedraft }: {
           {busy === 'draft' ? 'Writing… (about 20 seconds)' : 'Write another'}
         </button>
         <button type="button" className="btn btn-danger" disabled={Boolean(busy)} onClick={onReject}>Reject</button>
-        <button type="button" className="btn btn-primary" disabled={Boolean(busy) || !text.trim()} onClick={() => onApprove(text)}>
+        <button type="button" className="btn btn-save" disabled={Boolean(busy) || !text.trim()} onClick={() => onApprove(text)}>
           {busy === 'approve' ? 'Approving…' : 'Approve'}
         </button>
       </div>

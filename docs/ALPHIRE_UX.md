@@ -65,6 +65,30 @@ compares the stylesheet with the lock only (it says so).
   that name it now get their 4px corner on admin screens.
 - `--field-pad-y` and `--table-head-pad-y` already held the Alphire text.
 
+## Buttons (Alphire UX 3, SC-1173)
+
+Every button on an admin screen is `btn` plus at most one kind: white (`btn`),
+blue `btn-primary` (the screen's one main action), green `btn-save` (saves,
+updates, approves) or red `btn-danger` (removes). Two sizes: normal 32px and
+`btn-sm` 24px. `btn-ghost`, `white-btn` and `secondary-btn` are gone from
+admin screens; "Update ..." buttons and Approve buttons are green. Icon-only
+buttons (`btn tiny-btn icon-btn`) are square, 32px (24px inside a table row),
+and carry an `aria-label`; the rules are at the end of the button system in
+`legacy.css`, fenced to `body.alphire-admin` and kept off `.builder-public-site`.
+
+**The check:** `npm run check:ui` rule **B2** (`scripts/check_ui_doctrine.cjs`)
+fails, naming file and line, on a `<button>` in `src/pages/**`,
+`src/layout.html` or `public/js/*.js` that is not `btn`, uses a retired class,
+carries two kinds, or has its size or colour written inline. A button that is
+truly none of the four (a tab, a colour swatch, the top bar) is a named
+exception: `data-btn-exception="<reason>"` or an entry with a reason in
+`B2_EXCEPT`. The Builder's React editor (`components/`) keeps its own button
+families and is not judged by B2; it still wears `btn` in places and the
+retired `btn-ghost` was removed from it.
+
+The `.btn-ghost` CSS alias stays for the Builder preview of a client's page
+(`components/builder-template-preview.tsx`), which is not admin chrome.
+
 ## Settled later, not here
 
 - `legacy.css` loads last and has a `:root` that sets `--border` (`#0f4f8f`) and

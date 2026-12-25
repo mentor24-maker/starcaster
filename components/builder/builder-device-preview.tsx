@@ -180,7 +180,7 @@ export function BuilderPreviewDeviceModal({
               {scale < 1 ? ` · shown at ${Math.round(scale * 100)}%` : ""}
             </span>
             <span className="builder-preview-device-modal-actions">
-              <button className="btn btn-ghost" onClick={onOpenInNewTab} type="button">
+              <button className="btn" onClick={onOpenInNewTab} type="button">
                 Open in New Tab
               </button>
               <button

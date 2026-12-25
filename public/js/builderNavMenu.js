@@ -234,7 +234,7 @@ App.builderNavMenu = (function () {
     addRow.className = 'builder-nav-menu-editor-actions';
     const addBtn = document.createElement('button');
     addBtn.type = 'button';
-    addBtn.className = 'btn btn-ghost';
+    addBtn.className = 'btn';
     addBtn.textContent = 'Add Menu Item';
     addRow.appendChild(addBtn);
     body.appendChild(addRow);

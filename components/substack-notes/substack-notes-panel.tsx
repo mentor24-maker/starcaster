@@ -692,7 +692,7 @@ function ApprovalCard({ item, busy, error, onApprove, onReject, onRedraft }: {
           <div className="substack-notes-actions">
             {hasWords ? <button type="button" className="btn" disabled={Boolean(busy)} onClick={onRedraft}>Write another</button> : null}
             <button type="button" className="btn btn-danger" disabled={Boolean(busy)} onClick={onReject}>Reject</button>
-            <button type="button" className="btn btn-primary" disabled={Boolean(busy) || (hasWords && !text.trim())} onClick={() => onApprove(hasWords ? text : undefined)}>
+            <button type="button" className="btn btn-save" disabled={Boolean(busy) || (hasWords && !text.trim())} onClick={() => onApprove(hasWords ? text : undefined)}>
               {busy ? 'Working…' : 'Approve'}
             </button>
           </div>

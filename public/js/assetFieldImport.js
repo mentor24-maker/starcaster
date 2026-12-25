@@ -207,7 +207,7 @@ App.assetFieldImport = (function assetFieldImportModule() {
       '<div class="asset-field-import-progress-dock-inner">',
       '  <p class="asset-field-import-progress-dock-message" aria-live="polite"></p>',
       '  <div class="asset-field-import-progress-dock-actions hidden">',
-      '    <button type="button" class="btn btn-primary asset-field-import-progress-dock-close">Close</button>',
+      '    <button type="button" class="btn asset-field-import-progress-dock-close">Close</button>',
       '  </div>',
       '</div>',
     ].join('');

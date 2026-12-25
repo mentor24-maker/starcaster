@@ -210,7 +210,7 @@ export function SubstackWriterDetails(props: Props): React.ReactElement {
       <div className="substack-miner-actions substack-writer-buttons">
         {c.status === 'candidate' ? (
           <>
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => props.onDecide('approved')}>
+            <button type="button" className="btn btn-save" disabled={busy} onClick={() => props.onDecide('approved')}>
               {busy ? 'Saving…' : 'Approve'}
             </button>
             <button type="button" className="btn" disabled={busy} onClick={() => props.onDecide('rejected')}>Reject</button>

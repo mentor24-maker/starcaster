@@ -428,7 +428,7 @@ export function ConnectionCardRow({
                 ? (
                   <button
                     type="button"
-                    className="btn btn-ghost connections-card-button"
+                    className="btn connections-card-button"
                     onClick={() => onDisconnect(card)}
                     disabled={busy}
                     aria-describedby={headingId}
@@ -544,7 +544,7 @@ export function AppPasswordForm({
         </button>
         <button
           type="button"
-          className="btn btn-ghost connections-card-button"
+          className="btn connections-card-button"
           onClick={onCancel}
           disabled={pending.busy}
         >

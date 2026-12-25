@@ -360,7 +360,7 @@ export default function InvitationsPanel(): JSX.Element {
                 <td>{formatDate(invitation.expiresAt)}</td>
                 <td className="actions-col">
                   {invitation.status === 'pending' && !isExpired(invitation) ? (
-                    <button type="button" className="btn btn-ghost btn-xs" onClick={() => onRevoke(invitation)}>
+                    <button type="button" className="btn btn-xs" onClick={() => onRevoke(invitation)}>
                       Revoke
                     </button>
                   ) : (

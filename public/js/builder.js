@@ -1528,7 +1528,7 @@ App.builder = (function () {
 
     const clearBtn = document.createElement('button');
     clearBtn.type = 'button';
-    clearBtn.className = 'btn btn-ghost';
+    clearBtn.className = 'btn';
     clearBtn.textContent = 'Clear Selection';
 
     toolbar.appendChild(filterInput);
@@ -1935,13 +1935,13 @@ App.builder = (function () {
       controls.className = 'builder-inline-asset-nav builder-inline-asset-nav--table-cell';
       const chooseBtn = document.createElement('button');
       chooseBtn.type = 'button';
-      chooseBtn.className = 'btn btn-ghost';
+      chooseBtn.className = 'btn';
       const status = document.createElement('button');
       status.type = 'button';
       status.className = 'builder-inline-asset-status builder-inline-asset-status-btn';
       const clearBtn = document.createElement('button');
       clearBtn.type = 'button';
-      clearBtn.className = 'btn btn-ghost';
+      clearBtn.className = 'btn';
       clearBtn.textContent = 'Clear';
       const openPicker = () => {
         openImageAssetPicker(
@@ -1997,13 +1997,13 @@ App.builder = (function () {
       controls.className = 'builder-inline-asset-nav builder-inline-asset-nav--table-cell';
       const chooseBtn = document.createElement('button');
       chooseBtn.type = 'button';
-      chooseBtn.className = 'btn btn-ghost';
+      chooseBtn.className = 'btn';
       const status = document.createElement('button');
       status.type = 'button';
       status.className = 'builder-inline-asset-status builder-inline-asset-status-btn';
       const clearBtn = document.createElement('button');
       clearBtn.type = 'button';
-      clearBtn.className = 'btn btn-ghost';
+      clearBtn.className = 'btn';
       clearBtn.textContent = 'Clear';
       const openPicker = () => {
         openVideoAssetPicker({
@@ -2745,7 +2745,7 @@ App.builder = (function () {
 
         const chooseBtn = document.createElement('button');
         chooseBtn.type = 'button';
-        chooseBtn.className = 'btn btn-ghost';
+        chooseBtn.className = 'btn';
         chooseBtn.textContent = currentAsset ? `Change ${pickerConfig.title}` : `Choose ${pickerConfig.title}`;
 
         const status = document.createElement('button');
@@ -2754,7 +2754,7 @@ App.builder = (function () {
 
         const clearBtn = document.createElement('button');
         clearBtn.type = 'button';
-        clearBtn.className = 'btn btn-ghost';
+        clearBtn.className = 'btn';
         clearBtn.textContent = 'Clear';
 
         const preview = document.createElement('div');
@@ -2870,7 +2870,7 @@ App.builder = (function () {
         const videoTitle = safeText(field.pickerTitle) || safeText(field.label) || 'Video';
         const chooseBtn = document.createElement('button');
         chooseBtn.type = 'button';
-        chooseBtn.className = 'btn btn-ghost';
+        chooseBtn.className = 'btn';
         chooseBtn.textContent = currentAsset ? `Change ${videoTitle}` : `Choose ${videoTitle}`;
 
         const status = document.createElement('button');
@@ -2879,7 +2879,7 @@ App.builder = (function () {
 
         const clearBtn = document.createElement('button');
         clearBtn.type = 'button';
-        clearBtn.className = 'btn btn-ghost';
+        clearBtn.className = 'btn';
         clearBtn.textContent = 'Clear';
 
         const preview = document.createElement('div');
@@ -3110,7 +3110,7 @@ App.builder = (function () {
 
         const editBtn = document.createElement('button');
         editBtn.type = 'button';
-        editBtn.className = 'btn btn-ghost';
+        editBtn.className = 'btn';
         editBtn.textContent = 'Edit Menu';
 
         const status = document.createElement('span');
@@ -3118,7 +3118,7 @@ App.builder = (function () {
 
         const clearBtn = document.createElement('button');
         clearBtn.type = 'button';
-        clearBtn.className = 'btn btn-ghost';
+        clearBtn.className = 'btn';
         clearBtn.textContent = 'Reset';
 
         const preview = document.createElement('div');
@@ -11048,7 +11048,7 @@ App.builder = (function () {
             <h3>${escapeHtml(getModularModuleDisplayName(module) || definition.label)}</h3>
             <p>${escapeHtml(definition.label)} · page-specific settings</p>
           </div>
-          <button type="button" class="builder-module-editor-modal__close btn btn-ghost">Close</button>
+          <button type="button" class="builder-module-editor-modal__close btn">Close</button>
         </div>
         <div class="builder-module-editor-modal__body">
           <div class="standard-form-grid">
@@ -11059,7 +11059,7 @@ App.builder = (function () {
           <div class="builder-module-editor-modal__footer">
             <button type="button" id="builderPageModuleEditorRemoveBtn" class="btn btn-danger">Remove Module</button>
             <div class="builder-module-editor-modal__footer-actions">
-              <button type="button" id="builderPageModuleEditorCancelBtn" class="btn btn-ghost">Cancel</button>
+              <button type="button" id="builderPageModuleEditorCancelBtn" class="btn">Cancel</button>
               <button type="button" id="builderPageModuleEditorSaveBtn" class="btn btn-save">Save Module</button>
             </div>
           </div>
@@ -11199,7 +11199,7 @@ App.builder = (function () {
             <h3>Row Settings</h3>
             <p>${escapeHtml(safeText(section.title) || `Row ${sectionIndex + 1}`)} · page-specific styling</p>
           </div>
-          <button type="button" class="builder-module-editor-modal__close btn btn-ghost">Close</button>
+          <button type="button" class="builder-module-editor-modal__close btn">Close</button>
         </div>
         <div class="builder-module-editor-modal__body">
           <div class="stack-form" style="margin-bottom:1rem;">
@@ -11415,7 +11415,7 @@ App.builder = (function () {
             <h3>Container Settings</h3>
             <p>${escapeHtml(safeText(columnId).toUpperCase() || 'Container')} · page-specific styling</p>
           </div>
-          <button type="button" class="builder-module-editor-modal__close btn btn-ghost">Close</button>
+          <button type="button" class="builder-module-editor-modal__close btn">Close</button>
         </div>
         <div class="builder-module-editor-modal__body">
           <div class="grid-form">

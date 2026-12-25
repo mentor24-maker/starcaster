@@ -360,7 +360,7 @@ App.components.Modal = function Modal(opts) {
   const footer = h('div', { class: 'c-modal__footer' });
   for (const action of actions) {
     footer.appendChild(h('button', {
-      class:   'btn' + (action.save ? ' btn-save' : (action.primary ? ' btn-primary' : ' btn-ghost')),
+      class:   'btn' + (action.save ? ' btn-save' : (action.primary ? ' btn-primary' : '')),
       onclick: () => { action.onClick(); }
     }, action.label));
   }
@@ -455,7 +455,7 @@ App.components.Card = function Card(opts) {
   }
   for (const action of (opts.actions || [])) {
     actionsEl.appendChild(h('button', {
-      class:   'btn btn-sm ' + (action.save ? 'btn-save' : (action.primary ? 'btn-primary' : 'btn-ghost')),
+      class:   'btn btn-sm ' + (action.save ? 'btn-save' : (action.primary ? 'btn-primary' : '')),
       onclick: action.onClick
     }, action.label));
   }

@@ -12,11 +12,11 @@
     <div id="pollOptionsContainer" style="display: flex; flex-direction: column; gap: 0.5rem;">
       <!-- Options injected here -->
     </div>
-    <button type="button" id="addPollOptionBtn" class="btn" style="margin-top: 1rem; font-size: 0.85rem;">+ Add Option</button>
+    <button type="button" id="addPollOptionBtn" class="btn btn-sm">+ Add Option</button>
   </div>
   
   <div></div>
-  <button type="submit" class="btn btn-save" id="savePollBtn" style="margin-top: 1.5rem;">Save Poll</button>
+  <button type="submit" class="btn btn-save" id="savePollBtn">Save Poll</button>
 </form>
 
 <!-- Import Polls CSV Modal is placed right here as a nested dialog, or it can be a separate include -->
@@ -24,7 +24,7 @@
   <div class="builder-nested-modal-body" style="padding:1.5rem;max-width:600px;width:90vw;">
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 1rem;">
       <h2 style="margin: 0;">Import Polls from CSV</h2>
-      <button type="button" id="closeImportPollsBtn" style="background: transparent; border: none; font-size: 1.5rem; cursor: pointer;">&times;</button>
+      <button type="button" id="closeImportPollsBtn" class="btn icon-btn" aria-label="Close">&times;</button>
     </div>
     
     <div style="margin-bottom: 1rem; font-size: 0.9rem; color: var(--muted);">

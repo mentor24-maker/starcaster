@@ -652,6 +652,110 @@ function checkSaveButtonClass(files) {
 }
 
 // ---------------------------------------------------------------------------
+// B2 — every button on an admin screen is `btn` plus at most one kind
+// (Alphire UX 3.11).
+//
+// The four kinds: a white `btn`, a blue `btn-primary`, a green `btn-save`, a red
+// `btn-danger`. Before this rule the admin screens carried three older
+// spellings of "white" (`btn-ghost`, `white-btn`, `secondary-btn`), about
+// twenty blue "Update" buttons that save, and buttons with their colour and
+// size written inline (docs/UI_NORMALIZATION.md, task SC-1173).
+//
+// Scope: the admin shell and its screens — src/pages/**, src/layout.html and
+// public/js/*.js. The Builder's React editor (components/) keeps its own button
+// families and is not judged here. A button that really is not one of the four
+// (a tab, a colour swatch, the top bar) is a NAMED exception: either its class
+// is in B2_EXCEPT below with a reason, or the tag carries
+// `data-btn-exception="<reason>"`. "It was already like that" is not a reason.
+// ---------------------------------------------------------------------------
+const B2_KINDS = ['btn-primary', 'btn-save', 'btn-danger'];
+const B2_RETIRED = ['btn-ghost', 'white-btn', 'secondary-btn', 'standard-btn'];
+const B2_EXCEPT = new Map([
+  ['tab-btn', 'a tab, not a button (rule 7: switching views is a tab)'],
+  ['crm-tab-btn', 'a tab inside the CRM screen'],
+  ['source-inspector-tab', 'a tab inside the source inspector'],
+  ['crm-form-color-swatch', 'a colour swatch: its whole face is the colour it picks'],
+  ['builder-theme-asset-picker-btn', 'a picture tile in the theme asset picker, not a command'],
+  ['builder-preview-device-btn', 'a segmented device switch (phone / tablet / desktop) in the page preview'],
+  ['carousel-nav-btn', 'a left / right arrow overlaid on the video carousel picture'],
+  ['youtube-top-btn', 'a floating "back to top" arrow'],
+  ['brand-profile-button', 'the project switcher in the top bar'],
+  ['admin-menu-toggle', 'the hamburger in the top bar'],
+  ['auth-logout-link', 'a text link in the top bar'],
+  ['builder-page-template-module-pill-action', 'a control inside a module pill in the template editor'],
+  ['builder-content-preview-btn', 'a link-styled "preview" word inside a table cell'],
+  ['builder-layout-tile', 'a layout picture tile in the row layout picker'],
+  ['builder-preview-page__close', 'chrome of the standalone preview window, which is the client-page frame'],
+  ['builder-template-secondary-btn', 'drawn INSIDE a sample landing page: the client\'s design, not admin chrome'],
+  ['crm-form-preview-submit', 'a preview of the client\'s own form button'],
+  ['crm-embed-submit', 'a preview of the client\'s own form button'],
+]);
+// Files whose template renderers draw SAMPLE CLIENT PAGES inside the admin
+// (rulebook 11.2: a client's design is not Alphire UX). Their unclassed
+// `<button>` tags are the client's buttons, so only the retired names and the
+// two-kinds rule are judged there. The admin buttons in the same file are still
+// judged, because they carry a class.
+const B2_CLIENT_DRAWN = new Map([
+  ['public/js/builder.js', 'its landing-page template renderers draw sample client pages'],
+]);
+const B2_TAG = /<button\b((?:[^>"'{]|"[^"]*"|'[^']*'|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*)>/g;
+const B2_INLINE_LOOK = /(^|;)\s*(width|min-width|max-width|height|min-height|padding[\w-]*|font-size|font-weight|background[\w-]*|color|border[\w-]*|border-radius|box-shadow|opacity)\s*:/i;
+
+function b2Problems(src, file) {
+  const out = [];
+  const clientDrawn = B2_CLIENT_DRAWN.has(file);
+  for (const m of src.matchAll(B2_TAG)) {
+    const attrs = m[1];
+    const line = src.slice(0, m.index).split('\n').length;
+    // A comment that talks about `<button>` is not a button.
+    const before = src.slice(src.lastIndexOf('\n', m.index) + 1, m.index);
+    if (/^\s*(\/\/|\*|\/\*)/.test(before)) continue;
+    const cls = (attrs.match(/\bclass(?:Name)?=(["'])([^"']*)\1/) || [])[2];
+    const dynamicClass = /\bclassName=\{/.test(attrs) || (cls !== undefined && /\$\{/.test(cls));
+    const tokens = (cls || '').split(/\s+/).filter(Boolean);
+    const exception = /\bdata-btn-exception="[^"]{8,}"/.test(attrs) ||
+      tokens.some((t) => B2_EXCEPT.has(t));
+    for (const t of tokens) {
+      if (B2_RETIRED.includes(t)) {
+        out.push({ line, why: `uses \`${t}\`, retired: a white button is plain \`btn\`` });
+      }
+    }
+    const kinds = tokens.filter((t) => B2_KINDS.includes(t));
+    if (kinds.length > 1) {
+      out.push({ line, why: `has ${kinds.length} kinds (${kinds.join(' + ')}): a button is one of the four` });
+    }
+    const style = (attrs.match(/\bstyle=(["'])([^"']*)\1/) || [])[2];
+    if (style && !exception && !(clientDrawn && cls === undefined) && B2_INLINE_LOOK.test(style) && (tokens.includes('btn') || cls === undefined)) {
+      out.push({ line, why: 'carries its size or colour inline: the kind and size come from the class' });
+    }
+    if (dynamicClass || exception) continue;
+    if (clientDrawn && cls === undefined) continue;
+    if (!tokens.includes('btn')) {
+      out.push({ line, why: cls === undefined
+        ? 'has no class: an admin button is `btn` plus at most one kind'
+        : `is class="${cls}", not \`btn\`: an admin button is \`btn\` plus at most one kind` });
+    }
+  }
+  return out;
+}
+
+function checkAdminButtons(files) {
+  const inScope = (f) => /^(src\/pages\/.*\.html|src\/layout\.html|public\/js\/[^/]+\.js)$/.test(f);
+  for (const file of files.filter(inScope)) {
+    if (!fs.existsSync(file)) continue;
+    for (const p of b2Problems(fs.readFileSync(file, 'utf8'), file)) {
+      failures.push(
+        `[B2] ${file}:${p.line} — a button ${p.why}.\n` +
+          `      Alphire UX 3.11. Use \`btn\` plus one of btn-primary (blue, the screen's one main\n` +
+          `      action), btn-save (green), btn-danger (red) — or none (white). A button that is\n` +
+          `      truly none of the four is a named exception: add data-btn-exception="<reason>"\n` +
+          `      or an entry with a reason to B2_EXCEPT in scripts/check_ui_doctrine.cjs.`
+      );
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // D7 — dialogs and popup editors size to their content.
 //
 // A dialog declares a floor, grows to fit what is inside it, and stops at 75%
@@ -820,6 +924,9 @@ function run({ all = false } = {}) {
     // B1 is gated repo-wide from day one: the change that added it moved every
     // Save button onto `.btn-save`, so anything it catches is new.
     checkSaveButtonClass(sh("git ls-files 'src/pages/*.html' 'public/js/*.js' 'components/*.tsx'").split('\n').filter(Boolean));
+    // B2 is gated repo-wide from day one: SC-1173 moved every admin button onto
+    // the four kinds, so anything it catches is new.
+    checkAdminButtons(sh("git ls-files 'src/pages' src/layout.html 'public/js/*.js'").split('\n').filter(Boolean));
   } else {
     const files = stagedFiles();
     if (!files.length) return { failures, notes };
@@ -834,6 +941,7 @@ function run({ all = false } = {}) {
     checkDialogWidths(files);
     checkSizeSelectStep(files);
     checkSaveButtonClass(files);
+    checkAdminButtons(files);
 
     if (isMerging()) {
       notes.push(
@@ -852,7 +960,7 @@ function run({ all = false } = {}) {
 // w8NumberFields is exported for scripts/builder/uiDoctrineSizeStep.test.js —
 // the parser is the part with edge cases, and a checker nobody tests is a
 // checker that can silently stop catching things.
-module.exports = { run, w8NumberFields, b1SaveButtonsMissingClass };
+module.exports = { run, w8NumberFields, b1SaveButtonsMissingClass, b2Problems };
 
 if (require.main === module) {
   if (String(process.env.SKIP_CONVENTIONS || '') === '1') {

@@ -1323,7 +1323,7 @@ export default function SubstackMinerPanel(): React.ReactElement {
                             </a>
                             {c.status === 'candidate' ? (
                               <>
-                                <button type="button" className="btn btn-primary" disabled={busy} onClick={() => setDeciding({ candidate: c, decision: 'approved' })}>
+                                <button type="button" className="btn btn-save" disabled={busy} onClick={() => setDeciding({ candidate: c, decision: 'approved' })}>
                                   {busy ? 'Saving…' : 'Approve'}
                                 </button>
                                 <button type="button" className="btn" disabled={busy} onClick={() => setDeciding({ candidate: c, decision: 'rejected' })}>Reject</button>

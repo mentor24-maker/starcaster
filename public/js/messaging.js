@@ -497,7 +497,7 @@ App.messaging = (function () {
           <h2>Messaging: ${config.pluralLabel}</h2>
           <div class="page-heading-actions">
             <button id="${ids.categoryBtnId}" type="button" class="btn">Topics</button>
-            ${config.webPageImportToType ? `<button type="button" class="btn btn-primary" onclick="App.assetFieldImport.openModal({ fromType: 'web-page', toType: '${config.webPageImportToType}' }); return false;">Import from Web Pages</button>` : ''}
+            ${config.webPageImportToType ? `<button type="button" class="btn" onclick="App.assetFieldImport.openModal({ fromType: 'web-page', toType: '${config.webPageImportToType}' }); return false;">Import from Web Pages</button>` : ''}
             <button id="${ids.toggleBtnId}" type="button" class="btn">Create ${config.pluralLabel}</button>
             <button type="button" class="btn" onclick="App.messaging.openContentLanding(); return false;">Back To Messaging</button>
           </div>
@@ -588,7 +588,7 @@ App.messaging = (function () {
             <option value="4">4</option>
             <option value="5">5</option>
           </select>
-          <button type="submit" class="btn btn-primary">Update ${config.singularLabel}</button>
+          <button type="submit" class="btn btn-save">Update ${config.singularLabel}</button>
         </form>
 
         <div class="table-wrap">

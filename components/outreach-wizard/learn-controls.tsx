@@ -99,7 +99,7 @@ function LessonRow({ lesson, label, busy, onChange, onDelete }: {
             <label htmlFor={inputId} className="outreach-learn-hidden-label">Lesson</label>
             <input id={inputId} type="text" className="outreach-lesson-input" value={text} maxLength={160} onChange={(e) => setText(e.target.value)} />
             <button type="submit" className="btn btn-save" disabled={busy || !text.trim()}>Save</button>
-            <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => { setText(lesson.text); setEditing(false); }}>Cancel</button>
+            <button type="button" className="btn" disabled={busy} onClick={() => { setText(lesson.text); setEditing(false); }}>Cancel</button>
           </form>
         ) : (
           <p className="outreach-lesson-text">{lesson.text}</p>
@@ -107,9 +107,9 @@ function LessonRow({ lesson, label, busy, onChange, onDelete }: {
       </div>
       <div className="outreach-lesson-meta">
         <span className="outreach-wizard-muted">{label}</span>
-        <button type="button" className="btn btn-ghost" aria-expanded={showWhy} onClick={() => setShowWhy((v) => !v)}>Why</button>
-        {!editing ? <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setEditing(true)}>Edit</button> : null}
-        <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void onDelete(lesson.id)}>Delete</button>
+        <button type="button" className="btn" aria-expanded={showWhy} onClick={() => setShowWhy((v) => !v)}>Why</button>
+        {!editing ? <button type="button" className="btn" disabled={busy} onClick={() => setEditing(true)}>Edit</button> : null}
+        <button type="button" className="btn" disabled={busy} onClick={() => void onDelete(lesson.id)}>Delete</button>
       </div>
       {showWhy ? (
         <div className="outreach-lesson-why">

@@ -98,7 +98,7 @@ export function BuilderPageDeleteModal({ pages, deleteCount, onConfirm, onCancel
               <button className="btn btn-danger" onClick={onConfirm} type="button">
                 Delete Anyway
               </button>
-              <button className="btn btn-ghost" onClick={onCancel} type="button">
+              <button className="btn" onClick={onCancel} type="button">
                 Cancel
               </button>
             </div>

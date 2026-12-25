@@ -164,7 +164,7 @@ export function BuilderImageInfoLine({
                 </span>
                 <button
                   type="button"
-                  className="btn btn-ghost"
+                  className="btn"
                   onClick={() => setIsOpen(false)}
                   aria-label="Close image"
                 >

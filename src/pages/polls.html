@@ -12,7 +12,7 @@
         <input type="text" id="pollsSearchInput" placeholder="Search polls..." class="hero-action-input" style="max-width: 300px;" />
       </div>
       <div class="table-actions">
-        <button type="button" class="btn" id="openImportPollsBtn" style="font-size: 0.9rem; padding: 0.4rem 0.8rem;">Import CSV</button>
+        <button type="button" class="btn btn-sm" id="openImportPollsBtn">Import CSV</button>
       </div>
     </div>
     
@@ -38,7 +38,7 @@
   <div class="c-modal__dialog" style="max-width: 600px; padding: 1.5rem;">
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 1rem;">
       <h2 id="pollFormTitle" style="margin: 0;">Create Poll</h2>
-      <button type="button" id="closePollFormBtn" style="background: transparent; border: none; font-size: 1.5rem; cursor: pointer;">&times;</button>
+      <button type="button" id="closePollFormBtn" class="btn icon-btn" aria-label="Close">&times;</button>
     </div>
     
     <form id="pollForm" class="standard-form-grid">
@@ -55,11 +55,11 @@
         <div id="pollOptionsContainer" style="display: flex; flex-direction: column; gap: 0.5rem;">
           <!-- Options injected here -->
         </div>
-        <button type="button" id="addPollOptionBtn" class="btn" style="margin-top: 1rem; font-size: 0.85rem;">+ Add Option</button>
+        <button type="button" id="addPollOptionBtn" class="btn btn-sm">+ Add Option</button>
       </div>
       
       <div></div>
-      <button type="submit" class="btn btn-save" id="savePollBtn" style="margin-top: 1.5rem;">Save Poll</button>
+      <button type="submit" class="btn btn-save" id="savePollBtn">Save Poll</button>
     </form>
   </div>
 </div>
@@ -69,7 +69,7 @@
   <div class="c-modal__dialog" style="max-width: 600px; padding: 1.5rem;">
     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 1rem;">
       <h2 style="margin: 0;">Import Polls from CSV</h2>
-      <button type="button" id="closeImportPollsBtn" style="background: transparent; border: none; font-size: 1.5rem; cursor: pointer;">&times;</button>
+      <button type="button" id="closeImportPollsBtn" class="btn icon-btn" aria-label="Close">&times;</button>
     </div>
     
     <div style="margin-bottom: 1rem; font-size: 0.9rem; color: var(--muted);">

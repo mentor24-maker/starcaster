@@ -241,7 +241,7 @@ export default function RepliesControls({ channel, stage, onWalk, onChanged }: {
                     </p>
                     {ctx.detail ? <p className="outreach-wizard-muted">{ctx.detail}</p> : null}
                     <div className="outreach-wizard-stage-actions">
-                      <button type="button" className="btn btn-primary" disabled={!!busy} onClick={() => void decideWordless(row, 'approve')}>
+                      <button type="button" className="btn btn-save" disabled={!!busy} onClick={() => void decideWordless(row, 'approve')}>
                         {busy === `approve:${row.id}` ? 'Approving…' : 'Approve'}
                       </button>
                       <button type="button" className="btn" disabled={!!busy} onClick={() => { setRejectError(''); setRejecting(row); }}>Reject</button>
