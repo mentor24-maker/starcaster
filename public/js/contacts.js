@@ -651,6 +651,15 @@ App.contacts = (function () {
     return payload;
   }
 
+  // Blank boxes are left out of the payload, so an emptied Email box has to be
+  // sent as null: that is what tells the server to clear the address (SC-1168).
+  function toContactEditPayload(form) {
+    const payload = toContactPayload(form);
+    const email = form.elements.namedItem('email');
+    if (email && !String(email.value || '').trim()) payload.email = null;
+    return payload;
+  }
+
   function findContactById(id) {
     const wanted = String(id || '').trim();
     if (!wanted) return null;
@@ -4037,7 +4046,7 @@ App.contacts = (function () {
         try {
           await api(`/api/contacts/${encodeURIComponent(id)}`, {
             method: 'PUT',
-            body: JSON.stringify(toContactPayload(els.contactEditForm)),
+            body: JSON.stringify(toContactEditPayload(els.contactEditForm)),
           });
           notify('Contact updated');
           await App.refresh();
