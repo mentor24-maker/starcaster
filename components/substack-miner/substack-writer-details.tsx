@@ -153,7 +153,7 @@ type Props = {
 export function SubstackWriterDetails(props: Props): React.ReactElement {
   const { writerId, writer: c, loading, loadError, all, settings, busy, rowError, link } = props;
 
-  const backButton = <button type="button" className="btn" onClick={props.onBack}>Back to list</button>;
+  const backButton = <button type="button" className="btn" onClick={props.onBack}>Back to List</button>;
 
   if (!c) {
     let message: React.ReactNode;
@@ -220,7 +220,7 @@ export function SubstackWriterDetails(props: Props): React.ReactElement {
           <button type="button" className="btn" disabled={busy} onClick={() => props.onDecide('rejected')}>Reject</button>
         ) : null}
         {c.status === 'rejected' ? (
-          <button type="button" className="btn" disabled={busy} onClick={props.onThinkAgain}>Think again</button>
+          <button type="button" className="btn" disabled={busy} onClick={props.onThinkAgain}>Think Again</button>
         ) : null}
         <button type="button" className="btn" disabled={props.rereadBusy} onClick={props.onReread}>
           {props.rereadBusy ? 'Reading…' : 'Re-read posts'}

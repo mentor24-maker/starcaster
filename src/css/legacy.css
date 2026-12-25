@@ -1410,21 +1410,15 @@ button[type="submit"] {
   display: none;
 }
 
-.campaign-content-row .content-remove-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--ink-muted, #888);
-  font-size: 1.1rem;
-  padding: 4px;
-  line-height: 1;
-  border-radius: 4px;
-  transition: color 0.15s, background-color 0.15s;
-}
+/* The remove button on a content row is a small red `btn` (Alphire UX 3.11);
+   it takes its look from the kind, not from rules written for it. */
 
-.campaign-content-row .content-remove-btn:hover {
-  color: #c0392b;
-  background-color: rgba(192, 57, 43, 0.1);
+/* A full-width choice in the campaign content menu: a layout, not a look. */
+.btn.campaign-menu-item-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-bottom: 4px;
 }
 
 .campaign-live-preview-panel {
@@ -9483,6 +9477,15 @@ table {
   min-height: var(--btn-height-sm);
   padding: 0 var(--btn-pad-x-sm);
   font-size: var(--btn-font-size-sm);
+}
+
+/* A button that switches a view (a filter, a Gallery / List switch) shows which
+   one is on by a blue outline and blue words, not by turning blue like the
+   screen's main action: a screen has one blue button (Alphire UX 3.7). */
+body.alphire-admin .btn[aria-pressed="true"]:where(:not(.btn-primary, .btn-save, .btn-danger, .builder-public-site *)) {
+  border-color: var(--btn-blue);
+  color: var(--btn-blue);
+  font-weight: 600;
 }
 
 /* ICON-ONLY BUTTONS — square, 32px, and 24px in a table row (Alphire UX 3.8).

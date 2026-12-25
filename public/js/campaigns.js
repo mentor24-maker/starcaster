@@ -2220,8 +2220,9 @@ App.campaigns = (function () {
       if (row.querySelector('.content-remove-btn')) return;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'content-remove-btn';
+      btn.className = 'btn btn-danger tiny-btn content-remove-btn';
       btn.title = 'Remove this content type';
+      btn.setAttribute('aria-label', 'Remove this content type');
       btn.textContent = '✕';
       btn.addEventListener('click', () => hideContentRow(row));
       row.appendChild(btn);
@@ -2253,8 +2254,7 @@ App.campaigns = (function () {
       const labelText = label ? label.textContent.replace(/:$/, '').trim() : row.dataset.fieldId;
       const item = document.createElement('button');
       item.type = 'button';
-      item.className = 'btn';
-      item.style.cssText = 'display:block; width:100%; text-align:left; margin-bottom:4px; font-size:0.85rem;';
+      item.className = 'btn tiny-btn campaign-menu-item-btn';
       item.textContent = labelText;
       item.addEventListener('click', () => {
         showContentRow(row);

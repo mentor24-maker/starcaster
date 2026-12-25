@@ -315,7 +315,7 @@ describe("FontsManager favourites (Font Library 8)", () => {
     expect(rowNames()).toEqual(["Orbitron"]);
     expect(favouritesButton().textContent).toBe("Favourites (1)");
 
-    click(button("All fonts"));
+    click(button("All Fonts"));
     expect(rowNames()).toEqual(["Bungee", "Exo", "Orbitron"]);
   });
 
@@ -326,7 +326,7 @@ describe("FontsManager favourites (Font Library 8)", () => {
     expect(container!.textContent).toContain(NO_FAVOURITES_SENTENCE);
     expect(container!.querySelector("table")).toBeNull();
     // The switch stays, so the way back to All fonts is still on screen.
-    expect(button("All fonts")).toBeTruthy();
+    expect(button("All Fonts")).toBeTruthy();
   });
 
   it("the switch remembers its position after a reload", async () => {
@@ -340,7 +340,7 @@ describe("FontsManager favourites (Font Library 8)", () => {
     expect(favouritesButton().getAttribute("aria-pressed")).toBe("true");
     expect(rowNames()).toEqual(["Exo"]);
 
-    click(button("All fonts"));
+    click(button("All Fonts"));
     await remount();
     expect(rowNames()).toEqual(["Bungee", "Exo", "Orbitron"]);
   });
@@ -385,7 +385,7 @@ describe("FontsManager favourites (Font Library 8)", () => {
     // N counts every starred font, not what the filters left.
     expect(favouritesButton().textContent).toBe("Favourites (3)");
 
-    click(button("All fonts"));
+    click(button("All Fonts"));
     expect(rowNames()).toEqual(["Orbitron", "Audiowide"]);
     expect(container!.querySelector(".fonts-manager-count")?.textContent).toBe("2 of 4 fonts");
   });

@@ -509,7 +509,7 @@ export default function ActivityListPanel() {
                     ) : (
                       <button
                         type="button"
-                        className="activity-list-add"
+                        className="btn tiny-btn activity-list-add"
                         aria-label={`Add a tag to ${item.title || item.url}`}
                         onClick={() => setRowTag({ id: item.id, text: '' })}
                       >+ Tag</button>

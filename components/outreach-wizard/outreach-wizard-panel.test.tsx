@@ -290,12 +290,12 @@ describe("Connect: the account each channel posts as (Outreach wizard 2/19)", ()
     await act(async () => tab("Reddit").click());
     const connect = stages()[0];
     expect(connect.textContent).not.toContain("Posting as");
-    await act(async () => button("Post as this account").click());
+    await act(async () => button("Post as This Account").click());
     await act(async () => {});
     expect(posts).toEqual([{ path: "/api/outreach/accounts/reddit/choose", body: { account: "Exotic-Break-7850" } }]);
     expect(stages()[0].textContent).toContain("Posting as Exotic-Break-7850.");
     // Once chosen, the button offering the same account goes away.
-    expect(Array.from(container!.querySelectorAll("button")).some((b) => b.textContent === "Post as this account")).toBe(false);
+    expect(Array.from(container!.querySelectorAll("button")).some((b) => b.textContent === "Post as This Account")).toBe(false);
     // Nothing on the screen leads to another one.
     expect(container!.querySelectorAll('a[href^="#page="]')).toHaveLength(0);
   });
@@ -325,7 +325,7 @@ describe("Connect: the account each channel posts as (Outreach wizard 2/19)", ()
     await act(async () => tab("Reddit").click());
     expect(container!.querySelector<HTMLInputElement>("#outreach-reddit-per-day")!.value).toBe("3");
     expect(container!.querySelector<HTMLInputElement>("#outreach-reddit-gap")!.value).toBe("20");
-    await act(async () => button("Save pace").click());
+    await act(async () => button("Save Pace").click());
     await act(async () => {});
     expect(posts[0]).toEqual({ path: "/api/outreach/accounts/reddit/pace", body: { maxCommentsPerDay: 3, minMinutesBetween: 20 } });
   });

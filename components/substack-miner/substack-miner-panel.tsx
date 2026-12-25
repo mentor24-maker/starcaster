@@ -1209,7 +1209,7 @@ export default function SubstackMinerPanel(): React.ReactElement {
             />
             <div className="substack-miner-actions">
               <button type="submit" className="btn btn-primary" disabled={seedBusy || !parseSeedLines(seedText).rows.length}>
-                {seedBusy ? 'Adding…' : 'Add writers'}
+                {seedBusy ? 'Adding…' : 'Add Writers'}
               </button>
             </div>
             <RunResult lines={seedLines} label="What adding the writers did" />
@@ -1333,7 +1333,7 @@ export default function SubstackMinerPanel(): React.ReactElement {
                               <button type="button" className="btn" disabled={busy} onClick={() => setDeciding({ candidate: c, decision: 'rejected' })}>Reject</button>
                             ) : null}
                             {c.status === 'rejected' ? (
-                              <button type="button" className="btn" disabled={busy} onClick={() => decide(c, 'candidate')}>Think again</button>
+                              <button type="button" className="btn" disabled={busy} onClick={() => decide(c, 'candidate')}>Think Again</button>
                             ) : null}
                           </div>
                           {c.contactId ? (

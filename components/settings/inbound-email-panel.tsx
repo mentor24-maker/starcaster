@@ -247,7 +247,7 @@ export function InboundEmailView(props: ViewProps) {
                               {state.canEdit && state.canChangeAddresses && (
                                 <button type="button" className="btn btn-sm" disabled={busy} onClick={() => props.onStartEdit?.(r)}>Edit</button>
                               )}
-                              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => props.onDelete?.(r)}>Delete</button>
+                              <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={() => props.onDelete?.(r)}>Delete</button>
                             </>
                           )}
                         </div>

@@ -502,7 +502,7 @@ function DraftCard({ comment, busy, error, onApprove, onReject, onRedraft }: {
       {error ? <p className="yt-outreach-error" role="alert">{error}</p> : null}
       {deciding ? (
         <div className="yt-outreach-actions">
-          <button type="button" className="btn" disabled={Boolean(busy)} onClick={onRedraft}>Write another</button>
+          <button type="button" className="btn" disabled={Boolean(busy)} onClick={onRedraft}>Write Another</button>
           <button type="button" className="btn btn-danger" disabled={Boolean(busy)} onClick={onReject}>Reject</button>
           <button type="button" className="btn btn-save" disabled={Boolean(busy) || !text.trim()} onClick={() => onApprove(text)}>
             {busy ? 'Working…' : 'Approve'}

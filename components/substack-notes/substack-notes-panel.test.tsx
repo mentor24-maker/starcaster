@@ -353,7 +353,7 @@ describe("Substack Notes screen", () => {
   it("turns a topic from the settings into an idea with source topic", async () => {
     stores.proj_doe.settings = { ...defaults(), topics: ["Night skies", "Making music"], saved: true, updatedAt: "x" };
     await mount();
-    await click(button("Use this topic", [...container!.querySelectorAll(".substack-notes-topic-list li")][1]));
+    await click(button("Use This Topic", [...container!.querySelectorAll(".substack-notes-topic-list li")][1]));
     expect(stores.proj_doe.items[0]).toMatchObject({ kind: "note", source: "topic", ideaText: "Making music" });
     expect(row(stores.proj_doe.items[0].id).textContent).toContain("From a topic");
   });
@@ -631,7 +631,7 @@ describe("Substack Notes approvals (3/7)", () => {
     await mount();
     await click(button("Engage"));
     expect(row(id).textContent).toContain("Their Note: not read yet");
-    await click(button("Paste their Note", row(id)));
+    await click(button("Paste Their Note", row(id)));
     type(el<HTMLTextAreaElement>(`#sn-edit-${id}`), "Winter is the best season for stargazing.");
     await submit(el<HTMLFormElement>("form.substack-notes-row-editor"));
     expect(stores.proj_doe.items[0].targetText).toBe("Winter is the best season for stargazing.");
@@ -987,7 +987,7 @@ describe("three Notes or replies to choose from (Outreach wizard 11/19)", () => 
     await click(button("Approvals (1)"));
     expect(el<HTMLTextAreaElement>(`#sn-draft-${id}`).value).toBe("An older single draft.");
     expect(card(id).querySelector(".draft-chooser")).toBeNull();
-    expect(button("Write another", card(id))).toBeTruthy();
+    expect(button("Write Another", card(id))).toBeTruthy();
   });
 
   it("optionsNotice counts only the kept options and says Note or reply", () => {

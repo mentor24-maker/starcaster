@@ -127,13 +127,10 @@ App.polls = (function() {
     
     const removeBtn = document.createElement('button');
     removeBtn.type = 'button';
+    removeBtn.className = 'btn btn-danger tiny-btn';
     removeBtn.innerHTML = '&times;';
     removeBtn.title = 'Remove option';
-    removeBtn.style.background = 'transparent';
-    removeBtn.style.border = 'none';
-    removeBtn.style.color = 'var(--danger)';
-    removeBtn.style.fontSize = '1.2rem';
-    removeBtn.style.cursor = 'pointer';
+    removeBtn.setAttribute('aria-label', 'Remove option');
     removeBtn.onclick = () => row.remove();
     
     row.appendChild(input);

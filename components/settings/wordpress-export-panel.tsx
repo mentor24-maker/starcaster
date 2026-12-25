@@ -325,12 +325,12 @@ export default function WordPressExportPanel() {
 
         <div className="wp-export-actions">
           <button type="button" className="btn" onClick={check} disabled={checking || downloading}>
-            {checking ? 'Checking…' : report ? 'Check again' : 'Check what will be exported'}
+            {checking ? 'Checking…' : report ? 'Check Again' : 'Check What Will Be Exported'}
           </button>
           <button type="button" className="btn btn-primary" onClick={download} disabled={checking || downloading}>
             {downloading
-              ? (received ? `Downloading… ${formatSize(received)}` : 'Preparing file…')
-              : `Download .${format} file`}
+              ? (received ? `Downloading… ${formatSize(received)}` : 'Preparing File…')
+              : `Download .${format} File`}
           </button>
         </div>
 

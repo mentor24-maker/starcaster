@@ -307,13 +307,13 @@ export function ConnectControls({ channel, onChanged, onCheckAsked }: {
         <div className="outreach-wizard-stage-actions" data-after-window>
           <p className="outreach-wizard-notice" role="status">{after.text}</p>
           {after.offer ? (
-            <button type="button" className="btn" disabled={!!busy} onClick={() => void choose(observedAccount)}>Post as this account</button>
+            <button type="button" className="btn" disabled={!!busy} onClick={() => void choose(observedAccount)}>Post as This Account</button>
           ) : null}
         </div>
       ) : null}
       <div className="outreach-wizard-stage-actions">
         {observedAccount && observedAccount !== expectedAccount && !after?.offer ? (
-          <button type="button" className="btn" disabled={!!busy} onClick={() => void choose(observedAccount)}>Post as this account</button>
+          <button type="button" className="btn" disabled={!!busy} onClick={() => void choose(observedAccount)}>Post as This Account</button>
         ) : null}
         <button type="button" className="btn" disabled={!!busy} aria-expanded={other} onClick={() => setOther((v) => !v)}>
           I&apos;ll sign in as someone else
@@ -335,7 +335,7 @@ export function ConnectControls({ channel, onChanged, onCheckAsked }: {
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
-          <button type="submit" className="btn" disabled={!!busy || !name.trim()}>Post as this account</button>
+          <button type="submit" className="btn" disabled={!!busy || !name.trim()}>Post as This Account</button>
         </form>
       ) : null}
       {account.pace ? (
@@ -344,7 +344,7 @@ export function ConnectControls({ channel, onChanged, onCheckAsked }: {
           <input id="outreach-reddit-per-day" type="number" min={1} max={50} className="outreach-wizard-number" value={perDay} onChange={(e) => setPerDay(e.target.value)} />
           <label htmlFor="outreach-reddit-gap">Minutes Apart, at Least</label>
           <input id="outreach-reddit-gap" type="number" min={0} max={1440} className="outreach-wizard-number" value={gap} onChange={(e) => setGap(e.target.value)} />
-          <button type="submit" className="btn btn-save" disabled={!!busy}>Save pace</button>
+          <button type="submit" className="btn btn-save" disabled={!!busy}>Save Pace</button>
         </form>
       ) : null}
       {notice ? <p className="outreach-wizard-notice" role="status">{notice}</p> : null}

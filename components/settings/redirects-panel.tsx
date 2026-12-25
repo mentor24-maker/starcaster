@@ -187,7 +187,7 @@ export function RedirectsView(props: ViewProps) {
                             state.canEdit && (
                               <span className="redirects-actions">
                                 <button type="button" className="btn" disabled={locked} onClick={() => props.onEdit?.(row)}>Edit</button>
-                                <button type="button" className="btn" disabled={locked} onClick={() => props.onAskRemove?.(row.id)}>Remove</button>
+                                <button type="button" className="btn btn-danger" disabled={locked} onClick={() => props.onAskRemove?.(row.id)}>Remove</button>
                               </span>
                             )
                           )}
@@ -218,7 +218,7 @@ export function RedirectsView(props: ViewProps) {
                   disabled={locked}
                   onChange={(e) => props.onAddTo?.(e.target.value)}
                 />
-                <button type="button" className="btn btn-save" disabled={locked} onClick={props.onAdd}>Add redirect</button>
+                <button type="button" className="btn btn-save" disabled={locked} onClick={props.onAdd}>Add Redirect</button>
               </div>
             )}
             {props.addError && <p className="meta redirects-error" role="alert">{props.addError}</p>}

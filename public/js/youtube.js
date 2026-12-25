@@ -3443,11 +3443,11 @@ App.youtube = (function () {
     actionRow.className = 'youtube-miner-feedback-actions';
     var closeBtn = document.createElement('button');
     closeBtn.type = 'button';
-    closeBtn.className = 'youtube-miner-inline-action';
+    closeBtn.className = 'btn tiny-btn youtube-miner-inline-action';
     closeBtn.textContent = 'Close';
     var saveBtn = document.createElement('button');
     saveBtn.type = 'button';
-    saveBtn.className = 'youtube-miner-inline-action';
+    saveBtn.className = 'btn btn-save tiny-btn youtube-miner-inline-action';
     saveBtn.textContent = 'Save Feedback';
     actionRow.appendChild(closeBtn);
     actionRow.appendChild(saveBtn);
@@ -3896,10 +3896,10 @@ App.youtube = (function () {
       replyWrap.appendChild(replyText);
       var replyBtn = document.createElement('button');
       replyBtn.type = 'button';
-      replyBtn.className = 'tiny-btn youtube-miner-provide-replies-btn';
+      replyBtn.className = 'btn tiny-btn youtube-miner-provide-replies-btn';
       var ignoreBtn = document.createElement('button');
       ignoreBtn.type = 'button';
-      ignoreBtn.className = 'tiny-btn youtube-miner-ignore-btn';
+      ignoreBtn.className = 'btn tiny-btn youtube-miner-ignore-btn';
       function updateProvideRepliesBtnState() {
         var currentFeedback = readFeedback(row);
         ignoreBtn.textContent = 'Ignore';

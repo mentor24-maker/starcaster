@@ -428,6 +428,7 @@ App.assetPicker = (function () {
     [['grid', 'Gallery'], ['list', 'List']].forEach(([mode, label]) => {
       const btn = document.createElement('button');
       btn.type = 'button';
+      btn.dataset.btnException = 'a segmented Gallery / List switch';
       btn.textContent = label;
       const active = state.view === mode;
       if (active) btn.classList.add('is-active');
@@ -569,7 +570,7 @@ App.assetPicker = (function () {
       if (typeof onPreview === 'function') {
         const previewBtn = document.createElement('button');
         previewBtn.type = 'button';
-        previewBtn.className = 'tiny-btn builder-theme-picker-preview-btn';
+        previewBtn.className = 'btn tiny-btn builder-theme-picker-preview-btn';
         previewBtn.textContent = 'Preview';
         previewBtn.addEventListener('click', () => onPreview(asset));
         actionsRow.appendChild(previewBtn);
@@ -577,7 +578,7 @@ App.assetPicker = (function () {
 
       const selectBtn = document.createElement('button');
       selectBtn.type = 'button';
-      selectBtn.className = 'tiny-btn builder-theme-picker-select-btn';
+      selectBtn.className = 'btn tiny-btn builder-theme-picker-select-btn';
       selectBtn.textContent = 'Select';
       selectBtn.addEventListener('click', () => {
         if (typeof onChoose === 'function') onChoose(asset);
@@ -677,12 +678,12 @@ App.assetPicker = (function () {
 
         const previewBtn = document.createElement('button');
         previewBtn.type = 'button';
-        previewBtn.className = 'tiny-btn builder-theme-picker-preview-btn';
+        previewBtn.className = 'btn tiny-btn builder-theme-picker-preview-btn';
         previewBtn.textContent = 'Preview';
 
         const selectBtn = document.createElement('button');
         selectBtn.type = 'button';
-        selectBtn.className = 'tiny-btn builder-theme-picker-select-btn';
+        selectBtn.className = 'btn tiny-btn builder-theme-picker-select-btn';
         selectBtn.textContent = 'Use Image';
 
         const choose = () => {

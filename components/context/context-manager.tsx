@@ -390,7 +390,7 @@ export default function ContextManager() {
     >
       <div className="context-manager-toolbar">
         <button type="button" className="btn btn-primary" onClick={startNew} disabled={Boolean(draft && !draft.id)}>
-          New entry
+          New Entry
         </button>
         <button
           type="button"
@@ -492,13 +492,13 @@ export default function ContextManager() {
                   {confirmingDelete === entry.id ? (
                     <>
                       <span>Delete "{entry.title}"?</span>
-                      <button type="button" className="btn context-manager-confirm-delete" onClick={() => void remove(entry)}>Yes, delete</button>
+                      <button type="button" className="btn context-manager-confirm-delete" onClick={() => void remove(entry)}>Yes, Delete</button>
                       <button type="button" className="btn" onClick={() => setConfirmingDelete('')}>Keep</button>
                     </>
                   ) : (
                     <>
                       <button type="button" className="btn" onClick={() => startEdit(entry)}>Edit</button>
-                      <button type="button" className="btn" onClick={() => setConfirmingDelete(entry.id)}>Delete</button>
+                      <button type="button" className="btn btn-danger" onClick={() => setConfirmingDelete(entry.id)}>Delete</button>
                     </>
                   )}
                 </td>

@@ -400,7 +400,7 @@ function DraftCard({ item, busy, error, onApprove, onReject, onRedraft }: {
       {error ? <p className="reddit-comments-error" role="alert">{error}</p> : null}
       <div className="reddit-comments-actions">
         <button type="button" className="btn" disabled={Boolean(busy)} onClick={onRedraft}>
-          {busy === 'draft' ? 'Writing… (about 20 seconds)' : 'Write another'}
+          {busy === 'draft' ? 'Writing… (about 20 seconds)' : 'Write Another'}
         </button>
         <button type="button" className="btn btn-danger" disabled={Boolean(busy)} onClick={onReject}>Reject</button>
         <button type="button" className="btn btn-save" disabled={Boolean(busy) || !text.trim()} onClick={() => onApprove(text)}>
@@ -481,7 +481,7 @@ function PostedRow({ item, busy, error, onHandCheck }: {
             <a className="btn" href={item.targetUrl} target="_blank" rel="noopener noreferrer">Open the post</a>
           ) : null}
           {offersLive && !confirming ? (
-            <button type="button" className="btn btn-save" disabled={Boolean(busy)} onClick={() => setConfirming(true)}>It is live</button>
+            <button type="button" className="btn btn-save" disabled={Boolean(busy)} onClick={() => setConfirming(true)}>It Is Live</button>
           ) : null}
           {offersLive && confirming ? (
             <>

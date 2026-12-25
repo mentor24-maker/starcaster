@@ -14,3 +14,14 @@ comes back. Clients' published pages are untouched: the new rules only apply
 inside the admin screen. Also folded in three follow-ups from the review of the
 previous ticket: the Alphire check now reads every `:root` block, reads the
 hand-back of the two button heights, and guards the box-width classes.
+
+**Second round, after review.** The button check now also reads the React admin
+panels and buttons built in code, which is where the first version could not
+see; that turned up about seventy more, and they were fixed or named as
+exceptions with a reason (tabs, chips, picture tiles). Buttons that remove
+things (Remove, Delete, Revoke, Disconnect) are red everywhere. Screens that
+still showed several blue buttons (Connections, Acquire, Builder Pages, Project
+Edit, Fonts) keep one; a selected filter is shown by an outline rather than by
+turning blue. More button words are Title Case. Note for testing: on the
+contact edit screen, Update Contact is green and nothing is blue, because
+Invite Contact to Project is now white.

@@ -508,7 +508,7 @@ export default function AiProviderPanel(): React.ReactElement {
           {custom.map((c) => (
             <div key={c.id || c.label} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
               <span>Added service <strong>{c.label}</strong> ({c.baseUrl}, key setting {c.keyEnv})</span>
-              <button type="button" className="btn" onClick={() => removeService(String(c.id))}>Remove</button>
+              <button type="button" className="btn btn-danger" onClick={() => removeService(String(c.id))}>Remove</button>
             </div>
           ))}
           <div style={{ color: 'var(--muted)' }}>A removal takes effect when you click Save.</div>

@@ -77,14 +77,20 @@ and carry an `aria-label`; the rules are at the end of the button system in
 `legacy.css`, fenced to `body.alphire-admin` and kept off `.builder-public-site`.
 
 **The check:** `npm run check:ui` rule **B2** (`scripts/check_ui_doctrine.cjs`)
-fails, naming file and line, on a `<button>` in `src/pages/**`,
-`src/layout.html` or `public/js/*.js` that is not `btn`, uses a retired class,
-carries two kinds, or has its size or colour written inline. A button that is
-truly none of the four (a tab, a colour swatch, the top bar) is a named
-exception: `data-btn-exception="<reason>"` or an entry with a reason in
-`B2_EXCEPT`. The Builder's React editor (`components/`) keeps its own button
-families and is not judged by B2; it still wears `btn` in places and the
-retired `btn-ghost` was removed from it.
+fails, naming file and line, on a button that is not `btn`, uses a retired
+class, carries two kinds, has its size or colour written inline, or has no
+words and no `aria-label`. It reads three ways a button is written: a
+`<button>` tag in `src/pages/**`, `src/layout.html`, `public/js/*.js` and the
+React admin panels (the folders named in `B2_REACT_ADMIN_DIRS`); a button made
+in code with `document.createElement('button')`, judged by the class it is
+given; and the icon-only case. A button that is truly none of the four (a tab,
+a chip, a picture tile, the top bar) is a named exception:
+`data-btn-exception="<reason>"` (or `btn.dataset.btnException` in code) or an
+entry with a reason in `B2_EXCEPT`. The Builder's own editor
+(`components/builder/**` and the `builder-*.tsx` files beside it) keeps its own
+button families and is not judged by B2. Buttons that remove things are red
+(`btn-danger`); a button that switches a view shows it is on with
+`aria-pressed`, not with blue.
 
 The `.btn-ghost` CSS alias stays for the Builder preview of a client's page
 (`components/builder-template-preview.tsx`), which is not admin chrome.

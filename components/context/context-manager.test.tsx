@@ -175,7 +175,7 @@ describe("Assets › Context", () => {
 
   it("saves a new entry with its formatting, and the row appears", async () => {
     await mount();
-    await click(button("New entry"));
+    await click(button("New Entry"));
     change(container!.querySelector("input[name='title']") as HTMLInputElement, "Brand voice");
     change(container!.querySelector("[data-testid='rich-text']") as HTMLTextAreaElement, RICH);
     await submit();
@@ -209,14 +209,14 @@ describe("Assets › Context", () => {
     await click(button("Keep"));
     expect(rows()).toEqual(["Old note"]);
     await click(button("Delete"));
-    await click(button("Yes, delete"));
+    await click(button("Yes, Delete"));
     expect(sent.filter((s) => s.method === "DELETE")).toHaveLength(1);
     expect(container!.textContent).toContain(EMPTY_TEXT);
   });
 
   it("a title is required before anything is sent", async () => {
     await mount();
-    await click(button("New entry"));
+    await click(button("New Entry"));
     await submit();
     expect(sent.some((s) => s.method === "POST")).toBe(false);
     expect(container!.textContent).toContain("An entry needs a title.");
@@ -236,7 +236,7 @@ describe("Assets › Context", () => {
   it("a save still in flight when the project switches does not report or reload under the new project", async () => {
     byProject.proj_b = [{ id: "00000000-0000-0000-0000-0000000000ee", title: "B only", kind: "note", bodyHtml: "", updatedAt: "2026-11-14T20:00:00Z" }];
     await mount();
-    await click(button("New entry"));
+    await click(button("New Entry"));
     change(container!.querySelector("input[name='title']") as HTMLInputElement, "Written in A");
     let release: () => void = () => {};
     holdWrite = new Promise<void>((resolve) => { release = resolve; });
@@ -263,7 +263,7 @@ describe("Assets › Context", () => {
     let release: () => void = () => {};
     holdWrite = new Promise<void>((resolve) => { release = resolve; });
     await click(button("Delete"));
-    act(() => { button("Yes, delete").dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    act(() => { button("Yes, Delete").dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     await flush();
     activeProject = "proj_b";
     await act(async () => { window.dispatchEvent(new Event(PROJECT_SWITCH_EVENT)); });
@@ -371,7 +371,7 @@ describe("Assets › Context", () => {
       fileDeleteResult = { removed: false, error: "Vercel Blob delete failed: 503. It is still stored at https://store1.public.blob.vercel-storage.com/APP/Assets/Context/proj_a/1_deck.pdf" };
       await mount();
       await click(button("Delete"));
-      await click(button("Yes, delete"));
+      await click(button("Yes, Delete"));
       expect(container!.textContent).toContain('Deleted "Deck" from the list, but its stored file was left behind: Vercel Blob delete failed: 503');
       expect(container!.textContent).toContain(EMPTY_TEXT);
     });
@@ -383,7 +383,7 @@ describe("Assets › Context", () => {
       }];
       await mount();
       await click(button("Delete"));
-      await click(button("Yes, delete"));
+      await click(button("Yes, Delete"));
       expect(container!.textContent).toContain('Deleted "Deck".');
       expect(container!.textContent).not.toContain("left behind");
     });

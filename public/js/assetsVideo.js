@@ -602,10 +602,8 @@
           const btnWrap = document.createElement('div');
           const attachBtn = document.createElement('button');
           attachBtn.type = 'button';
-          attachBtn.className = 'btn btn-primary';
+          attachBtn.className = 'btn btn-primary tiny-btn';
           attachBtn.textContent = 'Attach';
-          attachBtn.style.padding = '4px 8px';
-          attachBtn.style.fontSize = '0.75rem';
           attachBtn.onclick = () => App.assetsVideo.attachCreationReference(a);
           
           btnWrap.appendChild(attachBtn);

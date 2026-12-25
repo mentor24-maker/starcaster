@@ -287,7 +287,7 @@ export default function CrmImportPanel() {
               </tbody>
             </table>
             {g.truncated ? <p>Only the first ten of a larger group are shown; merge these, then look again.</p> : null}
-            <button type="button" className="btn" disabled={busy} onClick={() => void mergeGroup(gi)}>Merge into the one I am keeping</button>
+            <button type="button" className="btn" disabled={busy} onClick={() => void mergeGroup(gi)}>Merge Into the One I Am Keeping</button>
           </fieldset>
         ))}
       </section>

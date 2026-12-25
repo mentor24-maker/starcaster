@@ -919,6 +919,7 @@ App.messaging = (function () {
     resultCount.className = 'builder-theme-picker-result-count';
     const clearBtn = document.createElement('button');
     clearBtn.type = 'button';
+    clearBtn.className = 'btn tiny-btn';
     clearBtn.textContent = 'Clear Selection';
 
     toolbar.appendChild(filterInput);
@@ -1138,6 +1139,7 @@ App.messaging = (function () {
 
     const doneBtn = document.createElement('button');
     doneBtn.type = 'button';
+    doneBtn.className = 'btn';
     doneBtn.textContent = 'Done';
 
     toolbar.appendChild(filterInput);

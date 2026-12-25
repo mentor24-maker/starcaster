@@ -186,7 +186,7 @@ export default function SubstackWriters({ onChanged }: { onChanged?: () => void 
           value={seedText}
           onChange={(e) => setSeedText(e.target.value)}
         />
-        <button type="submit" className="btn btn-save" disabled={!!busy || !seedText.trim()}>{busy === 'add' ? 'Adding…' : 'Add writers'}</button>
+        <button type="submit" className="btn btn-save" disabled={!!busy || !seedText.trim()}>{busy === 'add' ? 'Adding…' : 'Add Writers'}</button>
       </form>
       <p className={keywordsError ? 'outreach-wizard-error' : 'outreach-wizard-muted'} role={keywordsError ? 'alert' : undefined} data-keywords-line>
         {keywordsError

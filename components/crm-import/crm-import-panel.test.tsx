@@ -121,7 +121,7 @@ describe("the panel", () => {
   it("lists duplicates with the reason, merges the chosen one, and reports what moved", async () => {
     await open();
     expect(host.textContent).toContain("Same person: the same email address");
-    await act(async () => { button("Merge into").click(); });
+    await act(async () => { button("Merge Into").click(); });
     const m = calls.find((c) => c.path === "/api/crm/import/merge")!;
     expect(m.body).toMatchObject({ configId: "c1", keepId: "k", mergeIds: ["d"] });
     expect(host.textContent).toMatch(/Merged 1 duplicate into one contact. 3 History records were moved across; none were lost./);

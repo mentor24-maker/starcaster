@@ -109,7 +109,7 @@ function LessonRow({ lesson, label, busy, onChange, onDelete }: {
         <span className="outreach-wizard-muted">{label}</span>
         <button type="button" className="btn" aria-expanded={showWhy} onClick={() => setShowWhy((v) => !v)}>Why</button>
         {!editing ? <button type="button" className="btn" disabled={busy} onClick={() => setEditing(true)}>Edit</button> : null}
-        <button type="button" className="btn" disabled={busy} onClick={() => void onDelete(lesson.id)}>Delete</button>
+        <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void onDelete(lesson.id)}>Delete</button>
       </div>
       {showWhy ? (
         <div className="outreach-lesson-why">

@@ -338,7 +338,7 @@ describe("YouTube creators — the table (SC-887)", () => {
     expect(rowNames()).toEqual([]);
     // He saves new keywords and "consciousness" is no longer one of them.
     type(host.querySelector("#yt-creators-keywords") as HTMLInputElement, "tennis");
-    await act(async () => { button("Save keywords").click(); });
+    await act(async () => { button("Save Keywords").click(); });
     await flush();
     const select = host.querySelector('select[aria-label="Keyword"]') as HTMLSelectElement;
     expect(options()).toEqual(["", "tennis", "yoga"]);

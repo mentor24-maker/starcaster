@@ -73,8 +73,8 @@ export function NotFoundPageNotice({
             line.
           </p>
           {onCreate ? (
-            <button className="submit-button btn btn-primary" disabled={creating || disabled} onClick={onCreate} type="button">
-              {creating ? "Creating…" : "Create Page Not Found page"}
+            <button className="submit-button btn" disabled={creating || disabled} onClick={onCreate} type="button">
+              {creating ? "Creating…" : "Create Page Not Found Page"}
             </button>
           ) : null}
         </>

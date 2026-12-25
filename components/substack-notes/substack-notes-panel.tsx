@@ -15,7 +15,7 @@ import ReasonPicker, { decisionNotice, rejectNotice, type DecisionFeedback, type
  *
  * DRAFTS AND APPROVAL (3/7, task 86bcet6pa). An idea or a reply row has
  * "Write a draft"; the AI's words land on the Approvals tab in an editable
- * box, beside Approve / Reject / Write another. A restack or a like has no
+ * box, beside Approve / Reject / Write Another. A restack or a like has no
  * words, so it is on Approvals from the moment it is added, with just Approve
  * and Reject. Approve sends the box's text and the SERVER checks it against
  * the account's rules (link setting, words to avoid, length), so an edit
@@ -27,7 +27,7 @@ import ReasonPicker, { decisionNotice, rejectNotice, type DecisionFeedback, type
  * components/outreach-wizard/draft-chooser.tsx that Reddit and YouTube use.
  * Picking one makes it the editable box; Approve sends its words and which one
  * was picked. A draft written before then has no options and keeps its single
- * box with Write another.
+ * box with Write Another.
  *
  * The shape is components/youtube-outreach/youtube-outreach-panel.tsx's on
  * purpose: the server owns every rule and this screen shows its sentence when
@@ -690,7 +690,7 @@ function ApprovalCard({ item, busy, error, onApprove, onReject, onRedraft }: {
         <>
           {error ? <p className="substack-notes-error" role="alert">{error}</p> : null}
           <div className="substack-notes-actions">
-            {hasWords ? <button type="button" className="btn" disabled={Boolean(busy)} onClick={onRedraft}>Write another</button> : null}
+            {hasWords ? <button type="button" className="btn" disabled={Boolean(busy)} onClick={onRedraft}>Write Another</button> : null}
             <button type="button" className="btn btn-danger" disabled={Boolean(busy)} onClick={onReject}>Reject</button>
             <button type="button" className="btn btn-save" disabled={Boolean(busy) || (hasWords && !text.trim())} onClick={() => onApprove(hasWords ? text : undefined)}>
               {busy ? 'Working…' : 'Approve'}
@@ -945,7 +945,7 @@ export default function SubstackNotesPanel(): React.ReactElement {
 
   const replaceItem = (next: NoteItem) => setItems((list) => (list || []).map((i) => (i.id === next.id ? next : i)));
 
-  /** "Write a draft" and "Write another": the server writes, checks and saves it, or says why not. */
+  /** "Write a draft" and "Write Another": the server writes, checks and saves it, or says why not. */
   const writeDraft = async (item: NoteItem) => {
     const api = getApi();
     if (!api) return;
@@ -1202,7 +1202,7 @@ export default function SubstackNotesPanel(): React.ReactElement {
                 {topics.map((topic) => (
                   <li key={topic}>
                     <span className="substack-notes-topic">{topic}</span>
-                    <button type="button" className="btn" disabled={adding} onClick={() => addTopicIdea(topic)}>Use this topic</button>
+                    <button type="button" className="btn" disabled={adding} onClick={() => addTopicIdea(topic)}>Use This Topic</button>
                   </li>
                 ))}
               </ul>
@@ -1390,7 +1390,7 @@ export default function SubstackNotesPanel(): React.ReactElement {
                             {item.kind === 'reply' ? (
                               <>
                                 <button type="button" className="btn" disabled={busy || editing} onClick={() => startEdit(item, 'ideaText')}>Edit</button>
-                                <button type="button" className="btn" disabled={busy || editing} onClick={() => startEdit(item, 'targetText')}>Paste their Note</button>
+                                <button type="button" className="btn" disabled={busy || editing} onClick={() => startEdit(item, 'targetText')}>Paste Their Note</button>
                               </>
                             ) : null}
                             <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void removeItem(item, action.toLowerCase())}>Delete</button>

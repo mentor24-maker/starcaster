@@ -1740,7 +1740,7 @@ App.builder = (function () {
 
         const selectBtn = document.createElement('button');
         selectBtn.type = 'button';
-        selectBtn.className = 'tiny-btn builder-theme-picker-select-btn';
+        selectBtn.className = 'btn tiny-btn builder-theme-picker-select-btn';
         selectBtn.textContent = 'Use Form';
 
         actionsDiv.appendChild(selectBtn);
@@ -1825,7 +1825,7 @@ App.builder = (function () {
 
         const selectBtn = document.createElement('button');
         selectBtn.type = 'button';
-        selectBtn.className = 'tiny-btn builder-theme-picker-select-btn';
+        selectBtn.className = 'btn tiny-btn builder-theme-picker-select-btn';
         selectBtn.textContent = 'Use Video';
 
         actionsDiv.appendChild(selectBtn);
@@ -8144,7 +8144,7 @@ App.builder = (function () {
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.textContent = 'Close';
-    closeBtn.className = 'builder-inline-textarea-close';
+    closeBtn.className = 'btn tiny-btn builder-inline-textarea-close';
     closeBtn.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();

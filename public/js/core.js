@@ -1049,10 +1049,6 @@ App.makeIconButton = function makeIconButton(iconKey, label, onClick, options = 
   if (options.disabled) btn.disabled = true;
   if (options.marginLeft) btn.style.marginLeft = options.marginLeft;
   if (options.marginRight) btn.style.marginRight = options.marginRight;
-  if (options.fixedWidth) {
-    btn.style.width = options.fixedWidth;
-    btn.style.minWidth = options.fixedWidth;
-  }
 
   const iconWrap = document.createElement('span');
   iconWrap.className = 'icon-btn-glyph';

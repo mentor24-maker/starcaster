@@ -661,9 +661,11 @@ function checkSaveButtonClass(files) {
 // twenty blue "Update" buttons that save, and buttons with their colour and
 // size written inline (docs/UI_NORMALIZATION.md, task SC-1173).
 //
-// Scope: the admin shell and its screens — src/pages/**, src/layout.html and
-// public/js/*.js. The Builder's React editor (components/) keeps its own button
-// families and is not judged here. A button that really is not one of the four
+// Scope: the admin shell and its screens — src/pages/**, src/layout.html,
+// public/js/*.js, and the React admin panels in components/<folder>/ (the folders
+// named in B2_REACT_ADMIN_DIRS). The Builder's own editor (components/builder/**
+// and the builder-*.tsx files beside it) and the renderers of published pages keep
+// their own button families and are not judged here. A button that really is not one of the four
 // (a tab, a colour swatch, the top bar) is a NAMED exception: either its class
 // is in B2_EXCEPT below with a reason, or the tag carries
 // `data-btn-exception="<reason>"`. "It was already like that" is not a reason.
@@ -689,6 +691,37 @@ const B2_EXCEPT = new Map([
   ['builder-template-secondary-btn', 'drawn INSIDE a sample landing page: the client\'s design, not admin chrome'],
   ['crm-form-preview-submit', 'a preview of the client\'s own form button'],
   ['crm-embed-submit', 'a preview of the client\'s own form button'],
+  ['c-modal__close', 'the modal frame\'s close X, drawn the same on every dialog'],
+  ['assoc-panel-candidate', 'a row in a pick-one list: choosing it is the whole row'],
+  ['fonts-manager-chip-filter', 'a filter chip: it switches a list view, like a tab'],
+  ['fonts-manager-chip-remove', 'the x inside a filter chip'],
+  ['outreach-wizard-stage-toggle', 'a disclosure arrow that opens and closes a section'],
+  ['reason-picker-chip', 'a pick-one chip in the reason list'],
+  ['project-share-toggle', 'a section heading that opens and closes its panel'],
+  ['project-share-pages-button', 'the face of a drop-down list: it shows the choice made'],
+  ['substack-miner-suggested-word', 'a suggested word shown as a chip'],
+  ['section-settings-nav-btn', 'a left-hand navigation item inside a settings screen'],
+  ['asset-associations-crumb-btn', 'a breadcrumb step: a link, not a command'],
+  ['asset-associations-picker-row', 'a row in a pick-one list'],
+  ['builder-theme-picker-group-heading', 'a group heading that opens and closes its group'],
+  ['builder-theme-picker-card-image-btn', 'a picture tile: the picture is the button'],
+  ['link-button', 'a number drawn as a link inside a table cell'],
+  ['builder-inline-asset-status-btn', 'a status pill that opens the asset details'],
+  ['builder-richtext-tool', 'a button in the rich-text toolbar'],
+  ['builder-extension-name-link', 'a name drawn as a link'],
+  ['builder-template-picker-row', 'a row in a pick-one list'],
+  ['builder-module-picker-tile', 'a picture tile in the module picker'],
+  ['builder-page-template-row-action', 'a control on a row inside the page-template editor preview'],
+  ['builder-page-template-cell-settings', 'a control on a cell inside the page-template editor preview'],
+  ['builder-page-template-cell-add', 'a control on a cell inside the page-template editor preview'],
+  ['campaign-combobox-option', 'an option in a drop-down list'],
+  ['messaging-hashtag-picker-item', 'a pick-many chip in the hashtag picker'],
+  ['messaging-content-node', 'a node in the content tree'],
+  ['status-pill', 'a status word drawn as a pill that opens the failure reason'],
+  ['settings-project-list-item', 'a row in the project list'],
+  ['settings-project-table-link', 'a project name drawn as a link in a table'],
+  ['yt-miner-rte-btn', 'a button in the rich-text toolbar'],
+  ['youtube-miner-feedback-icon', 'a small star-like marker that opens feedback'],
 ]);
 // Files whose template renderers draw SAMPLE CLIENT PAGES inside the admin
 // (rulebook 11.2: a client's design is not Alphire UX). Their unclassed
@@ -710,8 +743,12 @@ function b2Problems(src, file) {
     // A comment that talks about `<button>` is not a button.
     const before = src.slice(src.lastIndexOf('\n', m.index) + 1, m.index);
     if (/^\s*(\/\/|\*|\/\*)/.test(before)) continue;
-    const cls = (attrs.match(/\bclass(?:Name)?=(["'])([^"']*)\1/) || [])[2];
-    const dynamicClass = /\bclassName=\{/.test(attrs) || (cls !== undefined && /\$\{/.test(cls));
+    // A class written as a template (class="a ${cond ? 'b' : ''}") is judged on
+    // the words before the first `${`; the part that varies is not read.
+    const clsMatch = attrs.match(/\bclass(?:Name)?="([^"]*)"/) || attrs.match(/\bclass(?:Name)?='([^']*)'/) ||
+      attrs.match(/\bclass(?:Name)?="([^"$]*)\$\{/);
+    const cls = clsMatch ? clsMatch[1] : undefined;
+    const dynamicClass = /\bclassName=\{/.test(attrs) || (cls !== undefined && /^\s*\$\{/.test(cls));
     const tokens = (cls || '').split(/\s+/).filter(Boolean);
     const exception = /\bdata-btn-exception="[^"]{8,}"/.test(attrs) ||
       tokens.some((t) => B2_EXCEPT.has(t));
@@ -739,11 +776,95 @@ function b2Problems(src, file) {
   return out;
 }
 
+// Folders under components/ that hold ADMIN screens rather than the Builder's
+// editor or a published page's renderers. Named, not inferred, so a new folder
+// is a decision (add it here) rather than a silent gap.
+const B2_REACT_ADMIN_DIRS = [
+  'acquire', 'activity-list', 'assets', 'associations', 'campaigns', 'connections',
+  'context', 'crm-find', 'crm-import', 'crm-pipeline', 'crm-tasks', 'crm-timeline',
+  'dm-list', 'fonts', 'invitations', 'observe', 'outreach-wizard', 'reddit-comments',
+  'settings', 'substack-miner', 'substack-notes', 'youtube-outreach',
+];
+
+// A button with no words on it (an x, an arrow, a picture) is named by its
+// aria-label (Alphire UX 3.8).
+const B2_BUTTON_FULL = /<button\b((?:[^>"'{]|"[^"]*"|'[^']*'|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*)>([\s\S]*?)<\/button>/g;
+function b2IconOnlyProblems(src) {
+  const out = [];
+  for (const m of src.matchAll(B2_BUTTON_FULL)) {
+    const attrs = m[1];
+    if (/\baria-label(?:ledby)?=/.test(attrs)) continue;
+    const before = src.slice(src.lastIndexOf('\n', m.index) + 1, m.index);
+    if (/^\s*(\/\/|\*|\/\*)/.test(before)) continue;
+    const inner = m[2];
+    if (/[{$]/.test(inner.replace(/<svg[\s\S]*?<\/svg>/g, ''))) continue; // has computed text
+    const words = inner
+      .replace(/<svg[\s\S]*?<\/svg>/g, '')
+      .replace(/<[^>]*>/g, '')
+      .replace(/&(?:times|#215|#10005|#x2715|#8250|#8249|[a-z]+);/gi, 'x')
+      .trim();
+    const hasPicture = /<svg\b|<i\b|<img\b/.test(inner);
+    if ((hasPicture && words.length === 0) || (!hasPicture && words.length > 0 && words.length <= 2 && !/[A-Za-z0-9]{2}/.test(words))) {
+      out.push({ line: src.slice(0, m.index).split('\n').length, why: 'has no words on it and no aria-label: an icon-only button is named by its aria-label (rule 3.8)' });
+    }
+  }
+  return out;
+}
+
+// A button made in code: `const b = document.createElement('button')`, then the
+// lines that dress it. The class it is given is judged the way a written
+// `<button>` tag's is. Looks 30 lines ahead, which is where every dressing in
+// public/js/ happens today.
+const B2_CREATE = /(?:const|let|var)\s+(\w+)\s*=\s*document\.createElement\(\s*(['"`])button\2\s*\)/g;
+function b2CreatedProblems(src, file) {
+  const out = [];
+  const clientDrawn = B2_CLIENT_DRAWN.has(file);
+  for (const m of src.matchAll(B2_CREATE)) {
+    const v = m[1];
+    const line = src.slice(0, m.index).split('\n').length;
+    const lines = src.split('\n').slice(line - 1, line + 30);
+    // stop at the next declaration of the same name
+    let end = lines.length;
+    for (let i = 1; i < lines.length; i += 1) {
+      if (new RegExp(`(?:const|let|var)\\s+${v}\\b`).test(lines[i])) { end = i; break; }
+    }
+    const body = lines.slice(0, end).join('\n');
+    if (/data-btn-exception/.test(body) || new RegExp(`${v}\\.dataset\\.btnException\\s*=`).test(body)) continue;
+    const assigns = [...body.matchAll(new RegExp(`${v}\\.(?:className\\s*\\+?=|classList\\.add\\()\\s*([^;\\n]*)`, 'g'))].map((a) => a[1]);
+    const joined = assigns.join(' ');
+    if (/\$\{|[+]\s*\w|\w\s*\+/.test(joined) && !/['"`]\s*btn\b/.test(joined) && assigns.length) continue; // built from a variable
+    const tokens = (joined.match(/[\w-]+/g) || []);
+    for (const t of tokens) {
+      if (B2_RETIRED.includes(t)) out.push({ line, why: `uses \`${t}\`, retired: a white button is plain \`btn\`` });
+    }
+    const kinds = tokens.filter((t) => B2_KINDS.includes(t));
+    if (kinds.length > 1) out.push({ line, why: `has ${kinds.length} kinds (${kinds.join(' + ')}): a button is one of the four` });
+    if (tokens.some((t) => B2_EXCEPT.has(t))) continue;
+    const inline = new RegExp(`${v}\\.style\\.(?:width|minWidth|maxWidth|height|minHeight|padding\\w*|fontSize|fontWeight|background\\w*|color|border\\w*|borderRadius|boxShadow|opacity)\\s*=|${v}\\.style\\.cssText\\s*=`).test(body);
+    if (inline && !(clientDrawn && !assigns.length)) {
+      out.push({ line, why: 'carries its size or colour inline: the kind and size come from the class' });
+    }
+    if (!tokens.includes('btn') && !(clientDrawn && !assigns.length)) {
+      out.push({ line, why: assigns.length
+        ? `is class="${joined.replace(/[;'"`]/g, '').trim()}", not \`btn\`: an admin button is \`btn\` plus at most one kind`
+        : 'has no class: an admin button is `btn` plus at most one kind' });
+    }
+  }
+  return out;
+}
+
+function b2AllProblems(src, file) {
+  return [...b2Problems(src, file), ...b2CreatedProblems(src, file), ...b2IconOnlyProblems(src)]
+    .sort((a, b) => a.line - b.line);
+}
+
 function checkAdminButtons(files) {
-  const inScope = (f) => /^(src\/pages\/.*\.html|src\/layout\.html|public\/js\/[^/]+\.js)$/.test(f);
+  const reactDirs = B2_REACT_ADMIN_DIRS.join('|');
+  const inScope = (f) => new RegExp(`^(src/pages/.*\\.html|src/layout\\.html|public/js/[^/]+\\.js|components/(?:${reactDirs})/[^/]+\\.tsx)$`).test(f) &&
+    !/\.test\.tsx?$/.test(f);
   for (const file of files.filter(inScope)) {
     if (!fs.existsSync(file)) continue;
-    for (const p of b2Problems(fs.readFileSync(file, 'utf8'), file)) {
+    for (const p of b2AllProblems(fs.readFileSync(file, 'utf8'), file)) {
       failures.push(
         `[B2] ${file}:${p.line} — a button ${p.why}.\n` +
           `      Alphire UX 3.11. Use \`btn\` plus one of btn-primary (blue, the screen's one main\n` +
@@ -926,7 +1047,7 @@ function run({ all = false } = {}) {
     checkSaveButtonClass(sh("git ls-files 'src/pages/*.html' 'public/js/*.js' 'components/*.tsx'").split('\n').filter(Boolean));
     // B2 is gated repo-wide from day one: SC-1173 moved every admin button onto
     // the four kinds, so anything it catches is new.
-    checkAdminButtons(sh("git ls-files 'src/pages' src/layout.html 'public/js/*.js'").split('\n').filter(Boolean));
+    checkAdminButtons(sh("git ls-files 'src/pages' src/layout.html 'public/js/*.js' 'components/**/*.tsx'").split('\n').filter(Boolean));
   } else {
     const files = stagedFiles();
     if (!files.length) return { failures, notes };
@@ -960,7 +1081,7 @@ function run({ all = false } = {}) {
 // w8NumberFields is exported for scripts/builder/uiDoctrineSizeStep.test.js —
 // the parser is the part with edge cases, and a checker nobody tests is a
 // checker that can silently stop catching things.
-module.exports = { run, w8NumberFields, b1SaveButtonsMissingClass, b2Problems };
+module.exports = { run, w8NumberFields, b1SaveButtonsMissingClass, b2Problems, b2CreatedProblems, b2IconOnlyProblems, b2AllProblems };
 
 if (require.main === module) {
   if (String(process.env.SKIP_CONVENTIONS || '') === '1') {

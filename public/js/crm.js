@@ -942,7 +942,7 @@ App.crm = (function () {
       `);
     }
     if (row.isCustom) {
-      parts.push(`<button type="button" class="btn crm-field-remove-btn" data-field-remove="${index}">Remove</button>`);
+      parts.push(`<button type="button" class="btn btn-danger crm-field-remove-btn" data-field-remove="${index}">Remove</button>`);
     }
     return `<div class="crm-field-config-details">${parts.join('')}</div>`;
   }

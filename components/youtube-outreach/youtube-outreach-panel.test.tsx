@@ -599,7 +599,7 @@ describe("drafts and approval", () => {
     stores.proj_doe.targets = [target("abc", "First video")];
     await mount();
     await writeDraftFor("abc");
-    await click(button("Write another", draftCard("c1")));
+    await click(button("Write Another", draftCard("c1")));
 
     expect(container!.querySelector('article[data-comment-id="c1"]')).toBeNull();
     expect(draftCard("c2").querySelector("textarea")!.value).toBe(`${nextDraft} (again)`);

@@ -148,6 +148,7 @@ App.promoLeads = (function () {
     els.segmentsLeadFilters.innerHTML = '';
     const btn = document.createElement('button');
     btn.type = 'button';
+    btn.className = 'btn btn-primary';
     btn.textContent = 'Filter Contacts';
     btn.addEventListener('click', () => {
       if (typeof App.contacts?.applyExploreFilters === 'function') {
@@ -209,7 +210,7 @@ App.promoLeads = (function () {
     state.leadColumns.forEach((key) => {
       const th  = document.createElement('th');
       const btn = document.createElement('button');
-      btn.type = 'button'; btn.className = 'tiny-btn';
+      btn.type = 'button'; btn.className = 'btn tiny-btn';
       const marker = state.leadSort.key === key ? (state.leadSort.dir === 'asc' ? ' ▲' : ' ▼') : '';
       btn.textContent = `${key}${marker}`;
       btn.addEventListener('click', () => {

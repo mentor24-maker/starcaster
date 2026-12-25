@@ -428,7 +428,7 @@ export function ConnectionCardRow({
                 ? (
                   <button
                     type="button"
-                    className="btn connections-card-button"
+                    className="btn btn-danger connections-card-button"
                     onClick={() => onDisconnect(card)}
                     disabled={busy}
                     aria-describedby={headingId}
@@ -439,7 +439,7 @@ export function ConnectionCardRow({
                 : (
                   <button
                     type="button"
-                    className="btn btn-primary connections-card-button"
+                    className="btn connections-card-button"
                     onClick={() => onConnect(card)}
                     disabled={busy}
                     aria-describedby={headingId}
@@ -539,7 +539,7 @@ export function AppPasswordForm({
       })}
       {pending.error && <p className="connections-card-form-error">{pending.error}</p>}
       <div className="connections-card-form-actions">
-        <button type="submit" className="btn btn-primary connections-card-button" disabled={pending.busy}>
+        <button type="submit" className="btn connections-card-button" disabled={pending.busy}>
           {pending.busy ? 'Connecting…' : `Connect ${pending.displayName}`}
         </button>
         <button
