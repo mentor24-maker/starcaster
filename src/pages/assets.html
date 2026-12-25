@@ -350,6 +350,14 @@
               <label for="assetTagsInput">Tags</label>
               <input id="assetTagsInput" name="tags" />
             
+              <label for="assetReplaceFileInput" id="assetReplaceFileLabel" class="hidden">Replace File</label>
+              <div id="assetReplaceFileRow" class="hidden">
+                <input id="assetReplaceFileInput" type="file" />
+                <button id="assetReplaceFileBtn" type="button" class="btn">Replace File</button>
+                <p class="muted">Upload a new file to take the place of this one. The asset keeps its name, tags and settings.</p>
+                <p class="muted">Pages already using this asset keep showing the old file until they are updated.</p>
+                <p id="assetReplaceFileStatus" class="muted hidden" role="status"></p>
+              </div>
             <div></div>
               <button id="assetFormSubmitBtn" type="submit" class="btn btn-save">Save Asset</button>
           </form>
