@@ -23,17 +23,19 @@ const newAsset = { location: NEW, thumbnailLocation: NEW_THUMB, renditions: [{ w
 function fakeStores({ pages, sections = [], failUpdateFor = null, dropSectionsOn = null }) {
   const pageWrites = [];
   const sectionWrites = [];
+  const pageOptions = [];
   const live = new Map(pages.map((p) => [p.id, p]));
   const liveSections = new Map(sections.map((s) => [s.id, s]));
   return {
-    pageWrites, sectionWrites, live,
+    pageWrites, sectionWrites, pageOptions, live,
     deps: {
       listPages: async (limit, scope) => {
         assert.strictEqual(typeof limit, 'number', 'limit comes first');
         return { ok: true, data: [...live.values()].filter((p) => p.projectId === scope.projectId) };
       },
       getPage: async (id) => ({ ok: true, data: live.get(String(id)) }),
-      updatePage: async (id, input) => {
+      updatePage: async (id, input, _scope, options = {}) => {
+        pageOptions.push(options);
         if (failUpdateFor === id) return { ok: false, status: 500, error: 'db down' };
         assert.ok(Array.isArray(input.layoutSections), 'layoutSections is the ARRAY');
         pageWrites.push(id);
@@ -42,7 +44,12 @@ function fakeStores({ pages, sections = [], failUpdateFor = null, dropSectionsOn
       },
       listSavedSections: async () => ({ ok: true, data: [...liveSections.values()] }),
       getSavedSection: async (id) => ({ ok: true, data: liveSections.get(id) }),
-      updateSavedSection: async (id, input) => {
+      // Same rule as the real store (staleSaveRefusal): a save that does not
+      // name the version it started from is refused with 409.
+      updateSavedSection: async (id, input, _scope, options = {}) => {
+        if (!String(options?.expectedUpdatedAt || '').trim() && !options?.overwrite && !options?.unread) {
+          return { ok: false, status: 409, error: 'This save did not say which version of the section it started from, so nothing was saved.' };
+        }
         sectionWrites.push(id);
         liveSections.set(id, { ...liveSections.get(id), section: input.section });
         return { ok: true, data: liveSections.get(id) };
@@ -126,8 +133,8 @@ test('saved sections are rewritten and read back', async () => {
   const s = fakeStores({
     pages: [],
     sections: [
-      { id: 'a', name: 'Footer', section: { modules: [{ html: `<img src="${OLD}">` }] } },
-      { id: 'b', name: 'Untouched', section: { modules: [] } },
+      { id: 'a', name: 'Footer', updatedAt: '2026-12-24T10:00:00Z', section: { modules: [{ html: `<img src="${OLD}">` }] } },
+      { id: 'b', name: 'Untouched', updatedAt: '2026-12-24T10:00:00Z', section: { modules: [] } },
     ],
   });
   const r = await rewriteAssetReferences(oldAsset, newAsset, scope, s.deps);
@@ -166,4 +173,52 @@ test('replacing with the same address does nothing', async () => {
   const r = await rewriteAssetReferences({ location: OLD }, { location: OLD }, scope, s.deps);
   assert.strictEqual(s.pageWrites.length, 0);
   assert.strictEqual(r.pagesUpdated, 0);
+});
+
+test('a saved section is refused by the real store rule unless the save names its version', async () => {
+  const s = fakeStores({
+    pages: [],
+    sections: [{ id: 'a', name: 'Footer', updatedAt: '2026-12-24T10:00:00Z', section: { modules: [{ html: `<img src="${OLD}">` }] } }],
+  });
+  const r = await rewriteAssetReferences(oldAsset, newAsset, scope, s.deps);
+  assert.strictEqual(r.sectionsUpdated, 1, 'the fake refuses a save with no expectedUpdatedAt, so this proves the call sends it');
+  // and a section with no date is named, never counted
+  const s2 = fakeStores({ pages: [], sections: [{ id: 'z', name: 'No date', section: { modules: [{ html: `<img src="${OLD}">` }] } }] });
+  const r2 = await rewriteAssetReferences(oldAsset, newAsset, scope, s2.deps);
+  assert.strictEqual(r2.sectionsUpdated, 0);
+  assert.strictEqual(r2.failed[0].name, 'No date');
+});
+
+test('with no project in scope nothing is listed or written', async () => {
+  const s = fakeStores({ pages: [page('1')] });
+  let listed = false;
+  for (const bad of [{ projectId: '' }, null, {}]) {
+    const r = await rewriteAssetReferences(oldAsset, newAsset, bad, {
+      ...s.deps, listPages: async () => { listed = true; return { ok: true, data: [page('1')] }; },
+    });
+    assert.strictEqual(r.failed.length, 1);
+    assert.strictEqual(r.failed[0].kind, 'scan');
+    assert.strictEqual(r.pagesUpdated, 0);
+  }
+  assert.strictEqual(listed, false);
+  assert.strictEqual(s.pageWrites.length, 0);
+});
+
+test('srcset lists are rewritten, keeping each size descriptor', () => {
+  const map = buildReplacementMap(oldAsset, newAsset);
+  const html = `<img srcset="${OLD_800} 800w, ${OLD} 1600w, https://example.com/keep.png 2x" src="${OLD}">`;
+  const { value, changed } = rewriteNode(html, map);
+  assert.strictEqual(changed, true);
+  assert.strictEqual(value, `<img srcset="${NEW_800} 800w, ${NEW} 1600w, https://example.com/keep.png 2x" src="${NEW}">`);
+});
+
+test('a page is re-read before writing, and the save names the version it read', async () => {
+  const s = fakeStores({ pages: [page('1', { updatedAt: 'T1' })] });
+  const listedCopy = s.live.get('1');
+  // somebody saves between the list and the write: the fresh copy has a new section
+  const fresh = { ...listedCopy, updatedAt: 'T2', layoutSections: [...listedCopy.layoutSections, { title: 'New', modules: [] }] };
+  const deps = { ...s.deps, getPage: async () => ({ ok: true, data: fresh }) };
+  await rewriteAssetReferences(oldAsset, newAsset, scope, deps);
+  assert.strictEqual(s.pageOptions[0].expectedUpdatedAt, 'T2');
+  assert.strictEqual(s.live.get('1').layoutSections.length, 2, 'the newer section is kept, not overwritten by the listed copy');
 });
