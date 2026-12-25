@@ -9,9 +9,11 @@ admin screen's page body now carries a marker (`alphire-admin`), and every new
 value is set only under that marker. Published pages, the Builder's preview of
 a page, About and Explore never carry it, so they keep today's values exactly.
 
-What an admin user sees: slightly darker grey text, a slightly different blue
-on the selected tab, and the same-size buttons. A new automatic check in
+What an admin user sees from this change alone: a slightly different blue on
+the selected tab. Buttons keep their size and most grey text stays as it is
+(the admin screens still read an older grey, replaced in a later ticket). A new automatic check in
 `npm run verify` compares the admin values with a recorded copy of the Alphire
 set and fails, naming the value, if one drifts or if any Alphire value is set
-somewhere a published page could read it. `docs/ALPHIRE_UX.md` explains it all
+anywhere in the stylesheets outside the admin marker, including the file that
+loads last. `docs/ALPHIRE_UX.md` explains it all
 and how to take newer values.

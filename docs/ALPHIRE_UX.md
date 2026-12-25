@@ -73,8 +73,19 @@ compares the stylesheet with the lock only (it says so).
   muted text, which this ticket does not do ("no button, title, form or table
   gets a new design"); a later ticket in the series replaces their uses.
 - Renaming old names to the Alphire ones (`--primary-color`, `--text`,
-  `--btn-flat-ink` and the rest of Appendix B) follows screen by screen. The
-  old names remain as aliases while the Builder or a published page reads them.
+  `--btn-flat-ink` and the rest of Appendix B) follows screen by screen, in the
+  later tickets of the series that restyle each area (buttons, headings and
+  tabs, forms, messages, tables, dialogs); the last ticket checks that none is
+  left. Only `--tab-selected` is renamed here. The old names remain as aliases
+  while the Builder or a published page reads them.
+- What an admin user sees from this ticket alone: the selected-tab blue
+  changes. Buttons stay 32px (the old 2rem equals the new height) and most grey
+  text does not change, because the admin screens read `--muted`, which
+  `legacy.css` still sets (above). Darker grey text arrives with the ticket that
+  replaces `--muted`.
+- A published-module rule that reads `--ink-muted` (event calendar, CRM form
+  placeholder) draws slightly darker inside the Builder's editor than on the
+  live site, because the editor sits inside the admin shell.
 
 ## Taking newer values
 

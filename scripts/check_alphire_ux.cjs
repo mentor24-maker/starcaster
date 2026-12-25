@@ -142,13 +142,15 @@ function check() {
   for (const file of fs.readdirSync(CSS_DIR).filter((f) => f.endsWith('.css'))) {
     for (const r of rules(fs.readFileSync(path.join(CSS_DIR, file), 'utf8'))) {
       for (const [name, value] of Object.entries(declarations(r.body))) {
-        if (!(name in adminTokens)) continue;
+        // Every recorded name, not only the ones the admin block sets: a later
+        // file (legacy.css loads last) could otherwise change any of them unseen.
+        if (!(name in lock.tokens) && !(name in adminTokens)) continue;
         const where = `src/css/${file} "${r.selector}"`;
         const inAdmin = file === '_alphire-admin.css' && r.selector === ADMIN_SELECTOR;
         const inPreviewReset = r.selector.split(',').map((s) => s.trim()).includes(PUBLIC_SELECTOR);
         const inRoot = file === '_variables.css' && r.selector === ':root';
         if (inAdmin || inPreviewReset) continue;
-        if (inRoot && published.has(name)) continue; // checked above against PUBLISHED_ROOT
+        if (inRoot) continue; // the bare :root is compared in step 3 and, for published names, above
         problems.push(`${name} (${value}) is set in ${where}, where a published page can read it. An Alphire value goes under ${ADMIN_SELECTOR} only.`);
       }
     }
