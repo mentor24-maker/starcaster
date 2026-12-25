@@ -122,6 +122,14 @@ const CONTACT_CREATE_SCHEMA = {
   customFields:{ type: 'object', required: false, default: {} },
 };
 
+// Boxes on the Contacts edit form that a PUT may empty with an explicit null.
+// Deliberately a list, not "every schema key": a field the form does not show
+// (contactType, customFields, substack, ...) must not be wipeable this way.
+const CONTACT_CLEARABLE_FIELDS = [
+  'firstName', 'lastName', 'company', 'phone', 'city', 'country', 'website', 'youtube',
+  'instagram', 'tiktok', 'facebook', 'x', 'bluesky', 'patreon', 'linkedin', 'tags', 'notes',
+];
+
 const CONTACT_UPDATE_SCHEMA = { ...CONTACT_CREATE_SCHEMA };
 // Make all fields optional for updates
 Object.keys(CONTACT_UPDATE_SCHEMA).forEach(k => {
@@ -1075,8 +1083,36 @@ ${contextDump}`;
     // validate() drops empty values. An explicit null means "clear the email";
     // a blank string still changes nothing, as before (SC-1168).
     if (body && body.email === null) v.data.email = null;
+    // The same for the other boxes on the edit form (SC-1170): an explicit null
+    // empties the value; a blank string or a missing key still changes nothing.
+    if (body) {
+      for (const key of CONTACT_CLEARABLE_FIELDS) {
+        if (body[key] === null) v.data[key] = key === 'tags' ? [] : '';
+      }
+    }
 
     const id     = decodeURIComponent(contactMatch[1]);
+
+    // A contact needs SOMETHING to be found by, the same rule create and clone
+    // apply. Judge the contact AS IT WOULD BE after the save (stored values
+    // with this edit laid over them), not the edit alone: an edit that only
+    // clears the phone is fine. Only checked when the edit touches one of the
+    // four, so a legacy contact with none can still have its phone changed.
+    const IDENTITY_KEYS = ['firstName', 'lastName', 'company', 'email'];
+    if (IDENTITY_KEYS.some((k) => k in v.data)) {
+      const current = await getContact(id, requestScope(req));
+      if (!current.ok) return sendErr(res, current.status || 500, current.error), true;
+      const row = Array.isArray(current.data) ? current.data[0] : current.data;
+      if (row) {
+        const stored = rowToContact(row);
+        const after = IDENTITY_KEYS.some((k) => String((k in v.data ? v.data[k] : stored[k]) ?? '').trim());
+        if (!after) {
+          return sendErr(res, 400, 'Enter a first name, last name, company or email for this contact.',
+            { code: 'VALIDATION_ERROR' }), true;
+        }
+      }
+    }
+
     const result = await updateContact(id, v.data, requestScope(req));
     if (!result.ok) return sendErr(res, result.status || 500, result.error), true;
     const updated = Array.isArray(result.data) ? result.data[0] : result.data;
