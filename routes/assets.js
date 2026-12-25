@@ -65,6 +65,7 @@ const {
   fetchDriveFileMedia,
 } = require('../lib/googleDrive');
 const { isConfigured: isAssetStorageConfigured, uploadAssetFile } = require('../lib/assetStorage');
+const { replaceAssetFile } = require('../lib/assetReplaceFile');
 const { importImageAssetWithThumbnail, replaceImageAssetWithThumbnail } = require('../lib/assetImageImport');
 const { isConfigured: isGoogleDriveConfigured } = require('../lib/googleDrive');
 
@@ -418,6 +419,7 @@ async function handle(req, res, pathname, method) {
 
   const assetIdMatch = normalizedPath.match(/^\/api\/assets\/(\d+)$/);
   const assetReplaceImageMatch = normalizedPath.match(/^\/api\/assets\/(\d+)\/replace-image$/);
+  const assetReplaceFileMatch = normalizedPath.match(/^\/api\/assets\/(\d+)\/replace-file$/);
   const assetSourceMediaMatch = normalizedPath.match(/^\/api\/assets\/(\d+)\/source-media$/);
 
   if (assetSourceMediaMatch && requestMethod === 'GET') {
@@ -444,6 +446,43 @@ async function handle(req, res, pathname, method) {
       cacheControl: 'private, no-store',
     });
     return true;
+  }
+
+  if (assetReplaceFileMatch && requestMethod === 'POST') {
+    const body = await parseJsonBody(req);
+    const assetId = Number(assetReplaceFileMatch[1]);
+    const byLocation = Boolean(String(body.location || '').trim());
+    if (!byLocation) {
+      if (!isAssetStorageConfigured()) {
+        return sendErr(
+          res,
+          400,
+          'No asset storage backend is configured. Configure Vercel Blob token or Google Drive credentials.',
+          { code: 'ASSET_STORAGE_NOT_CONFIGURED' }
+        ), true;
+      }
+      if (String(body.fileBase64 || '').length > MAX_UPLOAD_BASE64_CHARS) {
+        return sendErr(res, 413, 'File is too large for this upload path. Use files up to about 7MB.', { code: 'PAYLOAD_TOO_LARGE' }), true;
+      }
+    } else if (req.authUser?.isProjectAdmin) {
+      const refusal = await driveAddressRefusal({ values: assetAddressValues(body), extractDriveId, ownsFile: assetOwnsDriveFile, scope });
+      if (refusal) return sendErr(res, 403, refusal, { code: 'FORBIDDEN' }), true;
+    }
+    const result = await replaceAssetFile(
+      assetId,
+      {
+        fileName: String(body.fileName || '').trim(),
+        mimeType: String(body.mimeType || '').trim(),
+        fileBase64: String(body.fileBase64 || '').trim(),
+        location: String(body.location || '').trim(),
+        size: body.size,
+      },
+      scope
+    );
+    if (!result.ok) {
+      return sendErr(res, result.status || 500, result.error, { code: result.status === 404 ? 'NOT_FOUND' : 'REPLACE_FILE_FAILED' }), true;
+    }
+    return sendOk(res, 200, result.data, result.data), true;
   }
 
   if (assetReplaceImageMatch && requestMethod === 'POST') {

@@ -5,6 +5,7 @@ App.assets = (function () {
   const LEGACY_UPLOAD_MAX_BYTES = 7 * 1024 * 1024;
   let vercelBlobClientPromise = null;
   let editingAssetId = null;
+  let editingAssetRecord = null;
   let selectedAssetIds = new Set();
   const ASSET_ASPECT_OVERRIDE_STORAGE_KEY = 'starcaster.assetAspectOverrides';
   const STANDARD_ASSET_WIDTHS = new Set([3840, 2560, 1920, 1440, 1280, 960, 720, 480, 240]);
@@ -772,6 +773,8 @@ App.assets = (function () {
     if (els.assetSizeText) els.assetSizeText.textContent = '-';
     if (els.assetSizeRow) els.assetSizeRow.classList.add('hidden');
     renderAssetPreview(null);
+    editingAssetRecord = null;
+    syncReplaceFileField(null);
     setAssetFormMode(false);
     App.assetImageEditor?.close?.();
   }
@@ -1095,32 +1098,9 @@ App.assets = (function () {
     }
   }
 
-  async function beginEdit(asset) {
-    editingAssetId = Number(asset?.id || 0) || null;
-    if (!editingAssetId) {
-      notify('This asset cannot be edited yet. Run the SQL migration to add the id column.', true);
-      return;
-    }
-    if (!els.assetForm) return;
-
-    els.assetForm.asset_name.value = String(asset.assetName || '');
-    els.assetForm.asset_type.value = String(asset.assetType || '');
-    renderCategoryOptionsByType(asset.assetType, String(asset.category || ''));
-    if (els.assetForm.aspect) els.assetForm.aspect.value = resolvedAssetAspect(asset);
-    if (els.assetForm.topic) {
-      if (els.assetForm.topic.tagName === 'SELECT') {
-        await renderAssetTopicOptions(String(asset.topic || ''));
-      } else {
-        els.assetForm.topic.value = String(asset.topic || '');
-      }
-    }
-    if (els.assetCaptionInput) els.assetCaptionInput.value = String(asset.caption || '');
-    if (els.assetForm.comments) els.assetForm.comments.value = String(asset.comments || '');
-    els.assetForm.tags.value = Array.isArray(asset.tags) ? asset.tags.join(', ') : '';
-    syncAssetCaptionFieldVisibility(asset.assetType);
-    if (els.assetIdInput) {
-      els.assetIdInput.value = String(editingAssetId);
-    }
+  // Location, dimensions and size beside the preview. Split out of beginEdit so
+  // a file replace can refresh them without touching the form fields.
+  function renderFileDetails(asset) {
     if (els.assetLocationText) {
       els.assetLocationText.innerHTML = '';
       const location = String(asset.location || '').trim();
@@ -1164,7 +1144,38 @@ App.assets = (function () {
       els.assetSizeText.textContent = `${formatBytes(bytes)} (${bytes} B)`;
     }
     if (els.assetSizeRow) els.assetSizeRow.classList.remove('hidden');
+  }
+
+  async function beginEdit(asset) {
+    editingAssetId = Number(asset?.id || 0) || null;
+    if (!editingAssetId) {
+      notify('This asset cannot be edited yet. Run the SQL migration to add the id column.', true);
+      return;
+    }
+    if (!els.assetForm) return;
+
+    els.assetForm.asset_name.value = String(asset.assetName || '');
+    els.assetForm.asset_type.value = String(asset.assetType || '');
+    renderCategoryOptionsByType(asset.assetType, String(asset.category || ''));
+    if (els.assetForm.aspect) els.assetForm.aspect.value = resolvedAssetAspect(asset);
+    if (els.assetForm.topic) {
+      if (els.assetForm.topic.tagName === 'SELECT') {
+        await renderAssetTopicOptions(String(asset.topic || ''));
+      } else {
+        els.assetForm.topic.value = String(asset.topic || '');
+      }
+    }
+    if (els.assetCaptionInput) els.assetCaptionInput.value = String(asset.caption || '');
+    if (els.assetForm.comments) els.assetForm.comments.value = String(asset.comments || '');
+    els.assetForm.tags.value = Array.isArray(asset.tags) ? asset.tags.join(', ') : '';
+    syncAssetCaptionFieldVisibility(asset.assetType);
+    if (els.assetIdInput) {
+      els.assetIdInput.value = String(editingAssetId);
+    }
+    renderFileDetails(asset);
     renderAssetPreview(asset);
+    editingAssetRecord = asset;
+    syncReplaceFileField(asset);
     setAssetFormMode(true);
     if (String(asset.assetType || '').trim() === 'Image') {
       App.assetImageEditor?.openForAsset?.(asset, assetImageUrl(asset, { preferThumbnail: false }));
@@ -1172,6 +1183,133 @@ App.assets = (function () {
       App.assetImageEditor?.close?.();
     }
     App.setActivePage('addAssetPage');
+  }
+
+  // ---- Replace File (Edit Asset page) ---------------------------------------
+
+  const NO_OWN_FILE_HOST = /(^|\.)(youtube\.com|youtu\.be|vimeo\.com)$/i;
+
+  // A YouTube link (or an asset with no location) has no file of its own.
+  function assetHasStoredFile(asset) {
+    const location = String(asset?.location || '').trim();
+    if (!location) return false;
+    try {
+      return !NO_OWN_FILE_HOST.test(new URL(location).hostname);
+    } catch (e) {
+      return true;
+    }
+  }
+
+  function setReplaceFileStatus(text) {
+    if (!els.assetReplaceFileStatus) return;
+    els.assetReplaceFileStatus.textContent = text || '';
+    els.assetReplaceFileStatus.classList.toggle('hidden', !text);
+  }
+
+  function syncReplaceFileField(asset) {
+    const show = Boolean(asset && assetHasStoredFile(asset));
+    if (els.assetReplaceFileLabel) els.assetReplaceFileLabel.classList.toggle('hidden', !show);
+    if (els.assetReplaceFileRow) els.assetReplaceFileRow.classList.toggle('hidden', !show);
+    if (els.assetReplaceFileInput) {
+      els.assetReplaceFileInput.value = '';
+      const accept = show ? UPLOAD_ACCEPT_BY_TYPE[String(asset.assetType || '').trim()] : '';
+      if (accept) els.assetReplaceFileInput.setAttribute('accept', accept);
+      else els.assetReplaceFileInput.removeAttribute('accept');
+    }
+    if (els.assetReplaceFileBtn) els.assetReplaceFileBtn.disabled = false;
+    setReplaceFileStatus('');
+  }
+
+  function replaceFileTypeProblem(assetType, file) {
+    const accept = UPLOAD_ACCEPT_BY_TYPE[assetType] || '';
+    if (!accept) return '';
+    const name = String(file.name || '').toLowerCase();
+    const ok = accept.split(',').some((ext) => name.endsWith(ext));
+    if (ok) return '';
+    const label = assetType === 'Lead Magnet' ? 'PDF' : assetType;
+    return `This is a ${label} asset, so the new file must be ${accept.split(',').join(', ')}.`;
+  }
+
+  async function sendReplacementFile(asset, file) {
+    const assetType = String(asset.assetType || '').trim();
+    const id = Number(asset.id);
+    const direct = assetType === 'Video' || assetType === 'Audio';
+    if (!direct && file.size > LEGACY_UPLOAD_MAX_BYTES) {
+      throw new Error('Replacement limit is 7MB per file for this asset type in this version');
+    }
+    if (direct) {
+      const { upload } = await getVercelBlobClient();
+      const blob = await upload(file.name, file, {
+        access: 'public',
+        handleUploadUrl: '/api/assets/blob-upload',
+        multipart: true,
+        clientPayload: JSON.stringify({
+          fileName: file.name,
+          assetType,
+          assetName: String(asset.assetName || ''),
+          category: String(asset.category || ''),
+          tags: [],
+        }),
+      });
+      return api(`/api/assets/${id}/replace-file`, {
+        method: 'POST',
+        body: JSON.stringify({ location: String(blob?.url || '').trim(), size: Number(file.size || 0) || 0 }),
+      });
+    }
+    const payload = {
+      fileName: file.name,
+      mimeType: file.type || 'application/octet-stream',
+      fileBase64: bytesToBase64(await file.arrayBuffer()),
+    };
+    if (assetType === 'Image') {
+      // Keep what the asset already is: the route would otherwise name it
+      // after the new file. Values come from the saved record, not the form.
+      payload.assetName = String(asset.assetName || '');
+      payload.category = String(asset.category || '');
+      if (asset.aspect) payload.aspect = String(asset.aspect);
+      return api(`/api/assets/${id}/replace-image`, { method: 'POST', body: JSON.stringify(payload) });
+    }
+    return api(`/api/assets/${id}/replace-file`, { method: 'POST', body: JSON.stringify(payload) });
+  }
+
+  async function replaceAssetFileFromEditPage() {
+    const asset = editingAssetRecord;
+    const file = els.assetReplaceFileInput?.files?.[0];
+    if (!asset || !editingAssetId) return;
+    if (!file) {
+      notify('Choose a file to replace this one with', true);
+      return;
+    }
+    const problem = replaceFileTypeProblem(String(asset.assetType || '').trim(), file);
+    if (problem) {
+      notify(problem, true);
+      return;
+    }
+    if (els.assetReplaceFileBtn) els.assetReplaceFileBtn.disabled = true;
+    setReplaceFileStatus('Replacing file...');
+    try {
+      const result = await sendReplacementFile(asset, file);
+      const updated = result?.asset || result?.data?.asset || null;
+      if (!updated?.id) throw new Error('The file was sent but the asset record did not come back, so the replace is not confirmed.');
+      const idx = (state.assets || []).findIndex((item) => Number(item.id || 0) === Number(updated.id));
+      if (idx >= 0) state.assets[idx] = { ...state.assets[idx], ...updated };
+      editingAssetRecord = { ...asset, ...updated };
+      // Only the file details change; anything typed in the other fields stays.
+      renderFileDetails(editingAssetRecord);
+      renderAssetPreview(editingAssetRecord);
+      if (String(editingAssetRecord.assetType || '').trim() === 'Image') {
+        App.assetImageEditor?.openForAsset?.(editingAssetRecord, assetImageUrl(editingAssetRecord, { preferThumbnail: false }));
+      }
+      if (els.assetReplaceFileInput) els.assetReplaceFileInput.value = '';
+      setReplaceFileStatus('');
+      notify('File replaced');
+      if (els.assetsTable) renderAssets();
+    } catch (err) {
+      setReplaceFileStatus('');
+      notify(`File was not replaced: ${err.message}`, true);
+    } finally {
+      if (els.assetReplaceFileBtn) els.assetReplaceFileBtn.disabled = false;
+    }
   }
 
   async function deleteById(assetId) {
@@ -2149,6 +2287,10 @@ App.assets = (function () {
           .filter(Boolean);
         renderAssetPreview({ assetType, assetName, tags, location: '' });
       });
+    }
+
+    if (els.assetReplaceFileBtn) {
+      els.assetReplaceFileBtn.addEventListener('click', replaceAssetFileFromEditPage);
     }
 
     if (els.assetUploadType) {
