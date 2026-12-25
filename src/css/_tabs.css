@@ -51,8 +51,8 @@
 
 .tab-bar .tab-btn.active,
 .tab-bar .tab-btn[aria-selected="true"] {
-  color: var(--primary-color);
-  border-bottom-color: var(--primary-color);
+  color: var(--tab-selected, var(--primary-color));
+  border-bottom-color: var(--tab-selected, var(--primary-color));
   font-weight: 700;
 }
 

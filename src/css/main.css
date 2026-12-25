@@ -1,5 +1,6 @@
 /* UI OVERHAUL TOKENS & ATOMIC COMPONENTS */
 @import "_variables.css";
+@import "_alphire-admin.css";
 @import "_typography.css";
 @import "_layout.css";
 @import "_navigation.css";

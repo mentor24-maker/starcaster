@@ -1,0 +1,102 @@
+# Alphire UX in StarCaster's admin screens
+
+StarCaster's admin screens (the app a signed-in person uses) take their base
+sizes and colours from the Alphire UX set, so they match the other Alphire
+apps. **Clients' published sites, the Builder's preview of a page, and the
+About and Explore pages do not change.** Cite a rule as "Alphire UX 2.4".
+
+The rulebook lives in the private `alphire-ux` repository. This repository is
+public: do not copy the rulebook's text or files here, and do not paste a key
+into code, a pull request or the work log. What is recorded here is only the
+numbers the browser already receives in `styles.css`.
+
+## Why there is a fence
+
+`src/static-pages/site.html`, which draws a client's published pages, links the
+same `/styles.css` as the admin shell. A value changed in the bare `:root`
+reaches live client sites. So:
+
+- `src/layout.html` puts the class `alphire-admin` on `<body>`. Nothing else
+  does: not `site.html`, `builder-preview.html`, `about.html` or `explore.html`.
+- Every Alphire value is set in `body.alphire-admin` in
+  `src/css/_alphire-admin.css`, never in `:root`.
+- The bare `:root` in `src/css/_variables.css` keeps today's values for
+  published pages.
+- Inside the admin shell the Builder draws a published page
+  (`.builder-public-site`). The bottom of `_alphire-admin.css` hands that
+  element today's values back, and sets names that did not exist before to
+  `initial` ("never defined"), so a client's page looks the same in the
+  Builder as on its own address.
+
+## Where the values live
+
+| What | Where |
+|---|---|
+| The recorded Alphire set (commit, SHA-256 of its `css/tokens.css`, every value) | `scripts/alphire-ux.lock.json` (written by a script, never by hand) |
+| The admin values | `src/css/_alphire-admin.css`, under `body.alphire-admin` |
+| Today's values for published pages | `src/css/_variables.css` `:root`, unchanged |
+| The check | `scripts/check_alphire_ux.cjs`, run as `npm run check:alphire-ux` and inside `npm run verify` |
+
+`check:alphire-ux` fails, naming the value, when: an admin value differs from
+the lock; the lock was edited without its fingerprint; an Alphire value is set
+anywhere but `body.alphire-admin` (or the `.builder-public-site` hand-back);
+the bare `:root` stopped keeping a published value; `.builder-public-site`
+does not hand a value back; or a published page carries the class. When a
+checkout of `alphire-ux` is on the machine it also proves the lock is the real
+file at that commit; on CI, which has no access to the private repository, it
+compares the stylesheet with the lock only (it says so).
+
+## What changed for the admin screens
+
+- Darker grey words: `--ink-muted` is `#5f6e85` (was `#94a3b8`).
+- The selected tab is `--tab-selected` `#0a74bd` (was `--primary-color`
+  `#0b82d4`). `_tabs.css` reads `var(--tab-selected, var(--primary-color))`, so
+  anywhere the new name is not defined the old colour is used.
+- Button heights are written `32px` and `24px` (the same size as the `2rem`
+  and `1.5rem` before, when the page's text is 16px).
+- The three box widths `--field-w-number`, `--field-w-short` and
+  `--field-w-long` now include the 2rem of padding. The rules that used to add
+  it (`_forms.css`, `_outreach-wizard.css`, `_builder-react-overrides.css`)
+  keep doing so for pages without the class, and take the token as it is under
+  `body.alphire-admin`, so no box grows twice.
+- About 25 names that did not exist are added (`--font-sans`, `--tab-selected`,
+  `--message-*`, `--table-*`, `--radius-sm`, `--icon-btn-size` and the rest).
+  `--radius-sm` was already used in `legacy.css` while undefined, so the boxes
+  that name it now get their 4px corner on admin screens.
+- `--field-pad-y` and `--table-head-pad-y` already held the Alphire text.
+
+## Settled later, not here
+
+- `legacy.css` loads last and has a `:root` that sets `--border` (`#0f4f8f`) and
+  `--muted` (`#445465`). Alphire UX says those two values go (Appendix B). They
+  are kept for now because removing them repaints most admin borders and
+  muted text, which this ticket does not do ("no button, title, form or table
+  gets a new design"); a later ticket in the series replaces their uses.
+- Renaming old names to the Alphire ones (`--primary-color`, `--text`,
+  `--btn-flat-ink` and the rest of Appendix B) follows screen by screen, in the
+  later tickets of the series that restyle each area (buttons, headings and
+  tabs, forms, messages, tables, dialogs); the last ticket checks that none is
+  left. Only `--tab-selected` is renamed here. The old names remain as aliases
+  while the Builder or a published page reads them.
+- What an admin user sees from this ticket alone: the selected-tab blue
+  changes. Buttons stay 32px (the old 2rem equals the new height) and most grey
+  text does not change, because the admin screens read `--muted`, which
+  `legacy.css` still sets (above). Darker grey text arrives with the ticket that
+  replaces `--muted`.
+- A published-module rule that reads `--ink-muted` (event calendar, CRM form
+  placeholder) draws slightly darker inside the Builder's editor than on the
+  live site, because the editor sits inside the admin shell.
+
+## Taking newer values
+
+1. Update the `alphire-ux` checkout (`~/WebApps/alphire-ux` on the Mini, or set
+   `ALPHIRE_UX_DIR`).
+2. `node scripts/check_alphire_ux.cjs --update` re-records the lock from its
+   `HEAD`.
+3. `npm run check:alphire-ux` now names each value the admin screens still
+   have wrong. Fix them in `_alphire-admin.css` (new name or changed value),
+   keeping the fence above, and add a `.builder-public-site` hand-back for any
+   new name.
+4. Compare a published page and the Builder's preview with `main`
+   (`getComputedStyle` on each shared name) before shipping: merging deploys
+   to production.

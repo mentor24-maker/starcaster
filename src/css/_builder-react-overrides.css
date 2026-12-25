@@ -424,6 +424,11 @@ body:has(#builderThemesPage:not(.hidden)) .builder-floating-save-rail {
   max-width: 100%;
   min-width: 0;
 }
+/* Alphire UX: the token includes the 2rem on the admin screens. */
+body.alphire-admin .builder-react-root .builder-themes-selector,
+body.alphire-admin .builder-react-root .builder-themes-name-input {
+  width: var(--field-w-short);
+}
 
 /* Stands where "Make default" would, on the theme that already is. */
 .builder-react-root .builder-themes-default-note {

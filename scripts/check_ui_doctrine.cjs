@@ -24,6 +24,9 @@ const path = require('path');
 const { execSync } = require('child_process');
 
 const CSS_DIR = 'src/css';
+// Files whose whole job is to define tokens, so a literal there is the definition.
+// _alphire-admin.css holds the Alphire UX values, fenced and pinned by check_alphire_ux.cjs.
+const TOKEN_FILES = ['_variables.css', '_alphire-admin.css'];
 const SETTINGS_GLOB = /components\/builder\/.*-module-settings\.tsx$/;
 
 // ---------------------------------------------------------------------------
@@ -222,7 +225,7 @@ function checkRegeneratedCssLayer(files) {
 /** R3 — colour comes from tokens, not hex literals (added lines only). */
 function checkHexLiterals(files) {
   const cssFiles = files.filter(
-    (f) => f.startsWith('src/css/') && f.endsWith('.css') && !f.endsWith('_variables.css')
+    (f) => f.startsWith('src/css/') && f.endsWith('.css') && !TOKEN_FILES.some((t) => f.endsWith(t))
   );
   if (!cssFiles.length) return;
   for (const file of cssFiles) {
@@ -249,7 +252,7 @@ function checkHexLiterals(files) {
 /** R8 — type sizes come from the scale, not literals (added lines only). */
 function checkTypeScaleLiterals(files) {
   const cssFiles = files.filter(
-    (f) => f.startsWith('src/css/') && f.endsWith('.css') && !f.endsWith('_variables.css')
+    (f) => f.startsWith('src/css/') && f.endsWith('.css') && !TOKEN_FILES.some((t) => f.endsWith(t))
   );
   if (!cssFiles.length) return;
   for (const file of cssFiles) {
@@ -766,7 +769,7 @@ function report() {
   // R8 debt: distinct literal font sizes still in the hand-authored CSS.
   const sizeLiterals = new Set();
   if (fs.existsSync(CSS_DIR)) {
-    for (const f of fs.readdirSync(CSS_DIR).filter((n) => n.endsWith('.css') && n !== '_variables.css')) {
+    for (const f of fs.readdirSync(CSS_DIR).filter((n) => n.endsWith('.css') && !TOKEN_FILES.includes(n))) {
       const src = fs.readFileSync(path.join(CSS_DIR, f), 'utf8')
         .replace(/var\(\s*--[\w-]+\s*,[^)]*\)/g, 'var(--token)');
       for (const m of src.matchAll(/font-size\s*:\s*([0-9.]+(?:px|rem))/g)) sizeLiterals.add(m[1]);
