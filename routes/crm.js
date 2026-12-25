@@ -544,8 +544,13 @@ async function handle(req, res, pathname, method) {
     const values = contactEmail.contactValues(owned);
     const projectResult = await getPublicProjectById(scope.projectId).catch(() => null);
     const siteName = String(projectResult?.data?.name || '').trim();
+    // A design from the Builder is looked up in THIS project and filled in here, never taken from the browser (SC-1169).
+    const designId = String(body?.designId || '').trim();
+    const design = designId ? await contactEmail.renderDesign({ designId, contact: owned, scope }) : null;
+    if (design && !design.ok) return sendErr(res, design.status || 500, design.error, { code: design.status === 400 ? 'VALIDATION_ERROR' : design.status === 404 ? 'NOT_FOUND' : 'DESIGN_FAILED' }), true;
     const sent = await contactEmail.sendContactEmail({
       contact: owned,
+      design: design ? design.data : undefined,
       subject: contactEmail.fillBlanks(body?.subject, values),
       body: contactEmail.fillBlanks(body?.body, values),
       scope,
