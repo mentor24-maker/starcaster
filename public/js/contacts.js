@@ -662,9 +662,13 @@ App.contacts = (function () {
     instagram: 'instagram', tiktok: 'tiktok', facebook: 'facebook', x: 'x', bluesky: 'bluesky',
     patreon: 'patreon', linkedin: 'linkedin', tags: 'tags', notes: 'notes',
   };
+  let editFormContact = null; // the contact the edit form was last filled from
   function toContactEditPayload(form, id) {
     const payload = toContactPayload(form);
-    const loaded = findContactById(id);
+    // Compare against the contact the form was filled from, which may not be
+    // in the list (openEditPage fetches it by id then).
+    const loaded = (editFormContact && String(editFormContact.id || '') === String(id || ''))
+      ? editFormContact : findContactById(id);
     if (!loaded) return payload;
     for (const [box, key] of Object.entries(CONTACT_CLEARABLE_BOXES)) {
       const input = form.elements.namedItem(box);
@@ -1960,6 +1964,7 @@ App.contacts = (function () {
     activeContactId = String(contact.id || '');
     if (els.contactEditId) els.contactEditId.value = activeContactId;
     fillContactForm(els.contactEditForm, contact);
+    editFormContact = contact;
     App.setActivePage('editContactPage');
     loadContactEditRightPanel(activeContactId);
   }
@@ -4066,9 +4071,13 @@ App.contacts = (function () {
         const id = String(els.contactEditId?.value || activeContactId || '').trim();
         if (!id) return notify('Missing contact id', true);
         try {
+          const editPayload = toContactEditPayload(els.contactEditForm, id);
+          // Blank boxes are left out and emptied ones are null, so what is
+          // left in the payload is exactly what the contact will have.
+          if (!payloadHasIdentity(editPayload)) { notify(NEEDS_SOMETHING_MSG, true); return; }
           await api(`/api/contacts/${encodeURIComponent(id)}`, {
             method: 'PUT',
-            body: JSON.stringify(toContactEditPayload(els.contactEditForm, id)),
+            body: JSON.stringify(editPayload),
           });
           notify('Contact updated');
           await App.refresh();

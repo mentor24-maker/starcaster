@@ -103,3 +103,38 @@ test('the edit form sends null only for a box that had a value and was emptied',
   assert.ok(!('city' in out), 'still filled: not cleared');
   assert.ok(!('website' in out), 'not on the form: not mentioned');
 });
+
+test('PUT: clearing all four of name, company and email is refused and changes nothing', async () => {
+  const res = await send('PUT', '/api/contacts/c1', { firstName: null, lastName: null, company: null, email: null });
+  assert.equal(res.status, 400, JSON.stringify(res));
+  assert.match(JSON.stringify(res.json), /first name, last name, company or email/);
+  assert.equal(db.people[0].first_name, 'Ann');
+  assert.equal(db.people[0].company, 'Acme');
+  assert.equal(db.people[0].email, 'old@example.com');
+});
+
+test('PUT: clearing three of the four still works, and so does clearing a phone alone', async () => {
+  let res = await send('PUT', '/api/contacts/c1', { firstName: null, lastName: null, company: null, email: null });
+  assert.equal(res.status, 400);
+  reset();
+  res = await send('PUT', '/api/contacts/c1', { firstName: null, lastName: null, company: null });
+  assert.ok(res.status < 300, JSON.stringify(res));
+  assert.equal(db.people[0].first_name, '');
+  assert.equal(db.people[0].email, 'old@example.com');
+  reset();
+  res = await send('PUT', '/api/contacts/c1', { phone: null });
+  assert.ok(res.status < 300, JSON.stringify(res));
+});
+
+test('the edit form compares against the contact it was filled from, even one not in the list', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'public/js/contacts.js'), 'utf8');
+  const start = src.indexOf('const CONTACT_CLEARABLE_BOXES');
+  const end = src.indexOf('const NEEDS_SOMETHING_MSG');
+  const make = new Function('toContactPayload', 'findContactById', `${src.slice(start, end)}; return { fn: toContactEditPayload, set: (c) => { editFormContact = c; } };`);
+  const form = (vals) => ({ elements: { namedItem: (n) => (n in vals ? { value: vals[n] } : null) } });
+  const { fn, set } = make(() => ({}), () => null);
+  assert.deepEqual(fn(form({ phone: '' }), 'c9'), {}, 'unknown contact: nothing to compare against');
+  set({ id: 'c9', phone: '555' });
+  assert.equal(fn(form({ phone: '' }), 'c9').phone, null);
+  assert.ok(!('phone' in fn(form({ phone: '' }), 'other')), 'a different id is not the loaded contact');
+});

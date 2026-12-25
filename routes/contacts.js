@@ -1092,6 +1092,27 @@ ${contextDump}`;
     }
 
     const id     = decodeURIComponent(contactMatch[1]);
+
+    // A contact needs SOMETHING to be found by, the same rule create and clone
+    // apply. Judge the contact AS IT WOULD BE after the save (stored values
+    // with this edit laid over them), not the edit alone: an edit that only
+    // clears the phone is fine. Only checked when the edit touches one of the
+    // four, so a legacy contact with none can still have its phone changed.
+    const IDENTITY_KEYS = ['firstName', 'lastName', 'company', 'email'];
+    if (IDENTITY_KEYS.some((k) => k in v.data)) {
+      const current = await getContact(id, requestScope(req));
+      if (!current.ok) return sendErr(res, current.status || 500, current.error), true;
+      const row = Array.isArray(current.data) ? current.data[0] : current.data;
+      if (row) {
+        const stored = rowToContact(row);
+        const after = IDENTITY_KEYS.some((k) => String((k in v.data ? v.data[k] : stored[k]) ?? '').trim());
+        if (!after) {
+          return sendErr(res, 400, 'Enter a first name, last name, company or email for this contact.',
+            { code: 'VALIDATION_ERROR' }), true;
+        }
+      }
+    }
+
     const result = await updateContact(id, v.data, requestScope(req));
     if (!result.ok) return sendErr(res, result.status || 500, result.error), true;
     const updated = Array.isArray(result.data) ? result.data[0] : result.data;
