@@ -77,3 +77,21 @@ describe("applyAuthEmailMergeFields", () => {
     expect(html).toContain("https://example.com");
   });
 });
+
+describe("a picture's link (SC-1169)", () => {
+  const html = (linkUrl: string) => {
+    const section = createEmptySection("single");
+    const image = createEmptyModule("image", "main");
+    section.modules = [{ ...image, settings: { ...image.settings, url: "https://a.test/p.gif", alt: "Gift", linkUrl } }];
+    return renderBuilderEmailHtml({
+      id: "t", name: "T", templateKind: "email", emailFunction: "",
+      pageBackground: createDefaultBackgroundSettings(), layoutSections: [section], createdAt: "", updatedAt: ""
+    } as BuilderTemplateRecord);
+  };
+  it("makes the picture a link, keeping everything after the #", () => {
+    expect(html("https://a.test/gift#join=x.y")).toMatch(/<a href="https:\/\/a\.test\/gift#join=x\.y"[^>]*><img [^>]*><\/a>/);
+  });
+  it("leaves a picture with no link alone", () => {
+    expect(html("")).not.toContain("<a ");
+  });
+});

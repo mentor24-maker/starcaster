@@ -236,3 +236,52 @@ test('the public page: GET changes nothing, POST unsubscribes, a forged link is 
     assert.equal(db.rows.length, 1);
   } finally { db.restore(); }
 });
+
+// ── Designed emails (SC-1169) ───────────────────────────────────────────────
+
+const PAGE = '<html><head><title>T</title></head><body><table><tr><td><a href="https://a.test/gift#join=x.y" target="_blank"><img src="https://a.test/p.gif" alt="Pull the ribbon" /></a></td></tr><tr><td><p>Dear {{firstName}} &amp; co</p></td></tr></table></body></html>';
+const designDeps = (html = PAGE, rows = [{ id: 7, name: 'Gift', subject: 'S', emailFunction: '' }, { id: 8, name: 'Confirm', emailFunction: 'signup_confirmation' }]) => ({
+  listPageTemplates: async (limit, sc, opts) => { assert.equal(sc.projectId, 'p1'); assert.equal(opts.templateKind, 'email'); return { ok: true, data: rows }; },
+  render: () => html,
+});
+
+test('SC-1169: the list leaves out sign-up emails, and a failed read is an error', async () => {
+  assert.deepEqual((await email.listDesigns(scope, designDeps())).data.map((d) => d.id), [7]);
+  assert.equal((await email.listDesigns(scope, { listPageTemplates: async () => ({ ok: false, status: 503, error: 'down' }) })).ok, false);
+  assert.equal((await email.listDesigns({}, designDeps())).ok, false);
+  const threw = await email.listDesigns(scope, { listPageTemplates: async () => { throw new Error('no answer in time'); } });
+  assert.deepEqual([threw.ok, threw.error], [false, 'no answer in time']);
+});
+
+test('SC-1169: a design is filled in for the contact, with a readable text version, and a name cannot add markup', async () => {
+  const r = await email.renderDesign({ designId: '7', contact: { email: 'a@b.test', data: { first_name: '<b>Eve' } }, scope }, designDeps());
+  assert.equal(r.ok, true);
+  assert.match(r.data.html, /Dear &lt;b&gt;Eve &amp; co/);
+  assert.equal(r.data.text, 'Pull the ribbon: https://a.test/gift#join=x.y\nDear <b>Eve & co');
+});
+
+test('SC-1169: an unknown design, a sign-up design, an unlinked button and an empty design are refused', async () => {
+  const go = (id, deps) => email.renderDesign({ designId: id, contact, scope }, deps);
+  assert.equal((await go('99', designDeps())).status, 404);
+  assert.equal((await go('8', designDeps())).status, 404);
+  assert.match((await go('7', designDeps('<body><a href="{{ .ConfirmationURL }}">Go</a></body>'))).error, /button with no link/);
+  assert.match((await go('7', designDeps('<body><table></table></body>'))).error, /is empty/);
+});
+
+test('SC-1169: a designed email is sent as designed, with the unsubscribe line inside it, and logged by name', async () => {
+  const design = (await email.renderDesign({ designId: '7', contact, scope }, designDeps())).data;
+  const sent = []; const notes = [];
+  const deps = {
+    isUnsubscribed: async () => ({ ok: true, data: false }), sendEmail: async (m) => { sent.push(m); return { ok: true }; },
+    addNote: async (id, n) => { notes.push(n); return { ok: true }; }, recordSent: async () => ({ ok: true }), replyDomain: '',
+  };
+  const r = await email.sendContactEmail({ contact, subject: 'Hello', design, scope, origin: 'https://app.test', siteName: 'Acme' }, deps);
+  assert.equal(r.ok, true);
+  assert.match(sent[0].html, /<img src="https:\/\/a\.test\/p\.gif"/);
+  assert.match(sent[0].html, /crm-unsubscribe\?t=[^"]+">Unsubscribe<\/a><\/p><\/body>/);
+  assert.match(sent[0].text, /Pull the ribbon: https:\/\/a\.test\/gift#join=x\.y[\s\S]*unsubscribe: /);
+  assert.match(notes[0].body, /Design: Gift/);
+  const refused = await email.sendContactEmail({ contact, subject: 'Hello', design, scope, origin: 'https://app.test' }, { ...deps, isUnsubscribed: async () => ({ ok: true, data: true }) });
+  assert.equal(refused.unsubscribed, true);
+  assert.equal(sent.length, 1);
+});

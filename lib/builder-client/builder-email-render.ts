@@ -24,6 +24,7 @@ import {
 import { applyAuthEmailMergeFields, type AuthEmailMergeContext } from "@/lib/supabase-auth-email";
 import type { BuilderEmailFunction } from "@/lib/builder-email-template";
 import { toAbsoluteSiteUrl } from "@/lib/site-url";
+import { pageLinkHref } from "@/lib/page-link";
 
 function cssPropertiesToInline(style: CSSProperties | undefined): string {
   if (!style) {
@@ -207,7 +208,12 @@ function renderEmailModule(module: BuilderTemplateModule): string {
     const size = Number.parseInt(module.settings.size ?? "100", 10);
     const width = Number.isFinite(size) ? Math.min(Math.max(size, 10), 100) : 100;
 
-    return `<tr><td align="${alignAttr}" style="padding:0 40px 12px;${marginStyle}"><img src="${escapeHtml(url)}" alt="${escapeHtml(module.settings.alt || module.name || "Image")}" width="${Math.round(600 * (width / 100))}" style="display:block;max-width:100%;height:auto;border:0;" /></td></tr>`;
+    const img = `<img src="${escapeHtml(url)}" alt="${escapeHtml(module.settings.alt || module.name || "Image")}" width="${Math.round(600 * (width / 100))}" style="display:block;max-width:100%;height:auto;border:0;" />`;
+    // The picture's Link setting works here as it does on a page (SC-1169).
+    const link = pageLinkHref(module.settings.linkUrl ?? "", null).trim();
+    const href = /^(mailto|tel):/i.test(link) ? link : toAbsoluteSiteUrl(link);
+
+    return `<tr><td align="${alignAttr}" style="padding:0 40px 12px;${marginStyle}">${href ? `<a href="${escapeHtml(href)}" target="_blank" style="display:block;">${img}</a>` : img}</td></tr>`;
   }
 
   if (module.type === "button") {
