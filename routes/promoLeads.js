@@ -292,7 +292,11 @@ async function handle(req, res, pathname, method) {
     const v    = validate(LEAD_UPDATE_SCHEMA, body);
     if (!v.ok) return sendErr(res, 400, v.errors[0], { code: 'VALIDATION_ERROR', details: v.errors }), true;
 
-    const result = await updateContact(decodeURIComponent(leadMatch[1]), leadBodyToContact(body), scope);
+    // A one-field edit sends no email; leave the stored address alone rather
+    // than reading that as "clear it" (SC-1168).
+    const patch = leadBodyToContact(body);
+    if (!(body.email || body.Email)) delete patch.email;
+    const result = await updateContact(decodeURIComponent(leadMatch[1]), patch, scope);
     if (!result.ok) return sendErr(res, result.status || 500, result.error), true;
     const updated = Array.isArray(result.data) ? result.data[0] : result.data;
     // No row came back: the id is not a lead in THIS project. Say so, in the

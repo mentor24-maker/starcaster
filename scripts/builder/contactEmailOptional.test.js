@@ -96,3 +96,27 @@ test('POST: a contact is created with no email', async () => {
   assert.equal(db.people.at(-1).first_name, 'Cy');
   assert.equal(db.people.at(-1).email ?? null, null);
 });
+
+test('POST: a contact with no name, company or email is refused', async () => {
+  const before = db.people.length;
+  const res = await send('POST', '/api/contacts', { contactType: '', contactClass: 'persona' });
+  assert.equal(res.status, 400);
+  assert.equal(db.people.length, before);
+});
+
+test('PUT: a JSON null body is a 400, not a 500', async () => {
+  const res = await send('PUT', '/api/contacts/c1', null);
+  assert.ok(res.status >= 400 && res.status < 500, JSON.stringify(res));
+});
+
+test('PUT /api/promo-leads with no email leaves the stored address alone', async () => {
+  const { handle: leads } = require('../../routes/promoLeads.js');
+  const req = Readable.from([Buffer.from(JSON.stringify({ status: 'contacted' }))]);
+  Object.assign(req, { method: 'PUT', url: '/api/promo-leads/c1', headers: { 'x-project-id': 'proj_a', 'content-type': 'application/json' }, authUser: { id: "u1" }, projectContext: { project: { id: "proj_a" }, projects: [{ id: "proj_a" }] } });
+  const out = { status: 0 };
+  const res = { setHeader() {}, getHeader() {}, end() { out.status = res.statusCode; } };
+  await leads(req, res, '/api/promo-leads/c1', 'PUT');
+  assert.equal(out.status, 200);
+  assert.equal(db.people[0].email, 'old@example.com');
+  assert.equal(db.contacts[0].email, 'old@example.com');
+});

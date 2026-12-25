@@ -653,11 +653,18 @@ App.contacts = (function () {
 
   // Blank boxes are left out of the payload, so an emptied Email box has to be
   // sent as null: that is what tells the server to clear the address (SC-1168).
-  function toContactEditPayload(form) {
+  function toContactEditPayload(form, id) {
     const payload = toContactPayload(form);
     const email = form.elements.namedItem('email');
-    if (email && !String(email.value || '').trim()) payload.email = null;
+    // Only when the contact HAD an address that the box was emptied of.
+    const loaded = findContactById(id);
+    if (email && !String(email.value || '').trim() && loaded && String(loaded.email || '').trim()) payload.email = null;
     return payload;
+  }
+
+  const NEEDS_SOMETHING_MSG = 'Enter a first name, last name, company or email for this contact.';
+  function payloadHasIdentity(payload) {
+    return ['firstName', 'lastName', 'company', 'email'].some((k) => String(payload[k] || '').trim());
   }
 
   function findContactById(id) {
@@ -3984,6 +3991,7 @@ App.contacts = (function () {
       }
       const savedReturnPage = returnPageOnSave;
       const addMeta = pendingAddContactMeta;
+      if (!payloadHasIdentity(payload)) { notify(NEEDS_SOMETHING_MSG, true); return; }
       try {
         const res = await api('/api/contacts', { method: 'POST', body: JSON.stringify(payload) });
         const created = res?.contact || res?.data || null;
@@ -4046,7 +4054,7 @@ App.contacts = (function () {
         try {
           await api(`/api/contacts/${encodeURIComponent(id)}`, {
             method: 'PUT',
-            body: JSON.stringify(toContactEditPayload(els.contactEditForm)),
+            body: JSON.stringify(toContactEditPayload(els.contactEditForm, id)),
           });
           notify('Contact updated');
           await App.refresh();
@@ -4064,10 +4072,12 @@ App.contacts = (function () {
     if (els.contactCloneForm) {
       els.contactCloneForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const clonePayload = toContactPayload(els.contactCloneForm);
+        if (!payloadHasIdentity(clonePayload)) { notify(NEEDS_SOMETHING_MSG, true); return; }
         try {
           await api('/api/contacts', {
             method: 'POST',
-            body: JSON.stringify(toContactPayload(els.contactCloneForm)),
+            body: JSON.stringify(clonePayload),
           });
           els.contactCloneForm.reset();
           notify('Contact cloned');
