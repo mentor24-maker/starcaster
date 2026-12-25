@@ -5,7 +5,7 @@ const assert = require('node:assert');
 const path = require('path');
 
 const lib = require(path.join(__dirname, '..', '..', 'lib', 'assetReferenceRewrite'));
-const { rewriteAssetReferences, buildReplacementMap, rewriteNode, describeRewrite } = lib;
+const { rewriteAssetReferences, buildReplacementMap, rewriteNode, stillHolds, describeRewrite } = lib;
 
 const OLD = 'https://x.public.blob.vercel-storage.com/old.png';
 const OLD_800 = 'https://x.public.blob.vercel-storage.com/old-800.webp';
@@ -233,4 +233,35 @@ test('a page whose re-read throws is named and the run carries on', async () => 
   assert.strictEqual(r.failed[0].id, '1');
   assert.strictEqual(r.failed[0].error, 'boom');
   assert.strictEqual(r.pagesUpdated, 1);
+});
+
+test('addresses inside a module item list (JSON held in one text field) are swapped, and the list still parses', async () => {
+  const items = JSON.stringify([
+    { imageUrl: OLD, caption: 'one' },
+    { imageUrl: OLD_800, caption: 'two' },
+    { imageUrl: 'https://other.example/keep.png', caption: 'three' },
+  ]);
+  const page = { sections: [{ modules: [{ type: 'carousel', settings: { items } }] }] };
+  const map = buildReplacementMap(oldAsset, newAsset);
+  const r = rewriteNode(page, map);
+  assert.strictEqual(r.changed, true);
+  const out = JSON.parse(r.value.sections[0].modules[0].settings.items);
+  assert.strictEqual(out.length, 3);
+  assert.strictEqual(out[0].imageUrl, NEW);
+  assert.strictEqual(out[1].imageUrl, NEW_800);
+  assert.strictEqual(out[2].imageUrl, 'https://other.example/keep.png');
+  assert.strictEqual(stillHolds(r.value, map), false);
+
+  // An untouched list is the very same text, byte for byte.
+  const untouched = { items: '[ {"imageUrl":"https://other.example/a.png"} ]' };
+  const u = rewriteNode(untouched, map);
+  assert.strictEqual(u.changed, false);
+  assert.strictEqual(u.value, untouched);
+
+  // Through the real flow: the page is written, counted and the read-back sees no old address.
+  const stores = fakeStores({ pages: [{ id: 'p1', projectId: 'proj', name: 'Cup', layoutSections: [{ modules: [{ type: 'carousel', settings: { items } }] }], pageBackground: {}, theme: {}, updatedAt: 't1' }] });
+  const res = await rewriteAssetReferences(oldAsset, newAsset, { projectId: 'proj' }, stores.deps);
+  assert.strictEqual(res.pagesUpdated, 1);
+  assert.deepStrictEqual(res.failed, []);
+  assert.strictEqual(JSON.parse(stores.live.get('p1').layoutSections[0].modules[0].settings.items)[0].imageUrl, NEW);
 });

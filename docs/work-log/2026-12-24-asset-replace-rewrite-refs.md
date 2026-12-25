@@ -7,3 +7,5 @@ Now, after a replace (the Edit Asset upload, other file types, and the Image Edi
 **Rework (review notes).** Saved sections were being refused by the store every time, because their save did not say which version it started from; they now do, so a section someone saved in between is named instead of overwritten. A page is now re-read right before it is written and saved against that copy's date, so an edit made during a long replace is not overwritten. With no project named, nothing is listed or written (the stores would otherwise return every project's rows). Rich-text `srcset` lists are now switched too.
 
 A page that failed to re-read used to crash the replace summary with a hidden error; it is now named on screen with its real reason.
+
+Review round 3: a carousel (and FAQ, breadcrumb, blog table of contents) keeps its list of items as one block of text, so the pictures inside it were skipped and the message wrongly said no page used the file. The rewrite now reads that text as a list, swaps the addresses inside, and writes it back as text only when something changed. A new test uses that real shape and fails if the fix is taken out.
