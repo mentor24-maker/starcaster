@@ -100,7 +100,7 @@ export default function NoWorkspacePanel(): JSX.Element {
 
   return (
     <div ref={hostRef} className="card" style={{ maxWidth: '40rem', margin: '2rem auto' }}>
-      <h2 style={{ marginTop: 0 }}>{name ? `Welcome, ${name}` : 'Welcome to StarCaster'}</h2>
+      <h1 style={{ marginTop: 0 }}>{name ? `Welcome, ${name}` : 'Welcome to StarCaster'}</h1>
       <p>
         Your account is ready, but you have not been given a workspace yet — so there is
         nothing to show you here. Whoever invited you needs to add you to one.

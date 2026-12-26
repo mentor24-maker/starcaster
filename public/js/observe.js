@@ -71,7 +71,7 @@ App.loadUsageReports = async function() {
 
       html += `
         <div class="card">
-          <h3 style="margin-top:0; text-transform:uppercase; letter-spacing:0.5px; font-size:1rem;">${p}</h3>
+          <h3 style="margin-top:0;">${p}</h3>
           <div style="font-size: 0.85rem; margin-bottom: 0.5rem; color: var(--muted);">
              <strong>${data.totalQueries}</strong> recent telemetry logs
           </div>
@@ -118,7 +118,7 @@ App.loadObserveReports = async function() {
         providerCardsHtml += `
           <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
             <div>
-              <h3 style="margin-top:0; text-transform:uppercase; letter-spacing:0.5px; font-size:1rem; border-bottom:1px solid var(--border); padding-bottom: 0.5rem;">${p}</h3>
+              <h3 style="margin-top:0; border-bottom:1px solid var(--border); padding-bottom: 0.5rem;">${p}</h3>
               <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
                 <span style="color: var(--muted); text-transform: capitalize;">${config.metric.replace(/_/g, ' ')}</span>
                 <strong>${usageCount.toLocaleString()}</strong>
@@ -135,7 +135,7 @@ App.loadObserveReports = async function() {
 
     container.innerHTML = `
       <div style="margin-bottom: 2rem; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-container); padding: 2rem; text-align: center;">
-        <h2 style="margin: 0 0 0.5rem 0; font-size: 1.25rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px;">Total Aggregate Burn</h2>
+        <h2 style="margin: 0 0 0.5rem 0; color: var(--ink-secondary);">Total Aggregate Burn</h2>
         <div style="font-size: 3.5rem; font-weight: 800; color: var(--ink); line-height: 1;">$${totalGlobalCost.toFixed(3)}</div>
         <p style="margin: 1rem 0 0 0; font-size: 0.9rem; color: var(--muted); max-width: 600px; margin-left: auto; margin-right: auto;">
           Estimated cumulative cost based on standard industry averages mapped perfectly against your raw logical telemetry. This represents lifetime structural footprint spanning all physical vendor dependencies.

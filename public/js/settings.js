@@ -1236,7 +1236,7 @@ App.settings = (function () {
     const heading = document.getElementById('settingsApisHeading');
     if (!heading) return;
     const text = String(channelLabel || '').trim();
-    heading.textContent = text ? `Settings: APIs — Channel: ${text}` : 'Settings: APIs';
+    heading.textContent = text ? `APIs — Channel: ${text}` : 'APIs';
   }
 
   function refreshSettingsApisHeadingFromUi() {

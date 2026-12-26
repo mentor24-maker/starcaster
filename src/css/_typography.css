@@ -12,6 +12,41 @@ h2 {
 h3 {
   font-size: 1.5em;
 }
+
+/*
+ * Heading levels inside StarCaster's ADMIN screens (Alphire UX 4.4): the one
+ * title is an <h1> at the page-title size, and nothing under it is bigger. A
+ * bare <h2> is a column or card title, <h3> a section, <h4> a sub-section.
+ * Before this a bare <h3> was 24px, the same as the title.
+ *
+ * THE FENCE (docs/ALPHIRE_UX.md): clients' published pages load this same file
+ * and keep the bare sizes above, so every rule here needs `body.alphire-admin`
+ * and skips `.builder-public-site`, the Builder's drawing of a published page.
+ * `:where()` keeps their weight at one element, exactly like the bare rules
+ * above, so a heading with a class of its own (`.editor-title`, a card's
+ * `h3`) still wins.
+ */
+:where(body.alphire-admin) h1:not(:where(.builder-public-site *)) {
+  font-size: var(--page-title-size);
+  line-height: var(--leading-tight);
+}
+
+:where(body.alphire-admin) h2:not(:where(.builder-public-site *)) {
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+}
+
+:where(body.alphire-admin) h3:not(:where(.builder-public-site *)) {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+}
+
+:where(body.alphire-admin) h4:not(:where(.builder-public-site *)) {
+  font-size: var(--text-base);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+}
 p {
   color: var(--ink-secondary);
   line-height: 1.6;

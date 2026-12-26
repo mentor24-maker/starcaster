@@ -1,7 +1,7 @@
 
       <section id="assetsPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Assets</h2>
+          <h1>Assets</h1>
           <div class="page-heading-actions">
             <button id="openCreateVideoToolBtn" type="button" class="btn hidden" onclick="App.assetsVideo.openCreateVideoTool(); return false;">Create Video</button>
             <button id="openAssetFieldImportBtn" type="button" class="btn assets-header-action-btn hidden" onclick="App.assetFieldImport.openModal({ fromType: 'image', toType: 'tweet' }); return false;">Import from Assets</button>
@@ -302,7 +302,10 @@
       </section>
       <section id="addAssetPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2 id="assetFormTitle"><a href="#" class="page-heading-back-link" data-back-click="assets.openAssetsLanding">Assets</a>: Add Asset</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-click="assets.openAssetsLanding">Assets</a></nav>
+            <h1 id="assetFormTitle">Add Asset</h1>
+          </div>
         </div>
         <div class="asset-edit-layout">
           <form id="assetForm" class="standard-form-grid">
@@ -428,7 +431,10 @@
       </section>
       <section id="assetCategoriesPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Assets: Categories</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Assets</span></nav>
+            <h1>Categories</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" onclick="App.assetCategories.openCategoriesCreate(); return false;" class="btn btn-primary">Create Category</button>
             <button type="button" onclick="App.assetCategories.openCategoriesPage(); return false;" class="btn">Back To Categories</button>
@@ -496,7 +502,7 @@
       </section>
       <section id="manageAssetCategoriesPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Manage Asset Categories</h2>
+          <h1>Manage Asset Categories</h1>
           <div class="page-heading-actions">
             <button id="openCreateAssetCategoryPageBtn" type="button" onclick="App.assetCategories.openCategoriesCreate(); return false;" class="btn btn-primary">Create Category</button>
             <button type="button" onclick="App.assetCategories.openCategoriesPage(); return false;" class="btn">Back To Categories</button>
@@ -506,13 +512,19 @@
       </section>
       <section id="createAssetCategoryPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2><a href="#" class="page-heading-back-link" data-back-click="assetCategories.openCategoriesPage">Assets: Categories</a>: Create</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-click="assetCategories.openCategoriesPage">Assets &rsaquo; Categories</a></nav>
+            <h1>Create Category</h1>
+          </div>
         </div>
         <p class="page-heading-desc">The create form now opens inline on the main Categories page.</p>
       </section>
       <section id="editAssetCategoryPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2><a href="#" class="page-heading-back-link" data-back-click="assetCategories.openCategoriesPage">Assets: Categories</a>: Edit</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-click="assetCategories.openCategoriesPage">Assets &rsaquo; Categories</a></nav>
+            <h1>Edit Category</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" onclick="App.assetCategories.openCategoriesCreate(); return false;" class="btn btn-primary">Create Category</button>
             <button id="backFromEditAssetCategoryBtn" type="button" onclick="App.assetCategories.openCategoriesPage(); return false;" class="btn">Back To Categories</button>
@@ -547,13 +559,19 @@
       </section>
       <section id="assetsImagesPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Assets: Images</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Assets</span></nav>
+            <h1>Images</h1>
+          </div>
         </div>
         <p class="page-heading-desc">Images module placeholder.</p>
       </section>
       <section id="assetsVideoPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Assets: Video</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Assets</span></nav>
+            <h1>Video</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" class="btn" onclick="App.assetsVideo.openCreateVideoTool(); return false;">Create Video</button>
             <button type="button" onclick="App.assets.openAssetsManager('Video'); return false;" class="btn">Manage Videos</button>
@@ -563,7 +581,7 @@
       </section>
       <section id="assetsCreateVideoToolPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Video Production Factory</h2>
+          <h1>Video Production Factory</h1>
           <div class="page-heading-actions">
             <button type="button" onclick="App.assetsVideo.closeCreateVideoTool(); return false;" class="btn">Return to Videos</button>
             <button type="button" class="btn" onclick="App.openAssetsLanding(); return false;">Return to Assets</button>
@@ -860,13 +878,19 @@
       </section>
       <section id="assetsMusicPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Assets: Audio</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Assets</span></nav>
+            <h1>Audio</h1>
+          </div>
         </div>
         <p class="page-heading-desc">Audio module placeholder.</p>
       </section>
       <section id="assetsFontsPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Assets: Fonts</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Assets</span></nav>
+            <h1>Fonts</h1>
+          </div>
         </div>
         <p class="page-heading-desc">Fonts that are not Google Fonts, each name drawn in its own lettering. Only fonts a business website may use are accepted.</p>
         <!-- React island. Mounted by react-entry.js; see components/fonts/fonts-manager.tsx. -->
@@ -874,7 +898,10 @@
       </section>
       <section id="assetsContextPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Assets: Context</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Assets</span></nav>
+            <h1>Context</h1>
+          </div>
         </div>
         <p class="page-heading-desc">Reference material agents read: notes about this project they should know before they work on it.</p>
         <!-- React island. Mounted by builder-react-entry.tsx (it carries the rich-text editor); see components/context/context-manager.tsx. -->

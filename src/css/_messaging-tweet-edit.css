@@ -75,11 +75,9 @@
 
 .messaging-tweet-edit-assoc-group h4 {
   margin: 0 0 0.35rem;
-  font-size: 0.82rem;
+  font-size: var(--text-base);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: var(--muted, #536471);
+  color: var(--ink-primary);
 }
 
 .messaging-tweet-edit-assoc-items {

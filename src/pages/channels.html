@@ -1,7 +1,7 @@
 
       <section id="channelsPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2 id="channelsPageHeading">Channels</h2>
+          <h1 id="channelsPageHeading">Channels</h1>
           <div class="page-heading-actions">
             <button type="button" onclick="App.channels.openChannelsPage(); return false;" class="btn">Refresh</button>
           </div>
@@ -88,7 +88,10 @@
       </section>
       <section id="editChannelPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2><a href="#" class="page-heading-back-link" data-back-click="channels.openChannelsPage">Channels</a>: Edit</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-click="channels.openChannelsPage">Channels</a></nav>
+            <h1>Edit Channel</h1>
+          </div>
           <div class="page-heading-actions">
           </div>
         </div>

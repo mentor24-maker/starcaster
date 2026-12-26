@@ -235,7 +235,7 @@ App.channels = (function () {
     activePlatformFilter = '';
 
     const heading = byId('channelsPageHeading');
-    if (heading) heading.textContent = 'Channels';
+    if (heading) App.setPageTitle(heading, 'Channels', '');
     const subtitle = byId('channelsPageSubtitle');
     if (subtitle) {
       subtitle.textContent =
@@ -256,7 +256,7 @@ App.channels = (function () {
 
     const headerDisplay = type === 'virtual' ? 'Virtual Channels' : 'Organic Channels';
     const heading = byId('channelsPageHeading');
-    if (heading) heading.textContent = `Channels: ${headerDisplay}`;
+    if (heading) App.setPageTitle(heading, headerDisplay, 'Channels');
 
     const subtitle = byId('channelsPageSubtitle');
     if (subtitle) {

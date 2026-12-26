@@ -4128,14 +4128,7 @@ App.builder = (function () {
       const label = safeText(snap.label) || 'Untitled';
       const timestamp = snap.createdAt ? new Date(snap.createdAt).toLocaleString() : '';
       if (heading) {
-        heading.textContent = '';
-        const backLink = document.createElement('a');
-        backLink.href = '#';
-        backLink.className = 'page-heading-back-link';
-        backLink.dataset.backPage = 'builderPageArchivesPage';
-        backLink.textContent = 'Archives';
-        heading.appendChild(backLink);
-        heading.appendChild(document.createTextNode(` › ${label}${timestamp ? ' — ' + timestamp : ''}`));
+        heading.textContent = `${label}${timestamp ? ' — ' + timestamp : ''}`;
       }
       const archivePages = Array.isArray(snap.pages) ? snap.pages : [];
       activeArchivePages = archivePages;
@@ -8281,7 +8274,7 @@ App.builder = (function () {
     const title = byId('builderPagesFormTitle');
     const submitBtn = byId('builderPagesSubmitBtn');
     const form = els.builderPagesForm;
-    if (title) title.textContent = isEditing ? 'Builder: Edit Page' : 'Builder: Create Page';
+    if (title) title.textContent = isEditing ? 'Edit Page' : 'Create Page';
     if (submitBtn) submitBtn.textContent = isEditing ? 'Update Page' : 'Save Page';
     if (form) {
       form.classList.toggle('builder-landing-page-editing', Boolean(isEditing));
@@ -8777,7 +8770,7 @@ App.builder = (function () {
     const saveBtn = byId('builderLandingPageVisualSaveBtn');
     const backBtn = byId('builderLandingPageVisualBackBtn');
     const subject = activeLandingPageVisualMode === 'template' ? 'Template' : 'Page';
-    if (title) title.textContent = record ? `Visual Editor: ${safeText(record.name) || subject}` : `Visual ${subject} Editor`;
+    if (title) title.textContent = record ? `Visual Editor — ${safeText(record.name) || subject}` : `Visual ${subject} Editor`;
     if (saveBtn) saveBtn.textContent = activeLandingPageVisualMode === 'template' ? 'Save Template' : 'Save All Changes';
     if (backBtn) backBtn.textContent = activeLandingPageVisualMode === 'template' ? 'Back To Templates' : 'Back To Pages';
   }
@@ -10145,7 +10138,7 @@ App.builder = (function () {
     const host = byId('builderTemplateEditorModules');
     if (!host) return;
     let draggedIndex = null;
-    if (title) title.textContent = 'Email: Modular';
+    if (title) title.textContent = 'Modular Email';
     if (meta) meta.textContent = 'Build the email as ordered blocks. Use move buttons to rearrange sections.';
     host.textContent = '';
 
@@ -10434,7 +10427,7 @@ App.builder = (function () {
     if (baseTemplateWrap) {
       baseTemplateWrap.classList.toggle('hidden', modularPageEditorMode !== 'page');
     }
-    if (title) title.textContent = modularPageEditorMode === 'page' ? 'Page: Modular' : 'Page Template: Modular';
+    if (title) title.textContent = modularPageEditorMode === 'page' ? 'Modular Page' : 'Modular Page Template';
     if (meta) {
       meta.textContent = modularPageEditorMode === 'page'
         ? 'Choose a template, then configure the modules for this page and save it as a page.'
@@ -11616,7 +11609,7 @@ App.builder = (function () {
     const meta = byId('builderPageTemplateEditorMeta');
     const host = byId('builderPageTemplateEditorSections');
     if (!host || !modularPageTemplateDraft) return;
-    if (title) title.textContent = modularPageEditorMode === 'page' ? '' : 'Page: Modular';
+    if (title) title.textContent = modularPageEditorMode === 'page' ? '' : 'Modular Page';
     if (meta) meta.textContent = modularPageEditorMode === 'page' ? '' : 'Drag row layouts into the workspace. Dropping a layout creates a row of empty cells.';
     host.textContent = '';
     host.className = 'builder-template-module-list builder-page-template-workspace';

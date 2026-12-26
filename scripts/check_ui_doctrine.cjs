@@ -1301,6 +1301,62 @@ function report() {
 }
 
 // ---------------------------------------------------------------------------
+// H1: an admin screen's title (Alphire UX 4.1 to 4.3, SC-1174).
+//
+// The title row is `.page-heading-row`, its title an <h1> with the screen's
+// plain name; where the screen sits inside another, the parent goes in a trail
+// (`.page-trail`) above it, never in the title as "Contacts: Settings". The
+// line under it is one sentence of 150 characters or fewer. Before this the
+// titles were <h2>s and the page had no <h1> at all, so a bare <h3> at 24px
+// was the same size as the title.
+//
+// Reads the markup the screens are written in: src/pages/**, src/layout.html
+// and the pages `public/js/*.js` builds. A title written with a mid-word colon
+// in code (`'Channels: ' + x`) is not seen here; the browser check is
+// `scripts/ui/check_titles.mjs`.
+function h1Problems(src) {
+  const out = [];
+  const lineOf = (i) => src.slice(0, i).split('\n').length;
+  const rowH2 = /<div\b[^>]*class="[^"]*\bpage-heading-row\b[^"]*"[^>]*>\s*(?:<div class="page-heading-title">\s*(?:<nav[\s\S]*?<\/nav>\s*)?)?<h2\b/g;
+  let m;
+  while ((m = rowH2.exec(src))) {
+    out.push({ line: lineOf(m.index), why: 'the screen title is an <h2>: a screen title is the <h1> (Alphire UX 4.1)' });
+  }
+  const h1 = /<h1\b[^>]*>([\s\S]*?)<\/h1>/g;
+  while ((m = h1.exec(src))) {
+    const text = m[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+    if (/^[^:]{1,40}: \S/.test(text) && !/\$\{/.test(text)) {
+      out.push({ line: lineOf(m.index), why: `title "${text}" reads "Parent: Child": the title is the plain name and the parent goes in a trail above it (Alphire UX 4.2)` });
+    }
+    if (/^[A-Z0-9 &]{6,}$/.test(text) && /[A-Z]{3}/.test(text) && text !== text.toLowerCase() && /\s/.test(text)) {
+      out.push({ line: lineOf(m.index), why: `title "${text}" is in capitals (Alphire UX 4.5)` });
+    }
+  }
+  const desc = /<p\b[^>]*class="[^"]*\bpage-heading-desc\b[^"]*"[^>]*>([\s\S]*?)<\/p>/g;
+  while ((m = desc.exec(src))) {
+    const text = m[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+    if (text.length > 150) {
+      out.push({ line: lineOf(m.index), why: `the line under the title is ${text.length} characters; 150 at most (Alphire UX 4.3)` });
+    }
+  }
+  return out;
+}
+
+function checkScreenTitles(files) {
+  for (const f of files) {
+    if (!/^(src\/pages\/.*\.html|src\/layout\.html|public\/js\/[^/]+\.js)$/.test(f)) continue;
+    if (/richtext-vendor/.test(f)) continue;
+    const src = fs.readFileSync(f, 'utf8');
+    for (const p of h1Problems(src)) {
+      failures.push(
+        `[H1] ${f}:${p.line}  ${p.why}\n` +
+        `      (docs/ALPHIRE_UX.md, "Titles and headings"; the markup is src/pages/*.html)`
+      );
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 
 function run({ all = false } = {}) {
   failures.length = 0;
@@ -1335,6 +1391,9 @@ function run({ all = false } = {}) {
     // the four kinds, so anything it catches is new.
     checkAdminButtons(sh("git ls-files 'src/pages' src/layout.html 'public/js/*.js' 'components/**/*.tsx'").split('\n').filter(Boolean));
     checkAdminButtonPaint(sh("git ls-files 'src/pages' src/layout.html 'public/js/*.js' 'components/**/*.tsx' 'src/css/*.css'").split('\n').filter(Boolean));
+    // H1 is gated repo-wide from day one: SC-1174 gave every admin screen one
+    // plain <h1>, so anything it catches is new.
+    checkScreenTitles(sh("git ls-files 'src/pages' src/layout.html 'public/js/*.js'").split('\n').filter(Boolean));
   } else {
     const files = stagedFiles();
     if (!files.length) return { failures, notes };
@@ -1350,6 +1409,7 @@ function run({ all = false } = {}) {
     checkSizeSelectStep(files);
     checkSaveButtonClass(files);
     checkAdminButtons(files);
+    checkScreenTitles(files);
     // The paint check reads the css and the admin files together, so a change to
     // either side re-reads both.
     if (files.some((f) => /^(src\/css\/|src\/pages\/|src\/layout\.html|public\/js\/|components\/)/.test(f))) {
@@ -1373,7 +1433,7 @@ function run({ all = false } = {}) {
 // w8NumberFields is exported for scripts/builder/uiDoctrineSizeStep.test.js —
 // the parser is the part with edge cases, and a checker nobody tests is a
 // checker that can silently stop catching things.
-module.exports = { run, w8NumberFields, b1SaveButtonsMissingClass, b2Problems, b2CreatedProblems, b2IconOnlyProblems, b2KindProblems, b2AllProblems, b2IconClassReplacedProblems, b2PaintProblems, b2ParentPaintProblems };
+module.exports = { run, w8NumberFields, b1SaveButtonsMissingClass, b2Problems, b2CreatedProblems, b2IconOnlyProblems, b2KindProblems, b2AllProblems, b2IconClassReplacedProblems, b2PaintProblems, b2ParentPaintProblems, h1Problems };
 
 if (require.main === module) {
   if (String(process.env.SKIP_CONVENTIONS || '') === '1') {

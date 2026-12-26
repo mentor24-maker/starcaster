@@ -494,7 +494,10 @@ App.messaging = (function () {
     const ids = getSimpleContentIds(config);
     return `
         <div class="page-heading-row">
-          <h2>Messaging: ${config.pluralLabel}</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Messaging</span></nav>
+            <h1>${config.pluralLabel}</h1>
+          </div>
           <div class="page-heading-actions">
             <button id="${ids.categoryBtnId}" type="button" class="btn">Topics</button>
             ${config.webPageImportToType ? `<button type="button" class="btn" onclick="App.assetFieldImport.openModal({ fromType: 'web-page', toType: '${config.webPageImportToType}' }); return false;">Import from Web Pages</button>` : ''}
@@ -634,7 +637,7 @@ App.messaging = (function () {
     const ids = getSimpleContentIds(config);
     return `
         <div class="page-heading-row">
-          <h2>Bulk Edit ${config.pluralLabel}</h2>
+          <h1>Bulk Edit ${config.pluralLabel}</h1>
           <button id="${ids.bulkBackBtnId}" type="button" class="btn">Back To ${config.pluralLabel}</button>
         </div>
         <p id="${ids.bulkSummaryId}">No ${config.pluralLower} selected.</p>

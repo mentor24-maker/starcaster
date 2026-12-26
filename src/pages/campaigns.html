@@ -1,7 +1,7 @@
 
       <section id="campaignsPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Campaigns</h2>
+          <h1>Campaigns</h1>
           <div class="page-heading-actions">
             <button id="campaignToggleRulesBtn" type="button" class="btn">Channel Rules</button>
             <button id="campaignCreateBtn" type="button" class="btn btn-primary" onclick="App.setActivePage('campaignCreatePage'); return false;">Create Campaign</button>
@@ -94,7 +94,10 @@
 
       <section id="campaignCreatePage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2><a href="#" class="page-heading-back-link" data-back-page="campaignsPage">Campaigns</a>: Create</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-page="campaignsPage">Campaigns</a></nav>
+            <h1>Create Campaign</h1>
+          </div>
           <div class="page-heading-actions">
             <button id="campaignPreviewBtn" type="button" class="btn">Preview</button>
           </div>

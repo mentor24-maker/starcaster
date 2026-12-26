@@ -4,17 +4,54 @@
  * buttons on the same row, and an optional one-line description in small
  * grey text underneath. Never two titles.
  */
+.page-heading-row h1,
 .page-heading-row h2 {
   margin: 0;
   font-size: var(--page-title-size);
+  font-weight: 800;
   line-height: var(--leading-tight);
+}
+
+/*
+ * The title and, above it, the trail that says where the screen sits
+ * (Alphire UX 4.1, 4.2): "Contacts" over "Settings". A screen that does not sit
+ * inside another has no trail. The title is the bare name; it is the trail's
+ * job to carry the rest.
+ */
+.page-heading-title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.page-trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--page-desc-size);
+  line-height: var(--leading-normal);
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+
+.page-trail a.page-heading-back-link,
+.page-trail a.page-heading-back-link:visited {
+  color: var(--ink-secondary);
+}
+
+.page-trail a.page-heading-back-link:hover,
+.page-trail a.page-heading-back-link:focus-visible {
+  color: var(--ink-primary);
+  text-decoration: underline;
 }
 
 .page-heading-desc {
   margin: calc(-1 * var(--space-2)) 0 var(--space-5);
   font-size: var(--page-desc-size);
   line-height: var(--leading-normal);
-  color: var(--muted);
+  color: var(--ink-secondary);
 }
 
 /* At phone width the description may take two lines, never more. */
