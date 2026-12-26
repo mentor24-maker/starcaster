@@ -1,11 +1,11 @@
 
-      <section id="settingsPage" class="app-page hidden">
+      <section id="settingsPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <h1>Settings</h1>
         </div>
         <p class="page-heading-desc">Settings page placeholder.</p>
       </section>
-      <section id="envConfigPage" class="app-page hidden">
+      <section id="envConfigPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><span>Settings</span></nav>
@@ -49,7 +49,7 @@
           </div>
         </div>
       </section>
-      <section id="settingsProfilePage" class="app-page hidden">
+      <section id="settingsProfilePage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><span>Settings</span></nav>
@@ -84,7 +84,7 @@
               
               
                 <label for="settingsProfileWebsite">Website</label>
-                <input id="settingsProfileWebsite" name="website" />
+                <input class="field-w-long" id="settingsProfileWebsite" name="website" />
               
               
                 <label for="settingsProfileLogoFile">Avatar Upload</label>
@@ -105,7 +105,7 @@
           <input id="settingsProfileLogoDataUrl" name="logo_data_url" type="hidden" />
         </form>
       </section>
-      <section id="settingsProjectsPage" class="app-page hidden">
+      <section id="settingsProjectsPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><span>Settings</span></nav>
@@ -128,7 +128,7 @@
           </div>
           <div class="form-row">
             <label for="settingsNewProjectDefaultUrl">Default URL</label>
-            <input id="settingsNewProjectDefaultUrl" required placeholder="https://example.com" />
+            <input class="field-w-long" id="settingsNewProjectDefaultUrl" required placeholder="https://example.com" />
           </div>
           <div class="page-heading-actions" style="justify-content:flex-start;">
             <button id="settingsCreateProjectBtn" type="button" class="btn btn-save">Save Project</button>
@@ -156,7 +156,7 @@
              each row's Set Active button does the same job. -->
         <p class="meta">Set Active makes a project your working project. Edit opens the project editor and also makes it your working project.</p>
       </section>
-      <section id="settingsProjectDetailPage" class="app-page hidden">
+      <section id="settingsProjectDetailPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-click="settings.openProjectsPage">Settings &rsaquo; Projects</a></nav>
@@ -191,7 +191,7 @@
               <p class="meta project-details-field-hint">Point this domain at the Vercel deployment and visitors will see this project's published Builder pages.</p>
               <div class="form-row">
                 <label for="settingsProjectDefaultUrlInput">Default URL</label>
-                <input id="settingsProjectDefaultUrlInput" placeholder="https://example.com" />
+                <input class="field-w-long" id="settingsProjectDefaultUrlInput" placeholder="https://example.com" />
               </div>
               <p class="meta project-details-field-hint">Used as the default link for Campaign and Promote: Social posts when no campaign-specific URL is selected. Leave blank for none.</p>
               <div class="form-row">
@@ -318,7 +318,7 @@
                 <div class="clusters-col">
                   <p class="project-details-section-heading">Clusters</p>
                   <form id="settingsClusterAddForm" class="cluster-add-form">
-                    <input id="settingsClusterNameInput" type="text" placeholder="Cluster name" autocomplete="off" />
+                    <input id="settingsClusterNameInput" aria-label="Cluster name" type="text" placeholder="Cluster name" autocomplete="off" />
                     <button type="submit" class="btn btn-sm">Add</button>
                   </form>
                   <div id="settingsClustersList" class="clusters-list"></div>
@@ -337,7 +337,7 @@
           </div>
         </div>
       </section>
-      <section id="settingsAgentsPage" class="app-page hidden">
+      <section id="settingsAgentsPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><span>Settings</span></nav>
@@ -346,7 +346,7 @@
         </div>
         <p class="page-heading-desc">Agents settings placeholder.</p>
       </section>
-      <section id="settingsDatabasePage" class="app-page hidden">
+      <section id="settingsDatabasePage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><span>Settings</span></nav>
@@ -357,7 +357,7 @@
         <form id="dbConnectionForm" class="standard-form-grid form-grid-beside">
           
             <label for="dbSupabaseUrl">Supabase Project URL</label>
-            <input id="dbSupabaseUrl" name="url" required />
+            <input class="field-w-long" id="dbSupabaseUrl" name="url" required />
           
           
             <label for="dbSupabaseServiceRoleKey">Supabase Service Role Key</label>
@@ -456,7 +456,7 @@
           </table>
         </div>
       </section>
-      <section id="settingsApisPage" class="app-page hidden">
+      <section id="settingsApisPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><span>Settings</span></nav>
@@ -609,8 +609,8 @@
           </form>
         </div>
 
-        <div id="facebookPagePickerModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="facebookPagePickerModalTitle">
-          <div class="modal-content standard-form-grid" style="display:block;max-width:520px;">
+        <div id="facebookPagePickerModal" class="modal-overlay alphire-forms hidden" role="dialog" aria-modal="true" aria-labelledby="facebookPagePickerModalTitle">
+          <div class="modal-content standard-form-grid form-block-short form-block-stacked">
             <div class="standard-form-grid-full page-heading-row">
               <h3 id="facebookPagePickerModalTitle">Connection: Select Facebook Page</h3>
             </div>
@@ -645,7 +645,7 @@
         </div>
       </section>
 
-      <section id="settingsAiQuotaPage" class="app-page hidden">
+      <section id="settingsAiQuotaPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><span>Settings</span></nav>
@@ -659,7 +659,7 @@
         <div id="aiQuotaReactRoot"></div>
       </section>
 
-      <section id="settingsConnectionsPage" class="app-page hidden">
+      <section id="settingsConnectionsPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><span>Settings</span></nav>
@@ -673,7 +673,7 @@
         <div id="connectionsReactRoot"></div>
       </section>
 
-      <section id="settingsInvitationsPage" class="app-page hidden">
+      <section id="settingsInvitationsPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><span>Settings</span></nav>
@@ -692,6 +692,6 @@
         invited without one. Every other screen would be empty and noisy for
         them, so the shell routes here and hides the menu (body.no-workspace-view).
       -->
-      <section id="noWorkspacePage" class="app-page hidden">
+      <section id="noWorkspacePage" class="app-page alphire-forms hidden">
         <div id="noWorkspaceReactRoot"></div>
       </section>

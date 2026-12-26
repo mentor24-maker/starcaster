@@ -1216,14 +1216,14 @@ App.crm = (function () {
     </tr>`;
 
     if (!currentContacts.length) {
-      body.innerHTML = `<tr><td colspan="${fields.slice(0,6).length + 3}" style="text-align:center; padding:2rem; color:var(--text-secondary);">No contacts yet. Add one or set up a form to start capturing leads.</td></tr>`;
+      body.innerHTML = `<tr><td colspan="${fields.slice(0,6).length + 3}" class="table-empty-cell">No contacts yet. Add one or set up a form to start capturing leads.</td></tr>`;
       return;
     }
 
     body.innerHTML = currentContacts.map((c) => {
       const cols = fields.slice(0, 6).map((f) => {
         const val = f.key === 'email' ? (c.email || '') : (c.data?.[f.key] || '');
-        return `<td style="max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(String(val))}</td>`;
+        return `<td class="table-cell-clipped">${escHtml(String(val))}</td>`;
       }).join('');
       const added = c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '—';
       return `<tr>
@@ -1264,8 +1264,8 @@ App.crm = (function () {
           : escHtml(String(contact?.data?.[f.key] || ''));
         const inputHtml = f.type === 'textarea'
           ? `<textarea id="crmCtField_${escHtml(f.key)}" name="${escHtml(f.key)}" rows="3">${val}</textarea>`
-          : `<input id="crmCtField_${escHtml(f.key)}" name="${escHtml(f.key)}" type="${escHtml(f.type)}" value="${val}" />`;
-        return `<label>${escHtml(f.label)}</label>${inputHtml}`;
+          : `<input id="crmCtField_${escHtml(f.key)}" name="${escHtml(f.key)}" type="${escHtml(f.type)}"${f.type === 'number' ? ' class="field-w-short"' : ''} value="${val}" />`;
+        return `<div class="form-field-above"><label for="crmCtField_${escHtml(f.key)}">${escHtml(f.label)}</label>${inputHtml}</div>`;
       }).join('');
     }
 

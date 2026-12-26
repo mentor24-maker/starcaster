@@ -332,3 +332,156 @@ body.alphire-admin textarea.field-w-long { width: var(--field-w-long); }
 .contacts-go-cell.actions-col .btn {
   white-space: nowrap;
 }
+
+/*
+ * Alphire UX 6 on the CRM, Contacts, Segments and Settings screens (SC-1175).
+ *
+ * Every rule here starts `body.alphire-admin .alphire-forms`, so it can only
+ * reach a screen that wears `alphire-forms` inside the admin shell. A client's
+ * published page, the Builder preview and the About and Explore pages carry
+ * neither class and measure exactly as they did.
+ *
+ *  - 6.3  a label is left-aligned, in a column as wide as the longest label
+ *         and no wider than --field-label-max, at the shared label size;
+ *  - 6.4  a box is one of the three widths, never stretched to its container
+ *         (legacy.css gives every input width: 100%);
+ *  - 6.10 how a label may wrap is the form's own setting, `data-label-wrap` on
+ *         the screen or the form: one-line, two-lines (the default when none
+ *         is set), shortened or free.
+ */
+body.alphire-admin .alphire-forms :where(.standard-form-grid > label, .form-group > label, .form-field-stack > span, .form-field-above > label, .form-row > label) {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: left;
+  max-width: var(--field-label-max);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+body.alphire-admin .alphire-forms .standard-form-grid {
+  grid-template-columns: minmax(var(--field-label-min), max-content) minmax(0, 1fr);
+  column-gap: 1rem;
+  row-gap: 0.75rem;
+}
+
+/* a grid child may shrink below its content, so a long box never pushes the page sideways */
+body.alphire-admin .alphire-forms .standard-form-grid > * { min-width: 0; }
+
+/* two-lines is the default: a label that has not chosen wraps to two lines */
+body.alphire-admin .alphire-forms :where(.standard-form-grid > label, .form-group > label, .form-field-stack > span, .form-field-above > label, .form-row > label) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+body.alphire-admin .alphire-forms[data-label-wrap="one-line"] :where(.standard-form-grid > label, .form-group > label, .form-field-stack > span, .form-field-above > label, .form-row > label),
+body.alphire-admin .alphire-forms [data-label-wrap="one-line"] :where(.standard-form-grid > label, .form-group > label, .form-field-stack > span, .form-field-above > label, .form-row > label) {
+  display: block;
+  white-space: nowrap;
+  max-width: none;
+  overflow: visible;
+}
+body.alphire-admin .alphire-forms[data-label-wrap="shortened"] :where(.standard-form-grid > label, .form-group > label, .form-field-stack > span, .form-field-above > label, .form-row > label),
+body.alphire-admin .alphire-forms [data-label-wrap="shortened"] :where(.standard-form-grid > label, .form-group > label, .form-field-stack > span, .form-field-above > label, .form-row > label) {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+body.alphire-admin .alphire-forms[data-label-wrap="free"] :where(.standard-form-grid > label, .form-group > label, .form-field-stack > span, .form-field-above > label, .form-row > label),
+body.alphire-admin .alphire-forms [data-label-wrap="free"] :where(.standard-form-grid > label, .form-group > label, .form-field-stack > span, .form-field-above > label, .form-row > label) {
+  display: block;
+  overflow: visible;
+}
+
+/* The three widths (SC-1175, plan A: only checked forms). A box is narrowed
+   only inside a layout that has been moved to the new look and opened in a
+   browser: the shared form grid, a label-above block, a stacked field, a
+   Project Details row. Every other box keeps the width legacy.css gives it, so
+   a form nobody has looked at cannot be squeezed by a rule that reaches it by
+   accident. Inside a layout, a text box is short unless it carries a width
+   class; a sentence-long box (a textarea, a web address) takes the long width. */
+body.alphire-admin .alphire-forms :where(.standard-form-grid, .form-field-above, .form-field-stack, .labeled-form .form-row) :where(input, select, textarea):where(:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"], .crm-form-preview-form *)) {
+  width: var(--field-w-short);
+  max-width: 100%;
+  font-size: var(--text-md);
+  box-sizing: border-box;
+}
+body.alphire-admin .alphire-forms :where(.standard-form-grid, .form-field-above, .form-field-stack, .labeled-form .form-row) :where(textarea, input[type="url"], input[type="email"]):where(:not(.crm-form-preview-form *)) {
+  width: var(--field-w-long);
+}
+body.alphire-admin .alphire-forms :where(.standard-form-grid, .form-field-above, .form-field-stack, .labeled-form .form-row) :where(input[type="number"]):where(:not(.crm-form-preview-form *)) {
+  width: var(--field-w-number);
+}
+
+/* Blocks that used to carry inline widths */
+body.alphire-admin .alphire-forms .form-block-short { max-width: calc(var(--field-label-max) + var(--field-w-long) + 1rem); margin: 1.25rem 0; }
+body.alphire-admin .alphire-forms .form-block-wide { max-width: 800px; margin-top: 1rem; }
+body.alphire-admin .alphire-forms .form-block-divided { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-light); }
+body.alphire-admin .alphire-forms .form-block-stacked { display: block; }
+body.alphire-admin .alphire-forms .form-field-stack { display: flex; flex-direction: column; gap: 0.35rem; max-width: var(--field-w-long); margin-bottom: 1rem; }
+body.alphire-admin .alphire-forms .form-rule { margin: 2rem 0; border: 0; border-top: 1px solid var(--border-light); }
+body.alphire-admin .alphire-forms .col-min-wide { min-width: 200px; }
+body.alphire-admin .alphire-forms .crm-timeline-root { max-width: 640px; margin-top: 2rem; }
+body.alphire-admin .alphire-forms .standard-form-grid-full { grid-column: 1 / -1; text-align: left; margin: 0 0 0.25rem; }
+body.alphire-admin .alphire-forms :where(h3, h4).standard-form-grid-full { font-size: var(--text-lg); }
+
+/* Words a script writes into a table */
+body.alphire-admin .alphire-forms .table-empty-cell { text-align: center; padding: 2rem; color: var(--ink-secondary); }
+body.alphire-admin .alphire-forms .table-cell-clipped { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.alphire-admin .alphire-forms .meta-error { color: var(--ink-error); }
+body.alphire-admin .alphire-forms .contact-linked-line { padding: 0.3rem 0; border-bottom: 1px dotted var(--border-light); }
+
+/* A pick-list that is drawn as a box plus a drop-down panel is one box: the
+   wrapper takes the width and the input fills it. */
+body.alphire-admin .alphire-forms .campaign-combobox { width: var(--field-w-short); max-width: 100%; }
+body.alphire-admin .alphire-forms .campaign-combobox :where(input, select) { width: 100%; }
+
+/* A box inside a table cell fills its cell: the column sets the width, and a
+   fixed box would push the next column out of view. */
+body.alphire-admin .alphire-forms :where(td, th) :where(input, select, textarea):where(:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])) {
+  width: 100%;
+}
+
+/* On a phone the label sits above its box instead of beside it, so the box
+   keeps the room (Alphire UX 6.2). */
+@media (max-width: 640px) {
+  body.alphire-admin .alphire-forms .standard-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.35rem;
+  }
+  /* a row that asked for column 2 (Save Profile) would add a second column */
+  body.alphire-admin .alphire-forms .standard-form-grid > * { grid-column: 1; }
+}
+
+/* Edit Project (Settings > Projects): a 1fr track will not shrink below its
+   content, so the fixed-width boxes forced each column wider than the page.
+   minmax(0, 1fr) lets the columns shrink; the one-column layout under 900px
+   stays as main.css has it. */
+@media (min-width: 901px) {
+  body.alphire-admin .alphire-forms .project-details-two-col { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  body.alphire-admin .alphire-forms .modules-clusters-layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+body.alphire-admin .alphire-forms .project-details-two-col > *,
+body.alphire-admin .alphire-forms .modules-clusters-layout > * { min-width: 0; }
+@media (min-width: 721px) {
+  body.alphire-admin .alphire-forms .project-details-two-col .labeled-form .form-row { grid-template-columns: 180px minmax(0, 1fr); }
+}
+/* On a phone the label sits above the box (legacy.css), so the box takes the
+   whole row and the help line loses the indent meant for two columns. */
+@media (max-width: 720px) {
+  body.alphire-admin .alphire-forms .project-details-two-col .labeled-form .form-row { grid-template-columns: minmax(0, 1fr); }
+  body.alphire-admin .alphire-forms .project-details-two-col .labeled-form .project-details-field-hint { margin-left: 0; }
+}
+body.alphire-admin .alphire-forms .cluster-add-form { flex-wrap: wrap; }
+body.alphire-admin .alphire-forms .cluster-add-form input { flex: 1 1 8rem; min-width: 0; width: auto; }
+
+/* CRM form editor: a label holding a caption and a box stacks at every width.
+   The box was 100% wide, which hid that it was inline. Rows set beside their
+   label on purpose (-beside, colour, row) keep their own layout. */
+body.alphire-admin .alphire-forms .crm-form-editor-setting:not(.crm-form-editor-setting-beside, .crm-form-editor-setting-color, .crm-form-editor-setting-row, .crm-form-editor-setting-row-2) > :where(span:first-child, input, select, textarea):where(:not([type="checkbox"], [type="radio"], [type="color"])) { display: block; }
+body.alphire-admin .alphire-forms .crm-form-editor-setting:not(.crm-form-editor-setting-beside, .crm-form-editor-setting-color, .crm-form-editor-setting-row, .crm-form-editor-setting-row-2) > :where(input, select, textarea) { margin-top: 0.25rem; }
+
+/* The Add / Edit Contact fields are written by a script, one block each */
+body.alphire-admin .alphire-forms #crmContactFormFields { display: flex; flex-direction: column; gap: 0.75rem; }

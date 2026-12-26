@@ -1,4 +1,4 @@
-      <section id="crmPage" class="app-page hidden">
+      <section id="crmPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <h1 id="crmActiveTitle">CRM</h1>
           <div class="page-heading-actions" id="crmActiveActions"></div>
@@ -103,7 +103,7 @@
 
       </section>
 
-      <section id="crmSetupPage" class="app-page hidden">
+      <section id="crmSetupPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <h1>Set Up CRM</h1>
           <div class="page-heading-actions">
@@ -112,7 +112,7 @@
         </div>
         <form id="crmSetupForm">
           <p class="page-copy">Configure your project's dedicated contact table. Email is always captured. Enable the fields you need, set their types, and drag to reorder.</p>
-          <label class="field" style="display:block; max-width:320px; margin-bottom:1rem;">
+          <label class="field form-field-stack">
             <span>CRM Name</span>
             <input type="text" id="crmSetupName" placeholder="e.g. Main Contacts" />
           </label>
@@ -132,7 +132,7 @@
         </form>
       </section>
 
-      <section id="crmAddEditContactPage" class="app-page hidden">
+      <section id="crmAddEditContactPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" onclick="App.crm.openPage(); return false;">CRM</a></nav>
@@ -142,17 +142,17 @@
             <button type="button" id="crmContactCancelBtn" class="btn">Cancel</button>
           </div>
         </div>
-        <form id="crmContactForm" style="max-width:480px;">
+        <form id="crmContactForm" class="form-block-short">
           <div id="crmContactFormFields"></div>
           <div style="margin-top:1rem;">
             <button type="submit" class="btn btn-save">Save Contact</button>
           </div>
         </form>
         <!-- React island. Mounted by react-entry.js; see components/crm-timeline/crm-timeline-panel.tsx. -->
-        <div id="crmTimelineReactRoot" style="max-width:640px; margin-top:2rem;"></div>
+        <div id="crmTimelineReactRoot" class="crm-timeline-root"></div>
       </section>
 
-      <section id="crmFormEditorPage" class="app-page hidden">
+      <section id="crmFormEditorPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" onclick="App.crm.openPage(); return false;">CRM</a></nav>
@@ -210,7 +210,7 @@
                 <div id="crmFormEditorRedirectUrlFields" class="hidden">
                   <label class="field crm-form-editor-setting">
                     <span>Address</span>
-                    <input type="text" id="crmFormEditorRedirectUrl" placeholder="/thank-you or https://…" />
+                    <input type="text" class="field-w-long" id="crmFormEditorRedirectUrl" placeholder="/thank-you or https://…" />
                   </label>
                 </div>
               </section>
@@ -220,7 +220,7 @@
                 <label class="field crm-form-editor-setting">
                   <span>Alert These Addresses</span>
                   <span class="meta crm-form-editor-setting-hint">Optional — separate with commas</span>
-                  <input type="text" id="crmFormEditorAlertEmails" placeholder="Blank: the Contact Alert Email from Settings" />
+                  <input type="text" class="field-w-long" id="crmFormEditorAlertEmails" placeholder="Blank: the Contact Alert Email from Settings" />
                 </label>
                 <label class="field crm-form-editor-setting">
                   <span>Alert Subject</span>
