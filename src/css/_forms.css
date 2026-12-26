@@ -481,6 +481,14 @@ body.alphire-admin .alphire-forms .modules-clusters-layout > * { min-width: 0; }
   body.alphire-admin .alphire-forms .project-details-two-col .labeled-form .form-row { grid-template-columns: minmax(0, 1fr); }
   body.alphire-admin .alphire-forms .project-details-two-col .labeled-form .project-details-field-hint { margin-left: 0; }
 }
+/* The Tweet creator (SC-1176): its two-column grid left each box 23px wide on a
+   phone. One column, label above the box, as the project form does above. The
+   page around the form was two columns with a 360px floor on the second, so
+   the form got what was left; it stacks above the results on a phone too. */
+@media (max-width: 720px) {
+  body.alphire-admin #messagingTweetsWorkspace.messaging-create-content-layout { grid-template-columns: minmax(0, 1fr); }
+  body.alphire-admin #messagingTweetsWorkspace .standard-form-grid { grid-template-columns: minmax(0, 1fr); }
+}
 body.alphire-admin .alphire-forms .cluster-add-form { flex-wrap: wrap; }
 body.alphire-admin .alphire-forms .cluster-add-form input { flex: 1 1 8rem; min-width: 0; width: auto; }
 

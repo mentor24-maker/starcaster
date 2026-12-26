@@ -13,3 +13,14 @@ were opened and measured: the Tweet creator and Edit Tweet. Every other form
 keeps its present width. Create Campaign showed its Lead Magnet row twice; the
 copy the script never read is gone. Published pages and clients' sites are not
 touched (all new rules apply only inside the admin).
+
+**Review round 1.** A reviewer opened it in a browser and found four slips,
+now fixed. On Create Content, the "Saved Prompt (Optional)" caption stayed on
+screen with nothing under it for formats that have no saved prompts; the caption
+now hides with its box. On a phone the Tweet creator's boxes were squeezed to a
+sliver (the page around the form kept a two-column layout with a wide second
+column); it is now one column there, with each caption above its box. Two lists
+of tick boxes (assets on a tweet, topic suggestions) lost the item names a
+screen reader reads out; they have them again. The generated Posts options now
+name their tick boxes and score lists. Create Content captions no longer mix
+bold-with-colon and plain styles. Tests cover each.

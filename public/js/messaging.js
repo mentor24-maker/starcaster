@@ -1859,7 +1859,6 @@ App.messaging = (function () {
 
           const checkbox = document.createElement('input');
 
-          checkbox.setAttribute('aria-label', 'Select this row');
           checkbox.type = 'checkbox';
           checkbox.checked = assocState.checked.has(assetId);
           checkbox.addEventListener('change', () => {
@@ -4117,7 +4116,6 @@ App.messaging = (function () {
         const label = document.createElement('label');
         label.className = 'checkbox-row';
         const checkbox = document.createElement('input');
-        checkbox.setAttribute('aria-label', 'Select this row');
         checkbox.type = 'checkbox';
         checkbox.checked = true;
         checkbox.setAttribute('data-topic-suggestion-group', String(groupIndex));
@@ -4410,6 +4408,8 @@ App.messaging = (function () {
         select.value = '';
       }
       select.classList.toggle('hidden', !enabled);
+      const wrappingLabel = select.closest('label');
+      if (wrappingLabel) wrappingLabel.classList.toggle('hidden', !enabled);
     });
   }
 
@@ -5437,20 +5437,20 @@ App.messaging = (function () {
     if (!hasField('thumbnail')) setAssetPickerValue('messagingCreateContentThumbnail', '');
     else renderAssetPickerDisplay('messagingCreateContentThumbnail');
 
-    if (primaryLabel) primaryLabel.textContent = `${schema?.primaryLabel || 'Content'}:`;
+    if (primaryLabel) primaryLabel.textContent = `${schema?.primaryLabel || 'Content'}`;
     if (primaryInput) {
       primaryInput.placeholder = schema?.primaryLabel ? `Enter ${schema.primaryLabel.toLowerCase()}` : 'Enter content';
       primaryInput.rows = Number(schema?.primaryRows || 5);
     }
     if (bodyLabel) {
       const bodyPromptLabel = format === 'Articles' ? 'Body/Prompt' : (schema?.bodyLabel || 'Body');
-      bodyLabel.textContent = `${bodyPromptLabel}:`;
+      bodyLabel.textContent = `${bodyPromptLabel}`;
     }
     if (bodyInput) {
       bodyInput.placeholder = isLongform ? String(schema?.bodyLabel || 'Body') : 'Body';
       bodyInput.rows = isLongform ? 10 : 6;
     }
-    if (thumbnailLabel) thumbnailLabel.textContent = 'Image:';
+    if (thumbnailLabel) thumbnailLabel.textContent = 'Image';
     if (submitBtn) submitBtn.classList.remove('hidden');
     if (actionsRow) actionsRow.classList.remove('hidden');
     renderCreateContentSavedPromptOptions();

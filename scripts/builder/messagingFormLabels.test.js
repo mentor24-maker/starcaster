@@ -342,3 +342,42 @@ test('no Messaging or Campaigns box is named only by placeholder text', () => {
     }
   }
 });
+
+const readSrc = (f) => fs.readFileSync(path.join(__dirname, '..', '..', f), 'utf8');
+
+test('a hidden Saved Prompt select hides its label too', () => {
+  const js = readSrc('public/js/messaging.js');
+  const fn = js.slice(js.indexOf('function renderCreateContentSavedPromptOptions'));
+  const body = fn.slice(0, fn.indexOf('function renderHeadlinesCreatorSavedPromptOptions'));
+  assert.match(body, /select\.closest\('label'\)/);
+  assert.match(body, /wrappingLabel\.classList\.toggle\('hidden', !enabled\)/);
+});
+
+test('a tick box inside a label showing its name keeps that name', () => {
+  const js = readSrc('public/js/messaging.js');
+  for (const cls of ['messaging-tweet-edit-assoc-row', 'messaging-topics-suggestion-list']) {
+    const at = js.indexOf(cls);
+    assert.ok(at > 0, cls);
+    const chunk = js.slice(at, at + 700);
+    assert.ok(!/Select this row/.test(chunk), `${cls}: tick box lost its label name`);
+  }
+});
+
+test('the Posts creator names its generated tick boxes and score lists', () => {
+  const js = readSrc('public/js/messagingPostsEditor.js');
+  assert.match(js, /checkbox\.setAttribute\('aria-label', `Select option/);
+  assert.match(js, /select\.setAttribute\('aria-label', `Score for option/);
+});
+
+test('Create Content labels carry no colon, written by page or script', () => {
+  const html = readSrc('src/pages/messaging.html');
+  const js = readSrc('public/js/messaging.js');
+  assert.ok(!/<strong id="messagingCreateContent(Primary|Body|Thumbnail)Label">/.test(html));
+  assert.ok(!/(primaryLabel|bodyLabel|thumbnailLabel)\.textContent = [^;]*:`?'?;/.test(js));
+});
+
+test('the Tweet creator goes to one column on a phone', () => {
+  const css = readSrc('src/css/_forms.css');
+  assert.match(css, /#messagingTweetsWorkspace\.messaging-create-content-layout \{ grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(css, /max-width: 720px\)\s*\{[\s\S]*?body\.alphire-admin #messagingTweetsWorkspace \.standard-form-grid \{ grid-template-columns: minmax\(0, 1fr\)/);
+});
