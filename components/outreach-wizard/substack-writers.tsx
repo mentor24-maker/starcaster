@@ -186,7 +186,7 @@ export default function SubstackWriters({ onChanged }: { onChanged?: () => void 
           value={seedText}
           onChange={(e) => setSeedText(e.target.value)}
         />
-        <button type="submit" className="btn btn-save" disabled={!!busy || !seedText.trim()}>{busy === 'add' ? 'Adding…' : 'Add writers'}</button>
+        <button type="submit" className="btn btn-save" disabled={!!busy || !seedText.trim()}>{busy === 'add' ? 'Adding…' : 'Add Writers'}</button>
       </form>
       <p className={keywordsError ? 'outreach-wizard-error' : 'outreach-wizard-muted'} role={keywordsError ? 'alert' : undefined} data-keywords-line>
         {keywordsError
@@ -198,8 +198,8 @@ export default function SubstackWriters({ onChanged }: { onChanged?: () => void 
           : 'No keywords yet, so there is nothing to search for. Add them under Getting started above, or in YouTube\'s Find creators — the three channels share one list.'}
       </p>
       <div className="outreach-wizard-stage-actions">
-        <button type="button" className="btn btn-primary" disabled={!!busy || !keywordList.length} onClick={() => void findWriters()}>
-          {busy === 'find' ? 'Searching the web…' : 'Find writers'}
+        <button type="button" className="btn" disabled={!!busy || !keywordList.length} onClick={() => void findWriters()}>
+          {busy === 'find' ? 'Searching the Web…' : 'Find Writers'}
         </button>
       </div>
       {lines.map((l, i) => <p key={`${i}-${l}`} className="outreach-wizard-notice" role="status">{l}</p>)}
@@ -264,7 +264,7 @@ export default function SubstackWriters({ onChanged }: { onChanged?: () => void 
                       <div className="table-actions-row">
                         {w.status === 'candidate' ? (
                           <>
-                            <RowIcon glyph="approve" label={`Approve ${name}`} disabled={!!busy} onClick={() => { setDialogError(''); setDeciding({ writer: w, decision: 'approved' }); }} />
+                            <RowIcon glyph="approve" tone="save" label={`Approve ${name}`} disabled={!!busy} onClick={() => { setDialogError(''); setDeciding({ writer: w, decision: 'approved' }); }} />
                             <RowIcon glyph="reject" label={`Reject ${name}`} disabled={!!busy} onClick={() => { setDialogError(''); setDeciding({ writer: w, decision: 'rejected' }); }} />
                           </>
                         ) : null}

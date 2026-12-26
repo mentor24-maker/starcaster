@@ -98,7 +98,7 @@ export function BuilderSaveConflictModal({
               <button className="secondary-button" disabled={isSaving} onClick={onOverwrite} type="button">
                 {isSaving ? "Saving..." : "Overwrite anyway"}
               </button>
-              <button className="btn btn-ghost" disabled={isSaving} onClick={onKeepEditing} type="button">
+              <button className="btn" disabled={isSaving} onClick={onKeepEditing} type="button">
                 Keep editing
               </button>
             </div>

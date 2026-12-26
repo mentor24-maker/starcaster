@@ -55,7 +55,7 @@
             </div>
             
             <div style="display: flex; gap: 0.5rem; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 1rem;">
-              <button type="button" class="btn icon-btn" id="pingYoutubeBtn" style="background: var(--ink-primary); color: #fff; border: 1px solid var(--ink-primary);" onclick="App.pingYoutubeQuota()">
+              <button type="button" class="btn btn-sm" id="pingYoutubeBtn" onclick="App.pingYoutubeQuota()">
                 <span class="icon-btn-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z"></path><path d="M12 8V12L15 15"></path></svg></span> Ping Status
               </button>
               <a href="https://console.cloud.google.com/apis/api/youtube.googleapis.com/quotas" target="_blank" rel="noopener noreferrer" style="font-size: 0.85rem; text-decoration: underline; color: var(--primary-color);">Manage Quota ↗</a>
@@ -73,7 +73,7 @@
             </div>
             
             <div style="display: flex; gap: 0.5rem; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 1rem;">
-              <button type="button" class="btn icon-btn" id="pingOpenaiBtn" style="background: var(--ink-primary); color: #fff; border: 1px solid var(--ink-primary);" onclick="App.pingOpenaiQuota()">
+              <button type="button" class="btn btn-sm" id="pingOpenaiBtn" onclick="App.pingOpenaiQuota()">
                 <span class="icon-btn-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z"></path><path d="M12 8V12L15 15"></path></svg></span> Ping Status
               </button>
               <a href="https://platform.openai.com/account/limits" target="_blank" rel="noopener noreferrer" style="font-size: 0.85rem; text-decoration: underline; color: var(--primary-color);">Manage Quota ↗</a>
@@ -91,7 +91,7 @@
             </div>
             
             <div style="display: flex; gap: 0.5rem; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 1rem;">
-              <button type="button" class="btn icon-btn" id="pingGeminiBtn" style="background: var(--ink-primary); color: #fff; border: 1px solid var(--ink-primary);" onclick="App.pingGeminiQuota()">
+              <button type="button" class="btn btn-sm" id="pingGeminiBtn" onclick="App.pingGeminiQuota()">
                 <span class="icon-btn-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z"></path><path d="M12 8V12L15 15"></path></svg></span> Ping Status
               </button>
               <a href="https://aistudio.google.com/app/plan_information" target="_blank" rel="noopener noreferrer" style="font-size: 0.85rem; text-decoration: underline; color: var(--primary-color);">Manage Quota ↗</a>
@@ -109,7 +109,7 @@
             </div>
             
             <div style="display: flex; gap: 0.5rem; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); padding-top: 1rem;">
-              <button type="button" class="btn icon-btn" id="pingOpenclawBtn" style="background: var(--ink-primary); color: #fff; border: 1px solid var(--ink-primary);" onclick="App.pingOpenclawQuota()">
+              <button type="button" class="btn btn-sm" id="pingOpenclawBtn" onclick="App.pingOpenclawQuota()">
                 <span class="icon-btn-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z"></path><path d="M12 8V12L15 15"></path></svg></span> Ping Status
               </button>
               <a href="#" style="font-size: 0.85rem; text-decoration: underline; color: var(--primary-color);" onclick="App.setActivePage('apiSettingsPage'); return false;">Settings ↗</a>
@@ -139,7 +139,7 @@
             &nbsp;
             <span id="activityLogSpinner" style="display:none; font-size:0.85rem;">⏳</span>
           </span>
-          <button id="activityLogRefresh" style="width:auto;">↻ Refresh</button>
+          <button id="activityLogRefresh" type="button" class="btn btn-sm">↻ Refresh</button>
         </div>
 
         <div class="table-wrap">

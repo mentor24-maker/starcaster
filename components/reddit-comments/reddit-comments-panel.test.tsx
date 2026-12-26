@@ -345,7 +345,7 @@ describe("Reddit comments screen", () => {
     expect(text()).toContain("Saved — the post is in.");
     expect(row("gone").textContent).toContain("Write with AI");
 
-    await click(button("Try reading again", row("retry")));
+    await click(button("Try Reading Again", row("retry")));
     expect(requests.some((r) => r.path.endsWith("/retry/read-again"))).toBe(true);
     expect(row("retry").textContent).toContain("Reading…");
     await reload();
@@ -459,7 +459,7 @@ describe("Reddit comments screen", () => {
     await mount();
     await click(button("Approvals"));
     expect(el<HTMLTextAreaElement>(`#rc-draft-${id}`).value).toBe("First try.");
-    await click(button("Write another", row(id)));
+    await click(button("Write Another", row(id)));
     expect(row(id).querySelectorAll(".draft-chooser-option").length).toBe(3);
   });
 
@@ -589,12 +589,12 @@ describe("Reddit comments screen", () => {
     await mount();
     await click(button("Posted"));
     const id = stores.proj_doe.items[0].id;
-    button("It did not post", row(id));
-    await click(button("It is live", row(id)));
+    button("It Did Not Post", row(id));
+    await click(button("It Is Live", row(id)));
     const input = row(id).querySelector("input") as HTMLInputElement;
-    expect(button("Save as posted", row(id)).disabled).toBe(true);
+    expect(button("Save as Posted", row(id)).disabled).toBe(true);
     await type(input, "www.reddit.com/r/astronomy/comments/abc123/why_stars_twinkle/kq1zz9x/");
-    await click(button("Save as posted", row(id)));
+    await click(button("Save as Posted", row(id)));
     const saved = requests.find((r) => r.path.endsWith(`/${id}/hand-check`));
     expect(saved?.body).toEqual({ outcome: "live", link: "https://www.reddit.com/r/astronomy/comments/abc123/why_stars_twinkle/kq1zz9x/" });
     expect(stores.proj_doe.items[0].status).toBe("posted");
@@ -605,8 +605,8 @@ describe("Reddit comments screen", () => {
     expect(r.textContent).not.toContain("Check this one by hand");
     expect([...r.querySelectorAll("a")].find((a) => a.textContent === "Open the comment")?.getAttribute("href"))
       .toBe("https://www.reddit.com/r/astronomy/comments/abc123/why_stars_twinkle/kq1zz9x/");
-    expect([...r.querySelectorAll("button")].map((b) => b.textContent)).not.toContain("It is live");
-    expect([...r.querySelectorAll("button")].map((b) => b.textContent)).not.toContain("It did not post");
+    expect([...r.querySelectorAll("button")].map((b) => b.textContent)).not.toContain("It Is Live");
+    expect([...r.querySelectorAll("button")].map((b) => b.textContent)).not.toContain("It Did Not Post");
   });
 
   it("a link to the post itself, or to another post, is refused on the row and nothing moves (SC-893)", async () => {
@@ -614,14 +614,14 @@ describe("Reddit comments screen", () => {
     await mount();
     await click(button("Posted"));
     const id = stores.proj_doe.items[0].id;
-    await click(button("It is live", row(id)));
+    await click(button("It Is Live", row(id)));
     await type(row(id).querySelector("input") as HTMLInputElement, POST_LINK);
-    await click(button("Save as posted", row(id)));
+    await click(button("Save as Posted", row(id)));
     expect(row(id).querySelector('[role="alert"]')?.textContent).toContain("That link is to the post itself, not to one comment on it.");
     expect(stores.proj_doe.items[0].status).toBe("posting");
     const input = row(id).querySelector("input") as HTMLInputElement;
     await type(input, "https://www.reddit.com/r/astronomy/comments/zzz999/other/kq1zz9x/");
-    await click(button("Save as posted", row(id)));
+    await click(button("Save as Posted", row(id)));
     expect(row(id).querySelector('[role="alert"]')?.textContent).toContain("That link is to a different Reddit post (zzz999)");
     expect(stores.proj_doe.items[0].status).toBe("posting");
   });
@@ -635,16 +635,16 @@ describe("Reddit comments screen", () => {
     await mount();
     await click(button("Posted"));
     const [checked, saidPosted, never] = stores.proj_doe.items;
-    await click(button("It did not post", row(checked.id)));
+    await click(button("It Did Not Post", row(checked.id)));
     expect(stores.proj_doe.items[0].status).toBe("failed");
     expect(row(checked.id).textContent).toContain("Failed to post");
     expect(row(checked.id).textContent).toContain("Checked by hand: it did not post.");
     expect(text()).toContain("Marked as not posted.");
     const labels = (id: string) => [...row(id).querySelectorAll("button")].map((b) => b.textContent);
-    expect(labels(saidPosted.id)).toContain("It is live");
-    expect(labels(saidPosted.id)).not.toContain("It did not post");
-    expect(labels(never.id)).not.toContain("It is live");
-    expect(labels(never.id)).not.toContain("It did not post");
+    expect(labels(saidPosted.id)).toContain("It Is Live");
+    expect(labels(saidPosted.id)).not.toContain("It Did Not Post");
+    expect(labels(never.id)).not.toContain("It Is Live");
+    expect(labels(never.id)).not.toContain("It Did Not Post");
   });
 
   it("says which read failed when the list cannot be read", async () => {

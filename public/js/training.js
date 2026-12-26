@@ -331,9 +331,8 @@ App.training = {
         const tdAction = document.createElement('td');
         tdAction.className = 'actions-col';
         const btnDelete = document.createElement('button');
-        btnDelete.className = 'danger-btn tiny-btn delete-btn';
+        btnDelete.className = 'btn btn-danger tiny-btn delete-btn';
         btnDelete.dataset.id = item.id;
-        btnDelete.style.cssText = 'padding:0.2rem 0.6rem; font-size:0.75rem; background:transparent; color:#e02424; border:1px solid #e02424;';
         btnDelete.textContent = 'Delete';
         tdAction.appendChild(btnDelete);
         tr.appendChild(tdAction);

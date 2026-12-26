@@ -1209,7 +1209,7 @@ export default function SubstackMinerPanel(): React.ReactElement {
             />
             <div className="substack-miner-actions">
               <button type="submit" className="btn btn-primary" disabled={seedBusy || !parseSeedLines(seedText).rows.length}>
-                {seedBusy ? 'Adding…' : 'Add writers'}
+                {seedBusy ? 'Adding…' : 'Add Writers'}
               </button>
             </div>
             <RunResult lines={seedLines} label="What adding the writers did" />
@@ -1300,7 +1300,7 @@ export default function SubstackMinerPanel(): React.ReactElement {
                                 {SUGGESTED_WORD[c.suggestion.action]}
                               </button>
                               <span className="substack-miner-suggested-confidence">{c.suggestion.confidence}</span>
-                              <button type="button" className="btn tiny-btn" disabled={busy} onClick={() => void agree(c)}>Agree</button>
+                              <button type="button" className="btn btn-save tiny-btn" disabled={busy} onClick={() => void agree(c)}>Agree</button>
                             </>
                           ) : (
                             <span title={c.status === 'candidate' ? 'Not suggested yet — Run tab, Suggest decisions' : 'Already decided'}>—</span>
@@ -1323,7 +1323,7 @@ export default function SubstackMinerPanel(): React.ReactElement {
                             </a>
                             {c.status === 'candidate' ? (
                               <>
-                                <button type="button" className="btn btn-primary" disabled={busy} onClick={() => setDeciding({ candidate: c, decision: 'approved' })}>
+                                <button type="button" className="btn btn-save" disabled={busy} onClick={() => setDeciding({ candidate: c, decision: 'approved' })}>
                                   {busy ? 'Saving…' : 'Approve'}
                                 </button>
                                 <button type="button" className="btn" disabled={busy} onClick={() => setDeciding({ candidate: c, decision: 'rejected' })}>Reject</button>
@@ -1333,7 +1333,7 @@ export default function SubstackMinerPanel(): React.ReactElement {
                               <button type="button" className="btn" disabled={busy} onClick={() => setDeciding({ candidate: c, decision: 'rejected' })}>Reject</button>
                             ) : null}
                             {c.status === 'rejected' ? (
-                              <button type="button" className="btn" disabled={busy} onClick={() => decide(c, 'candidate')}>Think again</button>
+                              <button type="button" className="btn" disabled={busy} onClick={() => decide(c, 'candidate')}>Think Again</button>
                             ) : null}
                           </div>
                           {c.contactId ? (
@@ -1373,7 +1373,7 @@ export default function SubstackMinerPanel(): React.ReactElement {
             {keywordsMessage ? <p className="substack-miner-card-note" role="status">{keywordsMessage}</p> : null}
             <div className="substack-miner-actions">
               <button type="submit" className="btn btn-save" disabled={keywordsBusy || !settings || !keywordsDirty}>
-                {keywordsBusy ? 'Saving…' : 'Save keywords'}
+                {keywordsBusy ? 'Saving…' : 'Save Keywords'}
               </button>
             </div>
           </form>
@@ -1399,11 +1399,11 @@ export default function SubstackMinerPanel(): React.ReactElement {
                         title={keywordsDirty ? 'Save the keywords above first' : undefined}
                         onClick={() => void addToSearch(k.keyword)}
                       >
-                        Add to search
+                        Add to Search
                       </button>
                       <button
                         type="button"
-                        className="btn tiny-btn"
+                        className="btn btn-danger tiny-btn"
                         disabled={Boolean(widerBusy)}
                         onClick={() => void removeWider(k.keyword)}
                       >
@@ -1420,11 +1420,11 @@ export default function SubstackMinerPanel(): React.ReactElement {
             <div className="substack-miner-actions">
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn"
                 disabled={growBusy || !settings}
                 onClick={() => void runPass(`${BASE}/keywords/grow`, setGrowBusy, setGrowLines, keywordsGrowSummaryText, 'Growing keywords')}
               >
-                {growBusy ? 'Growing…' : 'Grow keywords now'}
+                {growBusy ? 'Growing…' : 'Grow Keywords Now'}
               </button>
             </div>
             <RunResult lines={growLines} label="What growing keywords did" />
@@ -1442,11 +1442,11 @@ export default function SubstackMinerPanel(): React.ReactElement {
             <div className="substack-miner-actions">
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn"
                 disabled={searchBusy || keywordsDirty || !settings?.keywords?.length}
                 onClick={() => void runPass(`${BASE}/run`, setSearchBusy, setSearchLines, searchSummaryText, 'The search')}
               >
-                {searchBusy ? 'Searching…' : 'Search the web'}
+                {searchBusy ? 'Searching…' : 'Search the Web'}
               </button>
             </div>
             <RunResult lines={searchLines} label="What the search did" />
@@ -1466,11 +1466,11 @@ export default function SubstackMinerPanel(): React.ReactElement {
             <div className="substack-miner-actions">
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn"
                 disabled={suggestBusy}
                 onClick={() => void runPass(`${BASE}/suggest`, setSuggestBusy, setSuggestLines, suggestSummaryText, 'Suggesting', suggestRedo ? { redo: true } : {})}
               >
-                {suggestBusy ? 'Suggesting… (about 5 seconds a writer)' : 'Suggest decisions'}
+                {suggestBusy ? 'Suggesting… (About 5 Seconds a Writer)' : 'Suggest Decisions'}
               </button>
             </div>
             <RunResult lines={suggestLines} label="What suggesting did" />
@@ -1485,11 +1485,11 @@ export default function SubstackMinerPanel(): React.ReactElement {
             <div className="substack-miner-actions">
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn"
                 disabled={postsBusy}
                 onClick={() => void runPass(`${BASE}/read-posts`, setPostsBusy, setPostsLines, postsReadSummaryText, "Reading writers' posts")}
               >
-                {postsBusy ? 'Reading…' : "Read writers' posts"}
+                {postsBusy ? 'Reading…' : "Read Writers' Posts"}
               </button>
             </div>
             <RunResult lines={postsLines} label="What reading posts did" />
@@ -1505,11 +1505,11 @@ export default function SubstackMinerPanel(): React.ReactElement {
             <div className="substack-miner-actions">
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn"
                 disabled={snowballBusy || !approvedCount}
                 onClick={() => void runPass(`${BASE}/snowball`, setSnowballBusy, setSnowballLines, snowballSummaryText, 'Reading recommendations')}
               >
-                {snowballBusy ? 'Reading…' : 'Read recommendations of approved writers'}
+                {snowballBusy ? 'Reading…' : 'Read Recommendations of Approved Writers'}
               </button>
             </div>
             <RunResult lines={snowballLines} label="What reading recommendations did" />

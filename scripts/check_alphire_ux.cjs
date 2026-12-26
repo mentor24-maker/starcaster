@@ -68,9 +68,11 @@ function declarations(body) {
   return out;
 }
 function tokensFromCss(css) {
-  const root = rules(css).find((r) => r.selector === ':root');
-  if (!root) throw new Error('no :root block');
-  return declarations(root.body);
+  // Every bare :root block, the later one winning, as the browser reads them
+  // (SC-1172 review: a name set again in a second block used to pass unseen).
+  const roots = rules(css).filter((r) => r.selector === ':root');
+  if (!roots.length) throw new Error('no :root block');
+  return Object.assign({}, ...roots.map((r) => declarations(r.body)));
 }
 const canonical = (tokens) => JSON.stringify(Object.keys(tokens).sort().map((k) => [k, tokens[k]]));
 
@@ -167,6 +169,20 @@ function check() {
     } else if (want === null && resetDecl[name] !== undefined && resetDecl[name] !== 'initial') {
       problems.push(`${name}: a name that did not exist before must be "initial" under ${PUBLIC_SELECTOR}, not ${resetDecl[name]}.`);
     }
+  }
+  // --btn-height and --btn-height-sm are handed back by the .builder-public-site
+  // block in _variables.css; read that block instead of trusting it is there.
+  const handBack = Object.assign({}, ...rules(fs.readFileSync(VARIABLES, 'utf8'))
+    .filter((r) => r.selector.split(',').map((x) => x.trim()).includes(PUBLIC_SELECTOR))
+    .map((r) => declarations(r.body)));
+  for (const [name, today] of [['--btn-height', '2.25rem'], ['--btn-height-sm', '1.75rem']]) {
+    if (handBack[name] !== today) problems.push(`${name}: ${PUBLIC_SELECTOR} in _variables.css says ${handBack[name] ?? 'nothing'}, today's published value is ${today}.`);
+  }
+  // The admin-only `input.field-w-*` rules would also match a box inside a
+  // published page drawn in the Builder, so the published renderers must not use those classes.
+  for (const rel of ['lib/builder-client/builder-template.ts', 'components/builder-template-preview.tsx']) {
+    const p = path.join(ROOT, rel);
+    if (fs.existsSync(p) && /field-w-(number|short|long)/.test(fs.readFileSync(p, 'utf8'))) problems.push(`${rel}: uses a field-w-* class, which the admin shell sizes differently inside the Builder's page drawing.`);
   }
   // The class sits on the admin shell and on nothing a visitor sees.
   const layout = fs.readFileSync(path.join(ROOT, 'src/layout.html'), 'utf8');

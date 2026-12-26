@@ -201,7 +201,7 @@ describe("YouTube creators", () => {
     findAnswer = { keywordsSearched: [], added: 0, merged: 0, cannotTell: "Cannot tell — YouTube quota used up until Oct 29, 3:00 AM Eastern (midnight Pacific)." };
     act(() => root.render(<YoutubeCreators />));
     await flush();
-    await act(async () => { button("Find channels").click(); });
+    await act(async () => { button("Find Channels").click(); });
     await flush();
     expect(host.querySelector("[data-cannot-tell]")?.textContent).toBe("Cannot tell — YouTube quota used up until Oct 29, 3:00 AM Eastern (midnight Pacific).");
     expect(calls.map((c) => c.path)).toContain(`${CREATORS_PATH}/suggest`);
@@ -244,7 +244,7 @@ describe("YouTube creators — errors stay visible", () => {
     };
     act(() => root.render(<YoutubeCreators />));
     await flush();
-    await act(async () => { button("Find channels").click(); });
+    await act(async () => { button("Find Channels").click(); });
     await flush();
     expect(host.textContent).toContain("Channels were found, but not suggested: There is nothing to judge from yet");
   });
@@ -338,7 +338,7 @@ describe("YouTube creators — the table (SC-887)", () => {
     expect(rowNames()).toEqual([]);
     // He saves new keywords and "consciousness" is no longer one of them.
     type(host.querySelector("#yt-creators-keywords") as HTMLInputElement, "tennis");
-    await act(async () => { button("Save keywords").click(); });
+    await act(async () => { button("Save Keywords").click(); });
     await flush();
     const select = host.querySelector('select[aria-label="Keyword"]') as HTMLSelectElement;
     expect(options()).toEqual(["", "tennis", "yoga"]);

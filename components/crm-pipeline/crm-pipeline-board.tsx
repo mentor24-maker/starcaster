@@ -200,7 +200,7 @@ export default function CrmPipelineBoard() {
                   <strong>{stage.name}</strong>
                   <span className="meta"> {grouped.byStage[stage.id]?.length || 0}</span>
                   <button type="button" className="btn crm-pipeline-small" onClick={() => void renameColumn(stage)} aria-label={`Rename ${stage.name}`}>Rename</button>
-                  <button type="button" className="btn crm-pipeline-small" onClick={() => void deleteColumn(stage)} aria-label={`Delete ${stage.name}`}>Delete</button>
+                  <button type="button" className="btn btn-danger crm-pipeline-small" onClick={() => void deleteColumn(stage)} aria-label={`Delete ${stage.name}`}>Delete</button>
                 </div>
                 {(grouped.byStage[stage.id] || []).map((deal) => (
                   <article
@@ -223,7 +223,7 @@ export default function CrmPipelineBoard() {
                         {stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                       </select>
                     </label>
-                    <button type="button" className="btn crm-pipeline-small" onClick={() => void removeCard(deal)}>Remove</button>
+                    <button type="button" className="btn btn-danger crm-pipeline-small" onClick={() => void removeCard(deal)}>Remove</button>
                   </article>
                 ))}
               </section>
@@ -241,11 +241,11 @@ export default function CrmPipelineBoard() {
               {waiting.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
             <input type="text" aria-label="Card title" placeholder="Title, e.g. Website redesign (optional)" maxLength={200} value={addTitle} onChange={(e) => setAddTitle(e.target.value)} />
-            <button type="submit" className="btn" disabled={!addContact}>Add to first column</button>
+            <button type="submit" className="btn" disabled={!addContact}>Add to First Column</button>
           </form>
           <form onSubmit={addColumn} className="crm-pipeline-add">
             <input type="text" aria-label="New column name" placeholder="New column name" maxLength={80} value={newStage} onChange={(e) => setNewStage(e.target.value)} />
-            <button type="submit" className="btn" disabled={!newStage.trim()}>Add column</button>
+            <button type="submit" className="btn" disabled={!newStage.trim()}>Add Column</button>
           </form>
 
           <h4>Where new leads land</h4>

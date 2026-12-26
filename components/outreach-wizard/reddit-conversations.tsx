@@ -415,7 +415,7 @@ export default function RedditConversations({ onChanged, onDrafted, version }: P
         <td className="actions-col">
           <div className="table-actions-row">
             <RowIcon glyph={isOpen ? 'collapse' : 'expand'} expanded={isOpen} label={`${isOpen ? 'Hide' : 'Show'} the Comments on "${title}"`} onClick={() => toggle(c.postId)} />
-            <RowIcon glyph="write" tone="primary" label={`${c.replyStatus === 'draft' ? 'Open the Replies to' : 'Write Replies to'} "${title}"`} disabled={anyBusy} onClick={() => void writeReplies(c)} />
+            <RowIcon glyph="write" label={`${c.replyStatus === 'draft' ? 'Open the Replies to' : 'Write Replies to'} "${title}"`} disabled={anyBusy} onClick={() => void writeReplies(c)} />
             <RowIcon glyph="skip" label={`Skip "${title}"`} disabled={anyBusy} onClick={() => { setRowError(null); setSkipping(c); }} />
             {c.author ? <RowIcon glyph="contact" label={`Save ${c.author} as a Contact`} disabled={anyBusy} onClick={() => void saveContact(c, c.author)} /> : null}
             {c.url ? <RowIcon glyph="open" label={`Open "${title}" on Reddit`} href={c.url} /> : null}
@@ -483,7 +483,7 @@ export default function RedditConversations({ onChanged, onDrafted, version }: P
             aria-busy={asking}
             onClick={() => void readNow()}
           >
-            {readRequestHolds(data.readRequest) ? 'Read asked for' : (asking ? 'Asking…' : 'Read now')}
+            {readRequestHolds(data.readRequest) ? 'Read Asked for' : (asking ? 'Asking…' : 'Read Now')}
           </button>
         </div>
       ) : null}

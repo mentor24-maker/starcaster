@@ -1014,7 +1014,6 @@ App.acquire = (function () {
           const chip = document.createElement('button');
           chip.type = 'button';
           chip.className = 'btn tiny-btn';
-          chip.style.cssText = 'margin:1px 2px;font-size:0.75em;padding:1px 7px;border-radius:10px';
           chip.title = `Save "${keyword}" to Messaging › Keywords`;
           chip.textContent = keyword;
           chip.addEventListener('click', async () => {
@@ -3152,7 +3151,6 @@ App.acquire = (function () {
           const chip = document.createElement('button');
           chip.type = 'button';
           chip.className = 'btn tiny-btn';
-          chip.style.cssText = 'margin:1px 2px;font-size:0.75em;padding:1px 7px;border-radius:10px';
           chip.title = `Save "${keyword}" to Messaging › Keywords`;
           chip.textContent = keyword;
           chip.addEventListener('click', async () => {
@@ -4091,6 +4089,7 @@ App.acquire = (function () {
       actionRow.className = 'youtube-miner-feedback-actions';
       const cancelBtn = document.createElement('button');
       cancelBtn.type = 'button';
+      cancelBtn.className = 'btn';
       cancelBtn.textContent = 'Close';
       cancelBtn.addEventListener('click', () => feedbackPop.classList.add('hidden'));
       const saveBtn = document.createElement('button');
@@ -4393,6 +4392,7 @@ App.acquire = (function () {
       actionRow.className = 'youtube-miner-feedback-actions';
       const closeBtn = document.createElement('button');
       closeBtn.type = 'button';
+      closeBtn.className = 'btn';
       closeBtn.textContent = 'Close';
       closeBtn.addEventListener('click', () => feedbackPop.classList.add('hidden'));
       const saveBtn = document.createElement('button');
@@ -6447,7 +6447,7 @@ App.acquire = (function () {
         `  <div class="pi-card-header">`,
         `    <span class="pi-card-name">${escHtml(p.suggestedName)}</span>`,
         `    <span class="pi-card-count">${p.totalCount} match${p.totalCount !== 1 ? 'es' : ''}</span>`,
-        `    <button class="pi-edit-btn" data-pattern-id="${App.escHtml(p.id)}" title="Create handler for this pattern">✎ Create Handler</button>`,
+        `    <button class="btn btn-sm pi-edit-btn" data-pattern-id="${App.escHtml(p.id)}" title="Create handler for this pattern">✎ Create Handler</button>`,
         `  </div>`,
         `  <p class="pi-card-desc">${escHtml(p.description || '')}</p>`,
         exHtml ? `<div class="pi-pattern-examples">${exHtml}</div>` : '',
@@ -6541,7 +6541,7 @@ App.acquire = (function () {
         if (card) {
           card.classList.add('pi-pattern-handled');
           const editBtn = card.querySelector('.pi-edit-btn');
-          if (editBtn) editBtn.textContent = '✓ Handler created';
+          if (editBtn) editBtn.textContent = '✓ Handler Created';
         }
         setTimeout(() => { slot.style.display = 'none'; }, 1200);
       } catch (err) {
@@ -6729,7 +6729,7 @@ App.acquire = (function () {
             `      <input type="checkbox" class="pi-handler-enabled-cb" ${h.enabled ? 'checked' : ''} />`,
             `      <span>${h.enabled ? 'On' : 'Off'}</span>`,
             `    </label>`,
-            `    <button class="pi-delete-btn" title="Delete handler">✕</button>`,
+            `    <button class="btn btn-sm btn-danger pi-delete-btn" title="Delete handler" aria-label="Delete Handler">✕</button>`,
             `  </div>`,
             `</div>`,
           ].join('');

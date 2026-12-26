@@ -317,7 +317,7 @@ export function ProviderTable({ rows, reading, onChange, lists = {}, onList }: {
                 {onList && (
                   <div style={{ marginTop: '0.35rem' }}>
                     <button type="button" className="btn" data-ai-list-models={row.id} disabled={Boolean(list?.busy)} onClick={() => onList(row.id)}>
-                      {models.length ? 'List again' : 'List models'}
+                      {models.length ? 'List Again' : 'List Models'}
                     </button>
                     {list && (
                       <div data-ai-model-list-status={row.id} style={{ fontSize: '0.8rem', color: models.length ? 'var(--muted)' : '#b26a00' }}>
@@ -508,7 +508,7 @@ export default function AiProviderPanel(): React.ReactElement {
           {custom.map((c) => (
             <div key={c.id || c.label} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
               <span>Added service <strong>{c.label}</strong> ({c.baseUrl}, key setting {c.keyEnv})</span>
-              <button type="button" className="btn" onClick={() => removeService(String(c.id))}>Remove</button>
+              <button type="button" className="btn btn-danger" onClick={() => removeService(String(c.id))}>Remove</button>
             </div>
           ))}
           <div style={{ color: 'var(--muted)' }}>A removal takes effect when you click Save.</div>
@@ -531,8 +531,8 @@ export default function AiProviderPanel(): React.ReactElement {
             <label>Fast Model<input type="text" style={smallInput} value={adding.fast} onChange={(e) => setAdding({ ...adding, fast: e.target.value })} /></label>
             <label>Strong Model<input type="text" style={smallInput} value={adding.strong} onChange={(e) => setAdding({ ...adding, strong: e.target.value })} /></label>
           </div>
-          <button type="button" className="btn" style={{ marginTop: '0.5rem' }} disabled={busy} onClick={() => { void addService(); }}>
-            Add and save
+          <button type="button" className="btn btn-save" style={{ marginTop: '0.5rem' }} disabled={busy} onClick={() => { void addService(); }}>
+            Add and Save
           </button>
         </details>
       )}

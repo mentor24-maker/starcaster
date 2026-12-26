@@ -3,7 +3,7 @@
         <div class="page-heading-row">
           <h2>Assets</h2>
           <div class="page-heading-actions">
-            <button id="openCreateVideoToolBtn" type="button" class="btn btn-primary hidden" onclick="App.assetsVideo.openCreateVideoTool(); return false;">Create Video</button>
+            <button id="openCreateVideoToolBtn" type="button" class="btn hidden" onclick="App.assetsVideo.openCreateVideoTool(); return false;">Create Video</button>
             <button id="openAssetFieldImportBtn" type="button" class="btn assets-header-action-btn hidden" onclick="App.assetFieldImport.openModal({ fromType: 'image', toType: 'tweet' }); return false;">Import from Assets</button>
             <button id="uploadAssetsBtn" type="button" class="btn btn-primary">Add Assets</button>
             <button type="button" onclick="App.setActivePage('manageAssetCategoriesPage')" class="btn">Manage Categories</button>
@@ -86,7 +86,7 @@
                 </select>
                 
                 <div></div>
-                <button type="submit" class="btn btn-primary">Import Files</button>
+                <button type="submit" class="btn">Import Files</button>
                 
                 <div id="assetMultiUploadProgressWrap" class="standard-form-grid-full asset-upload-progress hidden" aria-live="polite">
                   <div id="assetMultiUploadProgressText" class="asset-upload-progress-text">Importing...</div>
@@ -108,7 +108,7 @@
               </select>
 
               <div></div>
-              <button type="submit" class="btn btn-primary">Import From Folder</button>
+              <button type="submit" class="btn">Import From Folder</button>
 
               <div id="assetDriveFolderProgressWrap" class="standard-form-grid-full asset-upload-progress hidden" aria-live="polite">
                 <div id="assetDriveFolderProgressText" class="asset-upload-progress-text">Importing...</div>
@@ -204,7 +204,7 @@
                   <div id="assetsFilterActionRow" class="crud-bulk-actions-row assets-bulk-action-row">
                     <button id="assetsApplyFilterBtn" type="button" class="btn">Filter</button>
                     <button id="assetsClearFilterBtn" type="button" class="btn">Clear</button>
-                    <button id="assetsInlineCreateVideoBtn" type="button" class="btn btn-primary hidden" onclick="App.assetsVideo.openCreateVideoTool(); return false;">Create Video</button>
+                    <button id="assetsInlineCreateVideoBtn" type="button" class="btn hidden" onclick="App.assetsVideo.openCreateVideoTool(); return false;">Create Video</button>
                   </div>
                   <div id="assetsBulkActionRow" class="crud-bulk-actions-row assets-bulk-action-row hidden">
                     <button id="assetsBulkEditBtn" type="button" class="btn" disabled>Edit All</button>
@@ -259,7 +259,7 @@
           </div>
           <div class="assets-bulk-resize-actions">
             <button type="button" id="bulkResizeRunBtn" class="btn btn-primary">Resize Images</button>
-            <button type="button" id="bulkResizeCancelBtn" class="btn btn-ghost">Cancel</button>
+            <button type="button" id="bulkResizeCancelBtn" class="btn">Cancel</button>
           </div>
           <div id="bulkResizeStatus" class="assets-bulk-resize-status"></div>
         </div>
@@ -269,8 +269,8 @@
             <div class="asset-associations-modal-header">
               <h3 id="assetAssociationsModalTitle">Associations</h3>
               <div class="asset-associations-modal-header-actions">
-                <button id="assetAssociationsBackBtn" type="button" class="btn btn-ghost" disabled>Back</button>
-                <button id="assetAssociationsCloseBtn" type="button" class="btn btn-ghost">Close</button>
+                <button id="assetAssociationsBackBtn" type="button" class="btn" disabled>Back</button>
+                <button id="assetAssociationsCloseBtn" type="button" class="btn">Close</button>
               </div>
             </div>
             <div class="asset-associations-modal-body">
@@ -414,12 +414,12 @@
               </div>
               <div class="asset-image-editor-mirror-row">
                 <span class="asset-image-editor-mirror-label">Mirror</span>
-                <button type="button" id="assetImageEditorFlipHBtn" class="btn btn-ghost asset-image-editor-flip-btn" aria-pressed="false">Flip Horizontal</button>
-                <button type="button" id="assetImageEditorFlipVBtn" class="btn btn-ghost asset-image-editor-flip-btn" aria-pressed="false">Flip Vertical</button>
+                <button type="button" id="assetImageEditorFlipHBtn" class="btn asset-image-editor-flip-btn" aria-pressed="false">Flip Horizontal</button>
+                <button type="button" id="assetImageEditorFlipVBtn" class="btn asset-image-editor-flip-btn" aria-pressed="false">Flip Vertical</button>
               </div>
               <div class="asset-image-editor-crop-meta" id="assetImageEditorCropMeta">Crop: full image</div>
               <div class="asset-image-editor-actions">
-                <button type="button" id="assetImageEditorResetBtn" class="btn btn-ghost">Reset Crop &amp; Mirror</button>
+                <button type="button" id="assetImageEditorResetBtn" class="btn">Reset Crop &amp; Mirror</button>
                 <button type="button" id="assetImageEditorSaveBtn" class="btn btn-save">Save Edited Image</button>
               </div>
             </div>
@@ -542,7 +542,7 @@
             </select>
           
           <div></div>
-              <button type="submit" class="btn btn-primary">Update Category</button>
+              <button type="submit" class="btn btn-save">Update Category</button>
         </form>
       </section>
       <section id="assetsImagesPage" class="app-page hidden">
@@ -555,7 +555,7 @@
         <div class="page-heading-row">
           <h2>Assets: Video</h2>
           <div class="page-heading-actions">
-            <button type="button" class="btn btn-primary" onclick="App.assetsVideo.openCreateVideoTool(); return false;">Create Video</button>
+            <button type="button" class="btn" onclick="App.assetsVideo.openCreateVideoTool(); return false;">Create Video</button>
             <button type="button" onclick="App.assets.openAssetsManager('Video'); return false;" class="btn">Manage Videos</button>
           </div>
         </div>
@@ -566,7 +566,7 @@
           <h2>Video Production Factory</h2>
           <div class="page-heading-actions">
             <button type="button" onclick="App.assetsVideo.closeCreateVideoTool(); return false;" class="btn">Return to Videos</button>
-            <button type="button" class="btn btn-primary" onclick="App.openAssetsLanding(); return false;">Return to Assets</button>
+            <button type="button" class="btn" onclick="App.openAssetsLanding(); return false;">Return to Assets</button>
           </div>
         </div>
 
@@ -592,7 +592,7 @@
               </select>
             </div>
             <div class="form-group" style="display: flex; align-items: flex-end;">
-              <button type="button" class="btn btn-primary full-width" onclick="App.assetsVideo.applyFilters()">Search & Curate</button>
+              <button type="button" class="btn full-width" onclick="App.assetsVideo.applyFilters()">Search & Curate</button>
             </div>
           </div>
 
@@ -645,7 +645,7 @@
               </div>
               <div class="form-group" style="text-align: center;">
                 <label>Topics</label>
-                <button type="button" class="white-btn full-width" onclick="App.assetsVideo.openTopicModal()">Associate Topics</button>
+                <button type="button" class="btn full-width" onclick="App.assetsVideo.openTopicModal()">Associate Topics</button>
                 <p id="videoFeedbackTopicSummary" style="font-size: 0.85rem; margin-top: 0.25rem; color: var(--subtext);">No Topics Selected</p>
               </div>
 
@@ -676,18 +676,18 @@
                     <label style="font-size: 0.8rem;">Start Time (sec)</label>
                     <div style="display: flex; gap: 0.5rem;">
                       <input type="number" id="vClipStart" placeholder="0" />
-                      <button type="button" class="white-btn" style="padding: 0 0.75rem;" onclick="App.assetsVideo.markClipStart()" title="Grab Current Player Time">📍</button>
+                      <button type="button" class="btn" aria-label="Grab Current Player Time" onclick="App.assetsVideo.markClipStart()" title="Grab Current Player Time">📍</button>
                     </div>
                   </div>
                   <div class="form-group">
                     <label style="font-size: 0.8rem;">End Time (sec)</label>
                     <div style="display: flex; gap: 0.5rem;">
                       <input type="number" id="vClipEnd" placeholder="0" />
-                      <button type="button" class="white-btn" style="padding: 0 0.75rem;" onclick="App.assetsVideo.markClipEnd()" title="Grab Current Player Time">📍</button>
+                      <button type="button" class="btn" aria-label="Grab Current Player Time" onclick="App.assetsVideo.markClipEnd()" title="Grab Current Player Time">📍</button>
                     </div>
                   </div>
                   <div class="form-group" style="padding-bottom: 2px;">
-                    <button type="button" class="white-btn full-width" onclick="App.assetsVideo.saveVirtualClip()">Export Boundary to Assets</button>
+                    <button type="button" class="btn full-width" onclick="App.assetsVideo.saveVirtualClip()">Export Boundary to Assets</button>
                   </div>
                 </div>
               </div>
@@ -720,7 +720,7 @@
                 </ul>
               </div>
               <div class="form-group full-width" style="margin-top: auto;">
-                <button type="button" class="btn btn-primary full-width" onclick="App.assetsVideo.addToAssets()">Add to Assets</button>
+                <button type="button" class="btn full-width" onclick="App.assetsVideo.addToAssets()">Add to Assets</button>
               </div>
             </div>
           </div>
@@ -736,13 +736,13 @@
               <!-- Checkboxes dynamically rendered here -->
             </div>
             <div class="form-group full-width" style="text-align: right; margin-top: 1rem;">
-              <button type="button" class="btn btn-primary" onclick="App.assetsVideo.closeTopicModal()">Done</button>
+              <button type="button" class="btn" onclick="App.assetsVideo.closeTopicModal()">Done</button>
             </div>
           </div>
         </div> <!-- End Curation Split Layout -->
 
         <div style="margin-bottom: 1rem; text-align: center;">
-          <button type="button" class="btn btn-primary" onclick="App.assetsVideo.toggleStudioPanel('creationStudioWrap')" style="margin-top: -10px;">Proceed to Creation Studio ▼</button>
+          <button type="button" class="btn" onclick="App.assetsVideo.toggleStudioPanel('creationStudioWrap')">Proceed to Creation Studio ▼</button>
         </div>
 
         </div> <!-- End Curation Collapsible Body -->
@@ -783,7 +783,7 @@
                    </div>
                    <!-- Row 3: Button -->
                    <div>
-                     <button type="button" class="btn btn-primary" onclick="App.assetsVideo.searchCreationReferences()" style="width: 100%;">Find Assets</button>
+                     <button type="button" class="btn full-width" onclick="App.assetsVideo.searchCreationReferences()">Find Assets</button>
                    </div>
                    
                    <div id="creationRefSearchResults" class="hidden" style="max-height: 250px; overflow-y: auto; border: 1px solid var(--border); padding: 0.5rem; background: var(--bg-alt); border-radius: var(--radius); margin-top: 1rem;">
@@ -808,7 +808,7 @@
                  </select>
                  <label for="videoCreationPrompt" style="color: var(--primary-color); margin-top: 0.5rem;">Describe the Video</label>
                  <textarea id="videoCreationPrompt" style="flex: 1; resize: vertical; min-height: 200px;" placeholder="Describe the video generation sequences precisely..."></textarea>
-                 <button type="button" class="btn btn-primary" onclick="App.assetsVideo.submitCreationPrompt()" style="width: 100%;">Generate Video</button>
+                 <button type="button" class="btn btn-primary full-width" onclick="App.assetsVideo.submitCreationPrompt()">Generate Video</button>
               </div>
 
             </div>

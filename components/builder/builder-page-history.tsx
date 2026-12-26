@@ -423,7 +423,7 @@ export function BuilderPageHistory({ pageId, pageName, onRestored, loading = fal
                   </span>
                   <div className="builder-page-history-actions">
                     <button
-                      className="btn btn-ghost builder-page-history-restore"
+                      className="btn builder-page-history-restore"
                       disabled={Boolean(restoringId) || Boolean(undoingRunId)}
                       onClick={() => void restoreRevision(revision)}
                       type="button"
@@ -437,7 +437,7 @@ export function BuilderPageHistory({ pageId, pageName, onRestored, loading = fal
                         // undone run replays old snapshots over everything
                         // edited since.
                         <button
-                          className="btn btn-ghost builder-page-history-undo-run"
+                          className="btn builder-page-history-undo-run"
                           disabled
                           title="This update was already undone. To redo it, restore pages from their own history."
                           type="button"
@@ -446,7 +446,7 @@ export function BuilderPageHistory({ pageId, pageName, onRestored, loading = fal
                         </button>
                       ) : (
                         <button
-                          className="btn btn-ghost builder-page-history-undo-run"
+                          className="btn builder-page-history-undo-run"
                           disabled={Boolean(restoringId) || Boolean(undoingRunId)}
                           onClick={() => void undoPropagationRun(revision)}
                           title="Undoes this update on every page it touched, not just this one"

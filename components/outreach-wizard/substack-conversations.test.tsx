@@ -273,7 +273,7 @@ describe('Find conversations as a table (SC-889)', () => {
 
 describe('Read now (SC-882)', () => {
   function readNowButton(): HTMLButtonElement {
-    const found = [...container!.querySelectorAll('button')].find((b) => /^(Read now|Reading…)$/.test(b.textContent || ''));
+    const found = [...container!.querySelectorAll('button')].find((b) => /^(Read Now|Reading…)$/.test(b.textContent || ''));
     if (!found) throw new Error('no Read now button');
     return found;
   }
@@ -303,7 +303,7 @@ describe('Read now (SC-882)', () => {
     expect(posts).toBe(1);
     expect(reads).toBe(2);
     expect(onChanged).toHaveBeenCalledTimes(1);
-    expect(readNowButton().textContent).toBe('Read now');
+    expect(readNowButton().textContent).toBe('Read Now');
     expect(container!.textContent).toContain('Read 2 writers, 5 Notes. Cy was not read: their Notes answered HTTP 429.');
   });
 

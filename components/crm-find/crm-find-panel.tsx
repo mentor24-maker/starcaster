@@ -359,8 +359,8 @@ export default function CrmFindPanel() {
         </label>
         {activeList ? (
           <>
-            <button type="button" className="btn btn-sm" onClick={() => void updateActive()} disabled={!dirty || !!unfinished}>Update List With These Conditions</button>
-            <button type="button" className="btn btn-sm" onClick={() => void deleteActive()}>Delete List</button>
+            <button type="button" className="btn btn-save btn-sm" onClick={() => void updateActive()} disabled={!dirty || !!unfinished}>Update List With These Conditions</button>
+            <button type="button" className="btn btn-danger btn-sm" onClick={() => void deleteActive()}>Delete List</button>
           </>
         ) : null}
       </div>
@@ -392,7 +392,7 @@ export default function CrmFindPanel() {
                 {(def?.ops || [r.op]).map((o) => <option key={o} value={o}>{OP_WORDS[o] || o}</option>)}
               </select>
               {valueInput(r, i)}
-              <button type="button" className="btn btn-sm" onClick={() => setFilter((f) => ({ ...f, rules: f.rules.filter((_, j) => j !== i) }))} aria-label={`Remove condition ${i + 1}`}>Remove</button>
+              <button type="button" className="btn btn-danger btn-sm" onClick={() => setFilter((f) => ({ ...f, rules: f.rules.filter((_, j) => j !== i) }))} aria-label={`Remove condition ${i + 1}`}>Remove</button>
             </li>
           );
         })}
@@ -420,7 +420,7 @@ export default function CrmFindPanel() {
                 <span className="meta">{picked.size} chosen{picked.size > MAX_BULK ? ` — more than ${MAX_BULK}, narrow the list` : ''}</span>
                 <input type="text" list="crm-find-tags" placeholder="Tag name" aria-label="Tag to add or remove" maxLength={80} value={tagText} onChange={(e) => setTagText(e.target.value)} />
                 <button type="button" className="btn btn-sm" disabled={!picked.size || !tagText.trim()} onClick={() => void bulk({ action: 'add_tag', tag: tagText.trim() }, 'Add tag')}>Add Tag</button>
-                <button type="button" className="btn btn-sm" disabled={!picked.size || !tagText.trim()} onClick={() => void bulk({ action: 'remove_tag', tag: tagText.trim() }, 'Remove tag')}>Remove Tag</button>
+                <button type="button" className="btn btn-danger btn-sm" disabled={!picked.size || !tagText.trim()} onClick={() => void bulk({ action: 'remove_tag', tag: tagText.trim() }, 'Remove tag')}>Remove Tag</button>
                 <select aria-label="Pipeline column to move to" value={stageId} onChange={(e) => setStageId(e.target.value)}>
                   <option value="">Pipeline column…</option>
                   {stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}

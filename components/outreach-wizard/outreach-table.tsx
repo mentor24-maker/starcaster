@@ -130,10 +130,10 @@ export function RowIcon({ glyph, label, onClick, href, disabled, tone, expanded 
   onClick?: () => void;
   href?: string;
   disabled?: boolean;
-  tone?: 'primary' | 'danger';
+  tone?: 'save' | 'danger';
   expanded?: boolean;
 }): React.ReactElement {
-  const className = `tiny-btn icon-btn outreach-row-icon${tone ? ` icon-btn-${tone}` : ''}`;
+  const className = `btn tiny-btn icon-btn outreach-row-icon${tone ? ` btn-${tone}` : ''}`;
   const inner = <span className="icon-btn-glyph"><Glyph glyph={glyph} /></span>;
   if (href) {
     return (

@@ -353,7 +353,7 @@ describe("Substack Notes screen", () => {
   it("turns a topic from the settings into an idea with source topic", async () => {
     stores.proj_doe.settings = { ...defaults(), topics: ["Night skies", "Making music"], saved: true, updatedAt: "x" };
     await mount();
-    await click(button("Use this topic", [...container!.querySelectorAll(".substack-notes-topic-list li")][1]));
+    await click(button("Use This Topic", [...container!.querySelectorAll(".substack-notes-topic-list li")][1]));
     expect(stores.proj_doe.items[0]).toMatchObject({ kind: "note", source: "topic", ideaText: "Making music" });
     expect(row(stores.proj_doe.items[0].id).textContent).toContain("From a topic");
   });
@@ -545,7 +545,7 @@ describe("Substack Notes approvals (3/7)", () => {
     stores.proj_doe.items = [item({ ideaText: "Why the stars feel closer in winter" })];
     const id = stores.proj_doe.items[0].id;
     await mount();
-    await click(button("Write a draft", row(id)));
+    await click(button("Write a Draft", row(id)));
     expect(requests.some((r) => r.method === "POST" && r.path.endsWith(`/items/${id}/draft`))).toBe(true);
     expect(text()).toContain("A draft Note is waiting on the Approvals tab.");
 
@@ -631,7 +631,7 @@ describe("Substack Notes approvals (3/7)", () => {
     await mount();
     await click(button("Engage"));
     expect(row(id).textContent).toContain("Their Note: not read yet");
-    await click(button("Paste their Note", row(id)));
+    await click(button("Paste Their Note", row(id)));
     type(el<HTMLTextAreaElement>(`#sn-edit-${id}`), "Winter is the best season for stargazing.");
     await submit(el<HTMLFormElement>("form.substack-notes-row-editor"));
     expect(stores.proj_doe.items[0].targetText).toBe("Winter is the best season for stargazing.");
@@ -800,7 +800,7 @@ describe("Substack Notes new-content watch (4/7)", () => {
     stores.proj_doe.latest = { latest: { status: "draft", entry: { url: made.contentUrl, title: made.contentTitle } }, latestItem: made, notDrafted: [], failed: [] };
     await mount();
     await click(button("Settings"));
-    await click(button("Draft a Note for my latest piece"));
+    await click(button("Draft a Note for My Latest Piece"));
     expect(requests.some((r) => r.method === "POST" && r.path === "/api/engage/substack-notes/watch-content/latest")).toBe(true);
     expect(text()).toContain('A draft Note about "Robotics with Gemini" is waiting on the Approvals tab.');
     await click(button("Approvals"));
@@ -810,7 +810,7 @@ describe("Substack Notes new-content watch (4/7)", () => {
   it("the latest-piece button waits for saved Settings", async () => {
     await mount();
     await click(button("Settings"));
-    expect(button("Draft a Note for my latest piece").disabled).toBe(true);
+    expect(button("Draft a Note for My Latest Piece").disabled).toBe(true);
     expect(text()).toContain("Save the settings above first");
   });
 
@@ -896,7 +896,7 @@ describe("three Notes or replies to choose from (Outreach wizard 11/19)", () => 
     stores.proj_doe.items = [item({ ideaText: "Why the stars feel closer in winter" })];
     const id = stores.proj_doe.items[0].id;
     await mount();
-    await click(button("Write a draft", row(id)));
+    await click(button("Write a Draft", row(id)));
     expect(text()).toContain("3 Notes to choose from — on the Approvals tab, ready to pick.");
 
     await click(button("Approvals"));
@@ -944,7 +944,7 @@ describe("three Notes or replies to choose from (Outreach wizard 11/19)", () => 
     const id = stores.proj_doe.items[0].id;
     await mount();
     await click(button("Engage"));
-    await click(button("Write a draft", row(id)));
+    await click(button("Write a Draft", row(id)));
     expect(text()).toContain("2 replies to choose from — on the Approvals tab, ready to pick.");
     await click(button("Approvals"));
     expect(options(id).length).toBe(2);
@@ -959,7 +959,7 @@ describe("three Notes or replies to choose from (Outreach wizard 11/19)", () => 
     stores.proj_doe.items = [item({ ideaText: "Stars" })];
     const id = stores.proj_doe.items[0].id;
     await mount();
-    await click(button("Write a draft", row(id)));
+    await click(button("Write a Draft", row(id)));
     await click(button("Approvals"));
     await click(button("Three More", card(id)));
     expect(requests.filter((r) => r.path.endsWith(`/items/${id}/draft`)).length).toBe(2);
@@ -971,7 +971,7 @@ describe("three Notes or replies to choose from (Outreach wizard 11/19)", () => 
     stores.proj_doe.items = [item({ ideaText: "Stars" })];
     const id = stores.proj_doe.items[0].id;
     await mount();
-    await click(button("Write a draft", row(id)));
+    await click(button("Write a Draft", row(id)));
     await click(button("Approvals"));
     await click(options(id)[0]);
     type(el<HTMLTextAreaElement>(`#sn-draft-${id}-box`), "Pure synergy.");
@@ -987,7 +987,7 @@ describe("three Notes or replies to choose from (Outreach wizard 11/19)", () => 
     await click(button("Approvals (1)"));
     expect(el<HTMLTextAreaElement>(`#sn-draft-${id}`).value).toBe("An older single draft.");
     expect(card(id).querySelector(".draft-chooser")).toBeNull();
-    expect(button("Write another", card(id))).toBeTruthy();
+    expect(button("Write Another", card(id))).toBeTruthy();
   });
 
   it("optionsNotice counts only the kept options and says Note or reply", () => {

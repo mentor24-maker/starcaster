@@ -313,7 +313,7 @@ export default function InvitationsPanel(): JSX.Element {
             <div className="form-row">
               <input readOnly value={sent.signupUrl} onFocus={(e) => e.currentTarget.select()} />
               <button type="button" className="btn" onClick={onCopy}>
-                {copied ? 'Copied' : 'Copy link'}
+                {copied ? 'Copied' : 'Copy Link'}
               </button>
             </div>
           </div>
@@ -360,7 +360,7 @@ export default function InvitationsPanel(): JSX.Element {
                 <td>{formatDate(invitation.expiresAt)}</td>
                 <td className="actions-col">
                   {invitation.status === 'pending' && !isExpired(invitation) ? (
-                    <button type="button" className="btn btn-ghost btn-xs" onClick={() => onRevoke(invitation)}>
+                    <button type="button" className="btn btn-danger btn-xs" onClick={() => onRevoke(invitation)}>
                       Revoke
                     </button>
                   ) : (

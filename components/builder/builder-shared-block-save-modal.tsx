@@ -178,7 +178,7 @@ export function BuilderSharedBlockSaveModal({
               >
                 Save
               </button>
-              <button className="btn btn-ghost" disabled={isSaving} onClick={onCancel} type="button">
+              <button className="btn" disabled={isSaving} onClick={onCancel} type="button">
                 Cancel
               </button>
             </div>

@@ -162,7 +162,7 @@ describe('YouTube Find conversations', () => {
     const onChanged = vi.fn();
     await render({ onChanged });
     const before = lists();
-    await act(async () => { button('Read now').click(); });
+    await act(async () => { button('Read Now').click(); });
     const busy = button('Reading…');
     expect(busy.disabled).toBe(true);
     await act(async () => { busy.click(); });
@@ -170,7 +170,7 @@ describe('YouTube Find conversations', () => {
     await act(async () => {
       finish({ data: { channels: 3, read: 3, comments: 44, failed: [], notReached: [], quota: null } });
     });
-    expect(button('Read now').disabled).toBe(false);
+    expect(button('Read Now').disabled).toBe(false);
     expect(lists()).toBe(before + 1);
     expect(onChanged).toHaveBeenCalled();
     expect(container!.textContent).toContain('Read 3 channels: 44 comments.');

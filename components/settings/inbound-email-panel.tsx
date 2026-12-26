@@ -215,7 +215,7 @@ export function InboundEmailView(props: ViewProps) {
                         </label>
                         <div className="project-share-actions">
                           <button type="button" className="btn btn-save" disabled={busy} onClick={props.onSaveEdit}>Save</button>
-                          <button type="button" className="btn btn-ghost" disabled={busy} onClick={props.onCancelEdit}>Cancel</button>
+                          <button type="button" className="btn" disabled={busy} onClick={props.onCancelEdit}>Cancel</button>
                         </div>
                       </div>
                     ) : (
@@ -239,15 +239,15 @@ export function InboundEmailView(props: ViewProps) {
                             />
                             <span className="toggle-track"></span>
                           </label>
-                          <button type="button" className="btn btn-sm btn-ghost" onClick={() => props.onToggleLog?.(r.id)}>
-                            {logOpenId === r.id ? 'Hide recent email' : 'Recent email'}
+                          <button type="button" className="btn btn-sm" onClick={() => props.onToggleLog?.(r.id)}>
+                            {logOpenId === r.id ? 'Hide Recent Email' : 'Recent Email'}
                           </button>
                           {state.canEdit && (
                             <>
                               {state.canEdit && state.canChangeAddresses && (
-                                <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => props.onStartEdit?.(r)}>Edit</button>
+                                <button type="button" className="btn btn-sm" disabled={busy} onClick={() => props.onStartEdit?.(r)}>Edit</button>
                               )}
-                              <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => props.onDelete?.(r)}>Delete</button>
+                              <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={() => props.onDelete?.(r)}>Delete</button>
                             </>
                           )}
                         </div>
@@ -297,7 +297,7 @@ export function InboundEmailView(props: ViewProps) {
                       disabled={busy || !draft.address.trim() || !draft.forwardTo.trim()}
                       onClick={props.onAdd}
                     >
-                      {busy ? 'Saving…' : 'Add address'}
+                      {busy ? 'Saving…' : 'Add Address'}
                     </button>
                   </div>
                 </>

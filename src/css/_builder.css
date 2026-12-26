@@ -501,16 +501,9 @@
 }
 
 .pi-edit-btn {
-  background: none;
-  border: 1px solid #cbd5e0;
-  border-radius: 4px;
-  color: #4a6cf7;
-  cursor: pointer;
-  font-size: 12px;
-  padding: 2px 8px;
+  /* Layout only: the face comes from `btn btn-sm`. */
   white-space: nowrap;
 }
-.pi-edit-btn:hover { background: #edf2ff; }
 
 .pi-pattern-examples {
   display: flex;
@@ -523,8 +516,6 @@
   opacity: 0.6;
 }
 .pi-pattern-handled .pi-edit-btn {
-  color: #1a7d4a;
-  border-color: #a0e0c0;
   cursor: default;
 }
 
@@ -659,16 +650,10 @@
   user-select: none;
 }
 
+/* `.pi-delete-btn` is `btn btn-sm btn-danger`: the red and the size come from there. */
 .pi-delete-btn {
-  background: none;
-  border: 1px solid #cbd5e0;
-  border-radius: 4px;
-  color: #c0392b;
   cursor: pointer;
-  font-size: 11px;
-  padding: 2px 6px;
 }
-.pi-delete-btn:hover { background: #fff5f5; }
 
 /* AI Handler Builder tab */
 .pi-ai-section {

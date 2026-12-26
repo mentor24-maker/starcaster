@@ -163,7 +163,7 @@ describe("screen", () => {
     await mount();
     expect(rowCount()).toBe(50);
     expect(count()).toBe("50 of 60 items · 0 ticked");
-    const more = [...host.querySelectorAll("button")].find((b) => b.textContent === "Load more")!;
+    const more = [...host.querySelectorAll("button")].find((b) => b.textContent === "Load More")!;
     await click(more);
     expect(rowCount()).toBe(60);
     expect(calls.some((c) => c.includes("offset=50"))).toBe(true);
@@ -271,7 +271,7 @@ describe("screen", () => {
     // Ten new items arrive newest-first, shifting everything down by ten.
     const fresh = Array.from({ length: 10 }, (_, k) => ({ ...rows[0], id: `n${k}`, title: `New ${k}`, url: `https://new/${k}` }));
     rows = [...fresh, ...rows];
-    await click([...host.querySelectorAll("button")].find((b) => b.textContent === "Load more")!);
+    await click([...host.querySelectorAll("button")].find((b) => b.textContent === "Load More")!);
     expect(host.textContent).toMatch(/Item 60/);
   });
 
@@ -301,7 +301,7 @@ describe("screen", () => {
     await click([...host.querySelectorAll("button")].find((b) => b.textContent === "Untag Ticked")!);
     // The five rows left the filter; the list was read again from offset 0, so none are skipped.
     expect(count()).toBe("50 of 55 items · 0 ticked");
-    await click([...host.querySelectorAll("button")].find((b) => b.textContent === "Load more")!);
+    await click([...host.querySelectorAll("button")].find((b) => b.textContent === "Load More")!);
     expect(rowCount()).toBe(55);
     expect(host.textContent).toMatch(/Item 60/);
   });

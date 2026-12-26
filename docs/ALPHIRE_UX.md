@@ -65,6 +65,40 @@ compares the stylesheet with the lock only (it says so).
   that name it now get their 4px corner on admin screens.
 - `--field-pad-y` and `--table-head-pad-y` already held the Alphire text.
 
+## Buttons (Alphire UX 3, SC-1173)
+
+Every button on an admin screen is `btn` plus at most one kind: white (`btn`),
+blue `btn-primary` (the screen's one main action), green `btn-save` (saves,
+updates, approves) or red `btn-danger` (removes). Two sizes: normal 32px and
+`btn-sm` 24px. `btn-ghost`, `white-btn` and `secondary-btn` are gone from
+admin screens; "Update ..." buttons and Approve buttons are green. Icon-only
+buttons (`btn tiny-btn icon-btn`) are square, 32px (24px inside a table row),
+and carry an `aria-label`; the rules are at the end of the button system in
+`legacy.css`, fenced to `body.alphire-admin` and kept off `.builder-public-site`.
+
+**The check:** `npm run check:ui` rule **B2** (`scripts/check_ui_doctrine.cjs`)
+fails, naming file and line, on a button that is not `btn`, uses a retired
+class, carries two kinds, has its size or colour written inline, or has no
+words and no `aria-label`. It reads three ways a button is written: a
+`<button>` tag in `src/pages/**`, `src/layout.html`, `public/js/*.js` and the
+React admin panels (the folders named in `B2_REACT_ADMIN_DIRS`); a button made
+in code with `document.createElement('button')`, judged by the class it is
+given; and the icon-only case. A button that is truly none of the four (a tab,
+a chip, a picture tile, the top bar) is a named exception:
+`data-btn-exception="<reason>"` (or `btn.dataset.btnException` in code) or an
+entry with a reason in `B2_EXCEPT`. The Builder's own editor
+(`components/builder/**` and the `builder-*.tsx` files beside it) keeps its own
+button families and is not judged by B2. B2 also reads the stylesheets: a
+class worn beside `btn` may place and size its button but may not set a fill, a
+colour, a border colour or a disabled fade (the rule that repainted Close black
+and Select navy after two earlier passes); a class whose paint is the point
+goes in `B2_EXCEPT` or `B2_PAINT_OK` with its reason. Buttons that remove things are red
+(`btn-danger`); a button that switches a view shows it is on with
+`aria-pressed`, not with blue.
+
+The `.btn-ghost` CSS alias stays for the Builder preview of a client's page
+(`components/builder-template-preview.tsx`), which is not admin chrome.
+
 ## Settled later, not here
 
 - `legacy.css` loads last and has a `:root` that sets `--border` (`#0f4f8f`) and

@@ -229,7 +229,7 @@ export default function CrmTimelinePanel() {
           {NOTE_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
         </select>
         <textarea aria-label="What happened" rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder="What happened with this person?" />
-        <button type="submit" className="btn" disabled={saving}>{saving ? 'Saving…' : 'Add to history'}</button>
+        <button type="submit" className="btn" disabled={saving}>{saving ? 'Saving…' : 'Add to History'}</button>
       </form>
       {error ? <p role="alert" className="crm-timeline-error">{error}</p> : null}
       <h3>Email this contact</h3>
@@ -256,7 +256,7 @@ export default function CrmTimelinePanel() {
         {mailDesign ? (
           <p className="meta" role="status">
             This sends the design “{mailDesign.name}” as it was made in the Builder.{' '}
-            <button type="button" className="btn" onClick={() => setMailDesign(null)}>Write a message instead</button>
+            <button type="button" className="btn" onClick={() => setMailDesign(null)}>Write a Message Instead</button>
           </p>
         ) : (
           <textarea aria-label="Message" rows={6} value={mailBody} onChange={(e) => setMailBody(e.target.value)} placeholder="Write your message. {{firstName}} is filled in for you." />
@@ -269,7 +269,7 @@ export default function CrmTimelinePanel() {
         {timeline && timeline.bounceChecked === false ? (
           <p className="meta crm-timeline-bounce" role="status">Could not check whether the last email to this address bounced.</p>
         ) : null}
-        <button type="submit" className="btn" disabled={mailSending || !timeline || timeline.unsubscribed !== false}>{mailSending ? 'Sending…' : 'Send email'}</button>
+        <button type="submit" className="btn" disabled={mailSending || !timeline || timeline.unsubscribed !== false}>{mailSending ? 'Sending…' : 'Send Email'}</button>
       </form>
       {mailError ? <p role="alert" className="crm-timeline-error">{mailError}</p> : null}
       {mailNote ? <p role="status" className="meta">{mailNote}</p> : null}
@@ -288,7 +288,7 @@ export default function CrmTimelinePanel() {
                 <div><strong>{href ? <a href={href} target="_blank" rel="noopener noreferrer">{ev.title}</a> : eventTitle(ev)}</strong></div>
                 {ev.detail ? <div style={{ whiteSpace: 'pre-wrap' }}>{ev.detail}</div> : null}
                 {ev.deletable && ev.noteId ? (
-                  <button type="button" className="btn" style={{ padding: '0.1rem 0.4rem', fontSize: '0.75rem' }} onClick={() => void removeNote(ev.noteId as string)}>Delete</button>
+                  <button type="button" className="btn btn-danger btn-sm" onClick={() => void removeNote(ev.noteId as string)}>Delete</button>
                 ) : null}
               </li>
             );

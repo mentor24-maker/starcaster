@@ -258,19 +258,6 @@ h2 {
   box-sizing: border-box;
 }
 
-.section-settings-gear-btn {
-  background: #000;
-  border-color: #000;
-  color: #fff;
-}
-
-.section-settings-gear-btn:hover,
-.section-settings-gear-btn:focus-visible {
-  background: #111;
-  border-color: #2aa7fa;
-  color: #fff;
-}
-
 .page-heading-actions {
   display: flex;
   align-items: center;
@@ -1410,21 +1397,15 @@ button[type="submit"] {
   display: none;
 }
 
-.campaign-content-row .content-remove-btn {
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--ink-muted, #888);
-  font-size: 1.1rem;
-  padding: 4px;
-  line-height: 1;
-  border-radius: 4px;
-  transition: color 0.15s, background-color 0.15s;
-}
+/* The remove button on a content row is a small red `btn` (Alphire UX 3.11);
+   it takes its look from the kind, not from rules written for it. */
 
-.campaign-content-row .content-remove-btn:hover {
-  color: #c0392b;
-  background-color: rgba(192, 57, 43, 0.1);
+/* A full-width choice in the campaign content menu: a layout, not a look. */
+.btn.campaign-menu-item-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin-bottom: 4px;
 }
 
 .campaign-live-preview-panel {
@@ -5451,7 +5432,6 @@ button.builder-inline-asset-status-btn:focus-visible {
   max-width: 760px;
 }
 
-#builderModulesForm .builder-inline-asset-nav button,
 #builderModulesForm .builder-richtext-tool {
   border: 1px solid #444;
 }
@@ -6330,38 +6310,16 @@ button.builder-inline-asset-status-btn:focus-visible {
    font-size, so it does not rescue them. Every picker action button needs an
    explicit face. */
 .builder-theme-picker-toolbar > button,
-.builder-theme-picker-upload button,
-.builder-theme-picker-preview-btn,
-.builder-theme-picker-select-btn {
-  border: 1px solid rgba(15, 79, 143, 0.24);
-  border-radius: 8px;
-  background: #fff;
-  color: #123d67;
-  font-weight: 600;
-  font-size: 0.85rem;
-  padding: 0.4rem 0.85rem;
+.builder-theme-picker-upload button {
+  /* Layout only: the colour is the button's kind (`btn`), never this rule. */
   white-space: nowrap;
 }
 
-.builder-theme-picker-toolbar > button:hover,
-.builder-theme-picker-upload button:hover,
-.builder-theme-picker-preview-btn:hover,
-.builder-theme-picker-select-btn:hover {
-  background: #e8f7fc;
-  border-color: rgba(15, 79, 143, 0.42);
-  opacity: 1;
-}
-
+.builder-theme-picker-preview-btn,
 .builder-theme-picker-select-btn {
-  background: #0f4f8f;
-  border-color: #0f4f8f;
-  color: #fff;
-}
-
-.builder-theme-picker-select-btn:hover {
-  background: #123d67;
-  border-color: #123d67;
-  color: #fff;
+  /* Layout only: both are `btn tiny-btn`, so the kind and size come from
+     there. Select repeats on every tile, so it is white, never the one blue. */
+  white-space: nowrap;
 }
 
 /* The gallery cards hide Preview with the `hidden` attribute when the caller
@@ -6887,12 +6845,6 @@ button.builder-inline-asset-status-btn:focus-visible {
 
 /* A pressed flip button has to read as ON at a glance — the canvas above it
    is the only other clue, and a symmetrical photo gives none at all. */
-.asset-image-editor-flip-btn[aria-pressed="true"] {
-  background: var(--btn-bg);
-  border-color: var(--btn-bg);
-  color: var(--btn-text);
-}
-
 .asset-image-editor-crop-meta {
   font-size: 0.82rem;
   color: #587592;
@@ -7347,14 +7299,6 @@ button.builder-inline-asset-status-btn:focus-visible {
 
 .settings-projects-actions-cell .icon-btn + .icon-btn {
   margin-left: 8px;
-}
-
-.settings-projects-actions-cell .icon-btn.settings-project-active-btn,
-.settings-projects-actions-cell .icon-btn.settings-project-active-btn:disabled {
-  background: #1fc04b;
-  border-color: #149238;
-  color: #ffffff;
-  opacity: 1;
 }
 
 /* A project switch is still reloading the app: the clicked button (the green
@@ -8044,23 +7988,7 @@ button.builder-inline-asset-status-btn:focus-visible {
 
 #youtubeMinerRepositoryBody .youtube-repository-bulk-actions > button {
   width: auto;
-  background: #000;
-  border-color: #000;
-  color: #fff;
-  border-radius: 15px;
-  padding: 0.55rem 1rem;
   white-space: nowrap;
-}
-
-#youtubeMinerRepositoryBody .youtube-repository-bulk-actions > button:hover,
-#youtubeMinerRepositoryBody .youtube-repository-bulk-actions > button:focus-visible {
-  background: #020202;
-  border-color: #2aa7fa;
-}
-
-#youtubeMinerRepositoryBody .youtube-repository-bulk-actions > button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 
 .section-toolbar {
@@ -9485,6 +9413,109 @@ table {
   font-size: var(--btn-font-size-sm);
 }
 
+/* A button that switches a view (a filter, a Gallery / List switch) shows which
+   one is on by a blue outline and blue words, not by turning blue like the
+   screen's main action: a screen has one blue button (Alphire UX 3.7). */
+body.alphire-admin .btn[aria-pressed="true"]:where(:not(.btn-primary, .btn-save, .btn-danger, .builder-public-site *)) {
+  border-color: var(--btn-blue);
+  color: var(--btn-blue);
+  font-weight: 600;
+}
+
+/* ICON-ONLY BUTTONS — square, 32px, and 24px in a table row (Alphire UX 3.8).
+   They take their size and their colour from the same four kinds as every
+   other button; the old 36px box, 10px corner, white fill and drop shadow are
+   gone from admin screens. Each one carries an aria-label (the check:ui rule
+   B2 and App.makeIconButton see to that).
+
+   Everything is fenced to `body.alphire-admin` and kept off the Builder's
+   drawing of a client's page (`.builder-public-site`), which keeps today's
+   look. `:where()` keeps the exclusions at no specificity, so these rules
+   (0,2,1) still beat the `.icon-btn` rules above (0,1,0 and 0,2,0). */
+body.alphire-admin .icon-btn:where(:not(.builder-public-site *)) {
+  box-sizing: border-box;
+  width: var(--icon-btn-size, 36px);
+  min-width: var(--icon-btn-size, 36px);
+  height: var(--icon-btn-size, 36px);
+  min-height: var(--icon-btn-size, 36px);
+  padding: 0;
+  border-radius: var(--radius-btn);
+  box-shadow: none;
+  font-size: var(--btn-font-size);
+  line-height: 1;
+}
+body.alphire-admin :is(td, th) .icon-btn:where(:not(.builder-public-site *)) {
+  width: var(--icon-btn-size-sm, 28px);
+  min-width: var(--icon-btn-size-sm, 28px);
+  height: var(--icon-btn-size-sm, 28px);
+  min-height: var(--icon-btn-size-sm, 28px);
+}
+/* Outlined: the kind an icon button is when it names no other. */
+body.alphire-admin .icon-btn:where(:not(.builder-public-site *, .btn-primary, .btn-save, .btn-danger, .icon-btn-primary, .icon-btn-danger)) {
+  background: var(--btn-secondary-bg);
+  border-color: var(--btn-secondary-border);
+  color: var(--btn-secondary-ink);
+}
+body.alphire-admin .icon-btn:where(:not(.builder-public-site *, .btn-primary, .btn-save, .btn-danger, .icon-btn-primary, .icon-btn-danger)):hover:not(:disabled) {
+  background: var(--btn-secondary-hover-bg);
+  border-color: var(--btn-secondary-hover-border);
+  color: var(--btn-secondary-ink);
+}
+body.alphire-admin .icon-btn:where(:not(.builder-public-site *, .btn-primary, .btn-save, .btn-danger, .icon-btn-primary, .icon-btn-danger)):disabled {
+  background: var(--btn-secondary-bg);
+  border-color: var(--btn-secondary-disabled-border);
+  color: var(--btn-secondary-disabled-ink);
+  opacity: 1;
+}
+/* Blue and red icon buttons use the same flat colours as `.btn-primary` and
+   `.btn-danger`; the older names `.icon-btn-primary` / `.icon-btn-danger` still work. */
+body.alphire-admin .icon-btn:where(:not(.builder-public-site *)):is(.icon-btn-primary, .btn-primary) {
+  background: var(--btn-blue);
+  border-color: var(--btn-blue);
+  color: var(--btn-flat-ink);
+}
+body.alphire-admin .icon-btn:where(:not(.builder-public-site *)):is(.icon-btn-primary, .btn-primary):hover:not(:disabled) {
+  background: var(--btn-blue-hover);
+  border-color: var(--btn-blue-hover);
+}
+body.alphire-admin .icon-btn:where(:not(.builder-public-site *)):is(.icon-btn-primary, .btn-primary):disabled {
+  background: var(--btn-blue-disabled);
+  border-color: var(--btn-blue-disabled);
+  opacity: 1;
+}
+body.alphire-admin .icon-btn:where(:not(.builder-public-site *)):is(.icon-btn-danger, .btn-danger) {
+  background: var(--btn-danger-flat);
+  border-color: var(--btn-danger-flat);
+  color: var(--btn-flat-ink);
+}
+body.alphire-admin .icon-btn:where(:not(.builder-public-site *)):is(.icon-btn-danger, .btn-danger):hover:not(:disabled) {
+  background: var(--btn-danger-flat-hover);
+  border-color: var(--btn-danger-flat-hover);
+}
+body.alphire-admin .icon-btn:where(:not(.builder-public-site *)):is(.icon-btn-danger, .btn-danger):disabled {
+  background: var(--btn-danger-flat-disabled);
+  border-color: var(--btn-danger-flat-disabled);
+  opacity: 1;
+}
+body.alphire-admin .icon-btn:where(:not(.builder-public-site *)).btn-save {
+  background: var(--btn-green);
+  border-color: var(--btn-green);
+  color: var(--btn-flat-ink);
+}
+body.alphire-admin .icon-btn:where(:not(.builder-public-site *)).btn-save:hover:not(:disabled) {
+  background: var(--btn-green-hover);
+  border-color: var(--btn-green-hover);
+}
+body.alphire-admin .icon-btn:where(:not(.builder-public-site *)).btn-save:disabled {
+  background: var(--btn-green-disabled);
+  border-color: var(--btn-green-disabled);
+  opacity: 1;
+}
+body.alphire-admin .icon-btn:where(:not(.builder-public-site *)):focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
 .api-actions-col {
   width: 150px;
   min-width: 150px;
@@ -9659,24 +9690,10 @@ table {
 }
 
 .btn-connection-ops-quick-test {
-  background: #00c853;
-  color: #fff;
-  border: 1px solid #00a844;
+  /* Layout only: Run Test saves nothing, so it is a plain white `btn`. */
   white-space: nowrap;
   width: fit-content;
   margin-top: 0.35rem;
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.12);
-}
-
-.btn-connection-ops-quick-test:hover {
-  background: #00e676;
-  color: #fff;
-  opacity: 1;
-}
-
-.btn-connection-ops-quick-test:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 
 .api-setup-top-grid {
@@ -10763,42 +10780,12 @@ table {
 
 .youtube-comment-bulk-actions > button {
   width: auto;
-  background: #000;
-  border-color: #000;
-  color: #fff;
-  border-radius: 15px;
-  padding: 0.55rem 1rem;
   white-space: nowrap;
-}
-
-.youtube-comment-bulk-actions > button:hover,
-.youtube-comment-bulk-actions > button:focus-visible {
-  background: #020202;
-  border-color: #2aa7fa;
-}
-
-.youtube-comment-bulk-actions > button:disabled {
-  opacity: 1;
-  background: #000 !important;
-  border-color: #000 !important;
-  color: #fff !important;
-  cursor: not-allowed;
 }
 
 #youtubeResearchRunsTable button {
   width: auto;
-  background: #000;
-  border-color: #000;
-  color: #fff;
-  border-radius: 15px;
-  padding: 0.55rem 1rem;
   white-space: nowrap;
-}
-
-#youtubeResearchRunsTable button:hover,
-#youtubeResearchRunsTable button:focus-visible {
-  background: #020202;
-  border-color: #2aa7fa;
 }
 
 .youtube-research-bulk-bar {
@@ -10905,11 +10892,6 @@ table {
 .youtube-miner-inline-action {
   width: auto;
   justify-self: start;
-  background: #000;
-  border-color: #000;
-  color: #fff;
-  border-radius: 12px;
-  padding: 0.45rem 0.8rem;
   white-space: nowrap;
 }
 
@@ -11045,29 +11027,11 @@ table {
   margin-top: 8px;
 }
 
-.youtube-miner-provide-replies-btn.is-pending {
-  background: #dc2626;
-  border-color: #991b1b;
-  color: #fff;
-}
-
-.youtube-miner-provide-replies-btn.is-ready {
-  background: #0f9960;
-  border-color: #0f9960;
-  color: #fff;
-}
+/* is-pending / is-ready stay as hooks for scripts; the button itself is a plain
+   white `btn` (Alphire UX 3.11): red means "removes", green means "saves". */
 
 .youtube-miner-ignore-btn {
   margin-top: 2px;
-  background: #374151;
-  border-color: #374151;
-  color: #fff;
-}
-
-.youtube-miner-ignore-btn.is-ignored {
-  background: #7f1d1d;
-  border-color: #7f1d1d;
-  color: #fff;
 }
 
 .youtube-miner-draft-wrap {
@@ -11241,33 +11205,12 @@ table {
 
 /* Contacts Settings Gear Icon */
 button.section-settings-gear-btn {
-  width: 42px !important;
-  height: 42px !important;
-  min-width: 0 !important;
-  padding: 0 !important;
-  border: 1px solid var(--border) !important;
-  border-radius: 8px !important; /* match standard button radius */
-  align-self: center !important;
+  align-self: center;
 }
 button.section-settings-gear-btn svg {
   stroke: currentColor;
-  width: 22px;
-  height: 22px;
   margin: 0;
   display: block;
-}
-
-.youtube-repository-bulk-actions button {
-  background: #000;
-  color: #fff;
-  border-color: #000;
-}
-
-.youtube-repository-bulk-actions button:disabled {
-  background: #000 !important;
-  color: #fff !important;
-  opacity: 1 !important;
-  cursor: not-allowed !important;
 }
 
 .youtube-miner-stats-table {

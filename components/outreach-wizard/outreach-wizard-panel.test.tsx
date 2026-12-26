@@ -290,12 +290,12 @@ describe("Connect: the account each channel posts as (Outreach wizard 2/19)", ()
     await act(async () => tab("Reddit").click());
     const connect = stages()[0];
     expect(connect.textContent).not.toContain("Posting as");
-    await act(async () => button("Post as this account").click());
+    await act(async () => button("Post as This Account").click());
     await act(async () => {});
     expect(posts).toEqual([{ path: "/api/outreach/accounts/reddit/choose", body: { account: "Exotic-Break-7850" } }]);
     expect(stages()[0].textContent).toContain("Posting as Exotic-Break-7850.");
     // Once chosen, the button offering the same account goes away.
-    expect(Array.from(container!.querySelectorAll("button")).some((b) => b.textContent === "Post as this account")).toBe(false);
+    expect(Array.from(container!.querySelectorAll("button")).some((b) => b.textContent === "Post as This Account")).toBe(false);
     // Nothing on the screen leads to another one.
     expect(container!.querySelectorAll('a[href^="#page="]')).toHaveLength(0);
   });
@@ -303,7 +303,7 @@ describe("Connect: the account each channel posts as (Outreach wizard 2/19)", ()
   it("I'll sign in as someone else takes a different name, and Check now asks the Mini", async () => {
     await mount();
     await act(async () => tab("Reddit").click());
-    await act(async () => button("I'll sign in as someone else").click());
+    await act(async () => button("I'll Sign In as Someone Else").click());
     const input = container!.querySelector<HTMLInputElement>("#outreach-account-reddit")!;
     await act(async () => {
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
@@ -314,7 +314,7 @@ describe("Connect: the account each channel posts as (Outreach wizard 2/19)", ()
     await act(async () => {});
     expect(posts[0]).toEqual({ path: "/api/outreach/accounts/reddit/choose", body: { account: "DaneOfEarth" } });
     expect(container!.textContent).toContain("Click Connect Reddit, sign the Mini's browser in as DaneOfEarth");
-    await act(async () => button("Check now").click());
+    await act(async () => button("Check Now").click());
     await act(async () => {});
     expect(posts[1].path).toBe("/api/outreach/accounts/reddit/check");
     expect(container!.textContent).toContain("Check asked for at");
@@ -325,7 +325,7 @@ describe("Connect: the account each channel posts as (Outreach wizard 2/19)", ()
     await act(async () => tab("Reddit").click());
     expect(container!.querySelector<HTMLInputElement>("#outreach-reddit-per-day")!.value).toBe("3");
     expect(container!.querySelector<HTMLInputElement>("#outreach-reddit-gap")!.value).toBe("20");
-    await act(async () => button("Save pace").click());
+    await act(async () => button("Save Pace").click());
     await act(async () => {});
     expect(posts[0]).toEqual({ path: "/api/outreach/accounts/reddit/pace", body: { maxCommentsPerDay: 3, minMinutesBetween: 20 } });
   });
@@ -541,7 +541,7 @@ describe("Write replies is worked on this screen (SC-916)", () => {
     });
     await mount();
     await act(async () => header("replies").click());
-    const button = Array.from(container!.querySelectorAll<HTMLButtonElement>('[data-stage="replies"] button')).find((b) => b.textContent === "Work through 2 waiting replies");
+    const button = Array.from(container!.querySelectorAll<HTMLButtonElement>('[data-stage="replies"] button')).find((b) => b.textContent === "Work Through 2 Waiting Replies");
     expect(button).toBeTruthy();
     expect(button!.className).toContain("btn-primary");
     await act(async () => button!.click());
@@ -564,7 +564,7 @@ describe("Write replies is worked on this screen (SC-916)", () => {
     await mount();
     await act(async () => tab("Reddit").click());
     await act(async () => header("replies").click());
-    const button = Array.from(container!.querySelectorAll<HTMLButtonElement>('[data-stage="replies"] button')).find((b) => b.textContent === "Write 2 drafts")!;
+    const button = Array.from(container!.querySelectorAll<HTMLButtonElement>('[data-stage="replies"] button')).find((b) => b.textContent === "Write 2 Drafts")!;
     await act(async () => button.click());
     await act(async () => {});
     expect(posts.map((p) => p.path)).toEqual(["/api/engage/reddit-comments/items/i1/draft"]);

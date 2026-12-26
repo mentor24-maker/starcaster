@@ -315,7 +315,7 @@ describe("FontsManager favourites (Font Library 8)", () => {
     expect(rowNames()).toEqual(["Orbitron"]);
     expect(favouritesButton().textContent).toBe("Favourites (1)");
 
-    click(button("All fonts"));
+    click(button("All Fonts"));
     expect(rowNames()).toEqual(["Bungee", "Exo", "Orbitron"]);
   });
 
@@ -326,7 +326,7 @@ describe("FontsManager favourites (Font Library 8)", () => {
     expect(container!.textContent).toContain(NO_FAVOURITES_SENTENCE);
     expect(container!.querySelector("table")).toBeNull();
     // The switch stays, so the way back to All fonts is still on screen.
-    expect(button("All fonts")).toBeTruthy();
+    expect(button("All Fonts")).toBeTruthy();
   });
 
   it("the switch remembers its position after a reload", async () => {
@@ -340,7 +340,7 @@ describe("FontsManager favourites (Font Library 8)", () => {
     expect(favouritesButton().getAttribute("aria-pressed")).toBe("true");
     expect(rowNames()).toEqual(["Exo"]);
 
-    click(button("All fonts"));
+    click(button("All Fonts"));
     await remount();
     expect(rowNames()).toEqual(["Bungee", "Exo", "Orbitron"]);
   });
@@ -385,7 +385,7 @@ describe("FontsManager favourites (Font Library 8)", () => {
     // N counts every starred font, not what the filters left.
     expect(favouritesButton().textContent).toBe("Favourites (3)");
 
-    click(button("All fonts"));
+    click(button("All Fonts"));
     expect(rowNames()).toEqual(["Orbitron", "Audiowide"]);
     expect(container!.querySelector(".fonts-manager-count")?.textContent).toBe("2 of 4 fonts");
   });
@@ -584,7 +584,7 @@ describe("Used by Sites (Font Library 6/7)", () => {
     library = [font({ id: "f-orbitron" })];
     usageByFont["f-orbitron"] = { sites: [strands(3)], totalPages: 3, truncated: false };
     await mount();
-    click(button("Show sites"));
+    click(button("Show Sites"));
     await flush();
     expect(reads.filter((r) => r.includes("/usage"))).toEqual(["proj_a /api/fonts/f-orbitron/usage"]);
     const summary = container!.querySelector(".fonts-manager-usage-site summary");
@@ -599,7 +599,7 @@ describe("Used by Sites (Font Library 6/7)", () => {
   it("a font used nowhere says so in a sentence", async () => {
     library = [font({ id: "f-lonely" })];
     await mount();
-    click(button("Show sites"));
+    click(button("Show Sites"));
     await flush();
     expect(container!.querySelector(".fonts-manager-usage")?.textContent).toBe(NOT_USED_SENTENCE);
   });
@@ -612,7 +612,7 @@ describe("Used by Sites (Font Library 6/7)", () => {
       truncated: false,
     };
     await mount();
-    click(button("Show sites"));
+    click(button("Show Sites"));
     await flush();
     expect(container!.querySelector(".fonts-manager-usage-site summary")?.textContent).toBe("No Domain Co (1 page)");
     expect(container!.querySelector(".fonts-manager-usage-pages a")).toBeNull();

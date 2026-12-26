@@ -95,7 +95,7 @@ describe("the lists", () => {
 describe("RepliesControls on Substack", () => {
   it("Write drafts drafts the Notes and replies only — never a restack or a like", async () => {
     await mount(repliesStage({ toWriteCount: 2, toDecideCount: 2 }));
-    await act(async () => button("Write 2 drafts").click());
+    await act(async () => button("Write 2 Drafts").click());
     await act(async () => {});
     const drafted = calls.filter((c) => c.method === "POST").map((c) => c.path);
     expect(drafted).toEqual([`${BASE}/n1/draft`, `${BASE}/r1/draft`]);
@@ -113,7 +113,7 @@ describe("RepliesControls on Substack", () => {
     };
     await mount(repliesStage({ toWriteCount: many.length }));
     expect(container!.textContent).toContain(`${many.length} ideas are waiting; this writes the first ${WRITE_BATCH}`);
-    await act(async () => button(`Write ${WRITE_BATCH} drafts`).click());
+    await act(async () => button(`Write ${WRITE_BATCH} Drafts`).click());
     await act(async () => {});
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(WRITE_BATCH);
   });
@@ -128,7 +128,7 @@ describe("RepliesControls on Substack", () => {
   it("restacks and likes are approved right here, as they are", async () => {
     await mount(repliesStage({ toWriteCount: 0, toDecideCount: 2 }));
     expect(container!.textContent).toContain("2 restacks and likes are waiting for your Approve or Reject.");
-    await act(async () => button("Show restacks and likes").click());
+    await act(async () => button("Show Restacks and Likes").click());
     await act(async () => {});
     const items = container!.querySelectorAll("[data-wordless-item]");
     expect(Array.from(items).map((el) => el.getAttribute("data-wordless-item"))).toEqual(["rs1", "lk1"]);
@@ -144,7 +144,7 @@ describe("RepliesControls on Substack", () => {
 
   it("Show decided replies lists the replies already approved or rejected", async () => {
     await mount(repliesStage({ toWriteCount: 0, toDecideCount: 0 }));
-    await act(async () => button("Show decided replies").click());
+    await act(async () => button("Show Decided Replies").click());
     await act(async () => {});
     const items = Array.from(container!.querySelectorAll<HTMLElement>("[data-decided-item]"));
     expect(items.map((el) => el.dataset.status)).toEqual(["rejected", "posted"]);
@@ -156,7 +156,7 @@ describe("RepliesControls on Substack", () => {
   it("a decided list that cannot be read says so, never 'none yet'", async () => {
     (window as any).App.api = async () => { throw new Error("Server said 500"); };
     await mount(repliesStage({ toWriteCount: 0, toDecideCount: 0 }));
-    await act(async () => button("Show decided replies").click());
+    await act(async () => button("Show Decided Replies").click());
     await act(async () => {});
     expect(container!.textContent).toContain("The decided replies could not be read: Server said 500");
     expect(container!.textContent).not.toContain("have been approved or rejected yet");

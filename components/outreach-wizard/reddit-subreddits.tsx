@@ -147,7 +147,7 @@ function SubredditRow({ s, busy, message, onDecide }: {
         <td className="reddit-sub-read" data-read-state={s.lastReadState || 'never'}>{lastReadCell(s)}</td>
         <td className="actions-col">
           <div className="table-actions-row">
-            {s.status !== 'approved' ? <RowIcon glyph="approve" tone="primary" label={`Approve ${label}`} disabled={busy} onClick={() => onDecide(s, 'approved')} /> : null}
+            {s.status !== 'approved' ? <RowIcon glyph="approve" tone="save" label={`Approve ${label}`} disabled={busy} onClick={() => onDecide(s, 'approved')} /> : null}
             {s.status === 'candidate' ? <RowIcon glyph="reject" label={`Reject ${label}`} disabled={busy} onClick={() => onDecide(s, 'rejected')} /> : null}
             {s.status === 'approved' ? <RowIcon glyph="unwatch" label={`Stop Watching ${label}`} disabled={busy} onClick={() => onDecide(s, 'rejected')} /> : null}
             <RowIcon glyph="open" label={`Open ${label} on Reddit`} href={href} />
@@ -253,8 +253,8 @@ export default function RedditSubreddits({ onChanged }: { onChanged?: () => void
   return (
     <div className="reddit-subs" data-reddit-subreddits>
       <div className="outreach-wizard-stage-actions">
-        <button type="button" className="btn btn-primary" disabled={!!busy} onClick={() => void findSubreddits()}>
-          {busy === 'suggest' ? 'Asking the AI…' : 'Find subreddits for my topics'}
+        <button type="button" className="btn" disabled={!!busy} onClick={() => void findSubreddits()}>
+          {busy === 'suggest' ? 'Asking the AI…' : 'Find Subreddits for My Topics'}
         </button>
       </div>
       <form className="outreach-wizard-connect-form" onSubmit={(e) => { e.preventDefault(); void addByName(); }}>

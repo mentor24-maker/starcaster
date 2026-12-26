@@ -174,7 +174,7 @@ export function BuilderEventHarvest({ accent, categories, headers, onClose, onCr
     <div className="builder-event-harvest">
       <div className="builder-event-harvest-head">
         <h3 className="builder-event-manager-form-title">Harvest PDF</h3>
-        <button type="button" className="btn btn-ghost tiny-btn" onClick={onClose} disabled={reading || creating}>Close</button>
+        <button type="button" className="btn tiny-btn" onClick={onClose} disabled={reading || creating}>Close</button>
       </div>
       <p className="builder-event-manager-hint">
         Upload a weekly schedule (PDF or image). It is read by AI, then shown here for you to check —

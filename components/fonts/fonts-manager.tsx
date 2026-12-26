@@ -364,7 +364,7 @@ function UsedBySitesCell({ font }: { font: FontRow }): React.ReactElement {
     return (
       <span className="fonts-manager-usage">
         <button type="button" className="btn tiny-btn" disabled={busy} onClick={() => void check()}>
-          {busy ? 'Checking…' : 'Show sites'}
+          {busy ? 'Checking…' : 'Show Sites'}
         </button>
         {error ? <span className="fonts-manager-error" role="alert">{error}</span> : null}
       </span>
@@ -880,15 +880,15 @@ export default function FontsManager(): React.ReactElement {
         <div className="fonts-manager-view-switch" role="group" aria-label="Which fonts to show">
           <button
             type="button"
-            className={`btn${view === 'all' ? ' btn-primary' : ''}`}
+            className="btn"
             aria-pressed={view === 'all'}
             onClick={() => chooseView('all')}
           >
-            All fonts
+            All Fonts
           </button>
           <button
             type="button"
-            className={`btn${view === 'favorites' ? ' btn-primary' : ''}`}
+            className="btn"
             aria-pressed={view === 'favorites'}
             title={`The ${favoriteCount} ${favoriteCount === 1 ? 'font' : 'fonts'} you have starred`}
             onClick={() => chooseView('favorites')}
@@ -918,7 +918,7 @@ export default function FontsManager(): React.ReactElement {
                   <button
                     key={c.value || 'all'}
                     type="button"
-                    className={`btn tiny-btn${category === c.value ? ' btn-primary' : ''}`}
+                    className="btn tiny-btn"
                     aria-pressed={category === c.value}
                     onClick={() => setCategory(c.value)}
                   >
@@ -1089,7 +1089,7 @@ export default function FontsManager(): React.ReactElement {
                         <div className="table-actions-row">
                           <button
                             type="button"
-                            className="tiny-btn icon-btn"
+                            className="btn tiny-btn icon-btn"
                             title={`Edit ${font.family}'s sample line`}
                             aria-label={`Edit ${font.family}'s sample line`}
                             onClick={() => startSampleEdit(font)}
@@ -1098,7 +1098,7 @@ export default function FontsManager(): React.ReactElement {
                           </button>
                           <button
                             type="button"
-                            className="tiny-btn icon-btn icon-btn-danger"
+                            className="btn btn-danger tiny-btn icon-btn"
                             title={`Delete ${font.family}`}
                             aria-label={`Delete ${font.family}`}
                             onClick={() => setConfirmingDelete(font.id)}

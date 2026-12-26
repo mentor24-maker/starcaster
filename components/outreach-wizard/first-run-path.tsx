@@ -267,7 +267,7 @@ export default function FirstRunPath({ channel, onShowStage, onChanged }: {
                   <form className="outreach-wizard-connect-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
                     <label htmlFor={inputId}>Keywords</label>
                     <input id={inputId} type="text" className="outreach-wizard-account-input" value={draft} onChange={(e) => setDraft(e.target.value)} />
-                    <button type="submit" className="btn btn-save" disabled={busy || !draft.trim()}>{busy ? 'Saving…' : 'Save keywords'}</button>
+                    <button type="submit" className="btn btn-save" disabled={busy || !draft.trim()}>{busy ? 'Saving…' : 'Save Keywords'}</button>
                   </form>
                 ) : null}
                 {s.stage ? (

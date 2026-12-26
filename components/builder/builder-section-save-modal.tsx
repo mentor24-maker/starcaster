@@ -269,7 +269,7 @@ export function BuilderSectionSaveModal({
               <button className="secondary-button" disabled={isSaving} onClick={onSaveAsNew} type="button">
                 Save as a new section
               </button>
-              <button className="btn btn-ghost" disabled={isSaving} onClick={onCancel} type="button">
+              <button className="btn" disabled={isSaving} onClick={onCancel} type="button">
                 Cancel
               </button>
             </div>

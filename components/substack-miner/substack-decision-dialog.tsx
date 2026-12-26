@@ -178,7 +178,7 @@ export function SubstackDecisionDialog({ decision, writerName, initialNote, offe
         </div>
         <div className="c-modal__footer">
           <button type="button" className="btn" disabled={busy} onClick={onCancel}>Cancel</button>
-          <button type="submit" className={decision === 'approved' ? 'btn btn-primary' : 'btn btn-danger'} disabled={busy}>
+          <button type="submit" className={decision === 'approved' ? 'btn btn-save' : 'btn btn-danger'} disabled={busy}>
             {busy ? 'Saving…' : words.action}
           </button>
         </div>

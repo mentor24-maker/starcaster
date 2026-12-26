@@ -40,7 +40,7 @@
 <body class="alphire-admin">
   <div id="authServerNotice" class="auth-server-notice hidden" role="status">
     <p id="authServerNoticeText"></p>
-    <button id="authServerNoticeRetry" type="button" class="btn hidden">Try again</button>
+    <button id="authServerNoticeRetry" type="button" class="btn hidden">Try Again</button>
   </div>
 
   <section id="authLanding" class="auth-landing hidden" style="--auth-bg-image: url('/images/background_galaxy_star_1920x1080.jpg')">
@@ -74,8 +74,8 @@
         <div class="auth-card">
         <h2 id="authModeLabel">Sign in</h2>
         <div class="auth-mode-toggle">
-          <button id="authShowLogin" class="active" type="button">Login</button>
-          <button id="authShowRegister" type="button">Register</button>
+          <button id="authShowLogin" class="active" type="button" data-btn-exception="a tab that switches between the Login and Register forms">Login</button>
+          <button id="authShowRegister" type="button" data-btn-exception="a tab that switches between the Login and Register forms">Register</button>
         </div>
         <p id="authMessage" class="auth-message"></p>
         <form id="authLoginForm" class="standard-form-grid">
@@ -356,7 +356,7 @@
     <div class="modal-content asset-field-import-modal">
       <div class="asset-field-import-modal-header">
         <h3 id="assetFieldImportModalTitle">Import from Assets</h3>
-        <button id="assetFieldImportCloseBtn" type="button" class="btn btn-ghost">Close</button>
+        <button id="assetFieldImportCloseBtn" type="button" class="btn">Close</button>
       </div>
       <div class="asset-field-import-modal-body">
         <div class="asset-field-import-row">
@@ -387,8 +387,7 @@
       <div
         style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 1rem;">
         <h2 style="margin: 0; font-size: 1.5rem; font-weight: 700;">Select Video Target</h2>
-        <button type="button" id="youtubeMinerTargetSelectorCloseBtn"
-          style="background: transparent; border: none; font-size: 1.5rem; cursor: pointer; color: var(--ink);">×</button>
+        <button type="button" id="youtubeMinerTargetSelectorCloseBtn" class="btn icon-btn" aria-label="Close">×</button>
       </div>
 
       <div style="margin-bottom: 1rem;">
@@ -412,12 +411,9 @@
         <h2 id="trainingCorpusViewerTitle" style="margin: 0; font-size: 1.2rem; font-weight: 700; color: #000000;">
           Context Document</h2>
         <div style="display: flex; align-items: center; gap: 0.5rem;">
-          <button type="button" id="trainingCorpusViewerEditBtn" class="hidden"
-            style="background: transparent; border: 1px solid #e5e7eb; padding: 0.25rem 0.5rem; font-size: 0.85rem; cursor: pointer; border-radius: 4px; color: #000;">Edit</button>
-          <button type="button" id="trainingCorpusViewerSaveBtn" class="hidden"
-            style="background: var(--primary); color: #fff; border: none; padding: 0.25rem 0.5rem; font-size: 0.85rem; cursor: pointer; border-radius: 4px;">Save</button>
-          <button type="button" id="trainingCorpusViewerCloseBtn"
-            style="background: transparent; border: none; font-size: 1.5rem; cursor: pointer; color: #000000;">&times;</button>
+          <button type="button" id="trainingCorpusViewerEditBtn" class="btn btn-sm hidden">Edit</button>
+          <button type="button" id="trainingCorpusViewerSaveBtn" class="btn btn-save btn-sm hidden">Save</button>
+          <button type="button" id="trainingCorpusViewerCloseBtn" class="btn icon-btn" aria-label="Close">&times;</button>
         </div>
       </div>
       <div id="trainingCorpusViewerDescriptionContainer" class="hidden"

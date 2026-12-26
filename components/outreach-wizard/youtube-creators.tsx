@@ -253,8 +253,8 @@ function CreatorRow({ creator, busy, onDecide, onAgree }: {
         <div className="table-actions-row">
           {creator.status === 'candidate' ? (
             <>
-              {s ? <RowIcon glyph="agree" tone="primary" label={`Agree: ${ACTION_WORD[s.action].toLowerCase()} ${name}`} disabled={busy} onClick={() => onAgree(creator)} /> : null}
-              <RowIcon glyph="approve" label={`Approve ${name}`} disabled={busy} onClick={() => onDecide(creator, 'approved')} />
+              {s ? <RowIcon glyph="agree" tone="save" label={`Agree: ${ACTION_WORD[s.action].toLowerCase()} ${name}`} disabled={busy} onClick={() => onAgree(creator)} /> : null}
+              <RowIcon glyph="approve" tone="save" label={`Approve ${name}`} disabled={busy} onClick={() => onDecide(creator, 'approved')} />
               <RowIcon glyph="reject" label={`Reject ${name}`} disabled={busy} onClick={() => onDecide(creator, 'rejected')} />
             </>
           ) : null}
@@ -381,12 +381,12 @@ export default function YoutubeCreators({ onChanged }: { onChanged?: () => void 
       <form className="outreach-wizard-connect-form" onSubmit={(e) => { e.preventDefault(); void saveKeywords(); }}>
         <label htmlFor="yt-creators-keywords">Keywords</label>
         <input id="yt-creators-keywords" type="text" className="outreach-wizard-account-input yt-creators-keywords" value={draft} onChange={(e) => setDraft(e.target.value)} />
-        <button type="submit" className="btn btn-save" disabled={!!busy || !draft.trim()}>Save keywords</button>
+        <button type="submit" className="btn btn-save" disabled={!!busy || !draft.trim()}>Save Keywords</button>
       </form>
       {keywords ? <p className="outreach-wizard-muted">{keywordsSourceText(keywords)}</p> : null}
       <div className="outreach-wizard-stage-actions">
-        <button type="button" className="btn btn-primary" disabled={!!busy || !keywords?.keywords.length} onClick={() => void findChannels()}>
-          {busy === 'find' ? 'Searching YouTube…' : busy === 'suggest' ? 'Suggesting…' : 'Find channels'}
+        <button type="button" className="btn" disabled={!!busy || !keywords?.keywords.length} onClick={() => void findChannels()}>
+          {busy === 'find' ? 'Searching YouTube…' : busy === 'suggest' ? 'Suggesting…' : 'Find Channels'}
         </button>
       </div>
       {cannotTell ? <p className="outreach-wizard-error" role="alert" data-cannot-tell>{cannotTell}</p> : null}

@@ -942,7 +942,7 @@ App.crm = (function () {
       `);
     }
     if (row.isCustom) {
-      parts.push(`<button type="button" class="btn crm-field-remove-btn" data-field-remove="${index}">Remove</button>`);
+      parts.push(`<button type="button" class="btn btn-danger crm-field-remove-btn" data-field-remove="${index}">Remove</button>`);
     }
     return `<div class="crm-field-config-details">${parts.join('')}</div>`;
   }
@@ -1230,8 +1230,8 @@ App.crm = (function () {
         <td>${escHtml(c.source || '')}</td>
         <td>${added}</td>
         <td>
-          <button class="btn" data-edit-contact="${escHtml(c.id)}" style="padding:0.2rem 0.5rem; font-size:0.8rem; margin-right:0.25rem;">Edit</button>
-          <button class="btn" data-delete-contact="${escHtml(c.id)}" style="padding:0.2rem 0.5rem; font-size:0.8rem;">Delete</button>
+          <button class="btn btn-sm" data-edit-contact="${escHtml(c.id)}">Edit</button>
+          <button class="btn btn-sm btn-danger" data-delete-contact="${escHtml(c.id)}">Delete</button>
         </td>
       </tr>`;
     }).join('');
@@ -1364,10 +1364,10 @@ App.crm = (function () {
             <div class="meta" style="margin-top:0.2rem;">${f.fields.length} field${f.fields.length !== 1 ? 's' : ''} · Submit: "${escHtml(f.submitLabel)}" · ${escHtml(submissionCountLabel(f.submissionCount))}</div>
           </div>
           <div style="display:flex; gap:0.5rem; flex-shrink:0;">
-            <button class="btn" data-view-submissions="${escHtml(f.id)}" style="padding:0.25rem 0.6rem; font-size:0.8rem;">Submissions</button>
-            <button class="btn" data-view-embed="${escHtml(f.id)}" style="padding:0.25rem 0.6rem; font-size:0.8rem;">Embed Code</button>
-            <button class="btn" data-edit-form="${escHtml(f.id)}" style="padding:0.25rem 0.6rem; font-size:0.8rem;">Edit</button>
-            <button class="btn" data-delete-form="${escHtml(f.id)}" style="padding:0.25rem 0.6rem; font-size:0.8rem;">Delete</button>
+            <button class="btn btn-sm" data-view-submissions="${escHtml(f.id)}">Submissions</button>
+            <button class="btn btn-sm" data-view-embed="${escHtml(f.id)}">Embed Code</button>
+            <button class="btn btn-sm" data-edit-form="${escHtml(f.id)}">Edit</button>
+            <button class="btn btn-sm btn-danger" data-delete-form="${escHtml(f.id)}">Delete</button>
           </div>
         </div>
       </div>

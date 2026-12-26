@@ -602,10 +602,8 @@
           const btnWrap = document.createElement('div');
           const attachBtn = document.createElement('button');
           attachBtn.type = 'button';
-          attachBtn.className = 'btn btn-primary';
+          attachBtn.className = 'btn tiny-btn';
           attachBtn.textContent = 'Attach';
-          attachBtn.style.padding = '4px 8px';
-          attachBtn.style.fontSize = '0.75rem';
           attachBtn.onclick = () => App.assetsVideo.attachCreationReference(a);
           
           btnWrap.appendChild(attachBtn);
@@ -736,7 +734,7 @@
 
       const remBtn = document.createElement('button');
       remBtn.type = 'button';
-      remBtn.className = 'tiny-btn icon-btn icon-btn-danger';
+      remBtn.className = 'btn tiny-btn icon-btn icon-btn-danger';
       remBtn.title = 'Detach Asset';
       remBtn.innerHTML = `<span class="icon-btn-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12h.01M16 12h2M6 12h2M15 7h2a5 5 0 0 1 0 10h-2M9 7H7a5 5 0 0 0 0 10h2"/></svg></span>`;
       remBtn.onclick = () => App.assetsVideo.removeCreationReference(ref.id);
@@ -845,8 +843,8 @@
              if (asset.location.startsWith('{')) {
                  viewAction = `App.assetsVideo.openGenerationBlob('${App.safeId(asset.id)}')`;
              }
-             actionHTML = `<button type="button" class="white-btn tiny-btn" onclick="${viewAction}" style="margin-right: 8px;">View Resource</button>`;
-             actionHTML += `<button type="button" class="tiny-btn icon-btn icon-btn-danger" title="Delete" onclick="App.assetsVideo.deleteGeneration('${App.safeId(asset.id)}')"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.trash}</svg></span></button>`;
+             actionHTML = `<button type="button" class="btn btn-sm" onclick="${viewAction}">View Resource</button>`;
+             actionHTML += `<button type="button" class="btn tiny-btn icon-btn icon-btn-danger" title="Delete" aria-label="Delete" onclick="App.assetsVideo.deleteGeneration('${App.safeId(asset.id)}')"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.trash}</svg></span></button>`;
          } else if (asset.generationStatus === 'processing') {
              let isExtending = false;
              if (Array.isArray(asset.tags)) {
@@ -860,8 +858,8 @@
                  <span class="loader-spinner" style="border: 2px solid var(--border); border-top: 2px solid var(--primary-color); border-radius: 50%; width: 12px; height: 12px; animation: spin 1s linear infinite;"></span>
                  <span>${renderingLabel}</span>
                </span>
-               <button type="button" class="tiny-btn icon-btn" title="Cancel Job" onclick="App.assetsVideo.cancelGeneration('${App.safeId(asset.id)}')"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg></span></button>
-               <button type="button" class="tiny-btn icon-btn icon-btn-danger" title="Delete" onclick="App.assetsVideo.deleteGeneration('${App.safeId(asset.id)}')" style="margin-left: 4px;"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.trash}</svg></span></button>
+               <button type="button" class="btn tiny-btn icon-btn" title="Cancel Job" aria-label="Cancel Job" onclick="App.assetsVideo.cancelGeneration('${App.safeId(asset.id)}')"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg></span></button>
+               <button type="button" class="btn tiny-btn icon-btn icon-btn-danger" title="Delete" aria-label="Delete" onclick="App.assetsVideo.deleteGeneration('${App.safeId(asset.id)}')"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.trash}</svg></span></button>
              `;
              
              // CRITICAL: Restart tracker organically out of schema caching loop!
@@ -930,13 +928,13 @@
          } else if (asset.generationStatus === 'failed') {
              const errorReason = asset.comments || 'Unknown error occurred.';
              actionHTML = `<div class="muted" style="color:tomato; font-size: 0.8rem; margin-right: 8px; max-width: 200px; white-space: normal;">${App.escHtml(errorReason)}</div>`;
-             actionHTML += `<button type="button" class="tiny-btn icon-btn icon-btn-danger" title="Delete" onclick="App.assetsVideo.deleteGeneration('${App.safeId(asset.id)}')"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.trash}</svg></span></button>`;
+             actionHTML += `<button type="button" class="btn tiny-btn icon-btn icon-btn-danger" title="Delete" aria-label="Delete" onclick="App.assetsVideo.deleteGeneration('${App.safeId(asset.id)}')"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.trash}</svg></span></button>`;
          } else {
              actionHTML = `<span class="muted" style="color:tomato; margin-right: 8px;">Unknown Status</span>`;
-             actionHTML += `<button type="button" class="tiny-btn icon-btn icon-btn-danger" title="Delete" onclick="App.assetsVideo.deleteGeneration('${App.safeId(asset.id)}')"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.trash}</svg></span></button>`;
+             actionHTML += `<button type="button" class="btn tiny-btn icon-btn icon-btn-danger" title="Delete" aria-label="Delete" onclick="App.assetsVideo.deleteGeneration('${App.safeId(asset.id)}')"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.trash}</svg></span></button>`;
          }
          
-         actionHTML += ` <button type="button" class="tiny-btn icon-btn" title="Clone" onclick="App.assetsVideo.cloneGeneration('${App.safeId(asset.id)}')" style="margin-left:4px;"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.clone}</svg></span></button>`;
+         actionHTML += ` <button type="button" class="btn tiny-btn icon-btn" title="Clone" aria-label="Clone" onclick="App.assetsVideo.cloneGeneration('${App.safeId(asset.id)}')"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.clone}</svg></span></button>`;
 
          window.__genCache = window.__genCache || {};
          window.__genCache[asset.id] = asset;
@@ -982,7 +980,7 @@
            <td style="text-align: center;"><input type="checkbox" name="genItem" value="${App.safeId(asset.id)}" onchange="App.assetsVideo.updateBulkActionsGenerations()" /></td>
            <td>
               ${titleHTML}
-              <button type="button" class="tiny-btn icon-btn" title="Edit Name" onclick="App.assetsVideo.editGenerationName('${App.safeId(asset.id)}', ${safeName})" style="margin-left:8px; border:none; background:transparent;"><span class="icon-btn-glyph" style="opacity: 0.6;"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.edit}</svg></span></button>
+              <button type="button" class="btn tiny-btn icon-btn" title="Edit Name" aria-label="Edit Name" onclick="App.assetsVideo.editGenerationName('${App.safeId(asset.id)}', ${safeName})"><span class="icon-btn-glyph" style="opacity: 0.6;"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.edit}</svg></span></button>
            </td>
            <td style="font-size:0.85rem;" class="muted">${App.escHtml(asset.topic || '-')}</td>
            <td><strong style="color:${statusColor}; text-transform:uppercase; font-size:0.85rem;">${App.escHtml(asset.generationStatus || 'unknown')}</strong></td>

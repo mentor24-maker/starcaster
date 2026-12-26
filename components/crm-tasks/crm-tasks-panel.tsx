@@ -225,7 +225,7 @@ export default function CrmTasksPanel() {
         {late ? <span className="crm-task-late-tag">{overdueWords(t.dueDate, today)} · </span> : null}
         Due {dueWords(t.dueDate)}{t.assignedTo ? ` · for ${t.assignedTo}` : ''}{t.source && t.source !== 'By hand' ? ` · added by ${t.source}` : ''}
       </div>
-      <button type="button" className="btn btn-sm" onClick={() => void remove(t)}>Remove</button>
+      <button type="button" className="btn btn-danger btn-sm" onClick={() => void remove(t)}>Remove</button>
     </li>
   );
 

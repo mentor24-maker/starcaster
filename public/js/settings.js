@@ -295,7 +295,7 @@ App.settings = (function () {
         { label: 'Cancel', onClick: closeModal },
         {
           label: 'Delete Project',
-          primary: true,
+          danger: true,
           onClick: () => {
             const purgeAssociated = Boolean(checkbox.checked);
             closeModal();
@@ -780,7 +780,7 @@ App.settings = (function () {
           },
           { disabled: isActive || isSwitching }
         );
-        if (isActive) activateBtn.classList.add('settings-project-active-btn');
+        if (isActive) activateBtn.classList.add('btn-save');
         if (isActive && pendingActiveProjectId) {
           activateBtn.classList.add('is-switching');
           activateBtn.setAttribute('aria-busy', 'true');
@@ -1058,8 +1058,8 @@ App.settings = (function () {
     listEl.innerHTML = clusters.map((c) => `
       <div class="cluster-row" data-cluster-id="${App.escHtml(c.id)}">
         <span class="cluster-name">${App.escHtml(c.name)}</span>
-        <button class="btn btn-ghost btn-xs cluster-visibility-btn" data-cluster-id="${App.escHtml(c.id)}" data-is-private="${c.is_private ? '1' : '0'}" aria-label="Toggle cluster visibility">${c.is_private ? 'Private' : 'Public'}</button>
-        <button class="btn btn-ghost btn-xs cluster-delete-btn" data-cluster-id="${App.escHtml(c.id)}" aria-label="Delete cluster">&#x2715;</button>
+        <button class="btn btn-xs cluster-visibility-btn" data-cluster-id="${App.escHtml(c.id)}" data-is-private="${c.is_private ? '1' : '0'}" aria-label="Toggle cluster visibility">${c.is_private ? 'Private' : 'Public'}</button>
+        <button class="btn btn-danger btn-xs cluster-delete-btn" data-cluster-id="${App.escHtml(c.id)}" aria-label="Delete cluster">&#x2715;</button>
       </div>`).join('');
   }
 
@@ -1088,7 +1088,7 @@ App.settings = (function () {
           <span class="admin-user-email">${String(u.email || '').replace(/</g, '&lt;')}</span>
           <span class="admin-user-role">${App.escHtml(String(u.role || 'editor'))}</span>
         </div>
-        <button type="button" class="btn btn-ghost btn-sm admin-user-delete-btn" data-id="${String(u.id || '').replace(/"/g, '')}" aria-label="Remove ${String(u.email || '').replace(/"/g, '')}">Remove</button>
+        <button type="button" class="btn btn-danger btn-sm admin-user-delete-btn" data-id="${String(u.id || '').replace(/"/g, '')}" aria-label="Remove ${String(u.email || '').replace(/"/g, '')}">Remove</button>
       </div>
     `).join('');
 
@@ -1394,7 +1394,7 @@ App.settings = (function () {
       if (field.secret && alreadySet) {
         const revealBtn = document.createElement('button');
         revealBtn.type = 'button';
-        revealBtn.className = 'btn btn-ghost api-field-toggle';
+        revealBtn.className = 'btn api-field-toggle';
         revealBtn.textContent = 'Reveal';
         revealBtn.setAttribute('aria-label', `Reveal ${field.label}`);
         revealBtn.addEventListener('click', async () => {
@@ -1422,7 +1422,7 @@ App.settings = (function () {
       if (field.secret && !isMultiline) {
         const toggleBtn = document.createElement('button');
         toggleBtn.type = 'button';
-        toggleBtn.className = 'btn btn-ghost api-field-toggle';
+        toggleBtn.className = 'btn api-field-toggle';
         toggleBtn.textContent = 'Show';
         toggleBtn.setAttribute('aria-label', `Show ${field.label}`);
         toggleBtn.addEventListener('click', () => {
@@ -2054,7 +2054,7 @@ App.settings = (function () {
     const facebookOAuthBlock = platform === 'facebook'
       ? `<div><strong>Page OAuth</strong><br><span class="meta">${fbPageLine}</span><div class="table-actions-row" style="margin-top:0.35rem;">
           <button type="button" id="connectionOpsFacebookConnectBtn" class="btn btn-primary">Connect Facebook Page</button>
-          ${fbConnected ? '<button type="button" id="connectionOpsFacebookDisconnectBtn" class="btn btn-ghost">Disconnect</button>' : ''}
+          ${fbConnected ? '<button type="button" id="connectionOpsFacebookDisconnectBtn" class="btn btn-danger">Disconnect</button>' : ''}
         </div></div>`
       : '';
     wrap.innerHTML = `
