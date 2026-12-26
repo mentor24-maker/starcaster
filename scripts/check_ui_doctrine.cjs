@@ -1312,8 +1312,9 @@ function report() {
 //
 // Reads the markup the screens are written in: src/pages/**, src/layout.html
 // and the pages `public/js/*.js` builds. A title written with a mid-word colon
-// in code (`'Channels: ' + x`) is not seen here; the browser check is
-// `scripts/ui/check_titles.mjs`.
+// in code (`'Channels: ' + x`) is not seen here; the browser walk is
+// `npm run check:titles` (scripts/ui/check_titles.mjs), which also counts the
+// <h1>s a screen really shows: this reader cannot see a screen with none.
 function h1Problems(src) {
   const out = [];
   const lineOf = (i) => src.slice(0, i).split('\n').length;

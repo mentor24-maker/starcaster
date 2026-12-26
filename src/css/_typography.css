@@ -21,28 +21,30 @@ h3 {
  *
  * THE FENCE (docs/ALPHIRE_UX.md): clients' published pages load this same file
  * and keep the bare sizes above, so every rule here needs `body.alphire-admin`
- * and skips `.builder-public-site`, the Builder's drawing of a published page.
+ * and skips `.builder-public-site` (a published page) and `.client-page-preview`
+ * (the Theme Wizard and landing-page previews, which draw a client's page inside
+ * the admin and so carry neither class on their own).
  * `:where()` keeps their weight at one element, exactly like the bare rules
  * above, so a heading with a class of its own (`.editor-title`, a card's
  * `h3`) still wins.
  */
-:where(body.alphire-admin) h1:not(:where(.builder-public-site *)) {
+:where(body.alphire-admin) h1:not(:where(.builder-public-site *, .client-page-preview *)) {
   font-size: var(--page-title-size);
   line-height: var(--leading-tight);
 }
 
-:where(body.alphire-admin) h2:not(:where(.builder-public-site *)) {
+:where(body.alphire-admin) h2:not(:where(.builder-public-site *, .client-page-preview *)) {
   font-size: var(--text-xl);
   line-height: var(--leading-tight);
 }
 
-:where(body.alphire-admin) h3:not(:where(.builder-public-site *)) {
+:where(body.alphire-admin) h3:not(:where(.builder-public-site *, .client-page-preview *)) {
   font-size: var(--text-lg);
   font-weight: 700;
   line-height: var(--leading-tight);
 }
 
-:where(body.alphire-admin) h4:not(:where(.builder-public-site *)) {
+:where(body.alphire-admin) h4:not(:where(.builder-public-site *, .client-page-preview *)) {
   font-size: var(--text-base);
   font-weight: 700;
   line-height: var(--leading-tight);

@@ -118,9 +118,15 @@ column or card title (`--text-xl`, 800), `<h3>` a section (`--text-lg`, 700),
 same as the title. These rules are fenced exactly like the values above:
 `:where(body.alphire-admin)` and `:not(:where(.builder-public-site *))`, kept at
 the weight of a bare element selector so a heading with a class of its own
-still wins. A published page, and the Builder's drawing of one inside the admin
-shell, keep today's sizes (measured: h1 to h5 are identical to `main`'s on a
-published page and under `.builder-public-site`).
+still wins. A published page keeps today's sizes (measured: h1 to h5 are
+identical to `main`'s on a published page and under `.builder-public-site`).
+The two places that draw a client's page INSIDE the admin carry no
+`.builder-public-site`, so they wear `.client-page-preview` instead, which the
+same four rules skip: the Theme Wizard's preview (`builder-theme-wizard.tsx`)
+and the landing-page preview host in `builder.html`. A new preview of a client's
+page inside the admin needs that class, or its module titles shrink (a blog
+list title read 20px there against 38px on a published page). The test
+`scripts/builder/adminHeadingFence.test.js` fails if either loses it.
 
 No spaced capitals and no pill as a heading (4.5). Tabs take the shared look
 (`.tab-bar` / `.tab-btn`, `_tabs.css`) with `role="tablist"` / `role="tab"` and

@@ -521,7 +521,7 @@ export function BuilderThemeWizard({ onClose }: { onClose?: () => void }) {
         ? { backgroundColor: themeStyles.backgroundColor }
         : null;
     const content = (
-      <div className={expandable ? "tw-preview-scale" : "tw-preview-full"}>
+      <div className={`client-page-preview ${expandable ? "tw-preview-scale" : "tw-preview-full"}`}>
         <BuilderTemplatePreview
           layoutSections={(previewPage.layoutSections ?? []) as never}
           pageBackground={(previewPage.pageBackground ?? {}) as never}
