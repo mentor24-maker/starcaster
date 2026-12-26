@@ -1262,9 +1262,14 @@ App.crm = (function () {
         const val = f.key === 'email'
           ? escHtml(contact?.email || '')
           : escHtml(String(contact?.data?.[f.key] || ''));
+        // A contact's answers can be a sentence or a list, so they get the long width;
+        // a number gets the short one and First/Last Name keep the default short box.
+        const widthClass = f.type === 'number' ? 'field-w-short'
+          : (['text', 'select', 'radio', 'checkboxes', 'multiselect'].includes(f.type) && f.key !== 'first_name' && f.key !== 'last_name') ? 'field-w-long'
+          : '';
         const inputHtml = f.type === 'textarea'
           ? `<textarea id="crmCtField_${escHtml(f.key)}" name="${escHtml(f.key)}" rows="3">${val}</textarea>`
-          : `<input id="crmCtField_${escHtml(f.key)}" name="${escHtml(f.key)}" type="${escHtml(f.type)}"${f.type === 'number' ? ' class="field-w-short"' : ''} value="${val}" />`;
+          : `<input id="crmCtField_${escHtml(f.key)}" name="${escHtml(f.key)}" type="${escHtml(f.type)}"${widthClass ? ` class="${widthClass}"` : ''} value="${val}" />`;
         return `<div class="form-field-above"><label for="crmCtField_${escHtml(f.key)}">${escHtml(f.label)}</label>${inputHtml}</div>`;
       }).join('');
     }

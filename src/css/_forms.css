@@ -415,6 +415,13 @@ body.alphire-admin .alphire-forms :where(.standard-form-grid, .form-field-above,
   width: var(--field-w-number);
 }
 
+/* A label-above block has the row to itself, so a long question is never cut off or capped */
+body.alphire-admin .alphire-forms[data-label-wrap="free"] .form-field-above > label,
+body.alphire-admin .alphire-forms [data-label-wrap="free"] .form-field-above > label { max-width: none; }
+
+/* A combobox that holds project, name, email and company together takes the long width */
+body.alphire-admin .alphire-forms .campaign-combobox.add-contact-from-project-combobox { width: var(--field-w-long); }
+
 /* Blocks that used to carry inline widths */
 body.alphire-admin .alphire-forms .form-block-short { max-width: calc(var(--field-label-max) + var(--field-w-long) + 1rem); margin: 1.25rem 0; }
 body.alphire-admin .alphire-forms .form-block-wide { max-width: 800px; margin-top: 1rem; }

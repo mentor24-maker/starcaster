@@ -128,7 +128,7 @@
           </div>
           <div class="form-row">
             <label for="settingsNewProjectDefaultUrl">Default URL</label>
-            <input class="field-w-long" id="settingsNewProjectDefaultUrl" required placeholder="https://example.com" />
+            <input id="settingsNewProjectDefaultUrl" required placeholder="https://example.com" />
           </div>
           <div class="page-heading-actions" style="justify-content:flex-start;">
             <button id="settingsCreateProjectBtn" type="button" class="btn btn-save">Save Project</button>
@@ -423,6 +423,7 @@
           
             <label for="databaseFieldOptions">Options</label>
             <input
+              class="field-w-long"
               id="databaseFieldOptions"
               name="optionsText"
              
@@ -539,7 +540,7 @@
                     
                     
                       <label for="connectionOpsAttemptSummary">Summary</label>
-                      <input id="connectionOpsAttemptSummary" name="summary" />
+                      <input class="field-w-long" id="connectionOpsAttemptSummary" name="summary" />
                     
                     
                       <label for="connectionOpsAttemptDetails">Details</label>
