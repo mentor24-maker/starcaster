@@ -186,7 +186,7 @@ function TableCellModules({
             <button type="button" className="builder-icon-button" onClick={() => moveModule(mod.id, 1)} title="Move down">↓</button>
             <button type="button" className="builder-icon-button builder-icon-button-danger" onClick={() => removeModule(mod.id)} title="Remove">✕</button>
           </div>
-          <div className="builder-table-cell-module-preview">{renderCellPreview(mod)}</div>
+          <div className="builder-table-cell-module-preview client-page-preview">{renderCellPreview(mod)}</div>
           {editingId === mod.id && (
             <BuilderCenteredModal
               title={mod.name || mod.type}

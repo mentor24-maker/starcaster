@@ -24,8 +24,8 @@ h3 {
  * and skips `.builder-public-site` (a published page) and every place that draws
  * a client's content inside the admin, which carries no such class on its own:
  * `.client-page-preview` (the Theme Wizard, the landing-page preview, visual
- * editor, thank-you, form and email previews), `.builder-module-preview-paragraph`
- * (the Builder canvas), `.builder-richtext-editor` (the older rich-text editor)
+ * editor, thank-you, form and email previews, the Forms preview card and the
+ * wrapper around every Builder canvas module), `.builder-module-preview-paragraph`, `.builder-richtext-editor` (the older rich-text editor)
  * and `.builder-rich-text-content` (the newer one).
  * `:where()` keeps their weight at one element, exactly like the bare rules
  * above, so a heading with a class of its own (`.editor-title`, a card's

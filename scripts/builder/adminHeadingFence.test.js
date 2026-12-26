@@ -52,5 +52,10 @@ test('every other place that draws client content inside the admin is fenced', (
     assert.match(html, new RegExp(`<div id="${id}" class="client-page-preview">`), id);
   }
   assert.match(read('components/builder/builder-module-card.tsx'), /className="builder-module-preview-paragraph"/);
+  // The canvas is fenced ONCE at the wrapper, so every module type is covered
+  // (Code and Speech Bubble drew their headings at half size without it).
+  assert.match(read('components/builder/builder-module-card.tsx'), /className="builder-module-preview-button client-page-preview"/);
+  assert.match(read('components/builder/builder-table-module-settings.tsx'), /className="builder-table-cell-module-preview client-page-preview"/);
+  assert.match(read('components/builder/builder-forms-page.tsx'), /className="builder-forms-preview-card client-page-preview"/);
   assert.match(read('public/js/richtext.js'), /class: 'builder-richtext-editor ProseMirror'/);
 });

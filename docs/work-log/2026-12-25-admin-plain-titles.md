@@ -8,7 +8,7 @@ second-level one, so the pages had none), and its buttons stay on the same row.
 Headings below the title step down in size, so a section heading is no longer as
 big as the title. These sizes apply to the admin screens only: a client's
 published page, and the previews that draw a client's page inside the admin (the
-Theme Wizard, the landing-page, visual editor, thank-you, form and email previews, the Builder canvas and both rich-text editors), measure the same as before. The spaced-capital headings on Observe and the contact panels
+Theme Wizard, the landing-page, visual editor, thank-you, form and email previews, the Builder canvas (fenced once at each module's wrapper, so Code, Speech Bubble and poll modules are covered), the Forms preview card and both rich-text editors), measure the same as before. The spaced-capital headings on Observe and the contact panels
 are plain now, the All Fonts / Favourites switch is a tab bar like the others,
 and the CRM tabs say which one is selected to screen readers. Nine one-line
 descriptions under titles that ran past 150 characters were shortened.

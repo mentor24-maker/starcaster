@@ -125,7 +125,10 @@ Places that draw a client's content INSIDE the admin carry no
 `.client-page-preview` (the Theme Wizard's preview, and in `builder.html` the
 landing-page preview, visual editor, thank-you, form and email preview boxes;
 a form preview counts as client content because the client's visitors see that
-form), `.builder-module-preview-paragraph` (the Builder canvas),
+form; the Builder > Forms preview card), and the wrappers around every module the
+Builder canvas draws (`.builder-module-preview-button`, and each table cell's
+`.builder-table-cell-module-preview`), fenced once at the wrapper so a new module
+type is covered without its own rule. `.builder-module-preview-paragraph` also stays,
 `.builder-richtext-editor` (the older rich-text editor) and
 `.builder-rich-text-content` (the newer one). A new place that draws a client's
 content inside the admin needs one of these, or its headings shrink (a blog
@@ -143,7 +146,9 @@ fails, naming file and line, on a screen title that is an `<h2>` in a
 line under the title over 150 characters. It reads `src/pages/**`,
 `src/layout.html` and the markup `public/js/*.js` builds.
 
-Not changed on purpose: the Builder's Thank You preview (a client's page
+Not changed on purpose: the pop-up on Builder > Pages > Populate from Web that
+shows a crawled page (`#builderAcquiredContentBody`; outside content shown for
+reading, not a client's design, so it takes the admin sizes), the Builder's Thank You preview (a client's page
 design, drawn at its own size), and the Project Admin sign-in card, whose
 one `<h1>` is the card's heading at 20px.
 
