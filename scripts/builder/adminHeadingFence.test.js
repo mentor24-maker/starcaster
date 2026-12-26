@@ -33,3 +33,24 @@ test('the landing-page preview host wears client-page-preview', () => {
   const src = read('src/pages/builder.html');
   assert.match(src, /<div id="builderLandingPagePreviewHost" class="client-page-preview">/);
 });
+
+test('every other place that draws client content inside the admin is fenced', () => {
+  const css = read('src/css/_typography.css');
+  const rules = css.match(/:where\(body\.alphire-admin\) h[1-4]:not\([^{]*\{/g) || [];
+  for (const r of rules) {
+    for (const cls of ['.builder-module-preview-paragraph *', '.builder-richtext-editor *', '.builder-rich-text-content *']) {
+      assert.ok(r.includes(cls), `${cls} missing from ${r}`);
+    }
+  }
+  const html = read('src/pages/builder.html');
+  for (const id of [
+    'builderLandingPageVisualEditorHost',
+    'builderLandingThankYouHost',
+    'builderFormTemplatesPreviewHost',
+    'builderEmailTemplatesPreviewHost',
+  ]) {
+    assert.match(html, new RegExp(`<div id="${id}" class="client-page-preview">`), id);
+  }
+  assert.match(read('components/builder/builder-module-card.tsx'), /className="builder-module-preview-paragraph"/);
+  assert.match(read('public/js/richtext.js'), /class: 'builder-richtext-editor ProseMirror'/);
+});

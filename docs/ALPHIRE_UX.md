@@ -120,13 +120,17 @@ same as the title. These rules are fenced exactly like the values above:
 the weight of a bare element selector so a heading with a class of its own
 still wins. A published page keeps today's sizes (measured: h1 to h5 are
 identical to `main`'s on a published page and under `.builder-public-site`).
-The two places that draw a client's page INSIDE the admin carry no
-`.builder-public-site`, so they wear `.client-page-preview` instead, which the
-same four rules skip: the Theme Wizard's preview (`builder-theme-wizard.tsx`)
-and the landing-page preview host in `builder.html`. A new preview of a client's
-page inside the admin needs that class, or its module titles shrink (a blog
+Places that draw a client's content INSIDE the admin carry no
+`.builder-public-site`, so the same four rules skip them by their own class:
+`.client-page-preview` (the Theme Wizard's preview, and in `builder.html` the
+landing-page preview, visual editor, thank-you, form and email preview boxes;
+a form preview counts as client content because the client's visitors see that
+form), `.builder-module-preview-paragraph` (the Builder canvas),
+`.builder-richtext-editor` (the older rich-text editor) and
+`.builder-rich-text-content` (the newer one). A new place that draws a client's
+content inside the admin needs one of these, or its headings shrink (a blog
 list title read 20px there against 38px on a published page). The test
-`scripts/builder/adminHeadingFence.test.js` fails if either loses it.
+`scripts/builder/adminHeadingFence.test.js` fails if any loses it.
 
 No spaced capitals and no pill as a heading (4.5). Tabs take the shared look
 (`.tab-bar` / `.tab-btn`, `_tabs.css`) with `role="tablist"` / `role="tab"` and
