@@ -1357,6 +1357,56 @@ function checkScreenTitles(files) {
   }
 }
 
+
+// ---------------------------------------------------------------------------
+// F1: every box on an admin screen has a permanent label (Alphire UX 6.1,
+// SC-1175).
+//
+// A box is labelled when a `<label for="its-id">` names it, when it sits inside
+// a `<label>`, or when it carries `aria-label` / `aria-labelledby`. Text shown
+// inside an empty box is an example, never the label. Hidden boxes and buttons
+// are not boxes.
+//
+// The screens are moved over a ticket at a time: F1_DONE_PAGES are enforced,
+// and every other page under src/pages is only counted, so the list of screens
+// not done yet is printed rather than failing the commit. A page that reaches
+// zero belongs in F1_DONE_PAGES in the same change.
+const F1_DONE_PAGES = new Set(['src/pages/crm.html', 'src/pages/contacts.html', 'src/pages/settings.html']);
+function f1Problems(src) {
+  const out = [];
+  const lineOf = (i) => src.slice(0, i).split('\n').length;
+  const re = /<(input|select|textarea)\b((?:[^>"'{]|"[^"]*"|'[^']*')*)>/gi;
+  let m;
+  while ((m = re.exec(src))) {
+    const a = m[2];
+    const type = (/\btype=["']([^"']+)/i.exec(a) || [])[1] || 'text';
+    if (/^(hidden|submit|button|reset|image)$/i.test(type)) continue;
+    if (/\baria-label(ledby)?\s*=/i.test(a)) continue;
+    const id = (/\bid=["']([^"']+)/i.exec(a) || [])[1];
+    if (id && new RegExp(`<label\\b[^>]*\\bfor=["']${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']`, 'i').test(src)) continue;
+    const before = src.slice(0, m.index);
+    if (before.lastIndexOf('<label') > before.lastIndexOf('</label>')) continue;
+    out.push({ line: lineOf(m.index), why: `<${m[1]}${id ? ` id="${id}"` : ''}> has no label: add <label for="...">, wrap it in a <label>, or give it an aria-label (Alphire UX 6.1)` });
+  }
+  return out;
+}
+
+function checkBoxLabels(files) {
+  for (const f of files) {
+    if (!/^src\/pages\/[^/]+\.html$/.test(f)) continue;
+    const src = fs.readFileSync(f, 'utf8');
+    const problems = f1Problems(src);
+    if (!problems.length) continue;
+    if (F1_DONE_PAGES.has(f)) {
+      for (const p of problems) {
+        failures.push(`[F1] ${f}:${p.line}  ${p.why}\n      (docs/ALPHIRE_UX.md, "Forms")`);
+      }
+    } else {
+      notes.push(`F1: ${f} still has ${problems.length} box(es) with no label (not enforced yet; first at line ${problems[0].line})`);
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------
 
 function run({ all = false } = {}) {
@@ -1395,6 +1445,7 @@ function run({ all = false } = {}) {
     // H1 is gated repo-wide from day one: SC-1174 gave every admin screen one
     // plain <h1>, so anything it catches is new.
     checkScreenTitles(sh("git ls-files 'src/pages' src/layout.html 'public/js/*.js'").split('\n').filter(Boolean));
+    checkBoxLabels(sh("git ls-files 'src/pages/*.html'").split('\n').filter(Boolean));
   } else {
     const files = stagedFiles();
     if (!files.length) return { failures, notes };
@@ -1411,6 +1462,7 @@ function run({ all = false } = {}) {
     checkSaveButtonClass(files);
     checkAdminButtons(files);
     checkScreenTitles(files);
+    checkBoxLabels(files);
     // The paint check reads the css and the admin files together, so a change to
     // either side re-reads both.
     if (files.some((f) => /^(src\/css\/|src\/pages\/|src\/layout\.html|public\/js\/|components\/)/.test(f))) {
@@ -1434,7 +1486,7 @@ function run({ all = false } = {}) {
 // w8NumberFields is exported for scripts/builder/uiDoctrineSizeStep.test.js —
 // the parser is the part with edge cases, and a checker nobody tests is a
 // checker that can silently stop catching things.
-module.exports = { run, w8NumberFields, b1SaveButtonsMissingClass, b2Problems, b2CreatedProblems, b2IconOnlyProblems, b2KindProblems, b2AllProblems, b2IconClassReplacedProblems, b2PaintProblems, b2ParentPaintProblems, h1Problems };
+module.exports = { run, w8NumberFields, b1SaveButtonsMissingClass, b2Problems, b2CreatedProblems, b2IconOnlyProblems, b2KindProblems, b2AllProblems, b2IconClassReplacedProblems, b2PaintProblems, b2ParentPaintProblems, h1Problems, f1Problems };
 
 if (require.main === module) {
   if (String(process.env.SKIP_CONVENTIONS || '') === '1') {

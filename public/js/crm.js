@@ -1216,14 +1216,14 @@ App.crm = (function () {
     </tr>`;
 
     if (!currentContacts.length) {
-      body.innerHTML = `<tr><td colspan="${fields.slice(0,6).length + 3}" style="text-align:center; padding:2rem; color:var(--text-secondary);">No contacts yet. Add one or set up a form to start capturing leads.</td></tr>`;
+      body.innerHTML = `<tr><td colspan="${fields.slice(0,6).length + 3}" class="table-empty-cell">No contacts yet. Add one or set up a form to start capturing leads.</td></tr>`;
       return;
     }
 
     body.innerHTML = currentContacts.map((c) => {
       const cols = fields.slice(0, 6).map((f) => {
         const val = f.key === 'email' ? (c.email || '') : (c.data?.[f.key] || '');
-        return `<td style="max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(String(val))}</td>`;
+        return `<td class="table-cell-clipped">${escHtml(String(val))}</td>`;
       }).join('');
       const added = c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '—';
       return `<tr>

@@ -1,4 +1,4 @@
-<section id="contactsPage" class="app-page">
+<section id="contactsPage" class="app-page alphire-forms">
         <div class="page-heading-row">
           <h1>Contacts</h1>
           <div class="page-heading-actions">
@@ -12,7 +12,7 @@
         <section id="csvMapperSection" class="hidden">
           <h3>CSV Upload + Field Mapper</h3>
           <form id="csvUploadForm" class="standard-form-grid">
-            <label>Field Data (.csv)</label>
+            <label for="csvFileInput">Field Data (.csv)</label>
             <input id="csvFileInput" type="file" accept=".csv,text/csv" />
             <div></div>
             <button type="submit" class="btn">Analyze CSV</button>
@@ -36,7 +36,7 @@
                 <tbody id="csvMapperTable"></tbody>
               </table>
             </div>
-            <textarea id="csvMissingSql" rows="5" class="hidden" readonly></textarea>
+            <textarea id="csvMissingSql" aria-label="SQL for the columns the file needs" rows="5" class="hidden" readonly></textarea>
             <button id="csvImportBtn" type="button" class="btn btn-primary">Import CSV to Promo Leads</button>
           </div>
         </section>
@@ -48,16 +48,16 @@
           </table>
         </div>
         
-        <form id="contactsCreateSegmentForm" class="standard-form-grid hidden" style="max-width: 520px; margin: 1.25rem auto;">
-          <h4 class="standard-form-grid-full" style="font-size: 1.4rem; font-weight: 800; margin: 0 0 0.25rem 0; text-align: center;">Save as Segment</h4>
-          <label>Segment Name</label>
+        <form id="contactsCreateSegmentForm" class="standard-form-grid hidden form-block-short">
+          <h4 class="standard-form-grid-full">Save as Segment</h4>
+          <label for="contactsCreateSegmentName">Segment Name</label>
           <input id="contactsCreateSegmentName" name="name" required />
           <div></div>
           <button type="submit" class="btn btn-save">Save Segment</button>
         </form>
 
       </section>
-      <section id="contactsSettingsPage" class="app-page hidden">
+      <section id="contactsSettingsPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><span>Contacts</span></nav>
@@ -106,7 +106,7 @@
                 <table>
                   <thead>
                     <tr>
-                      <th id="settingsOptionsDynamicLabelHeading" style="min-width: 200px;">Segment Type</th>
+                      <th id="settingsOptionsDynamicLabelHeading" class="col-min-wide">Segment Type</th>
                       <th>Key</th>
                       <th>Order</th>
                       <th>Active</th>
@@ -117,17 +117,17 @@
                 </table>
               </div>
               
-              <form id="addContactOptionForm" class="standard-form-grid" style="margin-top: 1rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
-                <h4 class="standard-form-grid-full" style="margin-bottom: 0.25rem;">Add New Option</h4>
+              <form id="addContactOptionForm" class="standard-form-grid form-block-divided">
+                <h4 class="standard-form-grid-full">Add New Option</h4>
 
-                <label id="addContactOptionLabelTitle">Segment Type Name</label>
-                <input type="text" name="label" required placeholder="e.g. Display Name">
+                <label id="addContactOptionLabelTitle" for="addContactOptionForm-label">Segment Type Name</label>
+                <input id="addContactOptionForm-label" type="text" name="label" required placeholder="e.g. Display Name">
 
-                <label>Key</label>
-                <input type="text" name="key" required placeholder="e.g. key_name" pattern="[a-z0-9_]+">
+                <label for="addContactOptionForm-key">Key</label>
+                <input id="addContactOptionForm-key" type="text" name="key" required placeholder="e.g. key_name" pattern="[a-z0-9_]+">
 
-                <label>Order</label>
-                <input type="number" name="sort_order" value="0" required>
+                <label for="addContactOptionForm-sort_order">Order</label>
+                <input id="addContactOptionForm-sort_order" type="number" name="sort_order" value="0" required>
 
                 <div></div>
                 <button type="submit" class="btn btn-primary">Add Option</button>
@@ -143,7 +143,7 @@
           </aside>
         </div>
       </section>
-      <section id="contactsPeerSitesPage" class="app-page hidden">
+      <section id="contactsPeerSitesPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-page="contactsPage">Contacts</a></nav>
@@ -235,7 +235,7 @@
           </table>
         </div>
       </section>
-      <section id="contactsPeerSiteDetailsPage" class="app-page hidden">
+      <section id="contactsPeerSiteDetailsPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-page="contactsPeerSitesPage">Contacts &rsaquo; Peer Sites</a></nav>
@@ -337,7 +337,7 @@
         </section>
 
       </section>
-      <section id="contactsPersonasPage" class="app-page hidden">
+      <section id="contactsPersonasPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <h1>Contact Personas</h1>
           <div class="page-heading-actions">
@@ -385,7 +385,7 @@
           </table>
         </div>
       </section>
-      <section id="manageContactPersonasPage" class="app-page hidden">
+      <section id="manageContactPersonasPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <h1>Manage Contact Personas</h1>
           <div class="page-heading-actions">
@@ -395,7 +395,7 @@
         </div>
         <p class="page-heading-desc">The Personas editor now lives on the main Personas page.</p>
       </section>
-      <section id="createContactPersonaPage" class="app-page hidden">
+      <section id="createContactPersonaPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-click="contactPersonas.openPersonasPage">Contacts &rsaquo; Personas</a></nav>
@@ -404,7 +404,7 @@
         </div>
         <p class="page-heading-desc">The create form now opens inline on the main Personas page.</p>
       </section>
-      <section id="editContactPersonaPage" class="app-page hidden">
+      <section id="editContactPersonaPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-click="contactPersonas.openPersonasPage">Contacts &rsaquo; Personas</a></nav>
@@ -435,7 +435,7 @@
           <button type="submit" class="btn btn-save">Update Persona</button>
         </form>
       </section>
-      <section id="addContactPage" class="app-page hidden">
+      <section id="addContactPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-page="contactsPage">Contacts</a></nav>
@@ -446,47 +446,47 @@
           <div class="add-contact-split-col">
             <h3 class="add-contact-split-heading">New Contact</h3>
             <form id="contactForm" class="standard-form-grid">
-              <label>First Name</label>
-              <input name="first_name" />
+              <label for="contactForm-first_name">First Name</label>
+              <input id="contactForm-first_name" name="first_name" />
               
-              <label>Last Name</label>
-              <input name="last_name" />
+              <label for="contactForm-last_name">Last Name</label>
+              <input id="contactForm-last_name" name="last_name" />
               
-              <label>Company</label>
-              <input name="company" />
+              <label for="contactForm-company">Company</label>
+              <input id="contactForm-company" name="company" />
               
-              <label>Email</label>
-              <input name="email" />
+              <label for="contactForm-email">Email</label>
+              <input id="contactForm-email" name="email" />
               
-              <label>Website</label>
-              <input name="website" />
+              <label for="contactForm-website">Website</label>
+              <input id="contactForm-website" name="website" />
               
-              <label>YouTube</label>
-              <input name="youtube" />
+              <label for="contactForm-youtube">YouTube</label>
+              <input id="contactForm-youtube" name="youtube" />
               
-              <label>Instagram</label>
-              <input name="instagram" />
+              <label for="contactForm-instagram">Instagram</label>
+              <input id="contactForm-instagram" name="instagram" />
               
-              <label>TikTok</label>
-              <input name="tiktok" />
+              <label for="contactForm-tiktok">TikTok</label>
+              <input id="contactForm-tiktok" name="tiktok" />
               
-              <label>Facebook</label>
-              <input name="facebook" />
+              <label for="contactForm-facebook">Facebook</label>
+              <input id="contactForm-facebook" name="facebook" />
               
-              <label>X (Twitter)</label>
-              <input name="x" />
+              <label for="contactForm-x">X (Twitter)</label>
+              <input id="contactForm-x" name="x" />
               
-              <label>BlueSky</label>
-              <input name="bluesky" />
+              <label for="contactForm-bluesky">BlueSky</label>
+              <input id="contactForm-bluesky" name="bluesky" />
               
-              <label>Substack</label>
-              <input name="substack" />
+              <label for="contactForm-substack">Substack</label>
+              <input id="contactForm-substack" name="substack" />
               
-              <label>Medium</label>
-              <input name="medium" />
+              <label for="contactForm-medium">Medium</label>
+              <input id="contactForm-medium" name="medium" />
               
-              <label>LinkedIn</label>
-              <input name="linkedin" />
+              <label for="contactForm-linkedin">LinkedIn</label>
+              <input id="contactForm-linkedin" name="linkedin" />
               
               <div></div>
               <button type="submit" class="btn btn-save">Save Contact</button>
@@ -501,7 +501,7 @@
               </select>
               <label for="addContactFromProjectSearch">Contact</label>
               <div class="campaign-combobox add-contact-from-project-combobox">
-                <select id="addContactFromProjectNative" class="campaign-combobox-native" aria-hidden="true" tabindex="-1"></select>
+                <select id="addContactFromProjectNative" aria-label="Contact" class="campaign-combobox-native" aria-hidden="true" tabindex="-1"></select>
                 <input type="text" id="addContactFromProjectSearch" autocomplete="off" disabled />
                 <div id="addContactFromProjectListbox" class="campaign-combobox-list" role="listbox" hidden></div>
               </div>
@@ -511,7 +511,7 @@
           </div>
         </div>
       </section>
-      <section id="viewContactPage" class="app-page hidden">
+      <section id="viewContactPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-page="contactsPage">Contacts</a></nav>
@@ -524,7 +524,7 @@
         </div>
         <div id="viewContactDetails" class="contact-detail-grid"></div>
       </section>
-      <section id="editContactPage" class="app-page hidden">
+      <section id="editContactPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-page="contactsPage">Contacts</a></nav>
@@ -539,59 +539,59 @@
             <form id="contactEditForm" class="standard-form-grid">
               <input id="contactEditId" name="id" type="hidden" />
 
-              <label>First Name</label>
-              <input name="first_name" />
+              <label for="contactEditForm-first_name">First Name</label>
+              <input id="contactEditForm-first_name" name="first_name" />
 
-              <label>Last Name</label>
-              <input name="last_name" />
+              <label for="contactEditForm-last_name">Last Name</label>
+              <input id="contactEditForm-last_name" name="last_name" />
 
-              <label>Company</label>
-              <input name="company" />
+              <label for="contactEditForm-company">Company</label>
+              <input id="contactEditForm-company" name="company" />
 
-              <label>Email</label>
-              <input name="email" />
+              <label for="contactEditForm-email">Email</label>
+              <input id="contactEditForm-email" name="email" />
 
-              <label>Phone</label>
-              <input name="phone" />
+              <label for="contactEditForm-phone">Phone</label>
+              <input id="contactEditForm-phone" name="phone" />
 
-              <label>City</label>
-              <input name="city" />
+              <label for="contactEditForm-city">City</label>
+              <input id="contactEditForm-city" name="city" />
 
-              <label>Country</label>
-              <input name="country" />
+              <label for="contactEditForm-country">Country</label>
+              <input id="contactEditForm-country" name="country" />
 
-              <label>Website</label>
-              <input name="website" />
+              <label for="contactEditForm-website">Website</label>
+              <input id="contactEditForm-website" name="website" />
 
-              <label>YouTube</label>
-              <input name="youtube" />
+              <label for="contactEditForm-youtube">YouTube</label>
+              <input id="contactEditForm-youtube" name="youtube" />
 
-              <label>Instagram</label>
-              <input name="instagram" />
+              <label for="contactEditForm-instagram">Instagram</label>
+              <input id="contactEditForm-instagram" name="instagram" />
 
-              <label>TikTok</label>
-              <input name="tiktok" />
+              <label for="contactEditForm-tiktok">TikTok</label>
+              <input id="contactEditForm-tiktok" name="tiktok" />
 
-              <label>Facebook</label>
-              <input name="facebook" />
+              <label for="contactEditForm-facebook">Facebook</label>
+              <input id="contactEditForm-facebook" name="facebook" />
 
-              <label>X (Twitter)</label>
-              <input name="x" />
+              <label for="contactEditForm-x">X (Twitter)</label>
+              <input id="contactEditForm-x" name="x" />
 
-              <label>BlueSky</label>
-              <input name="bluesky" />
+              <label for="contactEditForm-bluesky">BlueSky</label>
+              <input id="contactEditForm-bluesky" name="bluesky" />
 
-              <label>Patreon</label>
-              <input name="patreon" />
+              <label for="contactEditForm-patreon">Patreon</label>
+              <input id="contactEditForm-patreon" name="patreon" />
 
-              <label>LinkedIn</label>
-              <input name="linkedin" />
+              <label for="contactEditForm-linkedin">LinkedIn</label>
+              <input id="contactEditForm-linkedin" name="linkedin" />
 
-              <label>Tags</label>
-              <input name="tags" placeholder="comma, separated" />
+              <label for="contactEditForm-tags">Tags</label>
+              <input id="contactEditForm-tags" name="tags" placeholder="comma, separated" />
 
-              <label>Notes</label>
-              <textarea name="notes" rows="5"></textarea>
+              <label for="contactEditForm-notes">Notes</label>
+              <textarea id="contactEditForm-notes" name="notes" rows="5"></textarea>
 
               <div></div>
               <button type="submit" class="btn btn-save">Update Contact</button>
@@ -605,7 +605,7 @@
               </div>
               <div class="contact-edit-invite-section">
                 <h3 class="contact-edit-panel-heading">Invite to Project</h3>
-                <select id="contactEditProjectSelect" class="contact-edit-project-select">
+                <select id="contactEditProjectSelect" aria-label="Project to invite the contact to" class="contact-edit-project-select">
                   <option value="">— Select a project —</option>
                 </select>
                 <button id="contactEditInviteBtn" type="button" class="btn contact-edit-invite-btn">Invite Contact to Project</button>
@@ -615,7 +615,7 @@
           </div>
         </div>
       </section>
-      <section id="cloneContactPage" class="app-page hidden">
+      <section id="cloneContactPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-page="contactsPage">Contacts</a></nav>
@@ -623,65 +623,65 @@
           </div>
         </div>
         <form id="contactCloneForm" class="standard-form-grid">
-          <label>First Name</label>
-          <input name="first_name" />
+          <label for="contactCloneForm-first_name">First Name</label>
+          <input id="contactCloneForm-first_name" name="first_name" />
           
-          <label>Last Name</label>
-          <input name="last_name" />
+          <label for="contactCloneForm-last_name">Last Name</label>
+          <input id="contactCloneForm-last_name" name="last_name" />
           
-          <label>Company</label>
-          <input name="company" />
+          <label for="contactCloneForm-company">Company</label>
+          <input id="contactCloneForm-company" name="company" />
           
-          <label>Email</label>
-          <input name="email" />
+          <label for="contactCloneForm-email">Email</label>
+          <input id="contactCloneForm-email" name="email" />
           
-          <label>Phone</label>
-          <input name="phone" />
+          <label for="contactCloneForm-phone">Phone</label>
+          <input id="contactCloneForm-phone" name="phone" />
           
-          <label>City</label>
-          <input name="city" />
+          <label for="contactCloneForm-city">City</label>
+          <input id="contactCloneForm-city" name="city" />
           
-          <label>Country</label>
-          <input name="country" />
+          <label for="contactCloneForm-country">Country</label>
+          <input id="contactCloneForm-country" name="country" />
           
-          <label>Website</label>
-          <input name="website" />
+          <label for="contactCloneForm-website">Website</label>
+          <input id="contactCloneForm-website" name="website" />
           
-          <label>YouTube</label>
-          <input name="youtube" />
+          <label for="contactCloneForm-youtube">YouTube</label>
+          <input id="contactCloneForm-youtube" name="youtube" />
           
-          <label>Instagram</label>
-          <input name="instagram" />
+          <label for="contactCloneForm-instagram">Instagram</label>
+          <input id="contactCloneForm-instagram" name="instagram" />
           
-          <label>TikTok</label>
-          <input name="tiktok" />
+          <label for="contactCloneForm-tiktok">TikTok</label>
+          <input id="contactCloneForm-tiktok" name="tiktok" />
           
-          <label>Facebook</label>
-          <input name="facebook" />
+          <label for="contactCloneForm-facebook">Facebook</label>
+          <input id="contactCloneForm-facebook" name="facebook" />
           
-          <label>X (Twitter)</label>
-          <input name="x" />
+          <label for="contactCloneForm-x">X (Twitter)</label>
+          <input id="contactCloneForm-x" name="x" />
           
-          <label>BlueSky</label>
-          <input name="bluesky" />
+          <label for="contactCloneForm-bluesky">BlueSky</label>
+          <input id="contactCloneForm-bluesky" name="bluesky" />
           
-          <label>Patreon</label>
-          <input name="patreon" />
+          <label for="contactCloneForm-patreon">Patreon</label>
+          <input id="contactCloneForm-patreon" name="patreon" />
           
-          <label>LinkedIn</label>
-          <input name="linkedin" />
+          <label for="contactCloneForm-linkedin">LinkedIn</label>
+          <input id="contactCloneForm-linkedin" name="linkedin" />
           
-          <label>Tags</label>
-          <input name="tags" placeholder="comma, separated" />
+          <label for="contactCloneForm-tags">Tags</label>
+          <input id="contactCloneForm-tags" name="tags" placeholder="comma, separated" />
           
-          <label>Notes</label>
-          <textarea name="notes" rows="5"></textarea>
+          <label for="contactCloneForm-notes">Notes</label>
+          <textarea id="contactCloneForm-notes" name="notes" rows="5"></textarea>
 
           <div></div>
           <button type="submit" class="btn btn-save">Save Cloned Contact</button>
         </form>
       </section>
-      <section id="contactsExplorePage" class="app-page hidden">
+      <section id="contactsExplorePage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <h1>Explore Contacts</h1>
           <div class="page-heading-actions">
@@ -698,16 +698,16 @@
             <tbody id="segmentsLeadsBody"></tbody>
           </table>
         </div>
-        <form id="createSegmentInlineForm" class="standard-form-grid hidden" style="max-width: 520px; margin: 1.5rem auto;">
-          <h4 class="standard-form-grid-full" style="font-size: 1.4rem; font-weight: 800; margin: 0 0 0.25rem 0; text-align: center;">Save as Segment</h4>
-          <label>Segment Name</label>
+        <form id="createSegmentInlineForm" class="standard-form-grid hidden form-block-short">
+          <h4 class="standard-form-grid-full">Save as Segment</h4>
+          <label for="createSegmentInlineName">Segment Name</label>
           <input id="createSegmentInlineName" name="name" required />
           <div></div>
           <button type="submit" class="btn btn-primary">Create Segment</button>
         </form>
 
       </section>
-      <section id="segmentsPage" class="app-page hidden">
+      <section id="segmentsPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <h1>Segments</h1>
           <div class="page-heading-actions">
@@ -733,7 +733,7 @@
           </div>
         </section>
       </section>
-      <section id="segmentEditorPage" class="app-page hidden">
+      <section id="segmentEditorPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <h1 id="segmentEditorHeading">Create Segment</h1>
           <div class="page-heading-actions">
@@ -743,20 +743,20 @@
         </div>
         <p class="page-heading-desc">Define an audience boundary by configuring parameters specific to the segment type.</p>
         
-        <form id="segmentEditorForm" class="standard-form-grid" style="margin-top: 1rem; max-width: 800px;">
+        <form id="segmentEditorForm" class="standard-form-grid form-block-wide">
           <h3 class="standard-form-grid-full">Segment Details</h3>
           
-          <label>Segment Name</label>
+          <label for="segmentEditorName">Segment Name</label>
           <input type="text" id="segmentEditorName" name="name" required placeholder="e.g. VIP Newsletter List" />
 
-          <label>Segment Type</label>
+          <label for="segmentEditorType">Segment Type</label>
           <select id="segmentEditorType" name="segment_type" required>
             <option value="">-- Choose Type --</option>
             <!-- Populated from state.availableReferenceOptions.segment_types -->
           </select>
         </form>
 
-        <hr style="margin: 2rem 0; border: 0; border-top: 1px solid var(--border-color);" />
+        <hr class="form-rule" />
 
         <!-- EMAIL LIST SPECIFIC BUILDER (Previously Contacts Explore) -->
         <div id="segmentBuilder_email_list" class="segment-builder-view hidden">
@@ -771,21 +771,21 @@
         <div id="segmentBuilder_youtube_comments" class="segment-builder-view hidden">
           <h3 style="margin-top:0;">YouTube Target Parameters</h3>
           <p class="meta">Configure endpoints based on YouTube activity data.</p>
-          <form class="standard-form-grid" id="segmentEditorYoutubeRulesForm" style="max-width: 800px;">
-            <label>Campaign Origin</label>
+          <form class="standard-form-grid form-block-wide" id="segmentEditorYoutubeRulesForm">
+            <label for="segmentEditorYtCampaign">Campaign Origin</label>
             <select id="segmentEditorYtCampaign">
               <option value="">Any Campaign</option>
             </select>
 
-            <label>Topic Dimension</label>
+            <label for="segmentEditorYtTopic">Topic Dimension</label>
             <select id="segmentEditorYtTopic">
               <option value="">Any Topic</option>
             </select>
 
-            <label>Minimum Score</label>
+            <label for="segmentEditorYtScore">Minimum Score</label>
             <input type="number" id="segmentEditorYtScore" placeholder="e.g. 50" min="0" max="100" />
             
-            <label>Keyword Contains</label>
+            <label for="segmentEditorYtKeyword">Keyword Contains</label>
             <input type="text" id="segmentEditorYtKeyword" placeholder="e.g. AI alignment" />
           </form>
         </div>
