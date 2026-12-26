@@ -187,3 +187,64 @@ one `<h1>` is the card's heading at 20px.
 4. Compare a published page and the Builder's preview with `main`
    (`getComputedStyle` on each shared name) before shipping: merging deploys
    to production.
+
+## Forms (Alphire UX 6, SC-1175)
+
+Done so far: CRM, Contacts, Segments and Settings. Messaging, Campaigns,
+Assets, Acquire, Engage and Training are the next two tickets.
+
+- A screen opts in with the class `alphire-forms` on its `<section>` (the
+  `src/pages/crm.html`, `contacts.html` and `settings.html` sections all wear
+  it). Every rule is in `src/css/_forms.css`, under
+  `body.alphire-admin .alphire-forms`, so a published page, the Builder
+  preview and the About and Explore pages, which carry neither class, measure
+  exactly as on `main`. The reason is `legacy.css`: it gives every `input`,
+  `select` and `textarea` `width: 100%`, and a bare change there would reach
+  clients' forms.
+- **Labels** (6.3): `--text-sm`, weight 600, left-aligned, the grid's label
+  column `minmax(--field-label-min, max-content)`, at most `--field-label-max`.
+  Covers `.standard-form-grid > label`, `.form-group > label`,
+  `.form-row > label` and `.form-field-above > label`.
+- **Boxes** (6.4): a text box or list is `--field-w-short`, a textarea, web
+  address or email `--field-w-long`, a number `--field-w-number`, always with
+  `max-width: 100%`. A box in a table cell fills its cell. A `field-w-*` class
+  on one box still wins. Checkboxes, radios, sliders, colours and file
+  pickers are not sized.
+- **Label wrapping** (6.10): `data-label-wrap="one-line | two-lines |
+  shortened | free"` on a screen or a form; none set means `two-lines`.
+  `shortened` ends with an ellipsis, which cannot yet drop whole words.
+- **Inline widths and colours** on these screens became classes in the same
+  stylesheet (`form-block-short`, `form-block-wide`, `form-block-divided`,
+  `table-empty-cell`, `meta-error`, ...). Left on purpose: the colour a CRM
+  form swatch shows and the width a client chose for a form preview, both of
+  which are the client's value, not admin chrome.
+- **The check:** `npm run check:ui` rule **F1** (`scripts/check_ui_doctrine.cjs`)
+  fails, naming file and line, on a box in `crm.html`, `contacts.html` or
+  `settings.html` with no `<label for>`, no wrapping `<label>` and no
+  `aria-label`. For every other page under `src/pages` it prints how many
+  boxes are still unlabelled, as the list of screens not done yet; a page that
+  reaches zero goes into `F1_DONE_PAGES`. It reads the markup in
+  `src/pages` only: boxes a script builds are not seen.
+
+### Box widths reach only checked layouts (SC-1175, plan A)
+
+The three box widths are not applied to every box on a screen that wears
+`alphire-forms`. They apply only inside a layout that has been moved to the new
+look and opened in a browser: `.standard-form-grid`, `.form-field-above`,
+`.form-field-stack` and the Project Details `.labeled-form .form-row`. A box
+anywhere else keeps the width `legacy.css` gives it until its form is moved
+into one of those layouts and looked at. Four review rounds each found a screen
+that only lined up because its boxes were 100% wide (CRM Edit Contact History
+and Email, Settings Invitations, Follow-ups, Contacts filters); this keeps the
+rule from reaching a form nobody has opened. To bring a form in, wrap it in one
+of the layouts above, give the box a `field-w-*` class if it is not short, then
+open it at 1440 and 1024.
+
+Two known exceptions, both looked at and kept on purpose (SC-1175, round 5):
+
+- The **Setting** list on Contacts, Settings is 256px wide where `main` has
+  598px. It sits in a `.form-row` the layouts above reach, holds four short
+  words, and reads fully at that width.
+- A CRM **Number** field on Add and Edit Contact gets `field-w-short`
+  (`public/js/crm.js`, `openAddEditContact`), because a value such as
+  `12500000` is cut off in the six-character box the number rule gives.

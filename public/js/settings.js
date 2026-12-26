@@ -914,7 +914,7 @@ App.settings = (function () {
         tbody.appendChild(tr);
       });
     } catch (err) {
-      tbody.innerHTML = `<tr><td colspan="4" class="meta" style="color:var(--color-error,#c00);">${App.escHtml(String(err.message || 'Could not load members'))}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="4" class="meta meta-error">${App.escHtml(String(err.message || 'Could not load members'))}</td></tr>`;
     }
 
     if (isOwner) {
@@ -1791,7 +1791,7 @@ App.settings = (function () {
         : [];
       const staleFlags = Array.isArray(cfg?.staleCheck?.flags) ? cfg.staleCheck.flags : [];
       const topFlag = staleFlags[0] ? String(staleFlags[0].message || '').trim() : '';
-      coreTd.innerHTML = `<div>${row.coreFields}</div><div class="meta">${savedKeys.length ? `Saved: ${savedKeys.join(', ')}` : 'Saved: -'}</div>${topFlag ? `<div class="meta" style="color:#8a1d2b;">Warning: ${topFlag}</div>` : ''}`;
+      coreTd.innerHTML = `<div>${row.coreFields}</div><div class="meta">${savedKeys.length ? `Saved: ${savedKeys.join(', ')}` : 'Saved: -'}</div>${topFlag ? `<div class="meta meta-error">Warning: ${topFlag}</div>` : ''}`;
       tr.appendChild(coreTd);
 
       const opsData = connectionOpsState.byPlatform[row.key] || null;

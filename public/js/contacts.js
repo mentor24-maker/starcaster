@@ -3800,7 +3800,7 @@ App.contacts = (function () {
            
            const name = ((c.first_name || c.firstName || '') + ' ' + (c.middle_name || c.middleName || '') + ' ' + (c.last_name || c.lastName || '')).replace(/\s+/g, ' ').trim();
            const display = name.trim() ? name.trim() : (c.company || c.email || 'Unknown Contact');
-           contactsHtml += `<div style="padding: 0.3rem 0; border-bottom: 1px dotted var(--border-color);">${escapeHtml(display)}${linkHtml}</div>`;
+           contactsHtml += `<div class="contact-linked-line">${escapeHtml(display)}${linkHtml}</div>`;
         });
         
         const mashupContainer = document.getElementById('mashupSelectedContacts');

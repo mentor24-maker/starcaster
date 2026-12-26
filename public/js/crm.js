@@ -1216,14 +1216,14 @@ App.crm = (function () {
     </tr>`;
 
     if (!currentContacts.length) {
-      body.innerHTML = `<tr><td colspan="${fields.slice(0,6).length + 3}" style="text-align:center; padding:2rem; color:var(--text-secondary);">No contacts yet. Add one or set up a form to start capturing leads.</td></tr>`;
+      body.innerHTML = `<tr><td colspan="${fields.slice(0,6).length + 3}" class="table-empty-cell">No contacts yet. Add one or set up a form to start capturing leads.</td></tr>`;
       return;
     }
 
     body.innerHTML = currentContacts.map((c) => {
       const cols = fields.slice(0, 6).map((f) => {
         const val = f.key === 'email' ? (c.email || '') : (c.data?.[f.key] || '');
-        return `<td style="max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(String(val))}</td>`;
+        return `<td class="table-cell-clipped">${escHtml(String(val))}</td>`;
       }).join('');
       const added = c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '—';
       return `<tr>
@@ -1262,10 +1262,15 @@ App.crm = (function () {
         const val = f.key === 'email'
           ? escHtml(contact?.email || '')
           : escHtml(String(contact?.data?.[f.key] || ''));
+        // A contact's answers can be a sentence or a list, so they get the long width;
+        // a number gets the short one and First/Last Name keep the default short box.
+        const widthClass = f.type === 'number' ? 'field-w-short'
+          : (['text', 'select', 'radio', 'checkboxes', 'multiselect'].includes(f.type) && f.key !== 'first_name' && f.key !== 'last_name') ? 'field-w-long'
+          : '';
         const inputHtml = f.type === 'textarea'
           ? `<textarea id="crmCtField_${escHtml(f.key)}" name="${escHtml(f.key)}" rows="3">${val}</textarea>`
-          : `<input id="crmCtField_${escHtml(f.key)}" name="${escHtml(f.key)}" type="${escHtml(f.type)}" value="${val}" />`;
-        return `<label>${escHtml(f.label)}</label>${inputHtml}`;
+          : `<input id="crmCtField_${escHtml(f.key)}" name="${escHtml(f.key)}" type="${escHtml(f.type)}"${widthClass ? ` class="${widthClass}"` : ''} value="${val}" />`;
+        return `<div class="form-field-above"><label for="crmCtField_${escHtml(f.key)}">${escHtml(f.label)}</label>${inputHtml}</div>`;
       }).join('');
     }
 
