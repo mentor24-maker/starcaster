@@ -464,7 +464,15 @@ body.alphire-admin .alphire-forms :where(td, th) :where(input, select, textarea)
 }
 body.alphire-admin .alphire-forms .project-details-two-col > *,
 body.alphire-admin .alphire-forms .modules-clusters-layout > * { min-width: 0; }
-body.alphire-admin .alphire-forms .project-details-two-col .labeled-form .form-row { grid-template-columns: 180px minmax(0, 1fr); }
+@media (min-width: 721px) {
+  body.alphire-admin .alphire-forms .project-details-two-col .labeled-form .form-row { grid-template-columns: 180px minmax(0, 1fr); }
+}
+/* On a phone the label sits above the box (legacy.css), so the box takes the
+   whole row and the help line loses the indent meant for two columns. */
+@media (max-width: 720px) {
+  body.alphire-admin .alphire-forms .project-details-two-col .labeled-form .form-row { grid-template-columns: minmax(0, 1fr); }
+  body.alphire-admin .alphire-forms .project-details-two-col .labeled-form .project-details-field-hint { margin-left: 0; }
+}
 body.alphire-admin .alphire-forms .cluster-add-form { flex-wrap: wrap; }
 body.alphire-admin .alphire-forms .cluster-add-form input { flex: 1 1 8rem; min-width: 0; width: auto; }
 

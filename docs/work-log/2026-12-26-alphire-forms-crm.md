@@ -25,3 +25,5 @@ client's own form) is left alone, and only real headings get the larger size.
 ### Second review round (Edit Project and the CRM form editor)
 
 Two screens broke when the boxes stopped being full width. On Edit Project, the two columns were forced wider than the page by the fixed-width boxes, so the right-hand cards ran off the edge; the columns can now shrink. In the CRM form editor, the caption and box in each setting only sat on separate lines because the box was full width; they now stack at every width. I then compared every screen that carries the new form styles, with the styles on and off, at 1440 and 1024 pixels wide, and found no other screen that scrolls sideways more than before.
+
+Fourth round: on a phone, the Edit Project boxes had shrunk to a sliver because a rule from the last round kept the two-column label layout at every width. Under 721 pixels the label now sits above the box, the box takes the full row, and the small help lines lose their left indent.
