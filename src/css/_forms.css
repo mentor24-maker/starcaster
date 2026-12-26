@@ -414,10 +414,10 @@ body.alphire-admin .alphire-forms input[type="date"] {
 /* Blocks that used to carry inline widths */
 body.alphire-admin .alphire-forms .form-block-short { max-width: calc(var(--field-label-max) + var(--field-w-long) + 1rem); margin: 1.25rem auto; }
 body.alphire-admin .alphire-forms .form-block-wide { max-width: 800px; margin-top: 1rem; }
-body.alphire-admin .alphire-forms .form-block-divided { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-color); }
+body.alphire-admin .alphire-forms .form-block-divided { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-light); }
 body.alphire-admin .alphire-forms .form-block-stacked { display: block; }
 body.alphire-admin .alphire-forms .form-field-stack { display: flex; flex-direction: column; gap: 0.35rem; max-width: var(--field-w-long); margin-bottom: 1rem; }
-body.alphire-admin .alphire-forms .form-rule { margin: 2rem 0; border: 0; border-top: 1px solid var(--border-color); }
+body.alphire-admin .alphire-forms .form-rule { margin: 2rem 0; border: 0; border-top: 1px solid var(--border-light); }
 body.alphire-admin .alphire-forms .col-min-wide { min-width: 200px; }
 body.alphire-admin .alphire-forms .crm-timeline-root { max-width: 640px; margin-top: 2rem; }
 body.alphire-admin .alphire-forms .standard-form-grid-full { grid-column: 1 / -1; font-size: var(--text-lg); text-align: left; margin: 0 0 0.25rem; }
@@ -426,7 +426,7 @@ body.alphire-admin .alphire-forms .standard-form-grid-full { grid-column: 1 / -1
 body.alphire-admin .alphire-forms .table-empty-cell { text-align: center; padding: 2rem; color: var(--ink-secondary); }
 body.alphire-admin .alphire-forms .table-cell-clipped { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.alphire-admin .alphire-forms .meta-error { color: var(--ink-error); }
-body.alphire-admin .alphire-forms .contact-linked-line { padding: 0.3rem 0; border-bottom: 1px dotted var(--border-color); }
+body.alphire-admin .alphire-forms .contact-linked-line { padding: 0.3rem 0; border-bottom: 1px dotted var(--border-light); }
 
 /* A pick-list that is drawn as a box plus a drop-down panel is one box: the
    wrapper takes the width and the input fills it. */
