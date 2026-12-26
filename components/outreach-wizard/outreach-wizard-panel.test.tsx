@@ -303,7 +303,7 @@ describe("Connect: the account each channel posts as (Outreach wizard 2/19)", ()
   it("I'll sign in as someone else takes a different name, and Check now asks the Mini", async () => {
     await mount();
     await act(async () => tab("Reddit").click());
-    await act(async () => button("I'll sign in as someone else").click());
+    await act(async () => button("I'll Sign In as Someone Else").click());
     const input = container!.querySelector<HTMLInputElement>("#outreach-account-reddit")!;
     await act(async () => {
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
@@ -314,7 +314,7 @@ describe("Connect: the account each channel posts as (Outreach wizard 2/19)", ()
     await act(async () => {});
     expect(posts[0]).toEqual({ path: "/api/outreach/accounts/reddit/choose", body: { account: "DaneOfEarth" } });
     expect(container!.textContent).toContain("Click Connect Reddit, sign the Mini's browser in as DaneOfEarth");
-    await act(async () => button("Check now").click());
+    await act(async () => button("Check Now").click());
     await act(async () => {});
     expect(posts[1].path).toBe("/api/outreach/accounts/reddit/check");
     expect(container!.textContent).toContain("Check asked for at");

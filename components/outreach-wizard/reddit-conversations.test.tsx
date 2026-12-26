@@ -284,14 +284,14 @@ describe('Reddit conversations table helpers', () => {
   it('Read now asks the Mini once, then says so and holds itself (SC-883)', async () => {
     act(() => root!.render(<RedditConversations />));
     await flush();
-    const readNow = () => [...container!.querySelectorAll('button')].find((b) => /Read now|Read asked for/.test(b.textContent || '')) as HTMLButtonElement;
-    expect(readNow().textContent).toBe('Read now');
+    const readNow = () => [...container!.querySelectorAll('button')].find((b) => /Read Now|Read Asked for/.test(b.textContent || '')) as HTMLButtonElement;
+    expect(readNow().textContent).toBe('Read Now');
     expect(readNow().disabled).toBe(false);
     await act(async () => { readNow().click(); });
     await flush();
     expect(posts).toEqual([{ path: '/api/outreach/reddit/conversations/read-now', body: {} }]);
     expect(container!.textContent).toContain('Asked the Mini to read just now. It picks this up within about 10 minutes.');
-    expect(readNow().textContent).toBe('Read asked for');
+    expect(readNow().textContent).toBe('Read Asked for');
     expect(readNow().disabled).toBe(true);
     await act(async () => { readNow().click(); });
     await flush();
@@ -302,7 +302,7 @@ describe('Reddit conversations table helpers', () => {
     failNext = true;
     act(() => root!.render(<RedditConversations />));
     await flush();
-    const readNow = [...container!.querySelectorAll('button')].find((b) => b.textContent === 'Read now') as HTMLButtonElement;
+    const readNow = [...container!.querySelectorAll('button')].find((b) => b.textContent === 'Read Now') as HTMLButtonElement;
     await act(async () => { readNow.click(); });
     await flush();
     expect(container!.querySelector('[role="alert"]')!.textContent).toBe('Not asked: the server said no');
@@ -316,15 +316,15 @@ describe('Reddit conversations table helpers', () => {
     stale = true;
     act(() => root!.render(<RedditConversations />));
     await flush();
-    const readNow = () => [...container!.querySelectorAll('button')].find((b) => /Read now|Read asked for/.test(b.textContent || '')) as HTMLButtonElement;
+    const readNow = () => [...container!.querySelectorAll('button')].find((b) => /Read Now|Read Asked for/.test(b.textContent || '')) as HTMLButtonElement;
     expect(container!.textContent).toContain('Asked the Mini to read 25 minutes ago, and it has not picked this up. Its Read now check may not be running');
     expect(container!.textContent).toContain('scripts/install_reddit_watch.sh --status');
-    expect(readNow().textContent).toBe('Read now');
+    expect(readNow().textContent).toBe('Read Now');
     expect(readNow().disabled).toBe(false);
     await act(async () => { readNow().click(); });
     await flush();
     expect(posts.map((p) => p.path)).toEqual(['/api/outreach/reddit/conversations/read-now']);
-    expect(readNow().textContent).toBe('Read asked for');
+    expect(readNow().textContent).toBe('Read Asked for');
   });
 
   it('while a request waits the list reloads, so a read the Mini finished frees the button (SC-883 review)', async () => {
@@ -333,13 +333,13 @@ describe('Reddit conversations table helpers', () => {
       requestedAt = new Date().toISOString();
       act(() => root!.render(<RedditConversations />));
       await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-      const readNow = () => [...container!.querySelectorAll('button')].find((b) => /Read now|Read asked for/.test(b.textContent || '')) as HTMLButtonElement;
-      expect(readNow().textContent).toBe('Read asked for');
+      const readNow = () => [...container!.querySelectorAll('button')].find((b) => /Read Now|Read Asked for/.test(b.textContent || '')) as HTMLButtonElement;
+      expect(readNow().textContent).toBe('Read Asked for');
       const before = listCalls;
       requestedAt = null; // the Mini read it and cleared the request
       await act(async () => { await vi.advanceTimersByTimeAsync(READ_REQUEST_POLL_MS); });
       expect(listCalls).toBeGreaterThan(before);
-      expect(readNow().textContent).toBe('Read now');
+      expect(readNow().textContent).toBe('Read Now');
       expect(readNow().disabled).toBe(false);
       // With nothing waiting, it stops reloading.
       const settled = listCalls;

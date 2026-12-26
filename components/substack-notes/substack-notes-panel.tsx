@@ -1260,7 +1260,7 @@ export default function SubstackNotesPanel(): React.ReactElement {
                           <div className="table-actions-row">
                             {item.status === 'idea' ? (
                               <button type="button" className="btn" disabled={busy || editing} onClick={() => void writeDraft(item)}>
-                                {busy ? 'Writing…' : 'Write a draft'}
+                                {busy ? 'Writing…' : 'Write a Draft'}
                               </button>
                             ) : null}
                             <button type="button" className="btn" disabled={busy || editing} onClick={() => startEdit(item, 'ideaText')}>Edit</button>
@@ -1384,7 +1384,7 @@ export default function SubstackNotesPanel(): React.ReactElement {
                           <div className="table-actions-row">
                             {item.kind === 'reply' && item.status === 'idea' ? (
                               <button type="button" className="btn" disabled={busy || editing} onClick={() => void writeDraft(item)}>
-                                {busy ? 'Writing…' : 'Write a draft'}
+                                {busy ? 'Writing…' : 'Write a Draft'}
                               </button>
                             ) : null}
                             {item.kind === 'reply' ? (
@@ -1465,7 +1465,7 @@ export default function SubstackNotesPanel(): React.ReactElement {
               {latestNote ? <p className="substack-notes-notice" role="status">{latestNote}</p> : null}
               <div className="substack-notes-actions">
                 <button type="button" className="btn" disabled={latestBusy || !settings.saved} onClick={() => void draftLatest()}>
-                  {latestBusy ? 'Drafting…' : 'Draft a Note for my latest piece'}
+                  {latestBusy ? 'Drafting…' : 'Draft a Note for My Latest Piece'}
                 </button>
               </div>
             </section>

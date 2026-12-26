@@ -240,7 +240,7 @@ export function InboundEmailView(props: ViewProps) {
                             <span className="toggle-track"></span>
                           </label>
                           <button type="button" className="btn btn-sm" onClick={() => props.onToggleLog?.(r.id)}>
-                            {logOpenId === r.id ? 'Hide recent email' : 'Recent email'}
+                            {logOpenId === r.id ? 'Hide Recent Email' : 'Recent Email'}
                           </button>
                           {state.canEdit && (
                             <>
@@ -297,7 +297,7 @@ export function InboundEmailView(props: ViewProps) {
                       disabled={busy || !draft.address.trim() || !draft.forwardTo.trim()}
                       onClick={props.onAdd}
                     >
-                      {busy ? 'Saving…' : 'Add address'}
+                      {busy ? 'Saving…' : 'Add Address'}
                     </button>
                   </div>
                 </>

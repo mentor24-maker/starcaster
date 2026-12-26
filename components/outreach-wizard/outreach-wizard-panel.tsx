@@ -316,10 +316,10 @@ export function ConnectControls({ channel, onChanged, onCheckAsked }: {
           <button type="button" className="btn" disabled={!!busy} onClick={() => void choose(observedAccount)}>Post as This Account</button>
         ) : null}
         <button type="button" className="btn" disabled={!!busy} aria-expanded={other} onClick={() => setOther((v) => !v)}>
-          I&apos;ll sign in as someone else
+          I&apos;ll Sign In as Someone Else
         </button>
         <button type="button" className="btn" disabled={!!busy} onClick={() => void checkNow()}>
-          {busy === 'check' ? 'Asking…' : 'Check now'}
+          {busy === 'check' ? 'Asking…' : 'Check Now'}
         </button>
       </div>
       {other ? (
@@ -532,7 +532,7 @@ export default function OutreachWizardPanel(): React.ReactElement {
             aria-selected={showAll}
             onClick={() => pick(ALL_CHANNELS)}
           >
-            All channels
+            All Channels
           </button>
           {channels.map((c) => (
             <button

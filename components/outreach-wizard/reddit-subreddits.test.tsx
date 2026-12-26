@@ -92,7 +92,7 @@ describe('RedditSubreddits', () => {
     const onChanged = vi.fn();
     act(() => root!.render(<RedditSubreddits onChanged={onChanged} />));
     await flush();
-    await act(async () => { button('Find subreddits for my topics').click(); });
+    await act(async () => { button('Find Subreddits for My Topics').click(); });
     await flush();
     expect(posts[0].path).toBe('/api/outreach/reddit/subreddits/suggest');
     expect(container!.textContent).toContain('1 new subreddit suggested from 2 keywords and 3 canon documents.');

@@ -400,11 +400,11 @@ export default function TodayView({ channels, scopeLabel, onChanged, startSignal
         <div className="outreach-wizard-stage-actions">
           <button
             type="button"
-            className="btn btn-primary"
+            className="btn btn-save"
             disabled={Boolean(busy) || (!knownWaiting && !anyUnknown)}
             onClick={() => void start()}
           >
-            {busy === 'start' ? 'Reading the waiting replies…' : 'Start'}
+            {busy === 'start' ? 'Reading the Waiting Replies…' : 'Start'}
           </button>
           {!knownWaiting && !anyUnknown ? (
             <p className="outreach-wizard-muted">
@@ -471,7 +471,7 @@ export default function TodayView({ channels, scopeLabel, onChanged, startSignal
               <button type="button" className="btn btn-danger" disabled={Boolean(busy)} onClick={() => setRejecting(true)}>Reject</button>
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn btn-save"
                 disabled={Boolean(busy) || picked === null || !text.trim()}
                 onClick={() => void decide('approve')}
               >

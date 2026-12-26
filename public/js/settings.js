@@ -295,7 +295,7 @@ App.settings = (function () {
         { label: 'Cancel', onClick: closeModal },
         {
           label: 'Delete Project',
-          primary: true,
+          danger: true,
           onClick: () => {
             const purgeAssociated = Boolean(checkbox.checked);
             closeModal();
@@ -780,7 +780,7 @@ App.settings = (function () {
           },
           { disabled: isActive || isSwitching }
         );
-        if (isActive) activateBtn.classList.add('settings-project-active-btn');
+        if (isActive) activateBtn.classList.add('btn-save');
         if (isActive && pendingActiveProjectId) {
           activateBtn.classList.add('is-switching');
           activateBtn.setAttribute('aria-busy', 'true');

@@ -390,7 +390,7 @@ export default function SubstackConversations({ onChanged, onDrafted, version }:
       {data.reading.state !== 'no_writers' ? (
         <div className="outreach-wizard-stage-actions">
           <button type="button" className="btn" disabled={readingNow} aria-busy={readingNow} onClick={() => void readNow()}>
-            {readingNow ? 'Reading…' : 'Read now'}
+            {readingNow ? 'Reading…' : 'Read Now'}
           </button>
         </div>
       ) : null}
@@ -485,7 +485,7 @@ export default function SubstackConversations({ onChanged, onDrafted, version }:
                       <td className="substack-conversation-reply" data-reply={c.replyStatus || 'none'}>{replyStatusText(c)}</td>
                       <td className="actions-col">
                         <div className="table-actions-row">
-                          <RowIcon glyph="write" tone="primary" label={`${replyLabel(c)} to ${name}'s Note`} disabled={disabled} onClick={() => void writeReplies(c)} />
+                          <RowIcon glyph="write" label={`${replyLabel(c)} to ${name}'s Note`} disabled={disabled} onClick={() => void writeReplies(c)} />
                           <RowIcon glyph="skip" label={`Skip ${name}'s Note`} disabled={disabled} onClick={() => { setRowError(null); setSkipping(c); }} />
                           {c.writer.status === 'candidate' ? (
                             <RowIcon glyph="contact" label={`Add Writer ${name}`} disabled={disabled} onClick={() => void addWriter(c)} />

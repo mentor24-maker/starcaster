@@ -226,7 +226,7 @@ export default function RepliesControls({ channel, stage, onWalk, onChanged }: {
           {wordless === null ? (
             <div className="outreach-wizard-stage-actions">
               <button type="button" className="btn" disabled={!!busy} onClick={() => void showWordless()}>
-                {busy === 'wordless' ? 'Reading…' : 'Show restacks and likes'}
+                {busy === 'wordless' ? 'Reading…' : 'Show Restacks and Likes'}
               </button>
             </div>
           ) : wordless.length ? (
@@ -258,7 +258,7 @@ export default function RepliesControls({ channel, stage, onWalk, onChanged }: {
 
       <div className="outreach-wizard-stage-actions">
         <button type="button" className="btn" disabled={!!busy} aria-expanded={!!decided} onClick={() => void toggleDecided()}>
-          {busy === 'decided' ? 'Reading…' : decided ? 'Hide decided replies' : 'Show decided replies'}
+          {busy === 'decided' ? 'Reading…' : decided ? 'Hide Decided Replies' : 'Show Decided Replies'}
         </button>
       </div>
       {decided ? (

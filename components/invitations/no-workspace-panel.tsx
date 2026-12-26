@@ -128,7 +128,7 @@ export default function NoWorkspacePanel(): JSX.Element {
           </div>
           <div className="page-heading-actions" style={{ justifyContent: 'flex-start' }}>
             <button type="button" className="btn btn-primary" onClick={onRequest} disabled={sending}>
-              {sending ? 'Sending…' : 'Ask for access'}
+              {sending ? 'Sending…' : 'Ask for Access'}
             </button>
           </div>
         </>
@@ -140,7 +140,7 @@ export default function NoWorkspacePanel(): JSX.Element {
 
       <div className="page-heading-actions" style={{ justifyContent: 'flex-start' }}>
         <button type="button" className="btn" onClick={onCheckAgain} disabled={checking}>
-          {checking ? 'Checking…' : 'Check again'}
+          {checking ? 'Checking…' : 'Check Again'}
         </button>
         <button
           type="button"
@@ -150,7 +150,7 @@ export default function NoWorkspacePanel(): JSX.Element {
             if (logout) logout.click();
           }}
         >
-          Sign out
+          Sign Out
         </button>
       </div>
     </div>

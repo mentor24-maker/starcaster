@@ -96,7 +96,7 @@ describe("SubstackWriters", () => {
 
   it("Find writers sends the wizard's shared keywords to the Miner's search", async () => {
     await mount();
-    await act(async () => button("Find writers").click());
+    await act(async () => button("Find Writers").click());
     await act(async () => {});
     expect(calls.find((c) => c.path === "/api/acquire/substack-miner/run")!.body).toEqual({ keywords: ["tennis", "coaching"] });
     expect(container!.textContent).toContain("Searched 2 keywords");
@@ -105,7 +105,7 @@ describe("SubstackWriters", () => {
   it("with no keywords, Find writers is off and says why", async () => {
     keywords = { keywords: [], source: "none" };
     await mount();
-    expect(button("Find writers").disabled).toBe(true);
+    expect(button("Find Writers").disabled).toBe(true);
     expect(container!.textContent).toContain("No keywords yet, so there is nothing to search for.");
   });
 
@@ -131,16 +131,16 @@ describe("SubstackWriters", () => {
     expect(line.textContent).toContain("Your keywords could not be read, so Find writers cannot search yet: Server said 500.");
     expect(line.getAttribute("role")).toBe("alert");
     expect(container!.textContent).not.toContain("No keywords yet");
-    expect(button("Find writers").disabled).toBe(true);
+    expect(button("Find Writers").disabled).toBe(true);
   });
 
   it("a save made in another section shows here at once", async () => {
     keywords = { keywords: [], source: "none" };
     await mount();
-    expect(button("Find writers").disabled).toBe(true);
+    expect(button("Find Writers").disabled).toBe(true);
     const { announceKeywords } = await import("./youtube-creators");
     await act(async () => announceKeywords({ keywords: ["padel"], source: "saved" }));
-    expect(button("Find writers").disabled).toBe(false);
+    expect(button("Find Writers").disabled).toBe(false);
     expect(container!.textContent).toContain("on your keywords: padel.");
   });
 });

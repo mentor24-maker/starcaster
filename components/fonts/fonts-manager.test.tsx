@@ -584,7 +584,7 @@ describe("Used by Sites (Font Library 6/7)", () => {
     library = [font({ id: "f-orbitron" })];
     usageByFont["f-orbitron"] = { sites: [strands(3)], totalPages: 3, truncated: false };
     await mount();
-    click(button("Show sites"));
+    click(button("Show Sites"));
     await flush();
     expect(reads.filter((r) => r.includes("/usage"))).toEqual(["proj_a /api/fonts/f-orbitron/usage"]);
     const summary = container!.querySelector(".fonts-manager-usage-site summary");
@@ -599,7 +599,7 @@ describe("Used by Sites (Font Library 6/7)", () => {
   it("a font used nowhere says so in a sentence", async () => {
     library = [font({ id: "f-lonely" })];
     await mount();
-    click(button("Show sites"));
+    click(button("Show Sites"));
     await flush();
     expect(container!.querySelector(".fonts-manager-usage")?.textContent).toBe(NOT_USED_SENTENCE);
   });
@@ -612,7 +612,7 @@ describe("Used by Sites (Font Library 6/7)", () => {
       truncated: false,
     };
     await mount();
-    click(button("Show sites"));
+    click(button("Show Sites"));
     await flush();
     expect(container!.querySelector(".fonts-manager-usage-site summary")?.textContent).toBe("No Domain Co (1 page)");
     expect(container!.querySelector(".fonts-manager-usage-pages a")).toBeNull();

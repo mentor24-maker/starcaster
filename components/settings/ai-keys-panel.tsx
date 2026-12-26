@@ -202,7 +202,7 @@ export default function AiKeysPanel(): React.ReactElement {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '1rem', flexWrap: 'wrap' }}>
         <h3 style={{ margin: 0 }}>AI keys</h3>
         <button type="button" className="btn" onClick={() => { void load(); }} disabled={loading}>
-          {loading ? 'Checking…' : 'Check again'}
+          {loading ? 'Checking…' : 'Check Again'}
         </button>
       </div>
       <p style={{ fontSize: '0.85rem', color: 'var(--muted)', margin: '0.4rem 0 0.75rem' }}>

@@ -1043,7 +1043,10 @@ App.makeInlineIcon = function makeInlineIcon(iconKey, extraClass = '') {
 App.makeIconButton = function makeIconButton(iconKey, label, onClick, options = {}) {
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = `btn tiny-btn icon-btn${options.primary ? ' icon-btn-primary' : ''}${options.danger ? ' icon-btn-danger' : ''}`;
+  // A row's icon is white, green (it approves or saves) or red (it removes);
+  // never blue, because a screen has one blue button (Alphire UX 3.7) and a
+  // table would show one per row. `primary` is accepted and ignored.
+  btn.className = `btn tiny-btn icon-btn${options.save ? ' btn-save' : ''}${options.danger ? ' icon-btn-danger' : ''}`;
   btn.title = label;
   btn.setAttribute('aria-label', label);
   if (options.disabled) btn.disabled = true;

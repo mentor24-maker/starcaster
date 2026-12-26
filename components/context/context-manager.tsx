@@ -398,7 +398,7 @@ export default function ContextManager() {
           onClick={() => fileInputRef.current?.click()}
           disabled={Boolean(uploading)}
         >
-          Upload file
+          Upload File
         </button>
         <input
           ref={fileInputRef}

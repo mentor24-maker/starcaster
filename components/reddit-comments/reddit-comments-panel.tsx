@@ -345,7 +345,7 @@ function ReadingCard({ item, busy, error, onPaste, onReadAgain, onReject }: {
         <button type="button" className="btn btn-danger" disabled={Boolean(busy)} onClick={onReject}>Reject</button>
         {failed ? (
           <button type="button" className="btn" disabled={Boolean(busy)} onClick={onReadAgain}>
-            {busy === 'read-again' ? 'Asking…' : 'Try reading again'}
+            {busy === 'read-again' ? 'Asking…' : 'Try Reading Again'}
           </button>
         ) : null}
         {line?.offerPaste ? (
@@ -400,7 +400,7 @@ function DraftCard({ item, busy, error, onApprove, onReject, onRedraft }: {
       {error ? <p className="reddit-comments-error" role="alert">{error}</p> : null}
       <div className="reddit-comments-actions">
         <button type="button" className="btn" disabled={Boolean(busy)} onClick={onRedraft}>
-          {busy === 'draft' ? 'Writing… (about 20 seconds)' : 'Write Another'}
+          {busy === 'draft' ? 'Writing… (About 20 Seconds)' : 'Write Another'}
         </button>
         <button type="button" className="btn btn-danger" disabled={Boolean(busy)} onClick={onReject}>Reject</button>
         <button type="button" className="btn btn-save" disabled={Boolean(busy) || !text.trim()} onClick={() => onApprove(text)}>
@@ -496,14 +496,14 @@ function PostedRow({ item, busy, error, onHandCheck }: {
                   }
                 }}
               >
-                {busy === 'hand-check' ? 'Saving…' : 'Save as posted'}
+                {busy === 'hand-check' ? 'Saving…' : 'Save as Posted'}
               </button>
               <button type="button" className="btn" disabled={Boolean(busy)} onClick={() => { setConfirming(false); setLink(''); }}>Cancel</button>
             </>
           ) : null}
           {offersNotPosted && !confirming ? (
             <button type="button" className="btn btn-danger" disabled={Boolean(busy)} onClick={() => { void onHandCheck({ outcome: 'not-posted' }); }}>
-              It did not post
+              It Did Not Post
             </button>
           ) : null}
         </div>
@@ -828,7 +828,7 @@ export default function RedditCommentsPanel(): React.ReactElement {
                   <div className="reddit-comments-actions">
                     <button type="button" className="btn btn-danger" disabled={Boolean(busyFor(item))} onClick={() => reject(item)}>Reject</button>
                     <button type="button" className="btn btn-primary" disabled={Boolean(busyFor(item))} onClick={() => void runAction(item, 'draft')}>
-                      {busyFor(item) === 'draft' ? 'Writing… (about 20 seconds)' : 'Write with AI'}
+                      {busyFor(item) === 'draft' ? 'Writing… (About 20 Seconds)' : 'Write with AI'}
                     </button>
                   </div>
                 </li>

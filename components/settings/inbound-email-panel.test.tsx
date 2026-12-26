@@ -76,7 +76,7 @@ describe('InboundEmailView', () => {
     expect(html).toContain('Forwards to dane@gmail.example');
     expect(html).toContain('>On<');
     expect(html).toContain('Last email arrived');
-    expect(html).toContain('Add address');
+    expect(html).toContain('Add Address');
   });
 
   it('explains an empty list instead of showing nothing', () => {
@@ -96,7 +96,7 @@ describe('InboundEmailView', () => {
   it('hides editing from a member and says who can change it', () => {
     const html = view(state({ canEdit: false }));
     expect(html).toContain('Only a project owner or admin can change these.');
-    expect(html).not.toContain('Add address');
+    expect(html).not.toContain('Add Address');
     expect(html).not.toContain('>Delete<');
   });
 

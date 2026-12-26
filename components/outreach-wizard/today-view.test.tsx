@@ -88,7 +88,7 @@ afterEach(() => {
 
 const ALL = () => [channel("youtube", "YouTube", 1, 4), channel("substack", "Substack", 1, 0), channel("reddit", "Reddit", 1, 8)];
 
-async function mount(channels: OutreachChannel[], scopeLabel = "All channels") {
+async function mount(channels: OutreachChannel[], scopeLabel = "All Channels") {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -248,7 +248,7 @@ describe("Start walks through the waiting replies", () => {
 describe("Write replies' button while a walk is under way (SC-916 send-back)", () => {
   async function mountWithSignal(signal: number) {
     await act(async () => {
-      root!.render(<TodayView channels={ALL()} scopeLabel="All channels" onChanged={() => { changed += 1; }} startSignal={signal} />);
+      root!.render(<TodayView channels={ALL()} scopeLabel="All Channels" onChanged={() => { changed += 1; }} startSignal={signal} />);
     });
   }
 

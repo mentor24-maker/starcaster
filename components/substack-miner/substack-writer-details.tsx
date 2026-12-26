@@ -223,7 +223,7 @@ export function SubstackWriterDetails(props: Props): React.ReactElement {
           <button type="button" className="btn" disabled={busy} onClick={props.onThinkAgain}>Think Again</button>
         ) : null}
         <button type="button" className="btn" disabled={props.rereadBusy} onClick={props.onReread}>
-          {props.rereadBusy ? 'Reading…' : 'Re-read posts'}
+          {props.rereadBusy ? 'Reading…' : 'Re-Read Posts'}
         </button>
         {backButton}
       </div>
@@ -347,7 +347,7 @@ export function SubstackWriterDetails(props: Props): React.ReactElement {
             ) : null}
             {c.status === 'candidate' ? (
               <div className="substack-miner-actions">
-                <button type="button" className="btn" disabled={busy} onClick={props.onAgree}>Agree</button>
+                <button type="button" className="btn btn-save" disabled={busy} onClick={props.onAgree}>Agree</button>
               </div>
             ) : <Muted>Already decided, so the suggestion no longer applies.</Muted>}
           </>

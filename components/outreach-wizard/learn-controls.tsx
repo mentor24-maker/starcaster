@@ -274,7 +274,7 @@ export default function LearnControls({ channel, label, onChanged }: {
       </form>
       <div className="outreach-wizard-stage-actions">
         <button type="button" className="btn" disabled={!!busy} onClick={() => void refresh()}>
-          {busy === 'refresh' ? 'Reading your decisions…' : 'Refresh Lessons'}
+          {busy === 'refresh' ? 'Reading Your Decisions…' : 'Refresh Lessons'}
         </button>
       </div>
       {notice ? <p className="outreach-wizard-notice" role="status">{notice}</p> : null}

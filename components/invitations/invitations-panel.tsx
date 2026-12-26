@@ -313,7 +313,7 @@ export default function InvitationsPanel(): JSX.Element {
             <div className="form-row">
               <input readOnly value={sent.signupUrl} onFocus={(e) => e.currentTarget.select()} />
               <button type="button" className="btn" onClick={onCopy}>
-                {copied ? 'Copied' : 'Copy link'}
+                {copied ? 'Copied' : 'Copy Link'}
               </button>
             </div>
           </div>

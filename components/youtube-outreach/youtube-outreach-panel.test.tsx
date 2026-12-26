@@ -375,7 +375,7 @@ describe("YouTube outreach screen", () => {
 
   it("saves account settings, says when nothing was saved yet, and survives a reload", async () => {
     await mount();
-    await click(button("Account settings"));
+    await click(button("Account Settings"));
     expect(text()).toContain("Nothing has been saved for this account yet");
     type(container!.querySelector<HTMLInputElement>("#yto-max-per-day")!, "5");
     type(container!.querySelector<HTMLTextAreaElement>("#yto-avoid-words")!, "crypto\n giveaway \n");
@@ -387,14 +387,14 @@ describe("YouTube outreach screen", () => {
     act(() => root?.unmount());
     container?.remove();
     await mount();
-    await click(button("Account settings"));
+    await click(button("Account Settings"));
     expect(container!.querySelector<HTMLInputElement>("#yto-max-per-day")!.value).toBe("5");
     expect(text()).toContain("These limits apply to every video on the list.");
   });
 
   it("shows the server's refusal on account settings and keeps the form open", async () => {
     await mount();
-    await click(button("Account settings"));
+    await click(button("Account Settings"));
     type(container!.querySelector<HTMLInputElement>("#yto-start-hour")!, "23");
     type(container!.querySelector<HTMLInputElement>("#yto-end-hour")!, "9");
     await submit(container!.querySelector<HTMLFormElement>("form.yt-outreach-settings")!);
@@ -432,7 +432,7 @@ describe("YouTube outreach screen", () => {
       }),
     };
     await mount();
-    await click(button("Account settings"));
+    await click(button("Account Settings"));
     type(container!.querySelector<HTMLInputElement>("#yto-max-per-day")!, "5");
     await submit(container!.querySelector<HTMLFormElement>("form.yt-outreach-settings")!);
     expect(answer).not.toBeNull();
@@ -449,7 +449,7 @@ describe("YouTube outreach screen", () => {
 
     // …but its reply must not become Delray's form.
     expect(text()).not.toContain("Account settings saved.");
-    await click(button("Account settings"));
+    await click(button("Account Settings"));
     expect(container!.querySelector<HTMLInputElement>("#yto-max-per-day")!.value).toBe("20");
     expect(stores.proj_delray.settings.maxCommentsPerDay).toBe(20);
   });
@@ -466,7 +466,7 @@ describe("YouTube outreach screen", () => {
     expect(text()).toContain("The account settings could not be read: The settings table is not available");
     expect(text()).not.toContain("The outreach list could not be read");
     expect(row("abc").textContent).toContain("First video");
-    expect(button("Account settings").disabled).toBe(true);
+    expect(button("Account Settings").disabled).toBe(true);
   });
 
   it("adds a link pasted without https://", async () => {
@@ -481,7 +481,7 @@ describe("YouTube outreach screen", () => {
 
   it("labels the safety settings with what they actually do", async () => {
     await mount();
-    await click(button("Account settings"));
+    await click(button("Account Settings"));
     expect(text()).toContain("Never Comment Twice on a Video");
     expect(text()).toContain("A video set to repeat is the one exception.");
     expect(text()).not.toContain("in one day");
@@ -507,7 +507,7 @@ describe("drafts and approval", () => {
   }
 
   async function writeDraftFor(id: string) {
-    await click(button("Write a draft", row(id)));
+    await click(button("Write a Draft", row(id)));
   }
 
   it("names why the Approvals tab is empty", async () => {
@@ -580,7 +580,7 @@ describe("drafts and approval", () => {
     await click(button("Reject", draftCard("c1")));
     expect(document.querySelector(".reason-picker")!.textContent).toContain("only the five standard ones are shown");
     expect(document.querySelectorAll(".reason-picker-chip")).toHaveLength(5);
-    await click(button("Skip — reject without a reason", document.querySelector(".reason-picker")!));
+    await click(button("Skip — Reject Without a Reason", document.querySelector(".reason-picker")!));
     expect(requests.filter((r) => r.path.endsWith("/reject")).map((r) => r.body)).toEqual([{ reasons: [], note: "" }]);
     expect(text()).toContain("Rejected. It stays in the history");
     expect(text()).not.toContain("NOT saved");
@@ -588,7 +588,7 @@ describe("drafts and approval", () => {
     expect(container!.querySelector('article[data-comment-id="c1"]')).toBeNull();
     expect(text()).toContain("Nothing waiting for approval");
 
-    await click(button("Target videos"));
+    await click(button("Target Videos"));
     await click(button("History", row("abc")));
     const history = container!.querySelector("section.yt-outreach-history")!;
     expect(history.textContent).toContain("Rejected");
@@ -634,7 +634,7 @@ describe("drafts and approval", () => {
   it("offers no Write a draft on a paused target", async () => {
     stores.proj_doe.targets = [target("abc", "First video", { status: "paused" })];
     await mount();
-    expect([...row("abc").querySelectorAll("button")].map((b) => b.textContent)).not.toContain("Write a draft");
+    expect([...row("abc").querySelectorAll("button")].map((b) => b.textContent)).not.toContain("Write a Draft");
   });
 
   it("drops the old project's drafts on a project switch", async () => {
@@ -876,7 +876,7 @@ describe("three comments to choose from (Outreach wizard 10/19)", () => {
   it("Write a draft shows three labelled comments; picking the second fills the box, and Approve sends his edit and the pick", async () => {
     stores.proj_doe.targets = [target("abc", "First video")];
     await mount();
-    await click(button("Write a draft", row("abc")));
+    await click(button("Write a Draft", row("abc")));
     expect(text()).toContain('3 comments to choose from for "First video" — on the Approvals tab, ready to pick.');
     expect(options("c1").map((o) => o.querySelector(".draft-chooser-angle")?.textContent))
       .toEqual(["1asks a question back", "2shares an insight", "3thanks the creator"]);
@@ -911,7 +911,7 @@ describe("three comments to choose from (Outreach wizard 10/19)", () => {
     dropOne = true;
     stores.proj_doe.targets = [target("abc", "First video")];
     await mount();
-    await click(button("Write a draft", row("abc")));
+    await click(button("Write a Draft", row("abc")));
     expect(text()).toContain("2 comments to choose from");
     expect(options("c1").length).toBe(2);
     expect(draftCard("c1").textContent).toContain("One option was dropped: it contains a link (x.com), and this video's link setting is Never.");
@@ -923,7 +923,7 @@ describe("three comments to choose from (Outreach wizard 10/19)", () => {
   it("Three More replaces all three, and the old set stays in the history as rejected", async () => {
     stores.proj_doe.targets = [target("abc", "First video")];
     await mount();
-    await click(button("Write a draft", row("abc")));
+    await click(button("Write a Draft", row("abc")));
     await click(button("Three More", draftCard("c1")));
     expect(text()).toContain("3 comments to choose from — the old ones are kept in the history as rejected.");
     expect(container!.querySelector('article[data-comment-id="c1"]')).toBeNull();
@@ -934,7 +934,7 @@ describe("three comments to choose from (Outreach wizard 10/19)", () => {
   it("a refused Approve shows the rule on the card and keeps the pick", async () => {
     stores.proj_doe.targets = [target("abc", "First video")];
     await mount();
-    await click(button("Write a draft", row("abc")));
+    await click(button("Write a Draft", row("abc")));
     await click(options("c1")[0]);
     type(container!.querySelector<HTMLTextAreaElement>("#yto-draft-c1-box")!, "See https://example.com");
     await click(button("Approve", draftCard("c1")));

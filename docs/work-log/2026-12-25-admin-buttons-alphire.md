@@ -39,3 +39,10 @@ later, one made inside another call, a colour set with setAttribute, a React
 style with padding or colour, and a React class built from words with no `btn`;
 and it fails when a style rule repaints a class worn beside `btn`, so the
 colour fault cannot come back unseen.
+
+**Third round.**
+The review found buttons that still looked wrong even though they carried the right class: older style rules named the container (a toolbar, a table) and painted every button inside it black or navy. Those rules now only place and size their buttons, so the YouTube toolbars, the picker toolbar, the image editor's flip buttons and the active-project button draw like every other button.
+
+Buttons that remove things are red, buttons that approve or save are green (Delete Project in its dialog, every Approve and Agree, Update List, Add and Save). Row icons in tables are never blue any more, so a table no longer shows a blue icon on every row; the Substack Run screen, Find Channels / Writers / Subreddits and Analyze CSV give up their blue so each screen keeps one. About 45 labels are in Title Case.
+
+The check grew to match: it now fails on a style rule that paints every button inside a container, on a button whose class is a variable holding no `btn`, and on a Delete, Remove, Save, Update or Approve button of the wrong kind (dialog actions and buttons made in code included), each with a test. Tests that looked for the old wording were updated.

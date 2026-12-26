@@ -729,7 +729,6 @@ const B2_EXCEPT = new Map([
   ['accordion-header', 'a section bar that opens and closes its section: it looks like a heading, not a button'],
   ['builder-flow-node', 'a box in the Builder start-page flow diagram: a labelled node, not a command'],
   ['docs-flow-node', 'a box in the Docs flow diagram: a labelled node, not a command'],
-  ['asset-image-editor-flip-btn', 'a pressed / not-pressed toggle in the image editor: its pressed state is its colour'],
 ]);
 // Files whose template renderers draw SAMPLE CLIENT PAGES inside the admin
 // (rulebook 11.2: a client's design is not Alphire UX). Their unclassed
@@ -787,6 +786,18 @@ function b2Problems(src, file) {
       for (let i = 0; i < words.length; i += 1) words[i] = words[i].replace(/\$\{.*$/, '');
       if (words.length && !words.includes('btn') && !words.some((t) => B2_EXCEPT.has(t))) {
         out.push({ line, why: `has a className built from "${words.slice(0, 4).join(' ')}" with no \`btn\` in it: an admin button is \`btn\` plus at most one kind` });
+      }
+    }
+    // className={someVariable}: when the variable is defined in this file, read
+    // what it holds. One that holds no `btn` is no admin button. A name defined
+    // elsewhere (a prop, an import) cannot be read here and is left alone.
+    const varMatch = attrs.match(/\bclassName=\{\s*([A-Za-z_$][\w$]*)\s*\}/);
+    if (varMatch && !exception) {
+      const name = varMatch[1].replace(/\$/g, '\\$');
+      const defs = [...src.matchAll(new RegExp(`(?:const|let|var)\\s+${name}\\b[^=\\n]*=\\s*([^;]*);`, 'g'))].map((d) => d[1]);
+      const words = defs.flatMap((d) => [...d.matchAll(/(['"`])((?:(?!\1)[^\\])*)\1/g)].flatMap((l) => l[2].split(/\s+/)));
+      if (words.length && !words.includes('btn') && !words.some((t) => B2_EXCEPT.has(t))) {
+        out.push({ line, why: `has className={${varMatch[1]}}, and ${varMatch[1]} holds "${words.filter(Boolean).slice(0, 4).join(' ')}" with no \`btn\` in it: an admin button is \`btn\` plus at most one kind` });
       }
     }
     if (dynamicClass || exception) continue;
@@ -908,8 +919,69 @@ function b2CreatedProblems(src, file) {
   return out;
 }
 
+// A button's words say which kind it is (Alphire UX 3.1): one that removes is
+// red, one that saves, updates or approves is green. Judged on the first words
+// of a written `<button>`, a created button's textContent, and a Modal action's
+// `label:`. A button that is truly neither names itself a data-btn-exception.
+const B2_REMOVES = /^(?:yes,?\s+)?(?:delete|remove|revoke|disconnect)\b/i;
+const B2_SAVES = /^(?:save|update|approve|agree)\b/i;
+function b2WantedKind(label) {
+  const w = String(label || '').trim();
+  if (B2_REMOVES.test(w)) return 'btn-danger';
+  if (B2_SAVES.test(w)) return 'btn-save';
+  return null;
+}
+function b2KindProblems(src) {
+  const out = [];
+  const lineOf = (i) => src.slice(0, i).split('\n').length;
+  const skipComment = (i) => /^\s*(\/\/|\*|\/\*)/.test(src.slice(src.lastIndexOf('\n', i) + 1, i));
+  for (const m of src.matchAll(B2_BUTTON_FULL)) {
+    if (skipComment(m.index) || m[2].includes('<button')) continue;
+    const attrs = m[1];
+    if (/data-btn-exception=/.test(attrs)) continue;
+    const words = (m[2].replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]*>/g, '').match(/^\s*(?:\{[^'"`{}]*(['"`])([^'"`]*)\1)?/) || [])[0];
+    const lit = (m[2].match(/(?:^|[>}])\s*([A-Za-z][^<{}]*)/) || [])[1] || (m[2].match(/\?\s*(['"`])[^'"`]*\1\s*:\s*(['"`])([^'"`]*)\2/) || [])[3] || '';
+    const label = lit || (words || '');
+    const want = b2WantedKind(label);
+    if (!want) continue;
+    const cls = (attrs.match(/\bclass(?:Name)?="([^"]*)"/) || [])[1];
+    const expr = (attrs.match(/\bclassName=\{([\s\S]*)\}/) || [])[1] || '';
+    const tokens = (cls !== undefined ? cls : expr).split(/[^\w-]+/).filter(Boolean);
+    if (cls === undefined && !expr) continue;
+    if (tokens.some((t) => B2_EXCEPT.has(t)) || tokens.includes(want)) continue;
+    if (cls === undefined && /\$\{|\?/.test(expr) && tokens.some((t) => B2_KINDS.includes(t))) continue;
+    out.push({ line: lineOf(m.index), why: `says "${label.trim().slice(0, 30)}" but is not \`${want}\`: a button that ${want === 'btn-danger' ? 'removes something is red' : 'saves, updates or approves is green'}` });
+  }
+  // A Modal action: { label: 'Delete Project', primary: true } must say danger: true.
+  for (const m of src.matchAll(/\{\s*label:\s*(['"`])([^'"`\n]+)\1([^{}\n]*)\}/g)) {
+    if (skipComment(m.index)) continue;
+    const want = b2WantedKind(m[2]);
+    if (!want) continue;
+    const flag = want === 'btn-danger' ? 'danger' : 'save';
+    if (new RegExp(`\\b${flag}\\s*:\\s*true`).test(m[3])) continue;
+    out.push({ line: lineOf(m.index), why: `is a dialog action "${m[2]}" without \`${flag}: true\`: a button that ${flag === 'danger' ? 'removes something is red' : 'saves, updates or approves is green'}` });
+  }
+  // A created button: b.textContent = 'Delete' beside b.className = 'btn ...'.
+  for (const m of src.matchAll(B2_CREATE)) {
+    const v = m[1];
+    const line = lineOf(m.index);
+    const body = src.split('\n').slice(line - 1, line + 30).join('\n');
+    const text = body.match(new RegExp(`${v}\\.(?:textContent|innerText)\\s*=\\s*(['"\`])([^'"\`]+)\\1`));
+    if (!text || /data-btn-exception|btnException/.test(body)) continue;
+    const want = b2WantedKind(text[2]);
+    if (!want) continue;
+    const given = body.match(new RegExp(`${v}\\.(?:className\\s*\\+?=|classList\\.add\\()\\s*([^;\\n]*)`));
+    if (!given) continue;
+    const tokens = given[1].match(/[\w-]+/g) || [];
+    if (tokens.includes(want) || tokens.some((t) => B2_EXCEPT.has(t))) continue;
+    if (/\$\{|\+/.test(given[1])) continue;
+    out.push({ line, why: `says "${text[2].slice(0, 30)}" but is not \`${want}\`: a button that ${want === 'btn-danger' ? 'removes something is red' : 'saves, updates or approves is green'}` });
+  }
+  return out;
+}
+
 function b2AllProblems(src, file) {
-  return [...b2Problems(src, file), ...b2CreatedProblems(src, file), ...b2IconOnlyProblems(src)]
+  return [...b2Problems(src, file), ...b2CreatedProblems(src, file), ...b2IconOnlyProblems(src), ...b2KindProblems(src)]
     .sort((a, b) => a.line - b.line);
 }
 
@@ -986,6 +1058,50 @@ function b2PaintProblems(adminSources, cssSources) {
   return out;
 }
 
+// A rule that paints a button THROUGH ITS PARENT: `.bar > button { background:
+// #000 }` or `#table .btn { color: #fff }`. It names the container, not a class
+// worn beside `btn`, which is why the class check above cannot see it, and it
+// is how every black YouTube toolbar button survived two send-backs. A rule
+// whose subject is a bare `button` or `.btn` and that has a container before it
+// may place and size the button; it may not paint it. The kind rules are not
+// judged: their subject carries a kind (`.btn-primary`, `.icon-btn`) or a
+// state (`[aria-pressed]`), and a lone `body.alphire-admin` is the admin scope.
+// B2_PARENT_PAINT_OK names the rest, each with its reason.
+const B2_PARENT_PAINT_OK = new Map([
+  ['.activity-list-chip button', 'the x inside a tag chip: it has no face of its own'],
+  ['.auth-mode-toggle button', 'the Sign In / Create Account switch on the sign-in screen: a two-way toggle like a tab'],
+  ['.auth-mode-toggle button.active', 'the chosen side of that toggle'],
+  ['.auth-mode-toggle button:not(.active):hover', 'the hover of that toggle'],
+  ['.messaging-richtext-toolbar button', 'a button in the rich-text toolbar'],
+  ['.builder-theme-picker-view-toggle button', 'the Gallery / List switch: a segmented control, its chosen side is its colour'],
+  ['.builder-theme-picker-view-toggle button + button', 'the divider between the two sides of that switch'],
+  ['.builder-theme-picker-view-toggle button.is-active', 'the chosen side of that switch'],
+  ['body.dev-linking-mode button[onclick^="App.devAgent.openTaskEditor"]:hover', 'a highlight on a row while linking tasks, not a button colour'],
+]);
+function b2ParentPaintProblems(cssSources) {
+  const out = [];
+  for (const [cssFile, raw] of cssSources) {
+    const text = raw.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '));
+    for (const m of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (!B2_PAINT_PROPS.test(m[2])) continue;
+      const line = text.slice(0, m.index + m[1].match(/^\s*/)[0].length).split('\n').length;
+      for (const part of m[1].split(',')) {
+        const sel = part.trim();
+        if (!sel || /builder-react-root|builder-public-site/.test(sel) || B2_PARENT_PAINT_OK.has(sel)) continue;
+        const compounds = sel.replace(/\s*([>+~])\s*/g, ' $1 ').split(/\s+/).filter((c) => c && !/^[>+~]$/.test(c));
+        const rest = compounds.filter((c) => !/^body(?:\.alphire-admin)?$/.test(c) && c !== 'html');
+        if (rest.length < 2) continue;
+        const subject = rest[rest.length - 1];
+        const bare = /^button(?![\w-])/.test(subject) || /\.btn(?![\w-])/.test(subject);
+        if (!bare) continue;
+        if (/\.(?:btn-primary|btn-save|btn-danger|btn-sm|icon-btn\S*|tiny-btn|btn-ghost)(?![\w-])|\[aria-|\[data-/.test(subject)) continue;
+        out.push({ file: cssFile, line, selector: sel });
+      }
+    }
+  }
+  return out;
+}
+
 function checkAdminButtonPaint(files) {
   const reactDirs = B2_REACT_ADMIN_DIRS.join('|');
   const isAdmin = (f) => new RegExp(`^(src/pages/.*\\.html|src/layout\\.html|public/js/[^/]+\\.js|components/(?:${reactDirs})/[^/]+\\.tsx)$`).test(f) &&
@@ -994,6 +1110,14 @@ function checkAdminButtonPaint(files) {
   for (const f of files.filter(isAdmin)) if (fs.existsSync(f)) admin.set(f, fs.readFileSync(f, 'utf8'));
   const css = new Map();
   for (const f of files.filter((x) => /^src\/css\/[^/]+\.css$/.test(x))) if (fs.existsSync(f)) css.set(f, fs.readFileSync(f, 'utf8'));
+  for (const p of b2ParentPaintProblems(css)) {
+    failures.push(
+      `[B2] ${p.file}:${p.line} — \`${p.selector}\` paints every button inside a container.\n` +
+        `      Alphire UX 3.11. A button's colour is its kind (btn-primary, btn-save, btn-danger or\n` +
+        `      white): keep only layout in this rule, or add the selector to B2_PARENT_PAINT_OK in\n` +
+        `      scripts/check_ui_doctrine.cjs with the reason its paint is the point.`
+    );
+  }
   for (const p of b2PaintProblems(admin, css)) {
     failures.push(
       `[B2] ${p.file}:${p.line} — \`${p.selector}\` paints \`.${p.cls}\`, a class worn beside \`btn\` (${p.usedIn}).\n` +
@@ -1233,7 +1357,7 @@ function run({ all = false } = {}) {
 // w8NumberFields is exported for scripts/builder/uiDoctrineSizeStep.test.js —
 // the parser is the part with edge cases, and a checker nobody tests is a
 // checker that can silently stop catching things.
-module.exports = { run, w8NumberFields, b1SaveButtonsMissingClass, b2Problems, b2CreatedProblems, b2IconOnlyProblems, b2AllProblems, b2PaintProblems };
+module.exports = { run, w8NumberFields, b1SaveButtonsMissingClass, b2Problems, b2CreatedProblems, b2IconOnlyProblems, b2KindProblems, b2AllProblems, b2PaintProblems, b2ParentPaintProblems };
 
 if (require.main === module) {
   if (String(process.env.SKIP_CONVENTIONS || '') === '1') {

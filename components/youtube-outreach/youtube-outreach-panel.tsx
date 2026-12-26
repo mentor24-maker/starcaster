@@ -1244,7 +1244,7 @@ export default function YoutubeOutreachPanel(): React.ReactElement {
               }
             }}
           >
-            Account settings
+            Account Settings
           </button>
           <button type="button" className="btn" onClick={() => void load()} disabled={loading}>
             {loading ? 'Loading…' : 'Refresh'}
@@ -1268,7 +1268,7 @@ export default function YoutubeOutreachPanel(): React.ReactElement {
           aria-selected={tab === 'targets'}
           onClick={() => setTab('targets')}
         >
-          Target videos
+          Target Videos
         </button>
         <button
           type="button"
@@ -1404,7 +1404,7 @@ export default function YoutubeOutreachPanel(): React.ReactElement {
                             ) : null}
                             {target.status === 'active' ? (
                               <button type="button" className="btn btn-primary" disabled={busy || Boolean(draftingId)} onClick={() => void writeDraft(target)}>
-                                {draftingId === target.id ? 'Writing…' : 'Write a draft'}
+                                {draftingId === target.id ? 'Writing…' : 'Write a Draft'}
                               </button>
                             ) : null}
                             <button type="button" className="btn" disabled={busy} aria-expanded={historyId === target.id} onClick={() => void openHistory(target)}>

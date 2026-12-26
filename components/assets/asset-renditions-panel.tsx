@@ -174,7 +174,7 @@ export function AssetRenditionsPanel(): React.ReactElement | null {
                   disabled={!status.storageReady}
                   title={status.storageReady ? undefined : 'File storage is not configured'}
                 >
-                  Make smaller copies
+                  Make Smaller Copies
                 </button>
               )}
             </div>

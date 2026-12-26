@@ -359,7 +359,7 @@ export default function CrmFindPanel() {
         </label>
         {activeList ? (
           <>
-            <button type="button" className="btn btn-sm" onClick={() => void updateActive()} disabled={!dirty || !!unfinished}>Update List With These Conditions</button>
+            <button type="button" className="btn btn-save btn-sm" onClick={() => void updateActive()} disabled={!dirty || !!unfinished}>Update List With These Conditions</button>
             <button type="button" className="btn btn-danger btn-sm" onClick={() => void deleteActive()}>Delete List</button>
           </>
         ) : null}

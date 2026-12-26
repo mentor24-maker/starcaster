@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { b2Problems, b2CreatedProblems, b2IconOnlyProblems, b2AllProblems, b2PaintProblems } = require('../check_ui_doctrine.cjs');
+const { b2Problems, b2CreatedProblems, b2IconOnlyProblems, b2KindProblems, b2AllProblems, b2PaintProblems, b2ParentPaintProblems } = require('../check_ui_doctrine.cjs');
 
 /**
  * B2 — every admin button is `btn` plus at most one kind (Alphire UX 3.11).
@@ -110,7 +110,52 @@ test('a React className={on ? "foo" : "bar"} with no btn in it fails', () => {
   assert.equal(b2Problems('<button type="button" className={`foo${on ? " is-on" : ""}`}>Go</button>', 'a.tsx').length, 1);
   assert.deepEqual(b2Problems('<button type="button" className={on ? "btn btn-save" : "btn"}>Go</button>', 'a.tsx'), []);
   assert.deepEqual(b2Problems('<button type="button" className={`btn${on ? " btn-save" : ""}`}>Go</button>', 'a.tsx'), []);
-  assert.deepEqual(b2Problems('<button type="button" className={cls}>Go</button>', 'a.tsx'), []);
+  assert.deepEqual(b2Problems('<button type="button" className={cls}>Go</button>', 'a.tsx'), []); // defined elsewhere: cannot be read
+});
+
+test('className={variable} is read when the variable is defined in the file', () => {
+  const bad = 'const cls = "foo bar";\nconst x = <button type="button" className={cls}>Go</button>;';
+  assert.equal(b2Problems(bad, 'a.tsx').length, 1);
+  const good = 'const cls = "btn btn-save";\nconst x = <button type="button" className={cls}>Go</button>;';
+  assert.deepEqual(b2Problems(good, 'a.tsx'), []);
+  const ternary = 'const cls = on ? "foo" : "bar";\nconst x = <button type="button" className={cls}>Go</button>;';
+  assert.equal(b2Problems(ternary, 'a.tsx').length, 1);
+});
+
+test('a Delete or Remove button that is not red fails', () => {
+  assert.equal(b2KindProblems('<button type="button" className="btn">Delete</button>').length, 1);
+  assert.equal(b2KindProblems('<button type="button" className="btn btn-primary">Remove</button>').length, 1);
+  assert.equal(b2KindProblems('<button type="button" className="btn">\n  Revoke\n</button>').length, 1);
+  assert.deepEqual(b2KindProblems('<button type="button" className="btn btn-danger">Delete</button>'), []);
+  assert.deepEqual(b2KindProblems('<button class="btn btn-danger tiny-btn">Remove</button>'), []);
+});
+
+test('a Save, Update or Approve button that is not green fails', () => {
+  assert.equal(b2KindProblems('<button class="btn btn-primary">Approve Post</button>').length, 1);
+  assert.equal(b2KindProblems('<button class="btn">{busy ? \'Saving…\' : \'Save\'}</button>').length, 1);
+  assert.equal(b2KindProblems('<button class="btn">Update List</button>').length, 1);
+  assert.deepEqual(b2KindProblems('<button class="btn btn-save">Approve</button>'), []);
+  assert.deepEqual(b2KindProblems('<button class="btn" data-btn-exception="a filter named Save is not a command">Save</button>'), []);
+});
+
+test('a dialog action or created button with the wrong kind fails', () => {
+  assert.equal(b2KindProblems("actions.push({ label: 'Delete Project', primary: true, onClick });").length, 1);
+  assert.deepEqual(b2KindProblems("actions.push({ label: 'Delete Project', danger: true, onClick });"), []);
+  assert.equal(b2KindProblems("actions.push({ label: 'Save Page', primary: true });").length, 1);
+  assert.deepEqual(b2KindProblems("actions.push({ label: 'Save Page', save: true });"), []);
+  assert.equal(b2KindProblems("const b = document.createElement('button');\nb.className = 'btn';\nb.textContent = 'Remove';").length, 1);
+  assert.deepEqual(b2KindProblems("const b = document.createElement('button');\nb.className = 'btn btn-danger';\nb.textContent = 'Remove';"), []);
+});
+
+test('a CSS rule that paints a button through its parent fails', () => {
+  const rules = (css) => b2ParentPaintProblems(new Map([['a.css', css]]));
+  assert.equal(rules('.bar > button { background: #000; }').length, 1);
+  assert.equal(rules('#t .btn { color: #fff; }').length, 1);
+  assert.equal(rules('.bar button:hover { border-color: red; }').length, 1);
+  assert.deepEqual(rules('.bar > button { width: auto; white-space: nowrap; }'), []);
+  assert.deepEqual(rules('body.alphire-admin .btn { background: #fff; }'), []);
+  assert.deepEqual(rules('.bar .btn.btn-primary { background: blue; }'), []);
+  assert.deepEqual(rules('.builder-react-root .bar button { background: red; }'), []);
 });
 
 test('a CSS rule that paints a class worn beside btn fails, with the css line', () => {

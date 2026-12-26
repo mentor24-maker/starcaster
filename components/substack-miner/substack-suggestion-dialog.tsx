@@ -74,7 +74,7 @@ export function SubstackSuggestionDialog({ suggestion, writerName, busy, error, 
         </div>
         <div className="c-modal__footer">
           <button type="button" className="btn" disabled={busy} onClick={onClose}>Close</button>
-          <button type="button" className="btn btn-primary" disabled={busy} onClick={onAgree}>{busy ? 'Saving…' : 'Agree'}</button>
+          <button type="button" className="btn btn-save" disabled={busy} onClick={onAgree}>{busy ? 'Saving…' : 'Agree'}</button>
         </div>
       </div>
     </div>,

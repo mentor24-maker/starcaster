@@ -132,12 +132,12 @@ export default function DraftChooser({ options, idPrefix, busy, error, footnote,
       {error ? <p className="draft-chooser-error" role="alert">{error}</p> : null}
       <div className="draft-chooser-actions">
         <button type="button" className="btn" disabled={Boolean(busy)} onClick={onMore}>
-          {busy === 'draft' ? 'Writing… (about 30 seconds)' : 'Three More'}
+          {busy === 'draft' ? 'Writing… (About 30 Seconds)' : 'Three More'}
         </button>
         <button type="button" className="btn btn-danger" disabled={Boolean(busy)} onClick={onReject}>Reject</button>
         <button
           type="button"
-          className="btn btn-primary"
+          className="btn btn-save"
           disabled={Boolean(busy) || picked === null || !text.trim()}
           onClick={() => { if (picked !== null) onApprove(text, picked); }}
         >

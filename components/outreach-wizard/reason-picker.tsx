@@ -194,7 +194,7 @@ export default function ReasonPicker({ title, api, busy, error, onCancel, onConf
         <div className="c-modal__footer">
           <button type="button" className="btn" disabled={busy} onClick={onCancel}>Cancel</button>
           <button type="button" className="btn btn-danger" disabled={busy} onClick={() => send([])}>
-            {busy ? 'Rejecting…' : 'Skip — reject without a reason'}
+            {busy ? 'Rejecting…' : 'Skip — Reject Without a Reason'}
           </button>
         </div>
       </div>

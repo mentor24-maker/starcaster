@@ -364,7 +364,7 @@ function UsedBySitesCell({ font }: { font: FontRow }): React.ReactElement {
     return (
       <span className="fonts-manager-usage">
         <button type="button" className="btn tiny-btn" disabled={busy} onClick={() => void check()}>
-          {busy ? 'Checking…' : 'Show sites'}
+          {busy ? 'Checking…' : 'Show Sites'}
         </button>
         {error ? <span className="fonts-manager-error" role="alert">{error}</span> : null}
       </span>

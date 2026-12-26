@@ -78,7 +78,7 @@ describe('List models (SC-903)', () => {
   it('offers a List models button on every provider when the screen can list', () => {
     const html = renderToStaticMarkup(<ProviderTable rows={[row(), deepseek]} reading={null} onChange={() => {}} lists={{}} onList={() => {}} />);
     expect(html).toContain('data-ai-list-models="deepseek"');
-    expect(html).toContain('List models');
+    expect(html).toContain('List Models');
     // Nothing listed yet: no dropdown, only the typed box.
     expect(html).not.toContain('ai-provider-model-choice');
   });
@@ -90,7 +90,7 @@ describe('List models (SC-903)', () => {
     expect(html).toContain('Choose from 2 models…');
     expect(html).toContain('<option value="deepseek-v4-pro" selected="">deepseek-v4-pro</option>');
     expect(html).toContain('2 models listed');
-    expect(html).toContain('List again');
+    expect(html).toContain('List Again');
   });
 
   it('a typed name that is not on the list is said, not hidden', () => {

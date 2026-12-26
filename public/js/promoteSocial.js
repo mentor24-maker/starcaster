@@ -577,7 +577,7 @@ App.promoteSocial = (function () {
             notify(err.message, true);
             await refresh();
           }
-        }, { primary: true }));
+        }, { save: true }));
       }
 
       if (canPublish) {
@@ -591,7 +591,7 @@ App.promoteSocial = (function () {
             notify(err.message, true);
             await refresh();
           }
-        }, { primary: true }));
+        }));
       }
 
       actionButtons.push(App.makeIconButton('clone', 'Clone', async function () {

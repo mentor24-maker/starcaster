@@ -233,14 +233,14 @@ describe("email this contact (SC-1143)", () => {
     unsubscribed = true;
     await open();
     expect(host.textContent).toContain("has unsubscribed");
-    expect((Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "Send email") as HTMLButtonElement).disabled).toBe(true);
+    expect((Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "Send Email") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("when the unsubscribe list cannot be read, sending is off and it says so", async () => {
     unsubscribed = null;
     await open();
     expect(host.textContent).toContain("Could not check whether this contact has unsubscribed");
-    expect((Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "Send email") as HTMLButtonElement).disabled).toBe(true);
+    expect((Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "Send Email") as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("a contact whose address bounced shows the date and reason above the Send button", async () => {
@@ -249,7 +249,7 @@ describe("email this contact (SC-1143)", () => {
     const warning = host.querySelector(".crm-timeline-bounce") as HTMLElement;
     expect(warning.textContent).toContain("maria@example.com bounced");
     expect(warning.textContent).toContain("does not exist");
-    const send = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "Send email") as HTMLButtonElement;
+    const send = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "Send Email") as HTMLButtonElement;
     expect(warning.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(send.disabled).toBe(false); // it warns; it does not refuse
   });

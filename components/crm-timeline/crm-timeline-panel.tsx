@@ -229,7 +229,7 @@ export default function CrmTimelinePanel() {
           {NOTE_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
         </select>
         <textarea aria-label="What happened" rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder="What happened with this person?" />
-        <button type="submit" className="btn" disabled={saving}>{saving ? 'Saving…' : 'Add to history'}</button>
+        <button type="submit" className="btn" disabled={saving}>{saving ? 'Saving…' : 'Add to History'}</button>
       </form>
       {error ? <p role="alert" className="crm-timeline-error">{error}</p> : null}
       <h3>Email this contact</h3>
@@ -269,7 +269,7 @@ export default function CrmTimelinePanel() {
         {timeline && timeline.bounceChecked === false ? (
           <p className="meta crm-timeline-bounce" role="status">Could not check whether the last email to this address bounced.</p>
         ) : null}
-        <button type="submit" className="btn" disabled={mailSending || !timeline || timeline.unsubscribed !== false}>{mailSending ? 'Sending…' : 'Send email'}</button>
+        <button type="submit" className="btn" disabled={mailSending || !timeline || timeline.unsubscribed !== false}>{mailSending ? 'Sending…' : 'Send Email'}</button>
       </form>
       {mailError ? <p role="alert" className="crm-timeline-error">{mailError}</p> : null}
       {mailNote ? <p role="status" className="meta">{mailNote}</p> : null}

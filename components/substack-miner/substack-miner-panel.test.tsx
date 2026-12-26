@@ -679,22 +679,22 @@ describe("Substack Miner screen", () => {
   it("the Run tab saves keywords, then searches and says what it did", async () => {
     await mount();
     await click(button("Run"));
-    expect(button("Search the web").disabled).toBe(true);
+    expect(button("Search the Web").disabled).toBe(true);
     type(el<HTMLTextAreaElement>("#sm-keywords"), "substack growth\nnotes");
     expect(text()).toContain("Save the keywords first");
     await submit(el<HTMLFormElement>('form[aria-label="Keywords"]'));
     expect(stores.proj_doe.keywords).toEqual(["substack growth", "notes"]);
-    await click(button("Search the web"));
+    await click(button("Search the Web"));
     expect(text()).toContain("Searched 2 keywords with Google: 4 results, 3 writers found — 2 new, 1 already here.");
   });
 
   it("Read writers' posts says how many were read, names each one not read, and says nothing was due the second time (86bcuxwhy)", async () => {
     await mount();
     await click(button("Run"));
-    await click(button("Read writers' posts"));
+    await click(button("Read Writers' Posts"));
     expect(text()).toContain("Read posts for 2 writers; 1 could not be read; 1 has no posts yet.");
     expect(text()).toContain("Cee: not read — its newest posts answered HTTP 404.");
-    await click(button("Read writers' posts"));
+    await click(button("Read Writers' Posts"));
     expect(text()).toContain("Nothing to read: every writer was read in the last 7 days (3 writers).");
   });
 
@@ -702,7 +702,7 @@ describe("Substack Miner screen", () => {
     await mount();
     await click(button("Run"));
     expect(text()).toContain("Nothing approved yet. Approve a writer on the Candidates tab");
-    expect(button("Read recommendations of approved writers").disabled).toBe(true);
+    expect(button("Read Recommendations of Approved Writers").disabled).toBe(true);
   });
 });
 
@@ -1003,7 +1003,7 @@ describe("One writer's page (upgrade 4/4, 86bcuxwq2)", () => {
     await mount();
     await click(viewLink("ada"));
     expect(details()!.textContent).toContain("Posts not read yet — click Re-read posts");
-    await click(button("Re-read posts", details()!));
+    await click(button("Re-Read Posts", details()!));
     expect(requests.some((r) => r.method === "POST" && r.path.endsWith("/read-posts"))).toBe(true);
     expect(details()!.textContent).toContain("Read posts for 1 writer");
     expect(details()!.textContent).toContain("Freshly read");
@@ -1031,14 +1031,14 @@ describe("Substack Miner upgrade 2/4: the wider keyword list (86bcuxwkr)", () =>
     stores.proj_doe.writers = [writer({ handle: "a", status: "approved", postsReadAt: "2026-10-29T00:00:00Z" })];
     await mount();
     await click(button("Run"));
-    await click(button("Grow keywords now"));
+    await click(button("Grow Keywords Now"));
     expect(wider()).toEqual(["metamodernism", "polymath"]);
     expect(text()).toContain("from 2 approved writers' posts");
     expect(text()).toContain("from your reasons");
     expect(text()).toContain("Topics from posts and notes were skipped: the AI did not answer: credit balance too low. Keywords from your reasons were still added.");
 
     const item = container!.querySelector<HTMLLIElement>('[data-keyword="metamodernism"]')!;
-    await click(button("Add to search", item));
+    await click(button("Add to Search", item));
     const put = requests.filter((r) => r.method === "PUT" && r.path.endsWith("/settings")).pop();
     expect(put?.body).toEqual({ keywords: ["notes", "metamodernism"] });
     expect(wider()).toEqual(["polymath"]);
@@ -1054,11 +1054,11 @@ describe("Substack Miner upgrade 2/4: the wider keyword list (86bcuxwkr)", () =>
     stores.proj_doe.writers = [writer({ handle: "a", status: "approved", postsReadAt: "2026-10-29T00:00:00Z" })];
     await mount();
     await click(button("Run"));
-    await click(button("Grow keywords now"));
+    await click(button("Grow Keywords Now"));
     await click(button("Remove", container!.querySelector<HTMLLIElement>('[data-keyword="polymath"]')!));
     expect(wider()).toEqual(["metamodernism"]);
     expect(text()).toContain('Removed "polymath". It will not be learned again.');
-    await click(button("Grow keywords now"));
+    await click(button("Grow Keywords Now"));
     expect(wider()).toEqual(["metamodernism"]);
   });
 

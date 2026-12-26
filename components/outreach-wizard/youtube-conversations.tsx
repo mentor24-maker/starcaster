@@ -448,7 +448,6 @@ export default function YoutubeConversations({ onChanged, onDrafted, version }: 
             <div className="table-actions-row">
               <RowIcon
                 glyph="write"
-                tone="primary"
                 label={heldTip(`${replyLabel(c.replyStatus)} to ${c.author.name}`, c.commentId)}
                 disabled={rowBusy || held(c.commentId)}
                 onClick={() => void write(row.key, 'reply', { commentId: c.commentId }, `to ${c.author.name}`)}
@@ -488,7 +487,7 @@ export default function YoutubeConversations({ onChanged, onDrafted, version }: 
       {data.reading.state !== 'no_creators' ? (
         <div className="outreach-wizard-stage-actions">
           <button type="button" className="btn" disabled={readingNow} aria-busy={readingNow} onClick={() => void readNow()}>
-            {readingNow ? 'Reading…' : 'Read now'}
+            {readingNow ? 'Reading…' : 'Read Now'}
           </button>
         </div>
       ) : null}

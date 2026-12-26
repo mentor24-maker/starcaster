@@ -101,7 +101,7 @@ App.components.DataGrid = function DataGrid(opts) {
       toolbarActions.innerHTML = '';
       for (const action of bulkActions) {
         toolbarActions.appendChild(h('button', {
-          class: 'btn btn-sm' + (action.danger ? ' btn-danger' : (action.save ? ' btn-save' : (action.primary ? ' btn-primary' : ''))),
+          class: 'btn btn-sm' + (action.danger ? ' btn-danger' : (action.danger ? ' btn-danger' : (action.save ? ' btn-save' : (action.primary ? ' btn-primary' : '')))),
           onclick: () => action.onClick(Array.from(selectedIds), clearSelection)
         }, action.label));
       }
@@ -360,7 +360,7 @@ App.components.Modal = function Modal(opts) {
   const footer = h('div', { class: 'c-modal__footer' });
   for (const action of actions) {
     footer.appendChild(h('button', {
-      class:   'btn' + (action.save ? ' btn-save' : (action.primary ? ' btn-primary' : '')),
+      class:   'btn' + (action.danger ? ' btn-danger' : (action.save ? ' btn-save' : (action.primary ? ' btn-primary' : ''))),
       onclick: () => { action.onClick(); }
     }, action.label));
   }

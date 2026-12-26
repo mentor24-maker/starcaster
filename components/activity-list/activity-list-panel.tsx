@@ -522,7 +522,7 @@ export default function ActivityListPanel() {
           {hasMore ? <div ref={sentinelRef} className="activity-list-sentinel" data-testid="activity-sentinel" /> : null}
           {hasMore ? (
             <button type="button" className="btn" disabled={loadingMore} onClick={more}>
-              {loadingMore ? 'Loading…' : 'Load more'}
+              {loadingMore ? 'Loading…' : 'Load More'}
             </button>
           ) : (
             <p className="activity-list-empty">{filtered ? 'End of the matching items.' : 'End of the list.'}</p>
