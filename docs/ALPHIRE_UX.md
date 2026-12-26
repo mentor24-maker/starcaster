@@ -88,7 +88,11 @@ a chip, a picture tile, the top bar) is a named exception:
 `data-btn-exception="<reason>"` (or `btn.dataset.btnException` in code) or an
 entry with a reason in `B2_EXCEPT`. The Builder's own editor
 (`components/builder/**` and the `builder-*.tsx` files beside it) keeps its own
-button families and is not judged by B2. Buttons that remove things are red
+button families and is not judged by B2. B2 also reads the stylesheets: a
+class worn beside `btn` may place and size its button but may not set a fill, a
+colour, a border colour or a disabled fade (the rule that repainted Close black
+and Select navy after two earlier passes); a class whose paint is the point
+goes in `B2_EXCEPT` or `B2_PAINT_OK` with its reason. Buttons that remove things are red
 (`btn-danger`); a button that switches a view shows it is on with
 `aria-pressed`, not with blue.
 

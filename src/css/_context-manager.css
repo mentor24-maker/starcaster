@@ -102,17 +102,8 @@
   margin-left: var(--space-2);
 }
 
-/* The second click of a delete: the one control on the row that destroys
-   something, so it carries the app's danger colour. */
-.context-manager .btn.context-manager-confirm-delete {
-  border-color: var(--btn-danger-flat);
-  color: var(--btn-danger-flat);
-}
-
-.context-manager .btn.context-manager-confirm-delete:hover:not(:disabled) {
-  border-color: var(--btn-danger-flat-hover);
-  color: var(--btn-danger-flat-hover);
-}
+/* The second click of a delete is `btn btn-danger` (red, Alphire UX 3.4); nothing
+   here repaints it. */
 
 /* SC-809: files dropped anywhere on the page upload; the outline says so. */
 .context-manager-toolbar {

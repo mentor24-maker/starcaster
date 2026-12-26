@@ -6324,9 +6324,7 @@ button.builder-inline-asset-status-btn:focus-visible {
    font-size, so it does not rescue them. Every picker action button needs an
    explicit face. */
 .builder-theme-picker-toolbar > button,
-.builder-theme-picker-upload button,
-.builder-theme-picker-preview-btn,
-.builder-theme-picker-select-btn {
+.builder-theme-picker-upload button {
   border: 1px solid rgba(15, 79, 143, 0.24);
   border-radius: 8px;
   background: #fff;
@@ -6338,24 +6336,17 @@ button.builder-inline-asset-status-btn:focus-visible {
 }
 
 .builder-theme-picker-toolbar > button:hover,
-.builder-theme-picker-upload button:hover,
-.builder-theme-picker-preview-btn:hover,
-.builder-theme-picker-select-btn:hover {
+.builder-theme-picker-upload button:hover {
   background: #e8f7fc;
   border-color: rgba(15, 79, 143, 0.42);
   opacity: 1;
 }
 
+.builder-theme-picker-preview-btn,
 .builder-theme-picker-select-btn {
-  background: #0f4f8f;
-  border-color: #0f4f8f;
-  color: #fff;
-}
-
-.builder-theme-picker-select-btn:hover {
-  background: #123d67;
-  border-color: #123d67;
-  color: #fff;
+  /* Layout only: both are `btn tiny-btn`, so the kind and size come from
+     there. Select repeats on every tile, so it is white, never the one blue. */
+  white-space: nowrap;
 }
 
 /* The gallery cards hide Preview with the `hidden` attribute when the caller
@@ -9742,24 +9733,10 @@ body.alphire-admin .icon-btn:where(:not(.builder-public-site *)):focus-visible {
 }
 
 .btn-connection-ops-quick-test {
-  background: #00c853;
-  color: #fff;
-  border: 1px solid #00a844;
+  /* Layout only: Run Test saves nothing, so it is a plain white `btn`. */
   white-space: nowrap;
   width: fit-content;
   margin-top: 0.35rem;
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.12);
-}
-
-.btn-connection-ops-quick-test:hover {
-  background: #00e676;
-  color: #fff;
-  opacity: 1;
-}
-
-.btn-connection-ops-quick-test:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 
 .api-setup-top-grid {
@@ -10988,11 +10965,6 @@ body.alphire-admin .icon-btn:where(:not(.builder-public-site *)):focus-visible {
 .youtube-miner-inline-action {
   width: auto;
   justify-self: start;
-  background: #000;
-  border-color: #000;
-  color: #fff;
-  border-radius: 12px;
-  padding: 0.45rem 0.8rem;
   white-space: nowrap;
 }
 
@@ -11128,29 +11100,11 @@ body.alphire-admin .icon-btn:where(:not(.builder-public-site *)):focus-visible {
   margin-top: 8px;
 }
 
-.youtube-miner-provide-replies-btn.is-pending {
-  background: #dc2626;
-  border-color: #991b1b;
-  color: #fff;
-}
-
-.youtube-miner-provide-replies-btn.is-ready {
-  background: #0f9960;
-  border-color: #0f9960;
-  color: #fff;
-}
+/* is-pending / is-ready stay as hooks for scripts; the button itself is a plain
+   white `btn` (Alphire UX 3.11): red means "removes", green means "saves". */
 
 .youtube-miner-ignore-btn {
   margin-top: 2px;
-  background: #374151;
-  border-color: #374151;
-  color: #fff;
-}
-
-.youtube-miner-ignore-btn.is-ignored {
-  background: #7f1d1d;
-  border-color: #7f1d1d;
-  color: #fff;
 }
 
 .youtube-miner-draft-wrap {

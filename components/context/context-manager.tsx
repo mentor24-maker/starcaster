@@ -492,7 +492,7 @@ export default function ContextManager() {
                   {confirmingDelete === entry.id ? (
                     <>
                       <span>Delete "{entry.title}"?</span>
-                      <button type="button" className="btn context-manager-confirm-delete" onClick={() => void remove(entry)}>Yes, Delete</button>
+                      <button type="button" className="btn btn-danger context-manager-confirm-delete" onClick={() => void remove(entry)}>Yes, Delete</button>
                       <button type="button" className="btn" onClick={() => setConfirmingDelete('')}>Keep</button>
                     </>
                   ) : (

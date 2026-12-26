@@ -223,7 +223,7 @@ export default function CrmPipelineBoard() {
                         {stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                       </select>
                     </label>
-                    <button type="button" className="btn crm-pipeline-small" onClick={() => void removeCard(deal)}>Remove</button>
+                    <button type="button" className="btn btn-danger crm-pipeline-small" onClick={() => void removeCard(deal)}>Remove</button>
                   </article>
                 ))}
               </section>

@@ -32,6 +32,5 @@
   border-radius: 999px;
   font-size: 0.85em;
 }
-.activity-list-chip button,
-.activity-list-add { background: none; border: 0; padding: 0 2px; cursor: pointer; color: inherit; font: inherit; }
+.activity-list-chip button { background: none; border: 0; padding: 0 2px; cursor: pointer; color: inherit; font: inherit; }
 .activity-list-sentinel { height: 1px; }

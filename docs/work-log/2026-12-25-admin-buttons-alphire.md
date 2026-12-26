@@ -25,3 +25,17 @@ Edit, Fonts) keep one; a selected filter is shown by an outline rather than by
 turning blue. More button words are Title Case. Note for testing: on the
 contact edit screen, Update Contact is green and nothing is blue, because
 Invite Contact to Project is now white.
+
+**Third round, after review.** Some buttons had the right class but older style
+rules still painted them black, grey or navy (YouTube Close and Ignore, the
+Select and Preview buttons in the picker windows, Create Handler, the Activity
+List add button, Run Test, the import arrow). Those old rules now keep only
+layout, so every one of them is a plain white button, and the Activity List add
+button is drawn as a button. Run Test saves nothing, so it is white. Three
+section bars and diagram boxes are named exceptions with a reason. Remove on a
+pipeline card, Remove a condition, Remove Tag and the Yes, Delete confirmation
+are red. The button check now also catches a button declared then assigned
+later, one made inside another call, a colour set with setAttribute, a React
+style with padding or colour, and a React class built from words with no `btn`;
+and it fails when a style rule repaints a class worn beside `btn`, so the
+colour fault cannot come back unseen.

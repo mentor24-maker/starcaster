@@ -75,11 +75,6 @@
   margin: 0.5rem 0 0;
 }
 
-.asset-field-import-run-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
 .asset-field-import-done-btn {
   margin-top: 0.75rem;
   width: fit-content;
