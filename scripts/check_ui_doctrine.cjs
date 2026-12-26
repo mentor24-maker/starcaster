@@ -980,8 +980,24 @@ function b2KindProblems(src) {
   return out;
 }
 
+// A button from App.makeIconButton arrives as `btn tiny-btn icon-btn`. Assigning
+// `.className = ...` to it throws that away, and the button stops being a `btn`
+// (the black 42px Settings gear on Contacts, SC-1173 round 4). Add with classList.
+function b2IconClassReplacedProblems(src) {
+  const out = [];
+  for (const m of src.matchAll(/(?:const|let|var)\s+(\w+)\s*=\s*App\.makeIconButton\(/g)) {
+    const name = m[1];
+    const rest = src.slice(m.index);
+    const re = new RegExp('\\b' + name + '\\.className\\s*=(?!=)');
+    const hit = re.exec(rest);
+    if (!hit || rest.slice(0, hit.index).split('\n').length > 40) continue;
+    out.push({ line: src.slice(0, m.index + hit.index).split('\n').length, why: `replaces the whole class of an App.makeIconButton button (\`${name}.className =\`), so it is no longer a \`btn\`: add with classList.add instead` });
+  }
+  return out;
+}
+
 function b2AllProblems(src, file) {
-  return [...b2Problems(src, file), ...b2CreatedProblems(src, file), ...b2IconOnlyProblems(src), ...b2KindProblems(src)]
+  return [...b2Problems(src, file), ...b2CreatedProblems(src, file), ...b2IconOnlyProblems(src), ...b2KindProblems(src), ...b2IconClassReplacedProblems(src)]
     .sort((a, b) => a.line - b.line);
 }
 
@@ -1357,7 +1373,7 @@ function run({ all = false } = {}) {
 // w8NumberFields is exported for scripts/builder/uiDoctrineSizeStep.test.js —
 // the parser is the part with edge cases, and a checker nobody tests is a
 // checker that can silently stop catching things.
-module.exports = { run, w8NumberFields, b1SaveButtonsMissingClass, b2Problems, b2CreatedProblems, b2IconOnlyProblems, b2KindProblems, b2AllProblems, b2PaintProblems, b2ParentPaintProblems };
+module.exports = { run, w8NumberFields, b1SaveButtonsMissingClass, b2Problems, b2CreatedProblems, b2IconOnlyProblems, b2KindProblems, b2AllProblems, b2IconClassReplacedProblems, b2PaintProblems, b2ParentPaintProblems };
 
 if (require.main === module) {
   if (String(process.env.SKIP_CONVENTIONS || '') === '1') {

@@ -258,19 +258,6 @@ h2 {
   box-sizing: border-box;
 }
 
-.section-settings-gear-btn {
-  background: #000;
-  border-color: #000;
-  color: #fff;
-}
-
-.section-settings-gear-btn:hover,
-.section-settings-gear-btn:focus-visible {
-  background: #111;
-  border-color: #2aa7fa;
-  color: #fff;
-}
-
 .page-heading-actions {
   display: flex;
   align-items: center;
@@ -11218,18 +11205,10 @@ body.alphire-admin .icon-btn:where(:not(.builder-public-site *)):focus-visible {
 
 /* Contacts Settings Gear Icon */
 button.section-settings-gear-btn {
-  width: 42px !important;
-  height: 42px !important;
-  min-width: 0 !important;
-  padding: 0 !important;
-  border: 1px solid var(--border) !important;
-  border-radius: 8px !important; /* match standard button radius */
-  align-self: center !important;
+  align-self: center;
 }
 button.section-settings-gear-btn svg {
   stroke: currentColor;
-  width: 22px;
-  height: 22px;
   margin: 0;
   display: block;
 }

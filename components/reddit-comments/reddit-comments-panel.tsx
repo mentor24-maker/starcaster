@@ -827,7 +827,7 @@ export default function RedditCommentsPanel(): React.ReactElement {
                   {errorFor(item) ? <p className="reddit-comments-error" role="alert">{errorFor(item)}</p> : null}
                   <div className="reddit-comments-actions">
                     <button type="button" className="btn btn-danger" disabled={Boolean(busyFor(item))} onClick={() => reject(item)}>Reject</button>
-                    <button type="button" className="btn btn-primary" disabled={Boolean(busyFor(item))} onClick={() => void runAction(item, 'draft')}>
+                    <button type="button" className="btn" disabled={Boolean(busyFor(item))} onClick={() => void runAction(item, 'draft')}>
                       {busyFor(item) === 'draft' ? 'Writing… (About 20 Seconds)' : 'Write with AI'}
                     </button>
                   </div>

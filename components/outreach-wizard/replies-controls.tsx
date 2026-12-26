@@ -195,14 +195,14 @@ export default function RepliesControls({ channel, stage, onWalk, onChanged }: {
       {waiting ? (
         <div className="outreach-wizard-stage-actions">
           <button type="button" className="btn btn-primary" disabled={!!busy} onClick={onWalk}>
-            {`Work through ${plural(waiting, 'waiting reply', 'waiting replies')}`}
+            {`Work Through ${plural(waiting, 'Waiting Reply', 'Waiting Replies')}`}
           </button>
         </div>
       ) : null}
       {toWrite && source ? (
         <div className="outreach-wizard-stage-actions">
           <button type="button" className={waiting ? 'btn' : 'btn btn-primary'} disabled={!!busy} onClick={() => void writeDrafts()}>
-            {busy === 'write' ? 'Writing drafts…' : `Write ${plural(batch, 'draft', 'drafts')}`}
+            {busy === 'write' ? 'Writing Drafts…' : `Write ${plural(batch, 'Draft', 'Drafts')}`}
           </button>
           <p className="outreach-wizard-muted">
             {toWrite > batch

@@ -46,3 +46,10 @@ The review found buttons that still looked wrong even though they carried the ri
 Buttons that remove things are red, buttons that approve or save are green (Delete Project in its dialog, every Approve and Agree, Update List, Add and Save). Row icons in tables are never blue any more, so a table no longer shows a blue icon on every row; the Substack Run screen, Find Channels / Writers / Subreddits and Analyze CSV give up their blue so each screen keeps one. About 45 labels are in Title Case.
 
 The check grew to match: it now fails on a style rule that paints every button inside a container, on a button whose class is a variable holding no `btn`, and on a Delete, Remove, Save, Update or Approve button of the wrong kind (dialog actions and buttons made in code included), each with a test. Tests that looked for the old wording were updated.
+
+### Fourth round (Dane chose A: only the review's short list)
+
+- The Settings gear on Contacts and Acquire is now an ordinary white square icon button, not a black 42px one.
+- Screens with more than one blue button now have one: Attach on video results, Discover Threads, Create Tool Job, and the per-row Write buttons on Engage (YouTube and Reddit) are white.
+- Three labels on the replies screen are in Title Case.
+- The button check now fails when code replaces an icon button's whole class list, which is how the gear lost its `btn`.

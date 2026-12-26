@@ -101,7 +101,7 @@ App.components.DataGrid = function DataGrid(opts) {
       toolbarActions.innerHTML = '';
       for (const action of bulkActions) {
         toolbarActions.appendChild(h('button', {
-          class: 'btn btn-sm' + (action.danger ? ' btn-danger' : (action.danger ? ' btn-danger' : (action.save ? ' btn-save' : (action.primary ? ' btn-primary' : '')))),
+          class: 'btn btn-sm' + (action.danger ? ' btn-danger' : (action.save ? ' btn-save' : (action.primary ? ' btn-primary' : ''))),
           onclick: () => action.onClick(Array.from(selectedIds), clearSelection)
         }, action.label));
       }

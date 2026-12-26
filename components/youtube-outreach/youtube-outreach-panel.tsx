@@ -1403,7 +1403,7 @@ export default function YoutubeOutreachPanel(): React.ReactElement {
                               <button type="button" className="btn" disabled={busy} onClick={() => void setStatus(target, 'pause')}>Pause</button>
                             ) : null}
                             {target.status === 'active' ? (
-                              <button type="button" className="btn btn-primary" disabled={busy || Boolean(draftingId)} onClick={() => void writeDraft(target)}>
+                              <button type="button" className="btn" disabled={busy || Boolean(draftingId)} onClick={() => void writeDraft(target)}>
                                 {draftingId === target.id ? 'Writing…' : 'Write a Draft'}
                               </button>
                             ) : null}

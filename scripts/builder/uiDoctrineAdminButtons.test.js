@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { b2Problems, b2CreatedProblems, b2IconOnlyProblems, b2KindProblems, b2AllProblems, b2PaintProblems, b2ParentPaintProblems } = require('../check_ui_doctrine.cjs');
+const { b2Problems, b2CreatedProblems, b2IconOnlyProblems, b2KindProblems, b2AllProblems, b2IconClassReplacedProblems, b2PaintProblems, b2ParentPaintProblems } = require('../check_ui_doctrine.cjs');
 
 /**
  * B2 — every admin button is `btn` plus at most one kind (Alphire UX 3.11).
@@ -187,4 +187,11 @@ test('the real admin files and stylesheets carry no repainted button class', () 
   const { failures } = run({ all: true });
   assert.deepEqual(failures.filter((f) => f.startsWith('[B2]')), []);
   assert.ok(fs.existsSync('src/css/legacy.css'));
+});
+
+test('B2: replacing the class of an App.makeIconButton button is a problem, adding one is not', () => {
+  const bad = "const g = App.makeIconButton('settings', 'Settings', f);\ng.className = 'gear';\n";
+  const good = "const g = App.makeIconButton('settings', 'Settings', f);\ng.classList.add('gear');\n";
+  assert.equal(b2IconClassReplacedProblems(bad).length, 1);
+  assert.equal(b2IconClassReplacedProblems(good).length, 0);
 });

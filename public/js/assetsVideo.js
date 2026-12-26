@@ -602,7 +602,7 @@
           const btnWrap = document.createElement('div');
           const attachBtn = document.createElement('button');
           attachBtn.type = 'button';
-          attachBtn.className = 'btn btn-primary tiny-btn';
+          attachBtn.className = 'btn tiny-btn';
           attachBtn.textContent = 'Attach';
           attachBtn.onclick = () => App.assetsVideo.attachCreationReference(a);
           

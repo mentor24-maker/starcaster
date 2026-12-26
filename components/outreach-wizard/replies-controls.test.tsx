@@ -95,7 +95,7 @@ describe("the lists", () => {
 describe("RepliesControls on Substack", () => {
   it("Write drafts drafts the Notes and replies only — never a restack or a like", async () => {
     await mount(repliesStage({ toWriteCount: 2, toDecideCount: 2 }));
-    await act(async () => button("Write 2 drafts").click());
+    await act(async () => button("Write 2 Drafts").click());
     await act(async () => {});
     const drafted = calls.filter((c) => c.method === "POST").map((c) => c.path);
     expect(drafted).toEqual([`${BASE}/n1/draft`, `${BASE}/r1/draft`]);
@@ -113,7 +113,7 @@ describe("RepliesControls on Substack", () => {
     };
     await mount(repliesStage({ toWriteCount: many.length }));
     expect(container!.textContent).toContain(`${many.length} ideas are waiting; this writes the first ${WRITE_BATCH}`);
-    await act(async () => button(`Write ${WRITE_BATCH} drafts`).click());
+    await act(async () => button(`Write ${WRITE_BATCH} Drafts`).click());
     await act(async () => {});
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(WRITE_BATCH);
   });

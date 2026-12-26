@@ -541,7 +541,7 @@ describe("Write replies is worked on this screen (SC-916)", () => {
     });
     await mount();
     await act(async () => header("replies").click());
-    const button = Array.from(container!.querySelectorAll<HTMLButtonElement>('[data-stage="replies"] button')).find((b) => b.textContent === "Work through 2 waiting replies");
+    const button = Array.from(container!.querySelectorAll<HTMLButtonElement>('[data-stage="replies"] button')).find((b) => b.textContent === "Work Through 2 Waiting Replies");
     expect(button).toBeTruthy();
     expect(button!.className).toContain("btn-primary");
     await act(async () => button!.click());
@@ -564,7 +564,7 @@ describe("Write replies is worked on this screen (SC-916)", () => {
     await mount();
     await act(async () => tab("Reddit").click());
     await act(async () => header("replies").click());
-    const button = Array.from(container!.querySelectorAll<HTMLButtonElement>('[data-stage="replies"] button')).find((b) => b.textContent === "Write 2 drafts")!;
+    const button = Array.from(container!.querySelectorAll<HTMLButtonElement>('[data-stage="replies"] button')).find((b) => b.textContent === "Write 2 Drafts")!;
     await act(async () => button.click());
     await act(async () => {});
     expect(posts.map((p) => p.path)).toEqual(["/api/engage/reddit-comments/items/i1/draft"]);
