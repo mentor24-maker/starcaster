@@ -599,7 +599,7 @@ App.components.SavedNotice = (function () {
   }
 
   function focusHeading(page) {
-    const heading = page && page.querySelector('.page-heading-row h2, h2');
+    const heading = page && page.querySelector('.page-heading-row h1, h1, .page-heading-row h2, h2');
     if (!heading) return;
     if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
     heading.focus({ preventScroll: true });

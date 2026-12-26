@@ -74,11 +74,9 @@
   padding: 1.25rem;
 }
 .contact-edit-panel-heading {
-  font-size: 0.9rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #64748b;
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--ink-primary);
   margin: 0 0 0.75rem;
 }
 .contact-edit-project-list {

@@ -2064,7 +2064,7 @@ App.campaigns = (function () {
 
   function setCampaignFormMode(isEditing) {
     const submitBtn = byId('campaignSubmitBtn');
-    const heading = document.querySelector('#campaignCreatePage h2');
+    const heading = document.querySelector('#campaignCreatePage h1');
     if (submitBtn) submitBtn.textContent = isEditing ? 'Update Campaign' : 'Create Campaign';
     if (heading) heading.textContent = isEditing ? 'Edit Campaign' : 'Create Campaign';
   }

@@ -99,6 +99,59 @@ goes in `B2_EXCEPT` or `B2_PAINT_OK` with its reason. Buttons that remove things
 The `.btn-ghost` CSS alias stays for the Builder preview of a client's page
 (`components/builder-template-preview.tsx`), which is not admin chrome.
 
+## Titles, headings and tabs (Alphire UX 4 and 5, SC-1174)
+
+Every admin screen has one title row: an `<h1>` with the screen's plain name
+("Settings", not "Contacts: Settings"), its buttons on the same row at the
+right, and at most one sentence of 150 characters or fewer under it
+(`.page-heading-desc`, `--ink-secondary`). Where a screen sits inside another,
+a trail above the title names the parent: `<div class="page-heading-title">`
+holds a `<nav class="page-trail">` and the `<h1>`. The parent in a trail is a
+`page-heading-back-link` where the screen has a way back to it (the old title
+carried that link). A screen that does not nest has no trail. Code that sets a
+title while the app runs calls `App.setPageTitle(heading, title, trail)`
+(`public/js/core.js`) instead of writing "Parent: Child".
+
+Under the title there are three heading levels, in `_typography.css`: `<h2>` a
+column or card title (`--text-xl`, 800), `<h3>` a section (`--text-lg`, 700),
+`<h4>` a sub-section (`--text-base`, 700). A bare `<h3>` used to be 24px, the
+same as the title. These rules are fenced exactly like the values above:
+`:where(body.alphire-admin)` and `:not(:where(.builder-public-site *))`, kept at
+the weight of a bare element selector so a heading with a class of its own
+still wins. A published page keeps today's sizes (measured: h1 to h5 are
+identical to `main`'s on a published page and under `.builder-public-site`).
+Places that draw a client's content INSIDE the admin carry no
+`.builder-public-site`, so the same four rules skip them by their own class:
+`.client-page-preview` (the Theme Wizard's preview, and in `builder.html` the
+landing-page preview, visual editor, thank-you, form and email preview boxes;
+a form preview counts as client content because the client's visitors see that
+form; the Builder > Forms preview card), and the wrappers around every module the
+Builder canvas draws (`.builder-module-preview-button`, and each table cell's
+`.builder-table-cell-module-preview`), fenced once at the wrapper so a new module
+type is covered without its own rule. `.builder-module-preview-paragraph` also stays,
+`.builder-richtext-editor` (the older rich-text editor) and
+`.builder-rich-text-content` (the newer one). A new place that draws a client's
+content inside the admin needs one of these, or its headings shrink (a blog
+list title read 20px there against 38px on a published page). The test
+`scripts/builder/adminHeadingFence.test.js` fails if any loses it.
+
+No spaced capitals and no pill as a heading (4.5). Tabs take the shared look
+(`.tab-bar` / `.tab-btn`, `_tabs.css`) with `role="tablist"` / `role="tab"` and
+`aria-selected` (5.3); a view switch drawn as buttons (Assets > Fonts, All Fonts
+and Favourites) is a tab bar.
+
+**The check:** `npm run check:ui` rule **H1** (`scripts/check_ui_doctrine.cjs`)
+fails, naming file and line, on a screen title that is an `<h2>` in a
+`.page-heading-row`, a title written "Parent: Child", a title in capitals, or a
+line under the title over 150 characters. It reads `src/pages/**`,
+`src/layout.html` and the markup `public/js/*.js` builds.
+
+Not changed on purpose: the pop-up on Builder > Pages > Populate from Web that
+shows a crawled page (`#builderAcquiredContentBody`; outside content shown for
+reading, not a client's design, so it takes the admin sizes), the Builder's Thank You preview (a client's page
+design, drawn at its own size), and the Project Admin sign-in card, whose
+one `<h1>` is the card's heading at 20px.
+
 ## Settled later, not here
 
 - `legacy.css` loads last and has a `:root` that sets `--border` (`#0f4f8f`) and

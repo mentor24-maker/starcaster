@@ -163,7 +163,7 @@ function FormPreview({ draft, ctaLabel }: { draft: DevelopFormRecord; ctaLabel: 
   const accent = draft.matchLandingColor ? "#6b7a8d" : (draft.accentColor || DEFAULT_ACCENT);
   return (
     <div
-      className="builder-forms-preview-card"
+      className="builder-forms-preview-card client-page-preview"
       style={{ borderColor: accent, boxShadow: `0 6px 20px ${accent}22` }}
     >
       <h3 className="builder-forms-preview-heading" style={{ color: accent }}>

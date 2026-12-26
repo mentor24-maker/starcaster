@@ -1,7 +1,7 @@
 
       <section id="builderPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Builder</h2>
+          <h1>Builder</h1>
         </div>
         <p class="page-heading-desc">Build the reusable infrastructure layer: templates, forms, pages, extension tools, and agents.</p>
         <div class="builder-flow-map">
@@ -38,13 +38,16 @@
       </section>
       <section id="builderModulesPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Builder: Modules</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Builder</span></nav>
+            <h1>Modules</h1>
+          </div>
           <div class="page-heading-actions">
             <button id="builderModulesCreateBtn" type="button" class="btn btn-primary">Create Module</button>
             <button type="button" onclick="App.setActivePage('builderPage')" class="btn">Back To Builder</button>
           </div>
         </div>
-        <p class="page-heading-desc">Build reusable content modules for modular page layouts. The saved library is the important part; this studio is where we configure each module type as we develop it.</p>
+        <p class="page-heading-desc">Build reusable content modules for modular page layouts and keep them in the saved library.</p>
         <section class="builder-template-section">
           <div class="builder-template-section-header-row">
             <button
@@ -145,7 +148,10 @@
       </section>
       <section id="builderThemesPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Builder: Themes</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Builder</span></nav>
+            <h1>Themes</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" onclick="App.setActivePage('builderPage')" class="btn">Back To Builder</button>
           </div>
@@ -154,7 +160,10 @@
       </section>
       <section id="builderManagePagesPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Builder: Pages</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Builder</span></nav>
+            <h1>Pages</h1>
+          </div>
           <div class="page-heading-actions">
             <button id="builderOpenCreateLandingPageBtn" type="button" class="btn btn-primary">Create Page</button>
             <button type="button" onclick="App.builder.openBulkCreateFromManagePage();" class="btn">Bulk Create</button>
@@ -230,7 +239,10 @@
       </section>
       <section id="builderPageArchivesPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2><a href="#" class="page-heading-back-link" data-back-page="builderManagePagesPage">Builder: Pages</a> &rsaquo; Archives</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-page="builderManagePagesPage">Builder &rsaquo; Pages</a></nav>
+            <h1>Archives</h1>
+          </div>
         </div>
         <p class="page-heading-desc">Saved page archives. Click an archive to view or restore its pages.</p>
         <div class="table-wrap">
@@ -250,7 +262,10 @@
 
       <section id="builderPageArchiveDetailPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2 id="builderPageArchiveDetailHeading"></h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-page="builderPageArchivesPage">Archives</a></nav>
+            <h1 id="builderPageArchiveDetailHeading"></h1>
+          </div>
           <div class="page-heading-actions">
             <button id="builderPageArchiveRestoreAllBtn" type="button" class="btn btn-primary">Restore All</button>
           </div>
@@ -308,12 +323,15 @@
 
       <section id="builderPopulateFromWebPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2><a href="#" class="page-heading-back-link" data-back-page="builderManagePagesPage">Builder: Pages</a> &rsaquo; Populate from Web</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-page="builderManagePagesPage">Builder &rsaquo; Pages</a></nav>
+            <h1>Populate from Web</h1>
+          </div>
           <div class="page-heading-actions">
             <button id="builderPopulateRunBtn" type="button" class="btn" disabled>Run Populate</button>
           </div>
         </div>
-        <p class="page-heading-desc">Match crawled pages to Builder pages by title, then inject each page's content as a Paragraph section. Use the diagnostics below to verify matches before running.</p>
+        <p class="page-heading-desc">Match crawled pages to Builder pages by title and add each page's content as a Paragraph section; check the matches first.</p>
 
         <div class="standard-form-grid builder-populate-run-row" style="margin-bottom:1.5rem;">
           <label for="builderPopulateRunSelect">Crawl Run</label>
@@ -378,7 +396,10 @@
 
       <section id="builderPagesBulkEditPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2><a href="#" class="page-heading-back-link" data-back-page="builderManagePagesPage">Builder: Pages</a></h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-page="builderManagePagesPage">Builder &rsaquo; Pages</a></nav>
+            <h1>Bulk Edit Pages</h1>
+          </div>
         </div>
         <p id="builderPagesBulkEditSummary">No pages selected.</p>
         <form id="builderPagesBulkEditForm" class="standard-form-grid">
@@ -427,7 +448,10 @@
       </section>
       <section id="builderPagesPage" class="app-page hidden">
         <div id="builderPagesHeader" class="page-heading-row">
-          <h2 id="builderPagesFormTitle">Builder: Create Page</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Builder</span></nav>
+            <h1 id="builderPagesFormTitle">Create Page</h1>
+          </div>
           <div class="page-heading-actions">
             <button id="builderLandingPageHeaderPreviewBtn" type="button" class="btn">Preview</button>
             <button id="builderLandingPageHeaderSaveBtn" type="button" class="btn btn-save">Save Page</button>
@@ -583,18 +607,18 @@
       </section>
       <section id="builderLandingPagePreviewPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2 id="builderLandingPagePreviewTitle">Page Preview</h2>
+          <h1 id="builderLandingPagePreviewTitle">Page Preview</h1>
           <div class="page-heading-actions">
             <button id="builderLandingPagePreviewModeBtn" type="button" class="btn">Edit Mode</button>
             <button id="builderLandingPagePreviewBackBtn" type="button" class="btn">Back To Pages</button>
             <button type="button" onclick="App.setActivePage('builderPage')" class="btn">Back To Builder</button>
           </div>
         </div>
-        <div id="builderLandingPagePreviewHost"></div>
+        <div id="builderLandingPagePreviewHost" class="client-page-preview"></div>
       </section>
       <section id="builderLandingPageVisualEditorPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2 id="builderLandingPageVisualEditorTitle">Visual Page Editor</h2>
+          <h1 id="builderLandingPageVisualEditorTitle">Visual Page Editor</h1>
           <div class="page-heading-actions">
             <button id="builderLandingPageVisualModeBtn" type="button" class="btn">Preview Mode</button>
             <button id="builderLandingPageVisualSaveBtn" type="button" class="btn btn-save">Save All Changes</button>
@@ -612,21 +636,24 @@
           </select>
         </div>
         <div id="builderLandingVisualSaveNotice" class="builder-save-notice hidden" role="status" aria-live="polite"></div>
-        <div id="builderLandingPageVisualEditorHost"></div>
+        <div id="builderLandingPageVisualEditorHost" class="client-page-preview"></div>
       </section>
       <section id="builderLandingPageThankYouPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Thank You</h2>
+          <h1>Thank You</h1>
           <div class="page-heading-actions">
             <button id="builderLandingThankYouBackBtn" type="button" class="btn">Back To Preview</button>
             <button type="button" onclick="App.setActivePage('builderManagePagesPage')" class="btn">Back To Pages</button>
           </div>
         </div>
-        <div id="builderLandingThankYouHost"></div>
+        <div id="builderLandingThankYouHost" class="client-page-preview"></div>
       </section>
       <section id="builderFormsPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Builder: Forms</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Builder</span></nav>
+            <h1>Forms</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" onclick="App.setActivePage('builderPage')" class="btn">Back To Builder</button>
           </div>
@@ -635,7 +662,10 @@
       </section>
       <section id="builderAgentsPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Builder: Agents</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Builder</span></nav>
+            <h1>Agents</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" onclick="App.builder.openAgentsPage(); return false;" class="btn">Back To Agents</button>
             <button type="button" onclick="App.setActivePage('builderPage')" class="btn">Back To Builder</button>
@@ -726,7 +756,10 @@
       </section>
       <section id="builderTemplatesPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Builder: Templates</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Builder</span></nav>
+            <h1>Templates</h1>
+          </div>
           <div class="page-heading-actions">
             <button id="builderCreatePageTemplateBtn" type="button" class="btn btn-primary">Create Template</button>
             <button type="button" onclick="App.setActivePage('builderPage')" class="btn">Back To Builder</button>
@@ -869,7 +902,7 @@
             <p>These are the reusable form templates used as the foundation for saved forms.</p>
             <div id="builderFormTemplatesTableHost" class="builder-template-records-host"></div>
             <div id="builderFormTemplatesLibrary" class="builder-template-library"></div>
-            <div id="builderFormTemplatesPreviewHost"></div>
+            <div id="builderFormTemplatesPreviewHost" class="client-page-preview"></div>
           </div>
         </section>
 
@@ -925,14 +958,17 @@
               </div>
             </form>
             <div id="builderEmailTemplatesLibrary" class="builder-template-library"></div>
-            <div id="builderEmailTemplatesPreviewHost"></div>
+            <div id="builderEmailTemplatesPreviewHost" class="client-page-preview"></div>
           </div>
         </section>
 
       </section>
       <section id="builderToolsPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Builder: Extensions</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Builder</span></nav>
+            <h1>Extensions</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" onclick="App.builder.openExtensionsManager()" class="btn">Manage Extensions</button>
             <button type="button" onclick="App.setActivePage('builderPage')" class="btn">Back To Builder</button>
@@ -943,7 +979,10 @@
       </section>
       <section id="builderSiteImportPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Builder: Site Import</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Builder</span></nav>
+            <h1>Site Import</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" onclick="App.setActivePage('builderPage')" class="btn">Back To Builder</button>
           </div>
@@ -953,7 +992,10 @@
       </section>
       <section id="builderExtensionsManagerPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2><a href="#" class="page-heading-back-link" data-back-page="builderToolsPage">Builder: Extensions</a>: Manager</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-page="builderToolsPage">Builder &rsaquo; Extensions</a></nav>
+            <h1>Extension Manager</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" onclick="App.setActivePage('builderPage')" class="btn">Back To Builder</button>
           </div>
@@ -963,7 +1005,10 @@
       </section>
       <section id="builderExtensionIconBuilderPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Extension: Icon Builder</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Extension</span></nav>
+            <h1>Icon Builder</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" onclick="App.setActivePage('builderToolsPage')" class="btn">Back To Extensions</button>
             <button type="button" onclick="App.builder.openExtensionsManager()" class="btn">Manage Extensions</button>
@@ -1070,7 +1115,10 @@
       </section>
       <section id="builderExtensionScreenshotPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Extension: Screenshot</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Extension</span></nav>
+            <h1>Screenshot</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" onclick="App.setActivePage('builderToolsPage')" class="btn">Back To Extensions</button>
             <button type="button" onclick="App.builder.openExtensionsManager()" class="btn">Manage Extensions</button>
@@ -1102,13 +1150,16 @@
       </section>
       <section id="builderExtensionThumbnailPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Extension: Thumbnail</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Extension</span></nav>
+            <h1>Thumbnail</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" onclick="App.setActivePage('builderToolsPage')" class="btn">Back To Extensions</button>
             <button type="button" onclick="App.builder.openExtensionsManager()" class="btn">Manage Extensions</button>
           </div>
         </div>
-        <p class="page-heading-desc">Generate an image thumbnail from the first page of a PDF file location, upload it into Vercel Blob, and store it in Assets as type `Image` with category `Thumbnail`.</p>
+        <p class="page-heading-desc">Make a thumbnail from the first page of a PDF and save it in Assets as an Image in the Thumbnail category.</p>
         <form id="builderThumbnailForm" class="standard-form-grid">
           <label for="builderThumbnailLocationInput">PDF File Location</label>
           <input id="builderThumbnailLocationInput" name="file_location" />
@@ -1139,7 +1190,10 @@
       </section>
       <section id="builderExtensionNavProbePage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Extension: Nav Probe</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Extension</span></nav>
+            <h1>Nav Probe</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" onclick="App.setActivePage('builderToolsPage')" class="btn">Back To Extensions</button>
             <button type="button" onclick="App.builder.openExtensionsManager()" class="btn">Manage Extensions</button>
@@ -1172,7 +1226,10 @@
       </section>
       <section id="builderExtensionPopulateTitlesPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Extension: Populate Module Titles</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Extension</span></nav>
+            <h1>Populate Module Titles</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" onclick="App.setActivePage('builderToolsPage')" class="btn">Back To Extensions</button>
             <button type="button" onclick="App.builder.openExtensionsManager()" class="btn">Manage Extensions</button>
@@ -1182,7 +1239,10 @@
       </section>
       <section id="builderExtensionSeoAltTextPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Extension: SEO Alt Text</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Extension</span></nav>
+            <h1>SEO Alt Text</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" onclick="App.setActivePage('builderToolsPage')" class="btn">Back To Extensions</button>
             <button type="button" onclick="App.builder.openExtensionsManager()" class="btn">Manage Extensions</button>

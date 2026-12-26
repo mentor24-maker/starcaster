@@ -4078,7 +4078,7 @@ export function BuilderModuleCard({
 
       {!isExpanded ? (
         <div
-          className="builder-module-preview-button"
+          className="builder-module-preview-button client-page-preview"
           role="button"
           tabIndex={0}
           onClick={onToggleExpanded}

@@ -337,7 +337,7 @@ describe("FontsManager favourites (Font Library 8)", () => {
     expect(window.localStorage.getItem(VIEW_STORAGE_KEY)).toBe("favorites");
 
     await remount();
-    expect(favouritesButton().getAttribute("aria-pressed")).toBe("true");
+    expect(favouritesButton().getAttribute("aria-selected")).toBe("true");
     expect(rowNames()).toEqual(["Exo"]);
 
     click(button("All Fonts"));

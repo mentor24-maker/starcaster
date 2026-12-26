@@ -897,6 +897,7 @@ App.crm = (function () {
         (tab === 'import'   && panelId === 'crmImportPanel')
       );
       btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
     });
   }
 
@@ -1251,7 +1252,7 @@ App.crm = (function () {
     editingContactId = contact ? contact.id : null;
     const titleEl = el('crmContactPageTitle');
     if (titleEl) {
-      titleEl.innerHTML = `<a href="#" class="page-heading-back-link" onclick="App.crm.openPage(); return false;">CRM</a>: ${contact ? 'Edit' : 'Add'} Contact`;
+      titleEl.textContent = `${contact ? 'Edit' : 'Add'} Contact`;
     }
 
     const fields = allConfigFields(currentConfig);
@@ -2021,7 +2022,7 @@ ${fieldHtml}
 
     const titleEl = el('crmFormEditorTitle');
     if (titleEl) {
-      titleEl.innerHTML = `<a href="#" class="page-heading-back-link" onclick="App.crm.openPage(); return false;">CRM</a>: ${form ? 'Edit' : 'Create'} Form`;
+      titleEl.textContent = `${form ? 'Edit' : 'Create'} Form`;
     }
 
     if (el('crmFormEditorName'))        el('crmFormEditorName').value       = form?.name || '';
@@ -2171,7 +2172,7 @@ ${fieldHtml}
         if (editingFormId) {
           const titleEl = el('crmFormEditorTitle');
           if (titleEl) {
-            titleEl.innerHTML = '<a href="#" class="page-heading-back-link" onclick="App.crm.openPage(); return false;">CRM</a>: Edit Form';
+            titleEl.textContent = 'Edit Form';
           }
           try {
             window.history.replaceState(window.history.state, '', `#page=crmFormEditorPage&crmForm=${encodeURIComponent(editingFormId)}`);

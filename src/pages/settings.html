@@ -1,13 +1,16 @@
 
       <section id="settingsPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Settings</h2>
+          <h1>Settings</h1>
         </div>
         <p class="page-heading-desc">Settings page placeholder.</p>
       </section>
       <section id="envConfigPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Settings: Environment Configuration</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Settings</span></nav>
+            <h1>Environment Configuration</h1>
+          </div>
         </div>
         <p class="page-heading-desc">One source of truth for all infrastructure credentials. Secrets are masked.</p>
         <p>Changes update <code>process.env</code> immediately and write to Vercel's environment variables for the next deployment.</p>
@@ -48,7 +51,10 @@
       </section>
       <section id="settingsProfilePage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Settings: Profile</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Settings</span></nav>
+            <h1>Profile</h1>
+          </div>
         </div>
         <p class="page-heading-desc">Set the core identity for your account, including account contact details and profile branding.</p>
         <!-- The projects are listed once, on Settings › Projects (UI_RULES S7). -->
@@ -101,7 +107,10 @@
       </section>
       <section id="settingsProjectsPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Settings: Projects</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Settings</span></nav>
+            <h1>Projects</h1>
+          </div>
           <div class="page-heading-actions">
             <button id="settingsOpenCreateProjectBtn" type="button" onclick="App.settings.openProjectsCreate(); return false;" class="btn btn-primary">Create Project</button>
             <button type="button" onclick="App.setActivePage('settingsPage')" class="btn">Back To Settings</button>
@@ -149,7 +158,10 @@
       </section>
       <section id="settingsProjectDetailPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2><a href="#" class="page-heading-back-link" data-back-click="settings.openProjectsPage">Settings: Projects</a>: Edit</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-click="settings.openProjectsPage">Settings &rsaquo; Projects</a></nav>
+            <h1>Edit Project</h1>
+          </div>
         </div>
         <div id="settingsProjectDetailsEmpty" class="meta hidden">Project not found.</div>
         <div id="settingsProjectDetailsPanel" class="project-details-two-col">
@@ -327,13 +339,19 @@
       </section>
       <section id="settingsAgentsPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Settings: Agents</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Settings</span></nav>
+            <h1>Agents</h1>
+          </div>
         </div>
         <p class="page-heading-desc">Agents settings placeholder.</p>
       </section>
       <section id="settingsDatabasePage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Settings: Database</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Settings</span></nav>
+            <h1>Database</h1>
+          </div>
         </div>
         <h3>Database Connection</h3>
         <form id="dbConnectionForm" class="standard-form-grid form-grid-beside">
@@ -440,7 +458,10 @@
       </section>
       <section id="settingsApisPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2 id="settingsApisHeading">Settings: APIs</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Settings</span></nav>
+            <h1 id="settingsApisHeading">APIs</h1>
+          </div>
           <div class="page-heading-actions">
             <button id="apiSettingsAllBtn" type="button" class="btn">All APIs</button>
             <button id="apiSettingsToggleBtn" type="button" class="btn btn-primary">Add API</button>
@@ -626,7 +647,10 @@
 
       <section id="settingsAiQuotaPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Settings: AI Quota</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Settings</span></nav>
+            <h1>AI Quota</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" onclick="App.setActivePage('settingsPage')" class="btn">Back To Settings</button>
           </div>
@@ -637,7 +661,10 @@
 
       <section id="settingsConnectionsPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Settings: Connections</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Settings</span></nav>
+            <h1>Connections</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" onclick="App.setActivePage('settingsPage')" class="btn">Back To Settings</button>
           </div>
@@ -648,7 +675,10 @@
 
       <section id="settingsInvitationsPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Settings: Invitations</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Settings</span></nav>
+            <h1>Invitations</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" onclick="App.setActivePage('settingsPage')" class="btn">Back To Settings</button>
           </div>

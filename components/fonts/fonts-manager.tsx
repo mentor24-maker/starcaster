@@ -877,19 +877,21 @@ export default function FontsManager(): React.ReactElement {
       </div>
 
       {fonts && fonts.length ? (
-        <div className="fonts-manager-view-switch" role="group" aria-label="Which fonts to show">
+        <div className="fonts-manager-view-switch tab-bar" role="tablist" aria-label="Which fonts to show">
           <button
             type="button"
-            className="btn"
-            aria-pressed={view === 'all'}
+            className="tab-btn"
+            role="tab"
+            aria-selected={view === 'all'}
             onClick={() => chooseView('all')}
           >
             All Fonts
           </button>
           <button
             type="button"
-            className="btn"
-            aria-pressed={view === 'favorites'}
+            className="tab-btn"
+            role="tab"
+            aria-selected={view === 'favorites'}
             title={`The ${favoriteCount} ${favoriteCount === 1 ? 'font' : 'fonts'} you have starred`}
             onClick={() => chooseView('favorites')}
           >

@@ -13064,7 +13064,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
  * screen's title does (UI normalization 2 of 10, task 86bcyrqaw;
  * docs/UI_RULES.md R11). It was clamp(1.55rem, 2.1vw, 2rem).
  */
-.builder-react-root .admin-toolbar > .admin-section-heading {
+.builder-react-root .admin-toolbar .admin-section-heading {
   font-size: var(--page-title-size);
   line-height: var(--leading-tight);
 }

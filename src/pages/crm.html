@@ -1,6 +1,6 @@
       <section id="crmPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2 id="crmActiveTitle">CRM</h2>
+          <h1 id="crmActiveTitle">CRM</h1>
           <div class="page-heading-actions" id="crmActiveActions"></div>
         </div>
 
@@ -10,15 +10,15 @@
         </div>
 
         <div id="crmActiveState" class="hidden">
-          <div class="tab-bar" aria-label="CRM views">
-            <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="contacts">Contacts</button>
-            <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="forms">Forms</button>
-            <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="fields">Field Config</button>
-            <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="activity">Activity</button>
-            <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="pipeline">Pipeline</button>
-            <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="tasks">Follow-ups</button>
-            <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="find">Find</button>
-            <button type="button" class="crm-tab-btn tab-btn" data-crm-tab="import">Import &amp; Merge</button>
+          <div class="tab-bar" role="tablist" aria-label="CRM views">
+            <button type="button" class="crm-tab-btn tab-btn" role="tab" aria-selected="false" data-crm-tab="contacts">Contacts</button>
+            <button type="button" class="crm-tab-btn tab-btn" role="tab" aria-selected="false" data-crm-tab="forms">Forms</button>
+            <button type="button" class="crm-tab-btn tab-btn" role="tab" aria-selected="false" data-crm-tab="fields">Field Config</button>
+            <button type="button" class="crm-tab-btn tab-btn" role="tab" aria-selected="false" data-crm-tab="activity">Activity</button>
+            <button type="button" class="crm-tab-btn tab-btn" role="tab" aria-selected="false" data-crm-tab="pipeline">Pipeline</button>
+            <button type="button" class="crm-tab-btn tab-btn" role="tab" aria-selected="false" data-crm-tab="tasks">Follow-ups</button>
+            <button type="button" class="crm-tab-btn tab-btn" role="tab" aria-selected="false" data-crm-tab="find">Find</button>
+            <button type="button" class="crm-tab-btn tab-btn" role="tab" aria-selected="false" data-crm-tab="import">Import &amp; Merge</button>
           </div>
 
           <div id="crmContactsPanel">
@@ -67,21 +67,21 @@
 
           <div id="crmActivityPanel" class="hidden">
             <h3>Activity list</h3>
-            <p class="page-heading-desc">Videos you watched, sites you visited, bookmarks and flagged profiles. Scroll, filter by kind, date or tag, and tag them one at a time or several at once.</p>
+            <p class="page-heading-desc">Videos you watched, sites you visited, bookmarks and flagged profiles; filter by kind, date or tag, and tag them one at a time or in bulk.</p>
             <!-- React island. Mounted by react-entry.js; see components/activity-list/activity-list-panel.tsx. -->
             <div id="activityListReactRoot"></div>
           </div>
 
           <div id="crmPipelinePanel" class="hidden">
             <h3>Sales pipeline</h3>
-            <p class="page-heading-desc">Follow each lead from first contact to won or lost. Drag a card to another column, or use its Move to menu. Every move is written on the contact's History.</p>
+            <p class="page-heading-desc">Follow each lead from first contact to won or lost; drag a card to another column or use its Move to menu, and each move is logged.</p>
             <!-- React island. Mounted by react-entry.js; see components/crm-pipeline/crm-pipeline-board.tsx. -->
             <div id="crmPipelineReactRoot"></div>
           </div>
 
           <div id="crmFindPanel" class="hidden">
             <h3>Find Contacts</h3>
-            <p class="page-heading-desc">Search everyone, narrow by tag, pipeline column, when they joined or last booked, then save the result as a list that keeps itself up to date. Tag, move, email or export the people you choose.</p>
+            <p class="page-heading-desc">Search everyone, narrow by tag, column or date, and save the result as a list that keeps itself up to date.</p>
             <!-- React island. Mounted by react-entry.js; see components/crm-find/crm-find-panel.tsx. -->
             <div id="crmFindReactRoot"></div>
           </div>
@@ -105,7 +105,7 @@
 
       <section id="crmSetupPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Set Up CRM</h2>
+          <h1>Set Up CRM</h1>
           <div class="page-heading-actions">
             <button type="button" id="crmSetupCancelBtn" class="btn">Cancel</button>
           </div>
@@ -134,7 +134,10 @@
 
       <section id="crmAddEditContactPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2 id="crmContactPageTitle">Add Contact</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" onclick="App.crm.openPage(); return false;">CRM</a></nav>
+            <h1 id="crmContactPageTitle">Add Contact</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" id="crmContactCancelBtn" class="btn">Cancel</button>
           </div>
@@ -151,7 +154,10 @@
 
       <section id="crmFormEditorPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2 id="crmFormEditorTitle">CRM: Form</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" onclick="App.crm.openPage(); return false;">CRM</a></nav>
+            <h1 id="crmFormEditorTitle">Create Form</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" id="crmFormEditorCancelBtn" class="btn">Cancel</button>
             <button type="button" id="crmFormEmbedCodeBtn" class="btn">Embed Code</button>

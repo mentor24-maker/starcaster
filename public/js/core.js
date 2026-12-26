@@ -621,6 +621,42 @@ App.getInitialPage = function getInitialPage() {
   return 'contactsPage';
 };
 
+/**
+ * Sets a screen's one title and, where the screen sits inside another, the trail
+ * above it (Alphire UX 4.2: the title is the plain name, "Settings", never
+ * "Contacts: Settings"). `trail` is the parent's name, or '' for none. The trail
+ * element is made on first use, so a screen drawn without one can gain it.
+ */
+App.setPageTitle = function setPageTitle(headingEl, title, trail) {
+  if (!headingEl) return;
+  headingEl.textContent = String(title || '');
+  const row = headingEl.closest('.page-heading-row');
+  if (!row) return;
+  let wrap = headingEl.parentElement;
+  if (!wrap.classList.contains('page-heading-title')) {
+    wrap = document.createElement('div');
+    wrap.className = 'page-heading-title';
+    headingEl.parentElement.insertBefore(wrap, headingEl);
+    wrap.appendChild(headingEl);
+  }
+  let nav = wrap.querySelector('.page-trail');
+  const text = String(trail || '').trim();
+  if (!text) {
+    if (nav) nav.remove();
+    return;
+  }
+  if (!nav) {
+    nav = document.createElement('nav');
+    nav.className = 'page-trail';
+    nav.setAttribute('aria-label', 'Where you are');
+    wrap.insertBefore(nav, headingEl);
+  }
+  nav.textContent = '';
+  const span = document.createElement('span');
+  span.textContent = text;
+  nav.appendChild(span);
+};
+
 App.setActivePage = function setActivePage(pageId, options = {}) {
   const rawPageId = String(pageId || '').trim();
   const normalizedPageId = options.skipNormalize === true ? rawPageId : normalizeInitialPageId(pageId);

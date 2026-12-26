@@ -1,6 +1,6 @@
 <section id="contactsPage" class="app-page">
         <div class="page-heading-row">
-          <h2>Contacts</h2>
+          <h1>Contacts</h1>
           <div class="page-heading-actions">
             <button id="openAddContactPageBtn" type="button" class="btn btn-primary">Add Contact</button>
             <button id="importContactsToggleBtn" type="button" class="btn">Import Contacts</button>
@@ -59,7 +59,10 @@
       </section>
       <section id="contactsSettingsPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Contacts: Settings</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><span>Contacts</span></nav>
+            <h1>Settings</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" id="contactsSettingsBackBtn" class="btn">Return to Contacts</button>
           </div>
@@ -142,7 +145,10 @@
       </section>
       <section id="contactsPeerSitesPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2><a href="#" class="page-heading-back-link" data-back-page="contactsPage">Contacts</a>: Peer Sites</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-page="contactsPage">Contacts</a></nav>
+            <h1>Peer Sites</h1>
+          </div>
           <div class="page-heading-actions">
             <button id="contactsPeerSitesRefreshBtn" type="button" class="btn">Refresh</button>
           </div>
@@ -231,7 +237,10 @@
       </section>
       <section id="contactsPeerSiteDetailsPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2><a href="#" class="page-heading-back-link" data-back-page="contactsPeerSitesPage">Contacts: Peer Sites</a>: Details</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-page="contactsPeerSitesPage">Contacts &rsaquo; Peer Sites</a></nav>
+            <h1>Peer Site Details</h1>
+          </div>
           <div class="page-heading-actions">
             <button id="contactsPeerSiteDetailsEditBtn" type="button" class="btn">Edit Peer Site</button>
           </div>
@@ -330,7 +339,7 @@
       </section>
       <section id="contactsPersonasPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Contact Personas</h2>
+          <h1>Contact Personas</h1>
           <div class="page-heading-actions">
             <button id="openCreateContactPersonaFromLandingBtn" type="button" onclick="App.contactPersonas.openCreatePage(); return false;" class="btn btn-primary">Create Persona</button>
             <button type="button" onclick="App.contactPersonas.openPersonasPage(); return false;" class="btn">Back To Personas</button>
@@ -378,7 +387,7 @@
       </section>
       <section id="manageContactPersonasPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Manage Contact Personas</h2>
+          <h1>Manage Contact Personas</h1>
           <div class="page-heading-actions">
             <button id="openCreateContactPersonaPageBtn" type="button" onclick="App.contactPersonas.openCreatePage(); return false;" class="btn btn-primary">Create Persona</button>
             <button type="button" onclick="App.contactPersonas.openPersonasPage(); return false;" class="btn">Back To Personas</button>
@@ -388,13 +397,19 @@
       </section>
       <section id="createContactPersonaPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2><a href="#" class="page-heading-back-link" data-back-click="contactPersonas.openPersonasPage">Contacts: Personas</a>: Create</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-click="contactPersonas.openPersonasPage">Contacts &rsaquo; Personas</a></nav>
+            <h1>Create Persona</h1>
+          </div>
         </div>
         <p class="page-heading-desc">The create form now opens inline on the main Personas page.</p>
       </section>
       <section id="editContactPersonaPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2><a href="#" class="page-heading-back-link" data-back-click="contactPersonas.openPersonasPage">Contacts: Personas</a>: Edit</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-click="contactPersonas.openPersonasPage">Contacts &rsaquo; Personas</a></nav>
+            <h1>Edit Persona</h1>
+          </div>
           <div class="page-heading-actions">
             <button type="button" onclick="App.contactPersonas.openCreatePage(); return false;" class="btn btn-primary">Create Persona</button>
           </div>
@@ -422,7 +437,10 @@
       </section>
       <section id="addContactPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2><a href="#" class="page-heading-back-link" data-back-page="contactsPage">Contacts</a>: Add Contact</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-page="contactsPage">Contacts</a></nav>
+            <h1>Add Contact</h1>
+          </div>
         </div>
         <div class="add-contact-split">
           <div class="add-contact-split-col">
@@ -495,7 +513,10 @@
       </section>
       <section id="viewContactPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2><a href="#" class="page-heading-back-link" data-back-page="contactsPage">Contacts</a>: View</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-page="contactsPage">Contacts</a></nav>
+            <h1>View Contact</h1>
+          </div>
           <div class="page-heading-actions">
             <button id="editViewedContactBtn" type="button" class="btn">Edit Contact</button>
             <button id="cloneViewedContactBtn" type="button" class="btn">Clone Contact</button>
@@ -505,7 +526,10 @@
       </section>
       <section id="editContactPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2><a href="#" class="page-heading-back-link" data-back-page="contactsPage">Contacts</a>: Edit</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-page="contactsPage">Contacts</a></nav>
+            <h1>Edit Contact</h1>
+          </div>
           <div class="page-heading-actions">
             <button id="cloneEditedContactBtn" type="button" class="btn">Clone Contact</button>
           </div>
@@ -593,7 +617,10 @@
       </section>
       <section id="cloneContactPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2><a href="#" class="page-heading-back-link" data-back-page="contactsPage">Contacts</a>: Clone Contact</h2>
+          <div class="page-heading-title">
+            <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-page="contactsPage">Contacts</a></nav>
+            <h1>Clone Contact</h1>
+          </div>
         </div>
         <form id="contactCloneForm" class="standard-form-grid">
           <label>First Name</label>
@@ -656,7 +683,7 @@
       </section>
       <section id="contactsExplorePage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Explore Contacts</h2>
+          <h1>Explore Contacts</h1>
           <div class="page-heading-actions">
             <button id="viewSegmentsBtn" type="button" class="btn">View Segments</button>
           </div>
@@ -682,7 +709,7 @@
       </section>
       <section id="segmentsPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2>Segments</h2>
+          <h1>Segments</h1>
           <div class="page-heading-actions">
             <button id="createSegmentBtn" type="button" class="btn btn-primary">Create Segment</button>
             <button id="returnToSegmentsBtn" type="button" class="btn hidden">Close Preview</button>
@@ -708,7 +735,7 @@
       </section>
       <section id="segmentEditorPage" class="app-page hidden">
         <div class="page-heading-row">
-          <h2 id="segmentEditorHeading">Create Segment</h2>
+          <h1 id="segmentEditorHeading">Create Segment</h1>
           <div class="page-heading-actions">
             <button id="cancelSegmentEditBtn" type="button" class="btn">Cancel</button>
             <button id="saveSegmentEditBtn" type="button" class="btn btn-save">Save Segment</button>

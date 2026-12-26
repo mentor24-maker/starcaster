@@ -96,7 +96,7 @@ App.contactPersonas = (function () {
     const display = getActiveTypeDisplay();
     const displayPlural = getActiveTypeDisplayPlural();
 
-    const pageHeading = document.querySelector('#contactsPersonasPage h2');
+    const pageHeading = document.querySelector('#contactsPersonasPage h1');
     if (pageHeading) pageHeading.textContent = `Contact ${displayPlural}`;
     
     document.querySelectorAll('#contactsPersonasPage button[onclick*="openPersonasPage"]').forEach(b => {
@@ -116,7 +116,7 @@ App.contactPersonas = (function () {
     const saveBtn = document.querySelector('#contactPersonaForm button[type="submit"]');
     if (saveBtn) saveBtn.textContent = `Save ${display}`;
     
-    const editHeading = document.querySelector('#editContactPersonaPage h2');
+    const editHeading = document.querySelector('#editContactPersonaPage h1');
     if (editHeading) editHeading.textContent = `Edit Contact ${display}`;
     
     const editLabels = document.querySelectorAll('#contactPersonaEditForm label');

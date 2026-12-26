@@ -25,7 +25,8 @@ type BuilderWorkspaceProps = {
 // (UI normalization 2 of 10, task 86bcyrqaw — it used to stack
 // "Builder: Workspace" over "Page Builder").
 const hubTitleRow = {
-  title: 'Builder: Workspace',
+  title: 'Workspace',
+  trail: 'Builder',
   headerActions: (
     <button
       className="secondary-button"

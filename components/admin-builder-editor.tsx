@@ -182,16 +182,18 @@ type AdminBuilderEditorProps = {
   /** Called after a Publish succeeds — the shell moves focus to Close Builder. */
   onPublished?: () => void;
   /**
-   * The screen's one title. Builder › Workspace passes "Builder: Workspace"
+   * The screen's one title. Builder › Workspace passes "Workspace" with the trail "Builder"
    * and drops its own heading row, so the screen has a single title with its
    * buttons on the same row (UI normalization 2 of 10, task 86bcyrqaw).
    */
   title?: string;
+  /** The screen this one sits inside, shown as a trail above the title (Alphire UX 4.2). */
+  trail?: string;
   /** Extra buttons for the title row, after the mode switch (Workspace: Back To Builder). */
   headerActions?: ReactNode;
 };
 
-export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, onPublished, title = "Page Builder", headerActions }: AdminBuilderEditorProps = {}) {
+export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, onPublished, title = "Page Builder", trail, headerActions }: AdminBuilderEditorProps = {}) {
   const [builderMode, setBuilderMode] = useState<"templates" | "modules" | "pages">(initialMode ?? "templates");
   const [previewModalDevice, setPreviewModalDevice] = useState<BuilderPreviewFrameDevice | null>(null);
   const [pageTemplates, setPageTemplates] = useState<BuilderTemplateRecord[]>([]);
@@ -3279,7 +3281,10 @@ export function AdminBuilderEditor({ initialMode, initialRecordId, autoNewPage, 
       <div className="builder-editor-layout">
         <div className="builder-editor-layout-main">
       <div className="admin-toolbar">
-        <h2 className="admin-section-heading">{title}</h2>
+        <div className="page-heading-title">
+          {trail ? <nav className="page-trail" aria-label="Where you are"><span>{trail}</span></nav> : null}
+          <h1 className="admin-section-heading">{title}</h1>
+        </div>
         <div className="admin-actions builder-header-actions">
           {headerActions}
         </div>
