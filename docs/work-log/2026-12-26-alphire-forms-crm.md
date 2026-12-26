@@ -21,3 +21,7 @@ of squeezing the box to a sliver. Web-address and email boxes with no type
 (Website, social links) take the long width, a width class still beats the
 shared rule for number and date boxes, the CRM form preview (which shows the
 client's own form) is left alone, and only real headings get the larger size.
+
+### Second review round (Edit Project and the CRM form editor)
+
+Two screens broke when the boxes stopped being full width. On Edit Project, the two columns were forced wider than the page by the fixed-width boxes, so the right-hand cards ran off the edge; the columns can now shrink. In the CRM form editor, the caption and box in each setting only sat on separate lines because the box was full width; they now stack at every width. I then compared every screen that carries the new form styles, with the styles on and off, at 1440 and 1024 pixels wide, and found no other screen that scrolls sideways more than before.

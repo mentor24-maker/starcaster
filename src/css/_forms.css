@@ -454,5 +454,25 @@ body.alphire-admin .alphire-forms :where(td, th) :where(input, select, textarea)
   body.alphire-admin .alphire-forms .standard-form-grid > * { grid-column: 1; }
 }
 
+/* Edit Project (Settings > Projects): a 1fr track will not shrink below its
+   content, so the fixed-width boxes forced each column wider than the page.
+   minmax(0, 1fr) lets the columns shrink; the one-column layout under 900px
+   stays as main.css has it. */
+@media (min-width: 901px) {
+  body.alphire-admin .alphire-forms .project-details-two-col { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  body.alphire-admin .alphire-forms .modules-clusters-layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+body.alphire-admin .alphire-forms .project-details-two-col > *,
+body.alphire-admin .alphire-forms .modules-clusters-layout > * { min-width: 0; }
+body.alphire-admin .alphire-forms .project-details-two-col .labeled-form .form-row { grid-template-columns: 180px minmax(0, 1fr); }
+body.alphire-admin .alphire-forms .cluster-add-form { flex-wrap: wrap; }
+body.alphire-admin .alphire-forms .cluster-add-form input { flex: 1 1 8rem; min-width: 0; width: auto; }
+
+/* CRM form editor: a label holding a caption and a box stacks at every width.
+   The box was 100% wide, which hid that it was inline. Rows set beside their
+   label on purpose (-beside, colour, row) keep their own layout. */
+body.alphire-admin .alphire-forms .crm-form-editor-setting:not(.crm-form-editor-setting-beside, .crm-form-editor-setting-color, .crm-form-editor-setting-row, .crm-form-editor-setting-row-2) > :where(span:first-child, input, select, textarea):where(:not([type="checkbox"], [type="radio"], [type="color"])) { display: block; }
+body.alphire-admin .alphire-forms .crm-form-editor-setting:not(.crm-form-editor-setting-beside, .crm-form-editor-setting-color, .crm-form-editor-setting-row, .crm-form-editor-setting-row-2) > :where(input, select, textarea) { margin-top: 0.25rem; }
+
 /* The Add / Edit Contact fields are written by a script, one block each */
 body.alphire-admin .alphire-forms #crmContactFormFields { display: flex; flex-direction: column; gap: 0.75rem; }
