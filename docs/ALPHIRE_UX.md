@@ -225,3 +225,17 @@ Assets, Acquire, Engage and Training are the next two tickets.
   boxes are still unlabelled, as the list of screens not done yet; a page that
   reaches zero goes into `F1_DONE_PAGES`. It reads the markup in
   `src/pages` only: boxes a script builds are not seen.
+
+### Box widths reach only checked layouts (SC-1175, plan A)
+
+The three box widths are not applied to every box on a screen that wears
+`alphire-forms`. They apply only inside a layout that has been moved to the new
+look and opened in a browser: `.standard-form-grid`, `.form-field-above`,
+`.form-field-stack` and the Project Details `.labeled-form .form-row`. A box
+anywhere else keeps the width `legacy.css` gives it until its form is moved
+into one of those layouts and looked at. Four review rounds each found a screen
+that only lined up because its boxes were 100% wide (CRM Edit Contact History
+and Email, Settings Invitations, Follow-ups, Contacts filters); this keeps the
+rule from reaching a form nobody has opened. To bring a form in, wrap it in one
+of the layouts above, give the box a `field-w-*` class if it is not short, then
+open it at 1440 and 1024.

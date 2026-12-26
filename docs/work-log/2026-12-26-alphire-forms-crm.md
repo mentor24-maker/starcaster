@@ -27,3 +27,13 @@ client's own form) is left alone, and only real headings get the larger size.
 Two screens broke when the boxes stopped being full width. On Edit Project, the two columns were forced wider than the page by the fixed-width boxes, so the right-hand cards ran off the edge; the columns can now shrink. In the CRM form editor, the caption and box in each setting only sat on separate lines because the box was full width; they now stack at every width. I then compared every screen that carries the new form styles, with the styles on and off, at 1440 and 1024 pixels wide, and found no other screen that scrolls sideways more than before.
 
 Fourth round: on a phone, the Edit Project boxes had shrunk to a sliver because a rule from the last round kept the two-column label layout at every width. Under 721 pixels the label now sits above the box, the box takes the full row, and the small help lines lose their left indent.
+
+Fifth round (Dane chose plan A): the box-width rule used to reach every box on
+these screens, and each round turned up another form that had only lined up
+because its boxes stretched. The rule now reaches only forms that have been
+moved to the new layouts and opened, so every other box keeps today's width.
+That puts the History and Email forms on CRM Edit Contact, the Invitations
+signup link, the Follow-ups and Find panels and the Contacts Explore filters
+back as they were. The Add and Edit Contact form also stays at the left of the
+page instead of the middle. On the local test project, no box outside the new
+layouts changed width at 1440 or 1024 pixels wide.

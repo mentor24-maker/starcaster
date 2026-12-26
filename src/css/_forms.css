@@ -395,27 +395,28 @@ body.alphire-admin .alphire-forms [data-label-wrap="free"] :where(.standard-form
   overflow: visible;
 }
 
-/* The three widths. A text box is short unless it carries a width class; a
-   sentence-long box (a textarea, a web address) takes the long width. */
-body.alphire-admin .alphire-forms :where(input, select, textarea):where(:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"], .crm-form-preview-form *)) {
+/* The three widths (SC-1175, plan A: only checked forms). A box is narrowed
+   only inside a layout that has been moved to the new look and opened in a
+   browser: the shared form grid, a label-above block, a stacked field, a
+   Project Details row. Every other box keeps the width legacy.css gives it, so
+   a form nobody has looked at cannot be squeezed by a rule that reaches it by
+   accident. Inside a layout, a text box is short unless it carries a width
+   class; a sentence-long box (a textarea, a web address) takes the long width. */
+body.alphire-admin .alphire-forms :where(.standard-form-grid, .form-field-above, .form-field-stack, .labeled-form .form-row) :where(input, select, textarea):where(:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"], .crm-form-preview-form *)) {
   width: var(--field-w-short);
   max-width: 100%;
   font-size: var(--text-md);
   box-sizing: border-box;
 }
-body.alphire-admin .alphire-forms :where(textarea, input[type="url"], input[type="email"]):where(:not(.crm-form-preview-form *)) {
+body.alphire-admin .alphire-forms :where(.standard-form-grid, .form-field-above, .form-field-stack, .labeled-form .form-row) :where(textarea, input[type="url"], input[type="email"]):where(:not(.crm-form-preview-form *)) {
   width: var(--field-w-long);
 }
-body.alphire-admin .alphire-forms :where(input[type="number"]):where(:not(.crm-form-preview-form *)) {
+body.alphire-admin .alphire-forms :where(.standard-form-grid, .form-field-above, .form-field-stack, .labeled-form .form-row) :where(input[type="number"]):where(:not(.crm-form-preview-form *)) {
   width: var(--field-w-number);
-}
-body.alphire-admin .alphire-forms :where(input[type="file"]):where(:not(.crm-form-preview-form *)) { width: auto; max-width: 100%; }
-body.alphire-admin .alphire-forms :where(input[type="date"]):where(:not(.crm-form-preview-form *)) {
-  width: var(--field-w-short);
 }
 
 /* Blocks that used to carry inline widths */
-body.alphire-admin .alphire-forms .form-block-short { max-width: calc(var(--field-label-max) + var(--field-w-long) + 1rem); margin: 1.25rem auto; }
+body.alphire-admin .alphire-forms .form-block-short { max-width: calc(var(--field-label-max) + var(--field-w-long) + 1rem); margin: 1.25rem 0; }
 body.alphire-admin .alphire-forms .form-block-wide { max-width: 800px; margin-top: 1rem; }
 body.alphire-admin .alphire-forms .form-block-divided { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-light); }
 body.alphire-admin .alphire-forms .form-block-stacked { display: block; }
