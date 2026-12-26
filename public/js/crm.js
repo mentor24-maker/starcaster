@@ -1265,7 +1265,7 @@ App.crm = (function () {
         const inputHtml = f.type === 'textarea'
           ? `<textarea id="crmCtField_${escHtml(f.key)}" name="${escHtml(f.key)}" rows="3">${val}</textarea>`
           : `<input id="crmCtField_${escHtml(f.key)}" name="${escHtml(f.key)}" type="${escHtml(f.type)}" value="${val}" />`;
-        return `<label>${escHtml(f.label)}</label>${inputHtml}`;
+        return `<div class="form-field-above"><label for="crmCtField_${escHtml(f.key)}">${escHtml(f.label)}</label>${inputHtml}</div>`;
       }).join('');
     }
 

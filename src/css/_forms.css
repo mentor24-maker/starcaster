@@ -364,6 +364,9 @@ body.alphire-admin .alphire-forms .standard-form-grid {
   row-gap: 0.75rem;
 }
 
+/* a grid child may shrink below its content, so a long box never pushes the page sideways */
+body.alphire-admin .alphire-forms .standard-form-grid > * { min-width: 0; }
+
 /* two-lines is the default: a label that has not chosen wraps to two lines */
 body.alphire-admin .alphire-forms :where(.standard-form-grid > label, .form-group > label, .form-field-stack > span, .form-field-above > label, .form-row > label) {
   display: -webkit-box;
@@ -394,20 +397,20 @@ body.alphire-admin .alphire-forms [data-label-wrap="free"] :where(.standard-form
 
 /* The three widths. A text box is short unless it carries a width class; a
    sentence-long box (a textarea, a web address) takes the long width. */
-body.alphire-admin .alphire-forms :where(input, select, textarea):where(:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"])) {
+body.alphire-admin .alphire-forms :where(input, select, textarea):where(:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"], .crm-form-preview-form *)) {
   width: var(--field-w-short);
   max-width: 100%;
   font-size: var(--text-md);
   box-sizing: border-box;
 }
-body.alphire-admin .alphire-forms :where(textarea, input[type="url"], input[type="email"]) {
+body.alphire-admin .alphire-forms :where(textarea, input[type="url"], input[type="email"]):where(:not(.crm-form-preview-form *)) {
   width: var(--field-w-long);
 }
-body.alphire-admin .alphire-forms input[type="number"] {
+body.alphire-admin .alphire-forms :where(input[type="number"]):where(:not(.crm-form-preview-form *)) {
   width: var(--field-w-number);
 }
-body.alphire-admin .alphire-forms input[type="file"] { width: auto; max-width: 100%; }
-body.alphire-admin .alphire-forms input[type="date"] {
+body.alphire-admin .alphire-forms :where(input[type="file"]):where(:not(.crm-form-preview-form *)) { width: auto; max-width: 100%; }
+body.alphire-admin .alphire-forms :where(input[type="date"]):where(:not(.crm-form-preview-form *)) {
   width: var(--field-w-short);
 }
 
@@ -420,7 +423,8 @@ body.alphire-admin .alphire-forms .form-field-stack { display: flex; flex-direct
 body.alphire-admin .alphire-forms .form-rule { margin: 2rem 0; border: 0; border-top: 1px solid var(--border-light); }
 body.alphire-admin .alphire-forms .col-min-wide { min-width: 200px; }
 body.alphire-admin .alphire-forms .crm-timeline-root { max-width: 640px; margin-top: 2rem; }
-body.alphire-admin .alphire-forms .standard-form-grid-full { grid-column: 1 / -1; font-size: var(--text-lg); text-align: left; margin: 0 0 0.25rem; }
+body.alphire-admin .alphire-forms .standard-form-grid-full { grid-column: 1 / -1; text-align: left; margin: 0 0 0.25rem; }
+body.alphire-admin .alphire-forms :where(h3, h4).standard-form-grid-full { font-size: var(--text-lg); }
 
 /* Words a script writes into a table */
 body.alphire-admin .alphire-forms .table-empty-cell { text-align: center; padding: 2rem; color: var(--ink-secondary); }
@@ -435,6 +439,20 @@ body.alphire-admin .alphire-forms .campaign-combobox :where(input, select) { wid
 
 /* A box inside a table cell fills its cell: the column sets the width, and a
    fixed box would push the next column out of view. */
-body.alphire-admin .alphire-forms td :where(input, select, textarea):where(:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])) {
+body.alphire-admin .alphire-forms :where(td, th) :where(input, select, textarea):where(:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"])) {
   width: 100%;
 }
+
+/* On a phone the label sits above its box instead of beside it, so the box
+   keeps the room (Alphire UX 6.2). */
+@media (max-width: 640px) {
+  body.alphire-admin .alphire-forms .standard-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.35rem;
+  }
+  /* a row that asked for column 2 (Save Profile) would add a second column */
+  body.alphire-admin .alphire-forms .standard-form-grid > * { grid-column: 1; }
+}
+
+/* The Add / Edit Contact fields are written by a script, one block each */
+body.alphire-admin .alphire-forms #crmContactFormFields { display: flex; flex-direction: column; gap: 0.75rem; }

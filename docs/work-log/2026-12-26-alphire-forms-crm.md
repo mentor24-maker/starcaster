@@ -11,3 +11,13 @@ page looks exactly as it did. A new check, F1, fails the build if one of these
 three screens gets a box with no label, and prints how many unlabelled boxes
 the other screens still have, so the next tickets know where to start. Inline
 widths and colours on these screens moved into the stylesheet.
+
+Review round 1: the Add and Edit Contact form in the CRM runs its labels and
+boxes together on one line once boxes stopped stretching, so each pair now sits
+in its own block with the label tied to its box. Contacts filter boxes sit in
+the table's header cells, so the "fill your cell" rule now covers header cells
+too and the table keeps its old width. On a phone, label and box stack instead
+of squeezing the box to a sliver. Web-address and email boxes with no type
+(Website, social links) take the long width, a width class still beats the
+shared rule for number and date boxes, the CRM form preview (which shows the
+client's own form) is left alone, and only real headings get the larger size.
