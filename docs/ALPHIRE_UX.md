@@ -239,3 +239,12 @@ and Email, Settings Invitations, Follow-ups, Contacts filters); this keeps the
 rule from reaching a form nobody has opened. To bring a form in, wrap it in one
 of the layouts above, give the box a `field-w-*` class if it is not short, then
 open it at 1440 and 1024.
+
+Two known exceptions, both looked at and kept on purpose (SC-1175, round 5):
+
+- The **Setting** list on Contacts, Settings is 256px wide where `main` has
+  598px. It sits in a `.form-row` the layouts above reach, holds four short
+  words, and reads fully at that width.
+- A CRM **Number** field on Add and Edit Contact gets `field-w-short`
+  (`public/js/crm.js`, `openAddEditContact`), because a value such as
+  `12500000` is cut off in the six-character box the number rule gives.

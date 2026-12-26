@@ -1264,7 +1264,7 @@ App.crm = (function () {
           : escHtml(String(contact?.data?.[f.key] || ''));
         const inputHtml = f.type === 'textarea'
           ? `<textarea id="crmCtField_${escHtml(f.key)}" name="${escHtml(f.key)}" rows="3">${val}</textarea>`
-          : `<input id="crmCtField_${escHtml(f.key)}" name="${escHtml(f.key)}" type="${escHtml(f.type)}" value="${val}" />`;
+          : `<input id="crmCtField_${escHtml(f.key)}" name="${escHtml(f.key)}" type="${escHtml(f.type)}"${f.type === 'number' ? ' class="field-w-short"' : ''} value="${val}" />`;
         return `<div class="form-field-above"><label for="crmCtField_${escHtml(f.key)}">${escHtml(f.label)}</label>${inputHtml}</div>`;
       }).join('');
     }
