@@ -1371,7 +1371,7 @@ function checkScreenTitles(files) {
 // and every other page under src/pages is only counted, so the list of screens
 // not done yet is printed rather than failing the commit. A page that reaches
 // zero belongs in F1_DONE_PAGES in the same change.
-const F1_DONE_PAGES = new Set(['src/pages/crm.html', 'src/pages/contacts.html', 'src/pages/settings.html']);
+const F1_DONE_PAGES = new Set(['src/pages/crm.html', 'src/pages/contacts.html', 'src/pages/settings.html', 'src/pages/messaging.html', 'src/pages/campaigns.html']);
 function f1Problems(src) {
   const out = [];
   const lineOf = (i) => src.slice(0, i).split('\n').length;

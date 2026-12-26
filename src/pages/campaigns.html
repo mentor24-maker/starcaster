@@ -38,9 +38,9 @@
           <table>
             <thead>
               <tr class="table-filter-row">
-                <th><input id="campaignFilterName" placeholder="Name" /></th>
+                <th><input aria-label="Name" id="campaignFilterName" placeholder="Name" /></th>
                 <th>
-                  <select id="campaignFilterStatus">
+                  <select aria-label="Status" id="campaignFilterStatus">
                     <option value="">All Status</option>
                     <option value="draft">Draft</option>
                     <option value="pending">Pending</option>
@@ -54,26 +54,26 @@
                   </select>
                 </th>
                 <th>
-                  <select id="campaignFilterSegment">
+                  <select aria-label="Segments" id="campaignFilterSegment">
                     <option value="">All Segments</option>
                   </select>
                 </th>
                 <th>
-                  <select id="campaignFilterChannel">
+                  <select aria-label="Channels" id="campaignFilterChannel">
                     <option value="">All Channels</option>
                   </select>
                 </th>
                 <th>
-                  <select id="campaignFilterTemplate">
+                  <select aria-label="Templates" id="campaignFilterTemplate">
                     <option value="">All Templates</option>
                   </select>
                 </th>
                 <th>
-                  <select id="campaignFilterPage">
+                  <select aria-label="Pages" id="campaignFilterPage">
                     <option value="">All Pages</option>
                   </select>
                 </th>
-                <th><input id="campaignFilterSubject" placeholder="Subject" /></th>
+                <th><input aria-label="Subject" id="campaignFilterSubject" placeholder="Subject" /></th>
                 <th><button id="campaignFilterBtn" type="button" class="btn">Filter</button></th>
               </tr>
               <tr>
@@ -109,10 +109,10 @@
               <h3 style="margin: 1rem 0 0.75rem 0;">Mechanics</h3>
               
               <div class="standard-form-grid" style="margin: 0;">
-                <label for="campaignNameInput"><strong>Campaign Name:</strong></label>
+                <label for="campaignNameInput">Campaign Name</label>
                 <input id="campaignNameInput" name="name" required />
               
-                <label for="campaignStatusSelect"><strong>Status:</strong></label>
+                <label for="campaignStatusSelect">Status</label>
                 <select name="status" id="campaignStatusSelect">
                   <option value="draft">Draft</option>
                   <option value="pending" selected>Pending</option>
@@ -125,7 +125,7 @@
                   <option value="sent">Sent</option>
                 </select>
 
-                <label for="campaignChannelSelect"><strong>Channel:</strong></label>
+                <label for="campaignChannelSelect">Channel</label>
                 <select name="channelId" id="campaignChannelSelect" required>
                   <option value="">Channel</option>
                 </select>
@@ -133,25 +133,25 @@
               
               <div id="campaignMechanicsConditional" class="standard-form-grid" style="margin: 0; display: none;">
                 
-                  <label for="campaignEmailTemplateSelect"><strong>Template:</strong></label>
+                  <label for="campaignEmailTemplateSelect">Template</label>
                   <select name="emailTemplateId" id="campaignEmailTemplateSelect">
                     <option value="">Template (optional)</option>
                   </select>
                 
                 
-                  <label for="campaignThemeSelect"><strong>Theme:</strong></label>
+                  <label for="campaignThemeSelect">Theme</label>
                   <select name="themeId" id="campaignThemeSelect">
                     <option value="">Theme (optional)</option>
                   </select>
                 
                 
-                  <label for="campaignLandingPageSelect"><strong>Page:</strong></label>
+                  <label for="campaignLandingPageSelect">Page</label>
                   <select name="landingPageId" id="campaignLandingPageSelect">
                     <option value="">Page</option>
                   </select>
                 
                 
-                  <label for="campaignSegmentSelect"><strong>Segment:</strong></label>
+                  <label for="campaignSegmentSelect">Segment</label>
                   <select name="segmentId" id="campaignSegmentSelect">
                     <option value="">Segment (optional)</option>
                   </select>
@@ -162,9 +162,9 @@
               <div id="campaignContentConditional" style="margin: 0; display: none;">
 
                   <div class="campaign-content-row" data-field-id="campaignTopicSelect">
-                    <label for="campaignTopicSearch"><strong>Topics:</strong></label>
+                    <label for="campaignTopicSearch">Topics</label>
                     <div class="campaign-combobox">
-                      <select name="topicId" id="campaignTopicSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
+                      <select aria-label="Topic" name="topicId" id="campaignTopicSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
                         <option value=""></option>
                       </select>
                       <input type="text" id="campaignTopicSearch" autocomplete="off" aria-autocomplete="list" aria-controls="campaignTopicListbox" aria-expanded="false" />
@@ -173,9 +173,9 @@
                   </div>
 
                   <div class="campaign-content-row" data-field-id="campaignHeadlineSelect">
-                    <label for="campaignHeadlineSearch"><strong>Headline:</strong></label>
+                    <label for="campaignHeadlineSearch">Headline</label>
                     <div class="campaign-combobox">
-                      <select name="headlineId" id="campaignHeadlineSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
+                      <select aria-label="Headline" name="headlineId" id="campaignHeadlineSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
                         <option value=""></option>
                       </select>
                       <input type="text" id="campaignHeadlineSearch" autocomplete="off" aria-autocomplete="list" aria-controls="campaignHeadlineListbox" aria-expanded="false" />
@@ -184,9 +184,9 @@
                   </div>
 
                   <div class="campaign-content-row" data-field-id="campaignEmailSelect">
-                    <label for="campaignEmailSearch"><strong>Email Body:</strong></label>
+                    <label for="campaignEmailSearch">Email Body</label>
                     <div class="campaign-combobox">
-                      <select name="emailId" id="campaignEmailSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
+                      <select aria-label="Email" name="emailId" id="campaignEmailSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
                         <option value=""></option>
                       </select>
                       <input type="text" id="campaignEmailSearch" autocomplete="off" aria-autocomplete="list" aria-controls="campaignEmailListbox" aria-expanded="false" />
@@ -195,9 +195,9 @@
                   </div>
 
                   <div class="campaign-content-row" data-field-id="campaignSubjectLineSelect">
-                    <label for="campaignSubjectLineSearch"><strong>Subject Line:</strong></label>
+                    <label for="campaignSubjectLineSearch">Subject Line</label>
                     <div class="campaign-combobox">
-                      <select name="subjectLineId" id="campaignSubjectLineSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
+                      <select aria-label="Subject Line" name="subjectLineId" id="campaignSubjectLineSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
                         <option value=""></option>
                       </select>
                       <input type="text" id="campaignSubjectLineSearch" autocomplete="off" aria-autocomplete="list" aria-controls="campaignSubjectLineListbox" aria-expanded="false" />
@@ -206,9 +206,9 @@
                   </div>
 
                   <div class="campaign-content-row" data-field-id="campaignBlurbSelect">
-                    <label for="campaignBlurbSearch"><strong>Blurb:</strong></label>
+                    <label for="campaignBlurbSearch">Blurb</label>
                     <div class="campaign-combobox">
-                      <select name="blurbId" id="campaignBlurbSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
+                      <select aria-label="Blurb" name="blurbId" id="campaignBlurbSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
                         <option value=""></option>
                       </select>
                       <input type="text" id="campaignBlurbSearch" autocomplete="off" aria-autocomplete="list" aria-controls="campaignBlurbListbox" aria-expanded="false" />
@@ -217,9 +217,9 @@
                   </div>
 
                   <div class="campaign-content-row" data-field-id="campaignPitchSelect">
-                    <label for="campaignPitchSearch"><strong>Pitch:</strong></label>
+                    <label for="campaignPitchSearch">Pitch</label>
                     <div class="campaign-combobox">
-                      <select name="pitchId" id="campaignPitchSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
+                      <select aria-label="Pitch" name="pitchId" id="campaignPitchSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
                         <option value=""></option>
                       </select>
                       <input type="text" id="campaignPitchSearch" autocomplete="off" aria-autocomplete="list" aria-controls="campaignPitchListbox" aria-expanded="false" />
@@ -228,9 +228,9 @@
                   </div>
 
                   <div class="campaign-content-row" data-field-id="campaignSubheadingSelect">
-                    <label for="campaignSubheadingSearch"><strong>Sub-heading:</strong></label>
+                    <label for="campaignSubheadingSearch">Sub-heading</label>
                     <div class="campaign-combobox">
-                      <select name="subheadingId" id="campaignSubheadingSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
+                      <select aria-label="Subheading" name="subheadingId" id="campaignSubheadingSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
                         <option value=""></option>
                       </select>
                       <input type="text" id="campaignSubheadingSearch" autocomplete="off" aria-autocomplete="list" aria-controls="campaignSubheadingListbox" aria-expanded="false" />
@@ -239,9 +239,9 @@
                   </div>
 
                   <div class="campaign-content-row" data-field-id="campaignTaglineSelect">
-                    <label for="campaignTaglineSearch"><strong>Tagline:</strong></label>
+                    <label for="campaignTaglineSearch">Tagline</label>
                     <div class="campaign-combobox">
-                      <select name="taglineId" id="campaignTaglineSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
+                      <select aria-label="Tagline" name="taglineId" id="campaignTaglineSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
                         <option value=""></option>
                       </select>
                       <input type="text" id="campaignTaglineSearch" autocomplete="off" aria-autocomplete="list" aria-controls="campaignTaglineListbox" aria-expanded="false" />
@@ -250,9 +250,9 @@
                   </div>
 
                   <div class="campaign-content-row" data-field-id="campaignArticleSelect">
-                    <label for="campaignArticleSearch"><strong>Article:</strong></label>
+                    <label for="campaignArticleSearch">Article</label>
                     <div class="campaign-combobox">
-                      <select name="articleId" id="campaignArticleSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
+                      <select aria-label="Article" name="articleId" id="campaignArticleSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
                         <option value=""></option>
                       </select>
                       <input type="text" id="campaignArticleSearch" autocomplete="off" aria-autocomplete="list" aria-controls="campaignArticleListbox" aria-expanded="false" />
@@ -261,9 +261,9 @@
                   </div>
 
                   <div class="campaign-content-row" data-field-id="campaignReportSelect">
-                    <label for="campaignReportSearch"><strong>Report:</strong></label>
+                    <label for="campaignReportSearch">Report</label>
                     <div class="campaign-combobox">
-                      <select name="reportId" id="campaignReportSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
+                      <select aria-label="Report" name="reportId" id="campaignReportSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
                         <option value=""></option>
                       </select>
                       <input type="text" id="campaignReportSearch" autocomplete="off" aria-autocomplete="list" aria-controls="campaignReportListbox" aria-expanded="false" />
@@ -272,9 +272,9 @@
                   </div>
 
                   <div class="campaign-content-row" data-field-id="campaignWhitePaperSelect">
-                    <label for="campaignWhitePaperSearch"><strong>White Paper:</strong></label>
+                    <label for="campaignWhitePaperSearch">White Paper</label>
                     <div class="campaign-combobox">
-                      <select name="whitePaperId" id="campaignWhitePaperSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
+                      <select aria-label="White Paper" name="whitePaperId" id="campaignWhitePaperSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
                         <option value=""></option>
                       </select>
                       <input type="text" id="campaignWhitePaperSearch" autocomplete="off" aria-autocomplete="list" aria-controls="campaignWhitePaperListbox" aria-expanded="false" />
@@ -283,9 +283,9 @@
                   </div>
 
                   <div class="campaign-content-row" data-field-id="campaignEbookSelect">
-                    <label for="campaignEbookSearch"><strong>eBook:</strong></label>
+                    <label for="campaignEbookSearch">eBook</label>
                     <div class="campaign-combobox">
-                      <select name="ebookId" id="campaignEbookSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
+                      <select aria-label="Ebook" name="ebookId" id="campaignEbookSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
                         <option value=""></option>
                       </select>
                       <input type="text" id="campaignEbookSearch" autocomplete="off" aria-autocomplete="list" aria-controls="campaignEbookListbox" aria-expanded="false" />
@@ -294,9 +294,9 @@
                   </div>
 
                   <div class="campaign-content-row" data-field-id="campaignPostSelect">
-                    <label for="campaignPostSearch"><strong>Post:</strong></label>
+                    <label for="campaignPostSearch">Post</label>
                     <div class="campaign-combobox">
-                      <select name="postId" id="campaignPostSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
+                      <select aria-label="Post" name="postId" id="campaignPostSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
                         <option value=""></option>
                       </select>
                       <input type="text" id="campaignPostSearch" autocomplete="off" aria-autocomplete="list" aria-controls="campaignPostListbox" aria-expanded="false" />
@@ -305,9 +305,9 @@
                   </div>
 
                   <div class="campaign-content-row" data-field-id="campaignDescriptionSelect">
-                    <label for="campaignDescriptionSearch"><strong>Description:</strong></label>
+                    <label for="campaignDescriptionSearch">Description</label>
                     <div class="campaign-combobox">
-                      <select name="descriptionId" id="campaignDescriptionSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
+                      <select aria-label="Description" name="descriptionId" id="campaignDescriptionSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
                         <option value=""></option>
                       </select>
                       <input type="text" id="campaignDescriptionSearch" autocomplete="off" aria-autocomplete="list" aria-controls="campaignDescriptionListbox" aria-expanded="false" />
@@ -316,9 +316,9 @@
                   </div>
 
                   <div class="campaign-content-row" data-field-id="campaignTranscriptSelect">
-                    <label for="campaignTranscriptSearch"><strong>Transcript:</strong></label>
+                    <label for="campaignTranscriptSearch">Transcript</label>
                     <div class="campaign-combobox">
-                      <select name="transcriptId" id="campaignTranscriptSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
+                      <select aria-label="Transcript" name="transcriptId" id="campaignTranscriptSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
                         <option value=""></option>
                       </select>
                       <input type="text" id="campaignTranscriptSearch" autocomplete="off" aria-autocomplete="list" aria-controls="campaignTranscriptListbox" aria-expanded="false" />
@@ -327,9 +327,9 @@
                   </div>
 
                   <div class="campaign-content-row" data-field-id="campaignCommentSelect">
-                    <label for="campaignCommentSearch"><strong>Comment:</strong></label>
+                    <label for="campaignCommentSearch">Comment</label>
                     <div class="campaign-combobox">
-                      <select name="commentId" id="campaignCommentSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
+                      <select aria-label="Comment" name="commentId" id="campaignCommentSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
                         <option value=""></option>
                       </select>
                       <input type="text" id="campaignCommentSearch" autocomplete="off" aria-autocomplete="list" aria-controls="campaignCommentListbox" aria-expanded="false" />
@@ -338,9 +338,9 @@
                   </div>
 
                   <div class="campaign-content-row" data-field-id="campaignTweetSelect">
-                    <label for="campaignTweetSearch"><strong>Tweet:</strong></label>
+                    <label for="campaignTweetSearch">Tweet</label>
                     <div class="campaign-combobox">
-                      <select name="tweetId" id="campaignTweetSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
+                      <select aria-label="Tweet" name="tweetId" id="campaignTweetSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
                         <option value=""></option>
                       </select>
                       <input type="text" id="campaignTweetSearch" autocomplete="off" aria-autocomplete="list" aria-controls="campaignTweetListbox" aria-expanded="false" />
@@ -349,9 +349,9 @@
                   </div>
 
                   <div class="campaign-content-row" data-field-id="campaignCtaSelect">
-                    <label for="campaignCtaSearch"><strong>CTA:</strong></label>
+                    <label for="campaignCtaSearch">CTA</label>
                     <div class="campaign-combobox">
-                      <select name="ctaId" id="campaignCtaSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
+                      <select aria-label="Cta" name="ctaId" id="campaignCtaSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
                         <option value=""></option>
                       </select>
                       <input type="text" id="campaignCtaSearch" autocomplete="off" aria-autocomplete="list" aria-controls="campaignCtaListbox" aria-expanded="false" />
@@ -360,9 +360,9 @@
                   </div>
 
                   <div class="campaign-content-row" data-field-id="campaignPrimaryImageSelect">
-                    <label for="campaignPrimaryImagePickerBtn"><strong>Primary Image:</strong></label>
+                    <label for="campaignPrimaryImagePickerBtn">Primary Image</label>
                     <div class="campaign-asset-picker">
-                      <select name="primaryImageId" id="campaignPrimaryImageSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
+                      <select aria-label="Primary Image" name="primaryImageId" id="campaignPrimaryImageSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
                         <option value=""></option>
                       </select>
                       <button id="campaignPrimaryImagePickerBtn" type="button" class="btn">Choose Image</button>
@@ -371,9 +371,9 @@
                   </div>
 
                   <div class="campaign-content-row" data-field-id="campaignPrimaryVideoSelect">
-                    <label for="campaignPrimaryVideoSearch"><strong>Primary Video:</strong></label>
+                    <label for="campaignPrimaryVideoSearch">Primary Video</label>
                     <div class="campaign-combobox">
-                      <select name="primaryVideoId" id="campaignPrimaryVideoSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
+                      <select aria-label="Primary Video" name="primaryVideoId" id="campaignPrimaryVideoSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
                         <option value=""></option>
                       </select>
                       <input type="text" id="campaignPrimaryVideoSearch" autocomplete="off" aria-autocomplete="list" aria-controls="campaignPrimaryVideoListbox" aria-expanded="false" />
@@ -382,9 +382,9 @@
                   </div>
 
                   <div class="campaign-content-row" data-field-id="campaignLeadMagnetSelect">
-                    <label for="campaignLeadMagnetSearch"><strong>Lead Magnet:</strong></label>
+                    <label for="campaignLeadMagnetSearch">Lead Magnet</label>
                     <div class="campaign-combobox">
-                      <select name="leadMagnetId" id="campaignLeadMagnetSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
+                      <select aria-label="Lead Magnet" name="leadMagnetId" id="campaignLeadMagnetSelect" class="campaign-combobox-native" tabindex="-1" aria-hidden="true">
                         <option value=""></option>
                       </select>
                       <input type="text" id="campaignLeadMagnetSearch" autocomplete="off" aria-autocomplete="list" aria-controls="campaignLeadMagnetListbox" aria-expanded="false" />
@@ -393,19 +393,12 @@
                   </div>
 
                   <div class="campaign-content-row" data-field-id="campaignHashtagGroupSelect">
-                    <label for="campaignHashtagPickerBtn"><strong>Hashtags:</strong></label>
+                    <label for="campaignHashtagPickerBtn">Hashtags</label>
                     <div class="campaign-hashtag-picker">
                       <input type="hidden" name="hashtagsText" id="campaignHashtagGroupSelect" />
                       <button id="campaignHashtagPickerBtn" type="button" class="btn">Choose Hashtags</button>
                       <div id="campaignHashtagSummary" class="campaign-hashtag-summary">No hashtags selected</div>
                     </div>
-                  </div>
-
-                  <div class="campaign-content-row" data-field-id="campaignLeadMagnetSelect">
-                    <label for="campaignLeadMagnetSelect"><strong>Lead Magnet:</strong></label>
-                    <select name="leadMagnetId" id="campaignLeadMagnetSelect">
-                      <option value="">Lead Magnet</option>
-                    </select>
                   </div>
 
                 <button id="campaignAddContentBtn" type="button" class="btn">Add Content</button>

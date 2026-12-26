@@ -511,16 +511,16 @@ App.messaging = (function () {
             <div class="messaging-create-content-column messaging-create-content-form">
               <form id="${ids.creatorFormId}" class="stack-form labeled-form" style="max-width: none;">
                 <div class="form-row">
-                  <label for="${ids.creatorTopicId}"><strong>Topic:</strong></label>
+                  <label for="${ids.creatorTopicId}">Topic</label>
                   <select id="${ids.creatorTopicId}" name="topic" data-messaging-topic-select="true">
                     <option value="">No Topic</option>
                   </select>
                 </div>
                 <input id="${ids.creatorPromptId}" name="prompt_id" type="hidden" />
                 <div class="form-row">
-                  <label for="${ids.creatorPrimaryId}"><strong>${config.singularLabel}/Prompt:</strong></label>
+                  <label for="${ids.creatorPrimaryId}">${config.singularLabel}/Prompt</label>
                   <div class="field-stack">
-                    <select id="${ids.creatorSavedPromptId}" name="saved_prompt_id">
+                    <select id="${ids.creatorSavedPromptId}" name="saved_prompt_id" aria-label="Saved prompt (optional)">
                       <option value="">Select Saved Prompt (optional)</option>
                     </select>
                     <textarea id="${ids.creatorPrimaryId}" name="${config.field}" rows="${config.rows}" placeholder="Enter ${config.singularLower} or prompt"></textarea>
@@ -537,7 +537,7 @@ App.messaging = (function () {
               <div class="page-heading-row" style="margin-bottom: 8px;">
                 <h3 style="margin: 0;">Generated Options</h3>
                 <div class="page-heading-actions">
-                  <select id="${ids.creatorBulkQualityId}" style="min-width: 140px;">
+                  <select id="${ids.creatorBulkQualityId}" aria-label="Set quality" style="min-width: 140px;">
                     <option value="">Set Quality</option>
                     <option value="1">1</option>
                     <option value="2">2</option>
@@ -578,19 +578,19 @@ App.messaging = (function () {
             <h3>Edit ${config.singularLabel}</h3>
             <button id="${ids.cancelEditBtnId}" type="button" class="btn">Cancel Edit</button>
           </div>
-          <select id="${ids.editCategorySelectId}" name="topic" data-messaging-topic-select="true">
+          <label class="field-labelled"><span class="field-labelled-text">Topic</span><select id="${ids.editCategorySelectId}" name="topic" data-messaging-topic-select="true">
             <option value="">No Topic</option>
-          </select>
-          <textarea name="${config.field}" rows="${config.rows}" placeholder="${config.inputPlaceholder}" required></textarea>
-          <textarea name="feedback" rows="4" placeholder="Feedback / Training (optional)"></textarea>
-          <select name="quality_score">
+          </select></label>
+          <label class="field-labelled"><span class="field-labelled-text">${config.singularLabel}</span><textarea name="${config.field}" rows="${config.rows}" required></textarea></label>
+          <label class="field-labelled"><span class="field-labelled-text">Feedback / Training (Optional)</span><textarea name="feedback" rows="4"></textarea></label>
+          <label class="field-labelled"><span class="field-labelled-text">Score</span><select name="quality_score">
             <option value="">Score</option>
             <option value="1">1</option>
             <option value="2">2</option>
             <option value="3">3</option>
             <option value="4">4</option>
             <option value="5">5</option>
-          </select>
+          </select></label>
           <button type="submit" class="btn btn-save">Update ${config.singularLabel}</button>
         </form>
 
@@ -599,14 +599,14 @@ App.messaging = (function () {
             <thead>
               <tr class="table-filter-row">
                 <th><input id="${ids.selectAllId}" type="checkbox" aria-label="Select all visible ${config.pluralLower}" /></th>
-                <th><input id="${ids.textFilterId}" placeholder="Filter ${config.singularLower}" /></th>
+                <th><input id="${ids.textFilterId}" aria-label="Filter ${config.singularLower}" placeholder="Filter ${config.singularLower}" /></th>
                 <th>
-                  <select id="${ids.categoryFilterId}" data-messaging-topic-select="true" data-messaging-topic-role="filter">
+                  <select id="${ids.categoryFilterId}" aria-label="Topic" data-messaging-topic-select="true" data-messaging-topic-role="filter">
                     <option value="">All Topics</option>
                   </select>
                 </th>
                 <th>
-                  <select id="${ids.formatFilterId}">
+                  <select id="${ids.formatFilterId}" aria-label="Format">
                     <option value="">All Formats</option>
                     <option value="${config.pluralLabel}">${config.pluralLabel}</option>
                   </select>
@@ -917,7 +917,9 @@ App.messaging = (function () {
 
     const filterInput = document.createElement('input');
     filterInput.placeholder = 'Search images by name, category, or tag';
+    filterInput.setAttribute('aria-label', 'Search images');
     const categoryFilter = document.createElement('select');
+    categoryFilter.setAttribute('aria-label', 'Image category');
     const resultCount = document.createElement('div');
     resultCount.className = 'builder-theme-picker-result-count';
     const clearBtn = document.createElement('button');
@@ -1112,8 +1114,10 @@ App.messaging = (function () {
     const filterInput = document.createElement('input');
     filterInput.type = 'search';
     filterInput.placeholder = 'Search hashtags by name';
+    filterInput.setAttribute('aria-label', 'Search hashtags');
 
     const topicFilter = document.createElement('select');
+    topicFilter.setAttribute('aria-label', 'Topic');
     const topicValues = Array.from(new Set(rowsAll.map((row) => row.topic).filter(Boolean)))
       .sort((a, b) => a.localeCompare(b));
     topicFilter.innerHTML = '<option value="">All Topics</option>';
@@ -1125,6 +1129,7 @@ App.messaging = (function () {
     });
 
     const campaignFilter = document.createElement('select');
+    campaignFilter.setAttribute('aria-label', 'Campaign');
     const campaignIds = Array.from(new Set(rowsAll.map((row) => row.campaignId).filter((id) => id != null)));
     campaignFilter.innerHTML = '<option value="">All Campaigns</option>';
     campaignIds
@@ -1853,6 +1858,8 @@ App.messaging = (function () {
           label.className = 'messaging-tweet-edit-assoc-row';
 
           const checkbox = document.createElement('input');
+
+          checkbox.setAttribute('aria-label', 'Select this row');
           checkbox.type = 'checkbox';
           checkbox.checked = assocState.checked.has(assetId);
           checkbox.addEventListener('change', () => {
@@ -2207,6 +2214,7 @@ App.messaging = (function () {
       const tr = document.createElement('tr');
       const selectTd = document.createElement('td');
       const checkbox = document.createElement('input');
+      checkbox.setAttribute('aria-label', 'Select this row');
       checkbox.type = 'checkbox';
       checkbox.checked = true;
       checkbox.dataset.index = String(index);
@@ -2217,6 +2225,7 @@ App.messaging = (function () {
       tr.appendChild(valueTd);
       const qualityTd = document.createElement('td');
       const select = document.createElement('select');
+      select.setAttribute('aria-label', 'Quality score');
       select.dataset.tweetQualityIndex = String(index);
 
       const optDash = document.createElement('option');
@@ -3316,6 +3325,7 @@ App.messaging = (function () {
 
       const selectTd = document.createElement('td');
       const checkbox = document.createElement('input');
+      checkbox.setAttribute('aria-label', 'Select this row');
       checkbox.type = 'checkbox';
       checkbox.checked = selectedHeadlineIds.has(item.id);
       checkbox.addEventListener('change', function () {
@@ -3507,6 +3517,7 @@ App.messaging = (function () {
 
       const selectTd = document.createElement('td');
       const checkbox = document.createElement('input');
+      checkbox.setAttribute('aria-label', 'Select this row');
       checkbox.type = 'checkbox';
       checkbox.checked = selectedSubheadingIds.has(item.id);
       checkbox.addEventListener('change', function () {
@@ -3696,6 +3707,7 @@ App.messaging = (function () {
 
       const selectTd = document.createElement('td');
       const checkbox = document.createElement('input');
+      checkbox.setAttribute('aria-label', 'Select this row');
       checkbox.type = 'checkbox';
       checkbox.checked = selectedTaglineIds.has(item.id);
       checkbox.addEventListener('change', function () {
@@ -3886,6 +3898,7 @@ App.messaging = (function () {
 
       const selectTd = document.createElement('td');
       const checkbox = document.createElement('input');
+      checkbox.setAttribute('aria-label', 'Select this row');
       checkbox.type = 'checkbox';
       checkbox.checked = selectedPitchIds.has(item.id);
       checkbox.addEventListener('change', function () {
@@ -4104,6 +4117,7 @@ App.messaging = (function () {
         const label = document.createElement('label');
         label.className = 'checkbox-row';
         const checkbox = document.createElement('input');
+        checkbox.setAttribute('aria-label', 'Select this row');
         checkbox.type = 'checkbox';
         checkbox.checked = true;
         checkbox.setAttribute('data-topic-suggestion-group', String(groupIndex));
@@ -4579,6 +4593,7 @@ App.messaging = (function () {
       const tr = document.createElement('tr');
       const cbTd = document.createElement('td');
       const cb = document.createElement('input');
+      cb.setAttribute('aria-label', 'Select this row');
       cb.type = 'checkbox';
       cb.dataset.headlineCreatorSuggestionIndex = String(index);
       cbTd.appendChild(cb);
@@ -4590,6 +4605,7 @@ App.messaging = (function () {
 
       const qualityTd = document.createElement('td');
       const select = document.createElement('select');
+      select.setAttribute('aria-label', 'Quality score');
       select.dataset.headlineCreatorQualityIndex = String(index);
       const optDash = document.createElement('option');
       optDash.value = '';
@@ -4625,6 +4641,7 @@ App.messaging = (function () {
       const tr = document.createElement('tr');
       const cbTd = document.createElement('td');
       const cb = document.createElement('input');
+      cb.setAttribute('aria-label', 'Select this row');
       cb.type = 'checkbox';
       cb.dataset.taglineCreatorSuggestionIndex = String(index);
       cbTd.appendChild(cb);
@@ -4636,6 +4653,7 @@ App.messaging = (function () {
 
       const qualityTd = document.createElement('td');
       const select = document.createElement('select');
+      select.setAttribute('aria-label', 'Quality score');
       select.dataset.taglineCreatorQualityIndex = String(index);
       const optDash = document.createElement('option');
       optDash.value = '';
@@ -4671,6 +4689,7 @@ App.messaging = (function () {
       const tr = document.createElement('tr');
       const cbTd = document.createElement('td');
       const cb = document.createElement('input');
+      cb.setAttribute('aria-label', 'Select this row');
       cb.type = 'checkbox';
       cb.dataset.subheadingCreatorSuggestionIndex = String(index);
       cbTd.appendChild(cb);
@@ -4682,6 +4701,7 @@ App.messaging = (function () {
 
       const qualityTd = document.createElement('td');
       const select = document.createElement('select');
+      select.setAttribute('aria-label', 'Quality score');
       select.dataset.subheadingCreatorQualityIndex = String(index);
       const optDash = document.createElement('option');
       optDash.value = '';
@@ -4717,6 +4737,7 @@ App.messaging = (function () {
       const tr = document.createElement('tr');
       const cbTd = document.createElement('td');
       const cb = document.createElement('input');
+      cb.setAttribute('aria-label', 'Select this row');
       cb.type = 'checkbox';
       cb.dataset.pitchCreatorSuggestionIndex = String(index);
       cbTd.appendChild(cb);
@@ -4728,6 +4749,7 @@ App.messaging = (function () {
 
       const qualityTd = document.createElement('td');
       const select = document.createElement('select');
+      select.setAttribute('aria-label', 'Quality score');
       select.dataset.pitchCreatorQualityIndex = String(index);
       const optDash = document.createElement('option');
       optDash.value = '';
@@ -5519,6 +5541,7 @@ App.messaging = (function () {
       const tr = document.createElement('tr');
       const cbTd = document.createElement('td');
       const cb = document.createElement('input');
+      cb.setAttribute('aria-label', 'Select this row');
       cb.type = 'checkbox';
       cb.dataset.createContentSuggestionIndex = String(index);
       cbTd.appendChild(cb);
@@ -6781,6 +6804,7 @@ App.messaging = (function () {
       const tr = document.createElement('tr');
       const selectTd = document.createElement('td');
       const checkbox = document.createElement('input');
+      checkbox.setAttribute('aria-label', 'Select this row');
       checkbox.type = 'checkbox';
       checkbox.checked = stateForType.selected.has(item.id);
       checkbox.addEventListener('change', function () {
@@ -6943,6 +6967,7 @@ App.messaging = (function () {
         const tr = document.createElement('tr');
         const cbTd = document.createElement('td');
         const cb = document.createElement('input');
+        cb.setAttribute('aria-label', 'Select this row');
         cb.type = 'checkbox';
         cb.dataset.simpleCreatorKey = config.key;
         cb.dataset.simpleCreatorIndex = String(index);
@@ -6955,6 +6980,7 @@ App.messaging = (function () {
 
         const qualityTd = document.createElement('td');
         const select = document.createElement('select');
+        select.setAttribute('aria-label', 'Quality score');
         select.dataset.simpleCreatorQualityKey = config.key;
         select.dataset.simpleCreatorQualityIndex = String(index);
         const optDash = document.createElement('option');
@@ -7955,6 +7981,7 @@ App.messaging = (function () {
 
       const selectTd = document.createElement('td');
       const checkbox = document.createElement('input');
+      checkbox.setAttribute('aria-label', 'Select this row');
       checkbox.type = 'checkbox';
       checkbox.checked = selectedTagIds.has(item.id);
       checkbox.addEventListener('change', function () {
