@@ -1740,6 +1740,10 @@ is ever wider than the screen.*
   `builder-bulk-create-results-table` are exposed today. *(lesson of
   2026-08-10)* — **[TODO-check]**
 - **T1.** Any list that can grow gets **search, filters, and sort**.
+  Sorting is a **real `<button>` inside the heading cell**, and the `<th>` carries
+  `aria-sort` (Alphire UX 8.7, SC-1179): it works from the keyboard, and the cell
+  has no hover colour. Draw it with `App.setSortHeader` (vanilla) or `SortHeader`
+  (React); blanks sort last both ways (`App.compareSortValues`).
   *(8/7 "hundreds and eventually thousands of modules. So a clear
   navigation system is essential … a text search field"; 7/23 the
   Facebook no-search rant)* — **[eye]**

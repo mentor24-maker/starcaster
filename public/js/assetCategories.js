@@ -230,10 +230,7 @@ App.assetCategories = (function () {
         : key === 'category'
           ? 'Category Name'
           : 'Parent Category';
-      const marker = tableState.sort.key === key
-        ? (tableState.sort.dir === 'asc' ? ' ▲' : ' ▼')
-        : '';
-      btn.textContent = `${base}${marker}`;
+      App.setSortHeader(btn, base, tableState.sort.key === key ? tableState.sort.dir : null);
     });
   }
 

@@ -1237,3 +1237,59 @@ App.ui.populateTopicsDropdown = async function(selectId, defaultLabel = 'Select 
     select.value = defaultOptionValue;
   }
 };
+
+/**
+ * Sortable column headings (Alphire UX 8.7). A sortable heading cell holds a
+ * real <button> so the column can be sorted from the keyboard, and the cell
+ * carries `aria-sort` so a screen reader says which way it is sorted.
+ *
+ * `App.setSortHeader(cell, label, dir)` draws the heading: `dir` is 'asc' or
+ * 'desc' for the column the table is sorted by, anything else for the rest.
+ * Click handlers already bound to the cell keep working, because a click on
+ * the button bubbles up to the cell; Enter and Space on the button make that
+ * click. It is safe to call on every render.
+ */
+App.setSortHeader = function setSortHeader(cell, label, dir) {
+  if (!cell) return null;
+  const th = cell.closest ? (cell.closest('th') || cell) : cell;
+  const active = dir === 'asc' || dir === 'desc';
+  let btn = th.querySelector(':scope > button.table-sort-btn');
+  if (!btn) {
+    th.textContent = '';
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'table-sort-btn';
+    btn.dataset.btnException = 'a column heading that sorts, not an action button';
+    th.appendChild(btn);
+  }
+  th.removeAttribute('tabindex');
+  th.setAttribute('aria-sort', active ? (dir === 'asc' ? 'ascending' : 'descending') : 'none');
+  btn.textContent = String(label == null ? '' : label);
+  if (active) {
+    const mark = document.createElement('span');
+    mark.className = 'table-sort-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.textContent = dir === 'asc' ? ' ▲' : ' ▼';
+    btn.appendChild(mark);
+  }
+  return btn;
+};
+
+/**
+ * Compares two cell values for a sort, blanks last in BOTH directions
+ * (Alphire UX 8.7): a column sorted either way never opens on a screenful of
+ * empty rows. Numbers compare as numbers, everything else as lower-cased text.
+ */
+App.compareSortValues = function compareSortValues(a, b, dir) {
+  const blank = (v) => v == null || (typeof v === 'string' && v.trim() === '') || (typeof v === 'number' && Number.isNaN(v));
+  const aBlank = blank(a);
+  const bBlank = blank(b);
+  if (aBlank || bBlank) return aBlank && bBlank ? 0 : (aBlank ? 1 : -1);
+  let result;
+  if (typeof a === 'number' && typeof b === 'number') {
+    result = a - b;
+  } else {
+    result = String(a).toLowerCase().localeCompare(String(b).toLowerCase(), undefined, { numeric: true });
+  }
+  return dir === 'desc' ? -result : result;
+};

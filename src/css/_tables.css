@@ -112,6 +112,38 @@ table:not(.builder-module-preview-table):not(.builder-preview-table) thead tr:no
   text-align: center;
 }
 
+/* --- Sortable headings (Alphire UX 8.7, 12.15, 12.16; SC-1179) ---
+   Admin screens only: a published page's tables keep today's look. The heading
+   cell has no hover colour; the button inside it shows the focus ring. Every
+   heading is left-aligned, the Actions heading too. */
+body.alphire-admin table:not(.builder-module-preview-table):not(.builder-preview-table) thead tr:not(.table-filter-row) th:hover {
+  background: var(--table-head-bg);
+  color: var(--table-head-ink);
+}
+
+body.alphire-admin table:not(.builder-module-preview-table):not(.builder-preview-table) thead tr:not(.table-filter-row) th:last-child,
+body.alphire-admin table:not(.builder-module-preview-table):not(.builder-preview-table) thead th.actions-col {
+  text-align: left;
+}
+
+.table-sort-btn {
+  appearance: none;
+  background: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.table-sort-btn:focus-visible {
+  outline: 2px solid var(--table-head-ink);
+  outline-offset: 2px;
+}
+
 /* --- Filter row ---
    Sits above the header row; light-blue background ties to header hover. */
 .table-filter-row th,

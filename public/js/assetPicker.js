@@ -484,16 +484,14 @@ App.assetPicker = (function () {
     headRow.appendChild(previewHead);
 
     LIST_COLUMNS.forEach((column) => {
-      // House style: the sort id rides on the <th> itself and JS appends the
-      // arrow to textContent — no <button>/<a> nested inside a header cell.
+      // Alphire UX 8.7: the sort is a real button in the heading cell, which
+      // carries aria-sort. App.setSortHeader draws both.
       const th = document.createElement('th');
       th.scope = 'col';
       th.className = 'builder-theme-picker-table-sortable';
       th.dataset.sortKey = column.key;
-      th.tabIndex = 0;
       const active = state.sort && state.sort.key === column.key;
-      th.textContent = active ? `${column.label} ${state.sort.dir === 'asc' ? '▲' : '▼'}` : column.label;
-      th.setAttribute('aria-sort', active ? (state.sort.dir === 'asc' ? 'ascending' : 'descending') : 'none');
+      App.setSortHeader(th, column.label, active ? state.sort.dir : null);
       if (active) th.classList.add('is-sorted');
 
       const toggleSort = () => {
@@ -505,12 +503,6 @@ App.assetPicker = (function () {
       };
 
       th.addEventListener('click', toggleSort);
-      th.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          toggleSort();
-        }
-      });
       headRow.appendChild(th);
     });
 

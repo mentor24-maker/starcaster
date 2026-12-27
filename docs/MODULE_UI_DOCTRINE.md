@@ -619,8 +619,8 @@ They are reproduced here with honest tags.
 - **Page titles `[eye]`** — `<h2>` in `.page-heading-row`, format
   `Module: Subpage` (e.g. `Contacts: Personnel`) — single colon plus space.
 - **Tables `[auto]`** — canonical styles in `_tables.css`; no per-module header
-  classes. Plain `<th>` only — **never a `<button>` or `<a>` inside a `<th>`**
-  (the sort id goes on the `<th>`; JS appends ▲/▼ to `textContent`). Actions
+  classes. A sortable heading holds a real `<button class="table-sort-btn">` and its `<th>` carries `aria-sort` (changed 2026-12-27, SC-1179, Alphire UX 8.7)
+  (`App.setSortHeader` in vanilla code, `SortHeader` in React). Actions
   column last, `.actions-col` on both `<th>` and `<td>`, icons in one
   non-wrapping `.table-actions-row`. Filter row `.table-filter-row`. Wrap tables
   in `.table-wrap` — but never inside a form modal.

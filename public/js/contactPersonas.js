@@ -48,10 +48,7 @@ App.contactPersonas = (function () {
   function syncSortLabel() {
     const btn = byId('contactPersonasSortPersona');
     if (!btn) return;
-    const marker = tableState.sort.key === 'persona'
-      ? (tableState.sort.dir === 'asc' ? ' ▲' : ' ▼')
-      : '';
-    btn.textContent = `${getActiveTypeDisplay()}${marker}`;
+    App.setSortHeader(btn, getActiveTypeDisplay(), tableState.sort.key === 'persona' ? tableState.sort.dir : null);
   }
 
   function formatTags(tags) {

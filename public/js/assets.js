@@ -404,10 +404,7 @@ App.assets = (function () {
     configs.forEach(([id, key, label]) => {
       const button = document.getElementById(id);
       if (!button) return;
-      const marker = assetTableState.sort.key === key
-        ? (assetTableState.sort.dir === 'asc' ? ' ▲' : ' ▼')
-        : '';
-      button.textContent = `${label}${marker}`;
+      App.setSortHeader(button, label, assetTableState.sort.key === key ? assetTableState.sort.dir : null);
     });
   }
 

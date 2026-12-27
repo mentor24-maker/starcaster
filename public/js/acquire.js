@@ -913,9 +913,7 @@ App.acquire = (function () {
     ].forEach(([id, key, label]) => {
       const th = document.getElementById(id);
       if (!th) return;
-      const marker = peerDiscoverySortState.key === key
-        ? (peerDiscoverySortState.dir === 'asc' ? ' ▲' : ' ▼') : '';
-      th.textContent = label + marker;
+      App.setSortHeader(th, label, peerDiscoverySortState.key === key ? peerDiscoverySortState.dir : null);
     });
     const results = Array.isArray(directAcquirePeerDiscoveryResults) ? directAcquirePeerDiscoveryResults : [];
     const filteredEntries = getFilteredPeerDiscoveryEntries();
@@ -2509,10 +2507,7 @@ App.acquire = (function () {
     sortDefs.forEach(([id, key, label]) => {
       const th = document.getElementById(id);
       if (!th) return;
-      const marker = directAcquirePagesTableState.sort.key === key
-        ? (directAcquirePagesTableState.sort.dir === 'asc' ? ' ▲' : ' ▼')
-        : '';
-      th.textContent = label + marker;
+      App.setSortHeader(th, label, directAcquirePagesTableState.sort.key === key ? directAcquirePagesTableState.sort.dir : null);
     });
 
     const pages = getFilteredSortedAcquirePages();
@@ -2991,9 +2986,7 @@ App.acquire = (function () {
     ].forEach(([id, key, label]) => {
       const th = document.getElementById(id);
       if (!th) return;
-      const marker = projectWebsitesSortState.key === key
-        ? (projectWebsitesSortState.dir === 'asc' ? ' ▲' : ' ▼') : '';
-      th.textContent = label + marker;
+      App.setSortHeader(th, label, projectWebsitesSortState.key === key ? projectWebsitesSortState.dir : null);
     });
     let peers = listProjectWebsitePeers(directAcquireWebsitePeers);
     if (projectWebsitesSortState.key) {
@@ -3092,9 +3085,7 @@ App.acquire = (function () {
     ].forEach(([id, key, label]) => {
       const th = document.getElementById(id);
       if (!th) return;
-      const marker = otherWebsitesSortState.key === key
-        ? (otherWebsitesSortState.dir === 'asc' ? ' ▲' : ' ▼') : '';
-      th.textContent = label + marker;
+      App.setSortHeader(th, label, otherWebsitesSortState.key === key ? otherWebsitesSortState.dir : null);
     });
     let peers = listReferenceWebsitePeers(directAcquireWebsitePeers);
     if (otherWebsitesSortState.key) {

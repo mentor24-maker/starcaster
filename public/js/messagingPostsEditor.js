@@ -223,8 +223,7 @@
     (buttons || []).forEach((entry) => {
       const btn = document.getElementById(entry.id);
       if (!btn) return;
-      const arrow = state.sortColumn === entry.key ? (state.sortDirection === 'asc' ? ' ▲' : ' ▼') : '';
-      btn.textContent = `${entry.label}${arrow}`;
+      App.setSortHeader(btn, entry.label, state.sortColumn === entry.key ? state.sortDirection : null);
     });
   }
 

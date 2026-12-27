@@ -378,3 +378,16 @@ commit if a script or panel draws its own strip, or if a React panel calls
 Tests: `components/admin-messages.test.ts` drives the real script.
 Not changed: the Builder's own notices (`UI_NORMALIZATION.md` question 10) and
 messages on published pages.
+
+## Tables (Alphire UX 8, SC-1179)
+
+Sorting is a real `<button class="table-sort-btn">` inside the heading cell, and
+the `<th>` carries `aria-sort` (8.7). Vanilla screens draw it with
+`App.setSortHeader(cell, label, dir)` in `public/js/core.js`; the React Outreach
+tables use `SortHeader` in `components/outreach-wizard/outreach-table.tsx`. A click
+handler already bound to the cell keeps working, because the button's click
+bubbles up to it. `App.compareSortValues` puts blanks last in both directions.
+In `_tables.css` the heading cell has no hover colour (12.16) and the Actions
+heading is left-aligned (12.15), both under `body.alphire-admin` so a published
+page's tables are unchanged. The old convention check that forbade a button in a
+`<th>` (`check_conventions.cjs` check 3) is retired.

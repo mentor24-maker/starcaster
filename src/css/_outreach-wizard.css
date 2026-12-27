@@ -378,11 +378,6 @@
   margin-top: 0;
 }
 
-.yt-conversations-table-wrap th[data-sort-key]:focus-visible {
-  outline: 2px solid var(--focus-ring-color);
-  outline-offset: -2px;
-}
-
 .yt-conversations-table {
   table-layout: fixed;
   width: 100%;
@@ -591,12 +586,6 @@ body.alphire-admin .yt-creators-keywords { width: var(--field-w-long); }
   margin-top: 0;
 }
 
-/* A sortable heading takes keyboard focus itself (the click is on the <th>). */
-.yt-creators-table-wrap th[data-sort-key]:focus-visible {
-  outline: 2px solid var(--focus-ring-color);
-  outline-offset: -2px;
-}
-
 .yt-creator-head {
   display: flex;
   align-items: center;
@@ -716,11 +705,6 @@ body.alphire-admin .yt-creators-keywords { width: var(--field-w-long); }
   margin-top: 0;
 }
 
-.substack-conversations-table-wrap th[data-sort-key]:focus-visible {
-  outline: 2px solid var(--focus-ring-color);
-  outline-offset: -2px;
-}
-
 .substack-conversations-table {
   table-layout: fixed;
   width: 100%;
@@ -815,11 +799,6 @@ body.alphire-admin .yt-creators-keywords { width: var(--field-w-long); }
    floor it scrolls in its own .table-wrap. */
 .reddit-subs-table-wrap {
   margin-top: 0;
-}
-
-.reddit-subs-table-wrap th[data-sort-key]:focus-visible {
-  outline: 2px solid var(--focus-ring-color);
-  outline-offset: -2px;
 }
 
 .reddit-subs-table {
@@ -920,11 +899,6 @@ p.reddit-sub-rule {
 
 .reddit-conversations-table-wrap {
   margin-top: 0;
-}
-
-.reddit-conversations-table-wrap th[data-sort-key]:focus-visible {
-  outline: 2px solid var(--focus-ring-color);
-  outline-offset: -2px;
 }
 
 .reddit-conversations-table {

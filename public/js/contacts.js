@@ -2963,15 +2963,12 @@ App.contacts = (function () {
       }
 
       if (state.contactsSortColumn) {
-        filteredContacts.sort((a, b) => {
-          let valA = contactValue(a, state.contactsSortColumn);
-          let valB = contactValue(b, state.contactsSortColumn);
-          valA = valA != null ? String(valA).toLowerCase() : '';
-          valB = valB != null ? String(valB).toLowerCase() : '';
-          if (valA < valB) return state.contactsSortDirection === 'asc' ? -1 : 1;
-          if (valA > valB) return state.contactsSortDirection === 'asc' ? 1 : -1;
-          return 0;
-        });
+        // Blanks sort last in both directions (Alphire UX 8.7).
+        filteredContacts.sort((a, b) => App.compareSortValues(
+          contactValue(a, state.contactsSortColumn),
+          contactValue(b, state.contactsSortColumn),
+          state.contactsSortDirection === 'desc' ? 'desc' : 'asc'
+        ));
       }
 
       if (!filteredContacts.length) {
@@ -3523,14 +3520,9 @@ App.contacts = (function () {
     headerRow.appendChild(document.createElement('th'));
     visibleColumns.forEach((column) => {
       const th = document.createElement('th');
-      th.textContent = column.label;
-      th.style.cursor = 'pointer';
+      App.setSortHeader(th, column.label, state.contactsSortColumn === column.key ? state.contactsSortDirection : null);
       th.title = `Sort by ${column.label}`;
-      
-      if (state.contactsSortColumn === column.key) {
-        th.textContent += state.contactsSortDirection === 'asc' ? ' ↑' : ' ↓';
-      }
-      
+
       th.addEventListener('click', () => {
         if (state.contactsSortColumn === column.key) {
           state.contactsSortDirection = state.contactsSortDirection === 'asc' ? 'desc' : 'asc';

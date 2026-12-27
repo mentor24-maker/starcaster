@@ -9116,10 +9116,7 @@ App.builder = (function () {
     sortButtons.forEach(([id, key, label]) => {
       const button = byId(id);
       if (!button) return;
-      const marker = landingPageTableState.sort.key === key
-        ? (landingPageTableState.sort.dir === 'asc' ? ' ▲' : ' ▼')
-        : '';
-      button.textContent = `${label}${marker}`;
+      App.setSortHeader(button, label, landingPageTableState.sort.key === key ? landingPageTableState.sort.dir : null);
     });
 
     const templateFilter = byId('builderPagesTemplateFilter');

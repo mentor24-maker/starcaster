@@ -2420,10 +2420,7 @@ App.messaging = (function () {
     buttonMap.forEach((entry) => {
       const button = document.getElementById(entry.id);
       if (!button) return;
-      const marker = sortState.sort.key === entry.key
-        ? (sortState.sort.dir === 'asc' ? ' ▲' : ' ▼')
-        : '';
-      button.textContent = `${entry.label}${marker}`;
+      App.setSortHeader(button, entry.label, sortState.sort.key === entry.key ? sortState.sort.dir : null);
     });
   }
 
@@ -3274,10 +3271,7 @@ App.messaging = (function () {
     config.forEach(([id, key, label]) => {
       const btn = document.getElementById(id);
       if (!btn) return;
-      const marker = headlineTableState.sort.key === key
-        ? (headlineTableState.sort.dir === 'asc' ? ' ▲' : ' ▼')
-        : '';
-      btn.textContent = `${label}${marker}`;
+      App.setSortHeader(btn, label, headlineTableState.sort.key === key ? headlineTableState.sort.dir : null);
     });
   }
 
@@ -3466,10 +3460,7 @@ App.messaging = (function () {
     config.forEach(([id, key, label]) => {
       const btn = document.getElementById(id);
       if (!btn) return;
-      const marker = subheadingTableState.sort.key === key
-        ? (subheadingTableState.sort.dir === 'asc' ? ' ▲' : ' ▼')
-        : '';
-      btn.textContent = `${label}${marker}`;
+      App.setSortHeader(btn, label, subheadingTableState.sort.key === key ? subheadingTableState.sort.dir : null);
     });
   }
 
@@ -3656,10 +3647,7 @@ App.messaging = (function () {
     config.forEach(([id, key, label]) => {
       const btn = document.getElementById(id);
       if (!btn) return;
-      const marker = taglineTableState.sort.key === key
-        ? (taglineTableState.sort.dir === 'asc' ? ' ▲' : ' ▼')
-        : '';
-      btn.textContent = `${label}${marker}`;
+      App.setSortHeader(btn, label, taglineTableState.sort.key === key ? taglineTableState.sort.dir : null);
     });
   }
 
@@ -3847,10 +3835,7 @@ App.messaging = (function () {
     config.forEach(([id, key, label]) => {
       const btn = document.getElementById(id);
       if (!btn) return;
-      const marker = pitchTableState.sort.key === key
-        ? (pitchTableState.sort.dir === 'asc' ? ' ▲' : ' ▼')
-        : '';
-      btn.textContent = `${label}${marker}`;
+      App.setSortHeader(btn, label, pitchTableState.sort.key === key ? pitchTableState.sort.dir : null);
     });
   }
 
@@ -6751,10 +6736,7 @@ App.messaging = (function () {
     ].forEach(([id, key, label]) => {
       const btn = document.getElementById(id);
       if (!btn) return;
-      const marker = stateForType.sort.key === key
-        ? (stateForType.sort.dir === 'asc' ? ' ▲' : ' ▼')
-        : '';
-      btn.textContent = `${label}${marker}`;
+      App.setSortHeader(btn, label, stateForType.sort.key === key ? stateForType.sort.dir : null);
     });
   }
 
@@ -7412,7 +7394,7 @@ App.messaging = (function () {
     if (!tbody) return;
     tbody.innerHTML = '';
     if (sortBtn) {
-      sortBtn.textContent = `Topic${messagingTopicTableState.dir === 'asc' ? ' ▲' : ' ▼'}`;
+      App.setSortHeader(sortBtn, 'Topic', messagingTopicTableState.dir === 'desc' ? 'desc' : 'asc');
     }
 
     const rows = getSortedMessagingTopics();
@@ -7702,10 +7684,7 @@ App.messaging = (function () {
     ].forEach(([id, key, label]) => {
       const btn = document.getElementById(id);
       if (!btn) return;
-      const marker = messagingTagTableState.sort.key === key
-        ? (messagingTagTableState.sort.dir === 'asc' ? ' ▲' : ' ▼')
-        : '';
-      btn.textContent = `${label}${marker}`;
+      App.setSortHeader(btn, label, messagingTagTableState.sort.key === key ? messagingTagTableState.sort.dir : null);
     });
   }
 

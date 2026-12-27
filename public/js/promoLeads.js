@@ -210,17 +210,14 @@ App.promoLeads = (function () {
     const trHead = document.createElement('tr');
     state.leadColumns.forEach((key) => {
       const th  = document.createElement('th');
-      const btn = document.createElement('button');
-      btn.type = 'button'; btn.className = 'btn tiny-btn';
-      const marker = state.leadSort.key === key ? (state.leadSort.dir === 'asc' ? ' ▲' : ' ▼') : '';
-      btn.textContent = `${key}${marker}`;
+      const btn = App.setSortHeader(th, key, state.leadSort.key === key ? state.leadSort.dir : null);
       btn.addEventListener('click', () => {
         if (state.leadSort.key === key) {
           state.leadSort.dir = state.leadSort.dir === 'asc' ? 'desc' : 'asc';
         } else { state.leadSort.key = key; state.leadSort.dir = 'asc'; }
         renderLeadGrid();
       });
-      th.appendChild(btn); trHead.appendChild(th);
+      trHead.appendChild(th);
     });
     const actionsTh = document.createElement('th');
     actionsTh.textContent = 'actions';
