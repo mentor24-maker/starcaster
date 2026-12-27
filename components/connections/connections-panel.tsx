@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { done, errorText, failed } from '../admin-messages';
+import { done, end, errorText, failed } from '../admin-messages';
 
 /**
  * Settings › Connections — the screen a client uses to let Starcaster post on
@@ -652,6 +652,7 @@ export default function ConnectionsPanel(): JSX.Element {
     const api = getAppApi();
     if (!api) return;
     setBusyProvider(card.provider);
+    end(`connect:${card.provider}`); // trying it again clears its old error
     try {
       const res = await api(`${LIST_PATH}/${encodeURIComponent(card.provider)}/start`, { method: 'POST' });
       const data = res?.data || res;
@@ -724,6 +725,7 @@ export default function ConnectionsPanel(): JSX.Element {
     if (!window.confirm(disconnectConfirmMessage(card))) return;
 
     setBusyProvider(card.provider);
+    end(`disconnect:${card.provider}`);
     try {
       await api(`${LIST_PATH}/${encodeURIComponent(card.provider)}`, { method: 'DELETE' });
       notify(`disconnect:${card.provider}`, `${card.displayName} disconnected`);
@@ -739,6 +741,7 @@ export default function ConnectionsPanel(): JSX.Element {
     const api = getAppApi();
     if (!api || !accountId) return;
     setBusyProvider(card.provider);
+    end(`account:${card.provider}`);
     try {
       await api(`${LIST_PATH}/${encodeURIComponent(card.provider)}/account`, {
         method: 'POST',

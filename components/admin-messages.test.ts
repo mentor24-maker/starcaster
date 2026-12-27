@@ -84,6 +84,7 @@ describe('the one strip', () => {
     expect(text()).toContain('Error B');
     pressClose();
     expect(text()).toContain('Error A'); // B was closed; A was waiting, not lost
+    vi.advanceTimersByTime(2100); // an error raised as a screen OPENS belongs to it; this one is older
     win().App.components.Toast.screenChanged();
     expect(text()).toBe('');
   });
@@ -162,5 +163,65 @@ describe('a failed save on a contact and on a project', () => {
     expect(block.match(/\{ id: 'project:save' \}/g)?.length).toBeGreaterThanOrEqual(2);
     expect(block).toContain('still in the form');
     expect(block).not.toMatch(/renderProjectDetails\(\);\s*\n\s*applyProjectToHeader\(\);\s*\n\s*notify/);
+  });
+});
+
+describe('review fixes (SC-1178 round 2)', () => {
+  const T = () => win().App.components.Toast;
+
+  it('a fixed failure with no action id does not come back after the retry works', () => {
+    for (let i = 0; i < 3; i += 1) T().show('the poll could not be stored', { type: 'error' });
+    T().show('Poll created', { type: 'success' });
+    vi.advanceTimersByTime(60000);
+    expect(text()).toBe('');
+  });
+
+  it('an error that was open for a moment before a screen opened stays; an older one goes', () => {
+    failed('late', 'Could not load projects: offline');
+    T().screenChanged(); // the same instant: it belongs to the screen being opened
+    expect(text()).toContain('Could not load projects');
+    vi.advanceTimersByTime(2100);
+    T().screenChanged();
+    expect(text()).toBe('');
+  });
+
+  it('a progress line survives opening another screen even when another message displaced it', () => {
+    working('slow', 'Importing…');
+    done('quick', 'Copied');
+    vi.advanceTimersByTime(2100);
+    T().screenChanged();
+    vi.advanceTimersByTime(4100);
+    expect(text()).toContain('Importing…');
+  });
+
+  it('inside a window, an error a success replaced comes back in that window when the success fades', () => {
+    const modal = win().App.components.Modal({ title: 'Edit', body: 'x', actions: [] });
+    modal.open();
+    failed('dlg:a', 'Not saved: too long');
+    done('dlg:b', 'Copied');
+    const line = () => document.querySelector('.c-modal__message')?.textContent || '';
+    expect(line()).toContain('Copied');
+    vi.advanceTimersByTime(4100);
+    expect(line()).toContain('too long');
+  });
+
+  it('a failure that carries a problem is kept as an error (the reason was not saved)', () => {
+    const src = fs.readFileSync(path.join(__dirname, 'youtube-outreach/youtube-outreach-panel.tsx'), 'utf8');
+    expect(src).toContain('rejectProblem(');
+    expect(src).toContain('sayOutcome(');
+    const sub = fs.readFileSync(path.join(__dirname, 'substack-notes/substack-notes-panel.tsx'), 'utf8');
+    expect(sub).toContain('rejectProblem(');
+  });
+
+  it('a project save raises every refusal under project:save so the next try takes them back', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'public/js/settings.js'), 'utf8');
+    const at = src.indexOf("Toast.take('project:save')");
+    const block = src.slice(at, src.indexOf('const res = await api', at));
+    expect(block).not.toMatch(/notify\('[^']*', true\)/); // every refusal carries the id
+  });
+
+  it('a failed load stays on screen after the list redraws', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'public/js/assetAssociations.js'), 'utf8');
+    expect(src).toContain('if (loadFailure) setBrowserStatus(loadFailure, true)');
   });
 });

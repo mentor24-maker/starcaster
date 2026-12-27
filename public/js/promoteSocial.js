@@ -829,7 +829,7 @@ App.promoteSocial = (function () {
       });
     }
 
-    refresh().catch((err) => notify(err.message || 'Could not load social publisher', true));
+    refresh().catch((err) => App.readFailed(`Could not load social publisher: ${(err && err.message) || 'unknown error'}`));
   }
 
   return {

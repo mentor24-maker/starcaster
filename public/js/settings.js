@@ -140,7 +140,7 @@ App.settings = (function () {
     } finally {
       openingProjectsPage = false;
     }
-    refreshProjectContext().catch((err) => notify(err.message || 'Could not load projects', true));
+    refreshProjectContext().catch((err) => App.readFailed(`Could not load projects: ${(err && err.message) || 'unknown error'}`));
   }
 
   function openProjectsCreate() {
@@ -368,7 +368,7 @@ App.settings = (function () {
     try {
       await ensureProjectAssetsLoaded();
     } catch (err) {
-      return notify(err?.message || 'Could not load project assets', true);
+      return App.readFailed(`Could not load project assets: ${err?.message || 'unknown error'}`);
     }
     const active = (Array.isArray(state.projects) ? state.projects : []).find(
       (project) => String(project?.id || '') === activeId
@@ -477,7 +477,7 @@ App.settings = (function () {
     try {
       await ensureProjectAssetsLoaded();
     } catch (err) {
-      return notify(err?.message || 'Could not load project assets', true);
+      return App.readFailed(`Could not load project assets: ${err?.message || 'unknown error'}`);
     }
     const active = (Array.isArray(state.projects) ? state.projects : []).find(
       (project) => String(project?.id || '') === activeId
@@ -1168,7 +1168,7 @@ App.settings = (function () {
       renderProfileForm(profile);
       applyProfileToHeader(profile);
     } catch (err) {
-      notify(`Could not load profile settings: ${err.message}`, true);
+      App.readFailed(`Could not load profile settings: ${err.message}`);
     }
   }
 
@@ -1208,7 +1208,7 @@ App.settings = (function () {
       renderProjectDetails();
       applyProjectToHeader();
     } catch (err) {
-      notify(`Could not load projects: ${err.message}`, true);
+      App.readFailed(`Could not load projects: ${err.message}`);
     }
   }
 
@@ -2442,7 +2442,7 @@ App.settings = (function () {
       if (els.dbAcquireYoutubeDetailsTable)  els.dbAcquireYoutubeDetailsTable.value  = values.acquire_youtube_details_table || '';
       if (els.dbAcquireYoutubeCommentsTable) els.dbAcquireYoutubeCommentsTable.value = values.acquire_youtube_comments_table || '';
     } catch (err) {
-      notify(`Could not load database connection settings: ${err.message}`, true);
+      App.readFailed(`Could not load database connection settings: ${err.message}`);
     }
   }
 
@@ -2652,7 +2652,7 @@ App.settings = (function () {
         // (SC-1178: taken back by the action's id, never by wiping the strip).
         App.components.Toast.take('project:save');
         const activeId = getSettingsDetailProjectId();
-        if (!activeId) return notify('Select a project first', true);
+        if (!activeId) return notify('Select a project first', true, { id: 'project:save' });
         const name = String(els.settingsProjectDetailsName?.value || '').trim();
         const slug = String(els.settingsProjectDetailsSlug?.value || '').trim();
         const domain = String(getProjectDetailsDomainInput()?.value || '').trim().toLowerCase().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/.*$/, '');
@@ -2661,23 +2661,23 @@ App.settings = (function () {
         const timezone = String(els.settingsProjectTimezoneSelect?.value || '').trim() || 'UTC';
         const supportEmail = String(els.settingsProjectSupportEmail?.value || '').trim().toLowerCase();
         const supportPhone = String(els.settingsProjectSupportPhone?.value || '').trim();
-        if (!name) return notify('Project name is required', true);
-        if (!slug) return notify('Project slug is required', true);
+        if (!name) return notify('Project name is required', true, { id: 'project:save' });
+        if (!slug) return notify('Project slug is required', true, { id: 'project:save' });
         if (supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail)) {
-          return notify('Support Email must be a valid email address (or blank)', true);
+          return notify('Support Email must be a valid email address (or blank)', true, { id: 'project:save' });
         }
         if (domain && !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(domain)) {
-          return notify('Custom domain must be a valid hostname (e.g. benvin.org)', true);
+          return notify('Custom domain must be a valid hostname (e.g. benvin.org)', true, { id: 'project:save' });
         }
         // Blank is allowed: it removes the Default URL (SC-1093).
         if (projectUrl) {
           try {
             const parsed = new URL(projectUrl);
             if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-              return notify('Default URL must start with http:// or https://', true);
+              return notify('Default URL must start with http:// or https://', true, { id: 'project:save' });
             }
           } catch {
-            return notify('Default URL must be a valid URL', true);
+            return notify('Default URL must be a valid URL', true, { id: 'project:save' });
           }
         }
         try {

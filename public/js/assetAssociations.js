@@ -86,6 +86,7 @@ App.assetAssociations = (function assetAssociationsModule() {
   let associations = [];
   let navStack = [];
   let listLoading = false;
+  let loadFailure = '';
   let cachedItems = [];
   let browserFilterQuery = '';
 
@@ -322,11 +323,13 @@ App.assetAssociations = (function assetAssociationsModule() {
   function resetNav() {
     navStack = [];
     cachedItems = [];
+    loadFailure = '';
     clearBrowserFilter();
     renderBrowser();
   }
 
   function pushNav(entry) {
+    loadFailure = '';
     clearBrowserFilter();
     navStack.push(entry);
     renderBrowser();
@@ -429,6 +432,9 @@ App.assetAssociations = (function assetAssociationsModule() {
         return;
       }
       renderItemList(cachedItems, nav.config);
+      // The redraw above writes "nothing found" over a failed load; the failure
+      // stays on screen until that list is read again (SC-1178).
+      if (loadFailure) setBrowserStatus(loadFailure, true);
     }
   }
 
@@ -453,6 +459,7 @@ App.assetAssociations = (function assetAssociationsModule() {
   }
 
   async function loadTargetItems(config) {
+    loadFailure = '';
     listLoading = true;
     cachedItems = [];
     renderBrowser();
@@ -462,7 +469,7 @@ App.assetAssociations = (function assetAssociationsModule() {
     } catch (err) {
       cachedItems = [];
       // Said once, beside the list it could not fill (Alphire UX 7.7).
-      setBrowserStatus(`Could not load ${config.label}: ${err.message}`, true);
+      loadFailure = `Could not load ${config.label}: ${err.message}. Go back and open it again to retry.`;
     } finally {
       listLoading = false;
       renderBrowser();

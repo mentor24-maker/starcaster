@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { agoText, whenText, MINI_STALE_MS, type BrowserCheck } from '../youtube-outreach/youtube-outreach-panel';
 import DraftChooser, { keptOptions, type DraftOption } from '../outreach-wizard/draft-chooser';
-import ReasonPicker, { decisionNotice, rejectNotice, type DecisionFeedback, type RejectReason } from '../outreach-wizard/reason-picker';
-import { done as stripDone, end, failed as stripFailed } from '../admin-messages';
+import ReasonPicker, { decisionNotice, rejectNotice, rejectProblem, type DecisionFeedback, type RejectReason } from '../outreach-wizard/reason-picker';
+import { done as stripDone, end, failed as stripFailed, saved as stripSaved } from '../admin-messages';
 
 /**
  * Engage › Substack Notes — where Dane feeds the Substack Notes agent: ideas
@@ -760,6 +760,9 @@ export default function SubstackNotesPanel(): React.ReactElement {
   // not there, so a failure never goes silent (SC-1178).
   const say = (id: string, text: string) => { end(id); if (!stripDone(id, text)) setNotice(text); };
   const sayFailed = (id: string, text: string) => { if (!stripFailed(id, text)) setError(text); };
+  // A Save says so with the small card at the top of the screen (Alphire UX 7.2).
+  const saySaved = (id: string, text: string) => { if (!stripSaved(id, text)) setNotice(text); };
+  const sayOutcome = (id: string, text: string, problem: boolean) => (problem ? sayFailed(id, text) : say(id, text));
   const [tab, setTab] = useState<Tab>('ideas');
   const [ideaText, setIdeaText] = useState('');
   const [noteUrl, setNoteUrl] = useState('');
@@ -960,6 +963,7 @@ export default function SubstackNotesPanel(): React.ReactElement {
     setRowBusyAction('draft');
     setRowError({ id: '', message: '' });
     setNotice('');
+    end(`substack:writeDraft:${item.id}`);
     try {
       const reply = await api(`${ITEMS_PATH}/${encodeURIComponent(item.id)}/draft`, { method: 'POST', body: '{}' });
       if (epoch !== projectEpoch.current) return;
@@ -967,7 +971,7 @@ export default function SubstackNotesPanel(): React.ReactElement {
       replaceItem(next);
       void refreshTopicPlan();
       const choices = optionsNotice(next);
-      say('substack:writeDraft', choices
+      say(`substack:writeDraft:${item.id}`, choices
         ? `${choices} — on the Approvals tab, ready to pick.`
         : `A draft ${item.kind === 'reply' ? 'reply' : 'Note'} is waiting on the Approvals tab.`);
     } catch (err) {
@@ -988,6 +992,7 @@ export default function SubstackNotesPanel(): React.ReactElement {
     setRowBusyAction(action);
     setRowError({ id: '', message: '' });
     setNotice('');
+    end(`substack:decide:${item.id}`);
     try {
       const reply = await api(`${ITEMS_PATH}/${encodeURIComponent(item.id)}/${action}`, {
         method: 'POST',
@@ -997,9 +1002,10 @@ export default function SubstackNotesPanel(): React.ReactElement {
       replaceItem(reply?.data as NoteItem);
       void refreshTopicPlan();
       const feedback = (reply?.data as { feedback?: DecisionFeedback })?.feedback;
-      say('substack:decide', action === 'approve'
+      sayOutcome(`substack:decide:${item.id}`, action === 'approve'
         ? decisionNotice('Approved. The Mini does it within its limits; the Posted tab shows when it has.', feedback)
-        : rejectNotice('Rejected. It stays on its row, marked rejected.', feedback));
+        : rejectNotice('Rejected. It stays on its row, marked rejected.', feedback),
+        action === 'approve' ? Boolean(feedback?.lessons?.error) : rejectProblem(feedback));
       return true;
     } catch (err) {
       if (epoch !== projectEpoch.current) return false;
@@ -1034,7 +1040,7 @@ export default function SubstackNotesPanel(): React.ReactElement {
       if (epoch !== projectEpoch.current) return;
       replaceItem(reply?.data as NoteItem);
       setEditingId('');
-      say('substack:saveText', 'Saved.');
+      saySaved('substack:saveText', 'Saved.');
     } catch (err) {
       if (epoch !== projectEpoch.current) return;
       setEditError(`Not saved: ${errorText(err, 'unknown error')}`);
@@ -1050,16 +1056,17 @@ export default function SubstackNotesPanel(): React.ReactElement {
     const epoch = projectEpoch.current;
     setRowBusy(item.id);
     setError('');
+    end(`substack:removeItem:${item.id}`);
     try {
       await api(`${ITEMS_PATH}/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
       if (epoch !== projectEpoch.current) return;
       setItems((list) => (list || []).filter((i) => i.id !== item.id));
       void refreshTopicPlan();
       if (editingId === item.id) setEditingId('');
-      say('substack:removeItem', `Deleted the ${what}.`);
+      say(`substack:removeItem:${item.id}`, `Deleted the ${what}.`);
     } catch (err) {
       if (epoch !== projectEpoch.current) return;
-      sayFailed('substack:removeItem', `The ${what} was not deleted: ${errorText(err, 'unknown error')}`);
+      sayFailed(`substack:removeItem:${item.id}`, `The ${what} was not deleted: ${errorText(err, 'unknown error')}`);
     } finally {
       setRowBusy('');
     }
@@ -1077,7 +1084,7 @@ export default function SubstackNotesPanel(): React.ReactElement {
       // Answered after a switch: these are the OLD project's settings.
       if (epoch !== projectEpoch.current) return;
       setSettings(reply.data as NotesSettings);
-      say('substack:saveSettings', 'Settings saved.');
+      saySaved('substack:saveSettings', 'Settings saved.');
       void refreshTopicPlan();
     } catch (err) {
       if (epoch !== projectEpoch.current) return;

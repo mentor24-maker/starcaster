@@ -1654,7 +1654,7 @@ App.contacts = (function () {
       const { projects, currentId } = await loadAccessibleProjects();
       populateFromProjectSelect(select, projects, currentId);
     } catch (err) {
-      notify(`Could not load projects: ${err.message}`, true);
+      App.readFailed(`Could not load projects: ${err.message}`);
       populateFromProjectSelect(select, [], '');
     }
   }
@@ -4035,16 +4035,26 @@ App.contacts = (function () {
       }
       const savedReturnPage = returnPageOnSave;
       const addMeta = pendingAddContactMeta;
-      if (!payloadHasIdentity(payload)) { notify(NEEDS_SOMETHING_MSG, true); return; }
+      // Trying the same save again clears ITS old error and no one else's.
+      if (App.components?.Toast) App.components.Toast.take('contact:create');
+      if (!payloadHasIdentity(payload)) { notify(NEEDS_SOMETHING_MSG, true, { id: 'contact:create' }); return; }
+      let created = null;
       try {
         const res = await api('/api/contacts', { method: 'POST', body: JSON.stringify(payload) });
-        const created = res?.contact || res?.data || null;
-        els.contactForm.reset();
-        notify('Contact created', false, { id: 'contact:create' });
-        await finishContactCreatedFlow(created, savedReturnPage);
+        created = res?.contact || res?.data || null;
       } catch (err) {
         pendingAddContactMeta = addMeta;
         notify(`The contact was not created: ${err.message}. What you typed is still in the form; press Save again.`, true, { id: 'contact:create' });
+        return;
+      }
+      // The contact IS saved from here on. Anything that fails below is a
+      // problem redrawing, and must never read as "not created".
+      els.contactForm.reset();
+      notify('Contact created', false, { id: 'contact:create' });
+      try {
+        await finishContactCreatedFlow(created, savedReturnPage);
+      } catch (err) {
+        notify(`The contact was created, but the screen could not be refreshed: ${err.message}. Reload the page to see it.`, true, { id: 'contact:refresh' });
       }
     });
 
@@ -4094,19 +4104,27 @@ App.contacts = (function () {
       els.contactEditForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const id = String(els.contactEditId?.value || activeContactId || '').trim();
-        if (!id) return notify('Missing contact id', true);
+        if (!id) return notify('Missing contact id', true, { id: 'contact:save' });
         const saveId = `contact:save:${id}`;
         // Trying the same save again clears its old error (SC-1178).
         if (App.components?.Toast) App.components.Toast.take(saveId);
+        let editPayload;
         try {
-          const editPayload = toContactEditPayload(els.contactEditForm, id);
+          editPayload = toContactEditPayload(els.contactEditForm, id);
           // Blank boxes are left out and emptied ones are null, so what is
           // left in the payload is exactly what the contact will have.
-          if (!payloadHasIdentity(editPayload)) { notify(NEEDS_SOMETHING_MSG, true); return; }
+          if (!payloadHasIdentity(editPayload)) { notify(NEEDS_SOMETHING_MSG, true, { id: saveId }); return; }
           await api(`/api/contacts/${encodeURIComponent(id)}`, {
             method: 'PUT',
             body: JSON.stringify(editPayload),
           });
+        } catch (err) {
+          // The form is not touched, so what was typed is still there.
+          notify(`The contact was not saved: ${err.message}. What you typed is still in the form; press Save again.`, true, { id: saveId });
+          return;
+        }
+        // Saved. A failure redrawing below is not "not saved".
+        try {
           await App.refresh();
           if (returnPageOnSave) {
             App.setActivePage(returnPageOnSave);
@@ -4114,12 +4132,12 @@ App.contacts = (function () {
           } else {
             openContactsPage();
           }
-          // A Save says so with the small card at the top of the screen it lands on.
-          App.components.SavedNotice.show('Contact updated');
         } catch (err) {
-          // The form is not touched, so what was typed is still there.
-          notify(`The contact was not saved: ${err.message}. What you typed is still in the form; press Save again.`, true, { id: saveId });
+          notify(`The contact was saved, but the screen could not be refreshed: ${err.message}. Reload the page to see it.`, true, { id: 'contact:refresh' });
+          return;
         }
+        // A Save says so with the small card at the top of the screen it lands on.
+        App.components.SavedNotice.show('Contact updated');
       });
     }
     if (els.contactCloneForm) {

@@ -1882,7 +1882,7 @@ App.campaigns = (function () {
       builderTweets = [];
       const tweetsErr = safeText(tweetsRes.reason?.message);
       if (tweetsErr) {
-        notify(`Could not load tweets: ${tweetsErr}`, true);
+        App.readFailed(`Could not load tweets: ${tweetsErr}`);
       }
     }
     builderHashtags = hashtagsRes.status === 'fulfilled' && Array.isArray(hashtagsRes.value.hashtags)

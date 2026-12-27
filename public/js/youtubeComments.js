@@ -764,9 +764,11 @@ App.youtubeComments = (function () {
     const refreshQueueBtn = document.getElementById('commentsRefreshQueueBtn');
     if (refreshQueueBtn) {
       refreshQueueBtn.addEventListener('click', () => {
+        // Trying the same read again clears its old error (SC-1178).
+        if (App.components && App.components.ReadError) App.components.ReadError.clear('youtubeComments:queue');
         refreshQueue()
           .then(() => notify('Refreshed scheduled YouTube queue'))
-          .catch((err) => notify(err.message, true));
+          .catch((err) => notify(`The scheduled queue could not be refreshed: ${err.message}. Press Refresh Queue to try again.`, true, { id: 'youtubeComments:refresh' }));
       });
     }
 

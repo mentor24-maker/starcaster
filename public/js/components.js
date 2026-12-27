@@ -567,7 +567,7 @@ App.components.Toast = (function () {
 
   function slotFor(el) {
     let slot = slots.get(el);
-    if (!slot) { slot = { el, current: null, timer: null }; slots.set(el, slot); }
+    if (!slot) { slot = { el, current: null, timer: null, backdrop: null }; slots.set(el, slot); }
     return slot;
   }
 
@@ -600,7 +600,10 @@ App.components.Toast = (function () {
   // Put a displaced error or progress line somewhere it is not lost.
   function bury(rec, backdrop) {
     if (rec.type === 'error' && writeInline(rec)) return;
-    if (rec.type === 'error' || rec.progress) {
+    // An error with no action id cannot be taken back by its own success (there
+    // is nothing to match), so holding it would bring a FIXED failure back after
+    // the retry worked. Like every message before it, it is replaced.
+    if ((rec.type === 'error' && rec.id != null) || rec.progress) {
       rec.fromDialog = backdrop || null;
       held.push(rec);
     }
@@ -636,10 +639,13 @@ App.components.Toast = (function () {
 
   function showNext(slot) {
     const isStrip = slot.el.id === 'appMessageStrip';
-    if (!isStrip) return;
+    // A window's own line gets back what it displaced; the strip gets back what
+    // the strip displaced and any window that closed.
     for (let i = held.length - 1; i >= 0; i -= 1) {
       const rec = held[i];
-      if (rec.fromDialog && rec.fromDialog.isConnected) continue;
+      if (isStrip) {
+        if (rec.fromDialog && rec.fromDialog.isConnected) continue;
+      } else if (!slot.backdrop || rec.fromDialog !== slot.backdrop) continue;
       held.splice(i, 1);
       render(slot, rec);
       return;
@@ -651,6 +657,7 @@ App.components.Toast = (function () {
     const type = ['success', 'error', 'info'].includes(options.type) ? options.type : 'info';
     const rec = {
       n: (seq += 1),
+      at: Date.now(),
       id: options.id == null ? null : String(options.id),
       type,
       text: String(message),
@@ -668,6 +675,7 @@ App.components.Toast = (function () {
     const backdrop = options.inDialog === false ? null : topDialog();
     const hostEl = backdrop ? dialogSlotEl(backdrop) : getStrip();
     const slot = slotFor(hostEl || getStrip());
+    slot.backdrop = backdrop || null;
 
     const prev = slot.current;
     if (prev && !sameAction(prev, rec.id)) {
@@ -734,13 +742,19 @@ App.components.Toast = (function () {
   }
 
   // Opening another screen: errors from the one left do not follow.
+  // An error raised in the moment of opening a screen (its own load failing, as
+  // Add Contact opens) belongs to that screen and stays; so does a progress line.
+  const OPENING_GRACE_MS = 2000;
   function screenChanged() {
-    dropHeld(null);
-    clearInline(null);
-    const stripSlot = slotFor(getStrip());
-    if (stripSlot.current && stripSlot.current.type === 'error') {
-      release(stripSlot, stripSlot.current);
+    const now = Date.now();
+    const fresh = (rec) => now - rec.at < OPENING_GRACE_MS;
+    for (let i = held.length - 1; i >= 0; i -= 1) {
+      if (held[i].type === 'error' && !held[i].progress && !fresh(held[i])) held.splice(i, 1);
     }
+    document.querySelectorAll('.c-inline-error').forEach((node) => node.remove());
+    const stripSlot = slotFor(getStrip());
+    const rec = stripSlot.current;
+    if (rec && rec.type === 'error' && !rec.progress && !fresh(rec)) release(stripSlot, rec);
   }
 
   // The saved card takes the strip's place: one message at a time (7.2).
@@ -812,6 +826,17 @@ App.components.ReadError = (function () {
   }
   return { show, clear, clearAll };
 }());
+
+// A load that fails says so at the top of the screen that is open, naming what
+// it could not read (one line per thing, so several failing together all show).
+// Never on the message strip. Falls back to the strip only if no screen is open.
+App.readFailed = function readFailed(text) {
+  const message = String(text);
+  const page = document.querySelector('.app-page:not(.hidden)');
+  const key = `load:${message.split(':')[0]}`;
+  if (page && App.components.ReadError.show(page, key, `${message}. Open the screen again to retry.`)) return;
+  App.components.Toast.show(message, { type: 'error' });
+};
 
 // ---------------------------------------------------------------------------
 // 5. SavedNotice — "it saved", at the top of the page, gone on its own
