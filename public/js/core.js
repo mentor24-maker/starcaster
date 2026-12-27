@@ -693,7 +693,6 @@ App.setActivePage = function setActivePage(pageId, options = {}) {
 
   // Opening another screen: errors from the one left do not follow (SC-1178).
   if (App.components && App.components.Toast) App.components.Toast.screenChanged();
-  if (App.components && App.components.ReadError) App.components.ReadError.clearAll();
 
   const manifests = Array.isArray(App.manifests) ? App.manifests : [];
   manifests.forEach((mod) => {
@@ -707,15 +706,9 @@ App.setActivePage = function setActivePage(pageId, options = {}) {
     Promise.resolve()
       .then(() => mod.onPageActivated(target))
       .catch((err) => {
-        // A load the app runs by itself never writes on the message strip: it
-        // says so at the top of the page it was reading for (SC-1178).
-        const label = manifest.label || manifest.id || 'Page';
-        const text = `${label} could not be loaded: ${err && err.message ? err.message : 'unknown error'}. Open the page again to retry.`;
-        const pageEl = document.getElementById(target);
-        if (App.components && App.components.ReadError && pageEl) {
-          App.components.ReadError.show(pageEl, `page:${manifest.id || manifest.pageId || target}`, text);
-        } else if (typeof App.notify === 'function') {
-          App.notify(text, true);
+        if (typeof App.notify === 'function') {
+          const label = manifest.label || manifest.id || 'Page';
+          App.notify(`${label} load failed: ${err.message}`, true);
         }
       });
   });
@@ -896,33 +889,6 @@ App.api = async function api(path, options = {}) {
   }
 
   return body;
-};
-
-// A read that is tried again takes back its own old load error, once, here
-// (SC-1178): every list reads through this one door, so no screen has to. A
-// read that runs by itself (a timer) passes { background: true } and does NOT
-// take it back: the person has not seen it yet. A failure carries the path it
-// was reading and the screen that was open when it STARTED, so a load error is
-// written on that screen, or nowhere if the person has already left it.
-const rawApi = App.api;
-App.api = async function api(path, options = {}) {
-  const method = String((options && options.method) || 'GET').toUpperCase();
-  const background = Boolean(options && options.background);
-  let passed = options;
-  if (options && 'background' in options) { passed = { ...options }; delete passed.background; }
-  const startedOn = document.querySelector('.app-page:not(.hidden)');
-  if (method === 'GET' && !background && App.components && App.components.ReadError) {
-    App.components.ReadError.clearPath(path);
-  }
-  try {
-    return await rawApi(path, passed);
-  } catch (err) {
-    if (err && typeof err === 'object') {
-      if (!err.requestPath) err.requestPath = String(path);
-      if (!err.startedOn) err.startedOn = startedOn;
-    }
-    throw err;
-  }
 };
 
 /**

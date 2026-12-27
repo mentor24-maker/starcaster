@@ -134,7 +134,7 @@ App.refresh = async function refresh() {
         await mod.refresh();
       } catch (err) {
         const label = mod.manifest?.label || mod.manifest?.id || 'module';
-        App.readFailed(null, `${label} refresh failed: ${err && err.message ? err.message : 'unknown error'}`, err);
+        notify(`${label} refresh failed: ${err.message}`, true);
       }
     }
   }

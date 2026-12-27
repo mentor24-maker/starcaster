@@ -1102,7 +1102,7 @@ App.crm = (function () {
       const configs = App.normalizeApiArray(res, 'configs');
       currentConfig = configs.length ? configs[0] : null;
     } catch (err) {
-      App.readFailed('crmPage', `CRM load failed: ${err.message}`, err);
+      notify(`CRM load failed: ${err.message}`, true);
       currentConfig = null;
     }
     if (generation !== loadPageGeneration) return;

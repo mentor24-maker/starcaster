@@ -74,17 +74,12 @@ App.youtubeComments = (function () {
     renderVideoUrlOptions(currentRun && currentRun.video_url);
   }
 
-  // strict: a failed read is thrown to the caller (Refresh Queue and the timer
-  // say so). Without it (the refresh after a save) the rows already on screen stay
-  // and the save's own result is not turned into a failure. A failed read never
-  // empties the queue (SC-1178).
-  async function refreshAgents(options) {
+  async function refreshAgents() {
     try {
-      const res = await api('/api/engage/youtube-comment-agents', options && options.background ? { background: true } : undefined);
+      const res = await api('/api/engage/youtube-comment-agents');
       allAgents = Array.isArray(res.agents) ? res.agents : (Array.isArray(res.data) ? res.data : []);
-    } catch (err) {
-      if (options && options.strict) throw err;
-      return;
+    } catch (_) {
+      allAgents = [];
     }
     renderAgentQueue();
   }
@@ -394,8 +389,8 @@ App.youtubeComments = (function () {
     notify(`Processed ${Number(res.totalProcessed || 0)} due YouTube comment agent${Number(res.totalProcessed || 0) === 1 ? '' : 's'}`);
   }
 
-  async function refreshQueue(options) {
-    await refreshAgents({ strict: true, background: Boolean(options && options.background) });
+  async function refreshQueue() {
+    await refreshAgents();
     const currentVideoUrl = String(document.getElementById('commentsVideoUrlSelect')?.value || currentRun?.video_url || '').trim();
     currentAgent = matchingAgent(currentVideoUrl) || currentAgent;
     updateScheduleStatusFromAgent();
@@ -406,12 +401,7 @@ App.youtubeComments = (function () {
     queueRefreshTimer = window.setInterval(() => {
       const page = document.getElementById('youtubeCommentsPage');
       if (!page || page.classList.contains('hidden')) return;
-      // A read that runs by itself says so beside its own list, and never on the
-      // message strip (SC-1178).
-      refreshQueue({ background: true }).catch((err) => {
-        const RE = App.components && App.components.ReadError;
-        if (RE) RE.show(page, 'youtubeComments:queue', `The comment queue could not be refreshed: ${err && err.message ? err.message : 'unknown error'}. It will try again in a few seconds.`, err && err.requestPath);
-      });
+      refreshQueue().catch(() => null);
     }, 15000);
   }
 
@@ -769,12 +759,9 @@ App.youtubeComments = (function () {
     const refreshQueueBtn = document.getElementById('commentsRefreshQueueBtn');
     if (refreshQueueBtn) {
       refreshQueueBtn.addEventListener('click', () => {
-        // Trying the same read again clears its old error (SC-1178).
-        if (App.components && App.components.ReadError) App.components.ReadError.clear('youtubeComments:queue');
-        if (App.components && App.components.Toast) App.components.Toast.take('youtubeComments:refresh');
         refreshQueue()
-          .then(() => notify('Refreshed scheduled YouTube queue', false, { id: 'youtubeComments:refresh' }))
-          .catch((err) => notify(`The scheduled queue could not be refreshed: ${err.message}. Press Refresh Queue to try again.`, true, { id: 'youtubeComments:refresh' }));
+          .then(() => notify('Refreshed scheduled YouTube queue'))
+          .catch((err) => notify(err.message, true));
       });
     }
 

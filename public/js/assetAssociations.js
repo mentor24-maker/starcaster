@@ -86,8 +86,6 @@ App.assetAssociations = (function assetAssociationsModule() {
   let associations = [];
   let navStack = [];
   let listLoading = false;
-  let loadFailure = '';
-  let targetLoadSeq = 0; // a reply for a list no longer open is ignored
   let cachedItems = [];
   let browserFilterQuery = '';
 
@@ -324,15 +322,11 @@ App.assetAssociations = (function assetAssociationsModule() {
   function resetNav() {
     navStack = [];
     cachedItems = [];
-    loadFailure = '';
-    targetLoadSeq += 1; listLoading = false;
     clearBrowserFilter();
     renderBrowser();
   }
 
   function pushNav(entry) {
-    loadFailure = '';
-    targetLoadSeq += 1; listLoading = false;
     clearBrowserFilter();
     navStack.push(entry);
     renderBrowser();
@@ -342,7 +336,6 @@ App.assetAssociations = (function assetAssociationsModule() {
     if (!navStack.length) return;
     clearBrowserFilter();
     navStack.pop();
-    targetLoadSeq += 1; listLoading = false;
     cachedItems = [];
     renderBrowser();
   }
@@ -436,9 +429,6 @@ App.assetAssociations = (function assetAssociationsModule() {
         return;
       }
       renderItemList(cachedItems, nav.config);
-      // The redraw above writes "nothing found" over a failed load; the failure
-      // stays on screen until that list is read again (SC-1178).
-      if (loadFailure) setBrowserStatus(loadFailure, true);
     }
   }
 
@@ -463,23 +453,22 @@ App.assetAssociations = (function assetAssociationsModule() {
   }
 
   async function loadTargetItems(config) {
-    const mine = (targetLoadSeq += 1);
-    loadFailure = '';
     listLoading = true;
     cachedItems = [];
     renderBrowser();
     try {
       const res = await api(config.endpoint);
-      if (mine !== targetLoadSeq) return;
       cachedItems = extractItems(res, config.keys);
     } catch (err) {
-      if (mine !== targetLoadSeq) return;
       cachedItems = [];
-      // Said once, beside the list it could not fill (Alphire UX 7.7).
-      loadFailure = `Could not load ${config.label}: ${err.message}. Go back and open it again to retry.`;
+      setBrowserStatus(`Could not load items: ${err.message}`, true);
+      if (App.components?.Toast) {
+        App.components.Toast.show(`Could not load ${config.label}: ${err.message}`, 'error');
+      }
+    } finally {
+      listLoading = false;
+      renderBrowser();
     }
-    listLoading = false;
-    renderBrowser();
   }
 
   async function associateWithTarget(config, item) {

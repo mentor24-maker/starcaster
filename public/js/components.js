@@ -746,6 +746,8 @@ App.components.Toast = (function () {
       const rec = slot.current;
       slots.delete(slotEl);
       if (slot.timer) clearTimeout(slot.timer);
+      // The window keeps no copy: opened again, it starts empty.
+      slotEl.textContent = '';
       if (rec && (rec.type === 'error' || rec.type === 'success' || rec.progress)) {
         const stripSlot = slotFor(getStrip());
         const prev = stripSlot.current;
@@ -800,88 +802,6 @@ App.components.Toast = (function () {
     end: (id) => take(id),
   };
 }());
-
-// ---------------------------------------------------------------------------
-// 4b. ReadError — a read that runs on its own says so beside its own list
-// ---------------------------------------------------------------------------
-
-/**
- * App.components.ReadError.show(pageEl, key, text)
- *   A load or a timed refresh that fails never touches the message strip: it
- *   writes here, at the top of the page it was reading for, naming what it
- *   could not read. Several failing together are all listed, one per `key`.
- *   It leaves on its ×, when that same read is tried again with
- *   `clear(key)`, or when another screen opens (`clearAll`). A LATER
- *   successful timed refresh does not take it away: the person has not seen it.
- */
-App.components.ReadError = (function () {
-  function box(pageEl, create) {
-    if (!pageEl) return null;
-    let el = pageEl.querySelector(':scope > .c-read-errors');
-    if (!el && create) {
-      el = h('div', { class: 'c-read-errors', 'aria-live': 'polite' });
-      pageEl.insertBefore(el, pageEl.firstChild);
-    }
-    return el;
-  }
-  function pathOf(path) { return String(path || '').split('?')[0]; }
-  function show(pageEl, key, text, path) {
-    const el = box(pageEl, true);
-    if (!el) return false;
-    const k = String(key);
-    // The same read said twice (a screen's own line and the app's) is one line.
-    el.querySelectorAll('.c-read-errors__item').forEach((n) => {
-      if (n.dataset.readKey === k || (path && n.dataset.readPath === pathOf(path))) n.remove();
-    });
-    const item = h('div', { class: 'c-read-errors__item', role: 'alert' },
-      h('span', { class: 'c-read-errors__text' }, String(text)),
-      h('button', { type: 'button', class: 'c-read-errors__close', 'aria-label': 'Dismiss',
-                    onclick: () => item.remove() }, '×'));
-    item.dataset.readKey = k;
-    if (path) item.dataset.readPath = pathOf(path);
-    el.appendChild(item);
-    return true;
-  }
-  function clear(key) {
-    const k = String(key);
-    document.querySelectorAll('.c-read-errors__item').forEach((n) => { if (n.dataset.readKey === k) n.remove(); });
-  }
-  function clearAll() {
-    document.querySelectorAll('.c-read-errors__item').forEach((n) => n.remove());
-  }
-  // The same read starting again takes back its own old error.
-  function clearPath(path) {
-    const p = pathOf(path);
-    if (!p) return;
-    document.querySelectorAll('.c-read-errors__item').forEach((n) => { if (n.dataset.readPath === p) n.remove(); });
-  }
-  return { show, clear, clearPath, clearAll };
-}());
-
-// A load that fails says so at the top of the screen that was open when the
-// read STARTED, if that screen is still open when it fails. If the person has
-// already left it, nothing is written (opening it again reads again). A read
-// made for another screen's list (Create Content reading topics) therefore
-// reports where the person is looking, with no owner list to keep.
-//   err — the error thrown; App.api stamps it with the screen it started on and
-//         the request path, which also lets the same read, tried again, take
-//         this line back.
-// `owners` is kept for old callers and ignored. Falls back to the strip only
-// when no screen can be found at all.
-App.readFailed = function readFailed(owners, text, err) {
-  const message = String(text);
-  const started = err && err.startedOn;
-  let page = null;
-  if (started) {
-    if (started.isConnected && !started.classList.contains('hidden')) page = started;
-    else return;
-  } else {
-    page = document.querySelector('.app-page:not(.hidden)');
-  }
-  if (!page) { App.components.Toast.show(message, { type: 'error' }); return; }
-  const key = `load:${message.split(':')[0]}`;
-  App.components.ReadError.show(page, key, `${message}. Open the screen again to retry.`, err && err.requestPath);
-};
 
 // ---------------------------------------------------------------------------
 // 5. SavedNotice — "it saved", at the top of the page, gone on its own

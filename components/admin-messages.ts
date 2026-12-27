@@ -14,9 +14,6 @@
  * Every function returns false when the strip is not there (before the shell
  * has loaded, or in a test), so the caller keeps its own in-panel line and a
  * failure never goes silent.
- *
- * A read that runs by itself (a load, a timer) does NOT use these: it calls
- * `readFailed`, which writes beside the panel's own list.
  */
 type ToastApi = {
   show: (text: string, opts?: Record<string, unknown>) => unknown;
@@ -24,15 +21,10 @@ type ToastApi = {
   take: (id: string) => boolean;
   takePrefix?: (prefix: string) => boolean;
 };
-type ReadErrorApi = {
-  show: (pageEl: Element, key: string, text: string) => boolean;
-  clear: (key: string) => void;
-};
 type AppLike = {
   components?: {
     Toast?: ToastApi;
     SavedNotice?: { show: (text: string, opts?: Record<string, unknown>) => unknown };
-    ReadError?: ReadErrorApi;
   };
 };
 
@@ -82,14 +74,4 @@ export function end(id: string): void {
 /** Drop every message of one panel (its ids share a prefix): a project switch. */
 export function endAll(prefix: string): void {
   app()?.components?.Toast?.takePrefix?.(prefix);
-}
-
-export function readFailed(pageEl: Element | null, key: string, text: string): boolean {
-  const re = app()?.components?.ReadError;
-  if (!re || !pageEl) return false;
-  return re.show(pageEl, key, text);
-}
-
-export function readRetried(key: string): void {
-  app()?.components?.ReadError?.clear(key);
 }

@@ -140,7 +140,7 @@ App.settings = (function () {
     } finally {
       openingProjectsPage = false;
     }
-    refreshProjectContext().catch((err) => App.readFailed('settingsProjectsPage', `Could not load projects: ${(err && err.message) || 'unknown error'}`, err));
+    refreshProjectContext().catch((err) => notify(err.message || 'Could not load projects', true));
   }
 
   function openProjectsCreate() {
@@ -368,7 +368,7 @@ App.settings = (function () {
     try {
       await ensureProjectAssetsLoaded();
     } catch (err) {
-      return App.notify(`Could not load project assets: ${err?.message || 'unknown error'}`, true);
+      return notify(err?.message || 'Could not load project assets', true);
     }
     const active = (Array.isArray(state.projects) ? state.projects : []).find(
       (project) => String(project?.id || '') === activeId
@@ -477,7 +477,7 @@ App.settings = (function () {
     try {
       await ensureProjectAssetsLoaded();
     } catch (err) {
-      return App.notify(`Could not load project assets: ${err?.message || 'unknown error'}`, true);
+      return notify(err?.message || 'Could not load project assets', true);
     }
     const active = (Array.isArray(state.projects) ? state.projects : []).find(
       (project) => String(project?.id || '') === activeId
@@ -1168,7 +1168,7 @@ App.settings = (function () {
       renderProfileForm(profile);
       applyProfileToHeader(profile);
     } catch (err) {
-      App.readFailed('settingsProfileForm', `Could not load profile settings: ${err.message}`, err);
+      notify(`Could not load profile settings: ${err.message}`, true);
     }
   }
 
@@ -1208,7 +1208,7 @@ App.settings = (function () {
       renderProjectDetails();
       applyProjectToHeader();
     } catch (err) {
-      App.readFailed('settingsProjectsPage', `Could not load projects: ${err.message}`, err);
+      notify(`Could not load projects: ${err.message}`, true);
     }
   }
 
@@ -2442,7 +2442,7 @@ App.settings = (function () {
       if (els.dbAcquireYoutubeDetailsTable)  els.dbAcquireYoutubeDetailsTable.value  = values.acquire_youtube_details_table || '';
       if (els.dbAcquireYoutubeCommentsTable) els.dbAcquireYoutubeCommentsTable.value = values.acquire_youtube_comments_table || '';
     } catch (err) {
-      App.readFailed('dbConnectionForm', `Could not load database connection settings: ${err.message}`, err);
+      notify(`Could not load database connection settings: ${err.message}`, true);
     }
   }
 

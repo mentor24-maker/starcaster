@@ -362,14 +362,11 @@ commit if a script or panel draws its own strip, or if a React panel calls
   **An error with no action id is the exception:** it has nothing to be taken
   back by, so the next message replaces it for good (holding it would bring a
   fixed failure back after the retry worked). Give every error an id.
-- **A load that fails** writes at the top of the screen that was open when the
-  read STARTED, if that screen is still open when it fails; if the person has
-  left, it writes nothing (`App.readFailed(owner, text, err)`; `App.api` stamps
-  the error with the screen). Never on the strip. A person trying the same read
-  again takes the line back, once, in `App.api`; a read that runs by itself
-  passes `{ background: true }` and does not, so a timer cannot hide an error
-  nobody has seen. Two callers saying the same read failed make one line. A read
-  the person started by a click reports in the strip.
+- **A list that fails to load is NOT part of this rule yet.** It still says so
+  the way it did before SC-1178, on the strip. Four rounds of review each found
+  another gap in a rule for it (which screen to write on, a timer versus a
+  person, two reads of one address), so it was split into its own ticket with a
+  narrower plan. Do not add a second place for it in the meantime.
 - **A progress line** (`working`) has no timer: it stays until `end(id)` or a
   result with the same id.
 - **Inside a window,** a message shows in that window; an error, progress line
@@ -377,10 +374,6 @@ commit if a script or panel draws its own strip, or if a React panel calls
   id first takes its old copy back wherever it sits.
 - **A Save** uses the small saved card, which takes the strip's place but never
   an error's.
-- **A read that runs by itself** (a page load, a timer) never touches the
-  strip. It writes at the top of its own page with
-  `App.components.ReadError.show(pageEl, key, text)`; several failing
-  together all show; a later good refresh does not remove one.
 
 Tests: `components/admin-messages.test.ts` drives the real script.
 Not changed: the Builder's own notices (`UI_NORMALIZATION.md` question 10) and

@@ -122,8 +122,6 @@ App.activityLog = (function () {
   async function loadLog() {
     if (loading) return;
     loading = true;
-    // Reading it again clears its old error (SC-1178).
-    if (components.ReadError) components.ReadError.clear('activityLog:read');
 
     const spinner = el('activityLogSpinner');
     if (spinner) spinner.style.display = 'inline-block';
@@ -136,11 +134,7 @@ App.activityLog = (function () {
                  : [];
       updateGrid();
     } catch (err) {
-      // A read says so beside its own list, never on the message strip (SC-1178).
-      const logPage = el('activityLogPage');
-      const said = `The activity log could not be read: ${err.message}. Press Refresh to try again.`;
-      if (components.ReadError && logPage) components.ReadError.show(logPage, 'activityLog:read', said);
-      else Toast.error(said);
+      Toast.error(`Could not read the activity log: ${err.message}`);
       allEntries = [];
       updateGrid();
     } finally {

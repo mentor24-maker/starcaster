@@ -523,7 +523,7 @@
       const posts = Array.isArray(res.posts) ? res.posts : (Array.isArray(res.data) ? res.data : []);
       renderPostsTable(posts);
     } catch (err) {
-      App.readFailed('messagingPostsTable', `Could not load posts: ${err.message}`, err);
+      notify(`Could not load posts: ${err.message}`, true);
     }
   }
 
