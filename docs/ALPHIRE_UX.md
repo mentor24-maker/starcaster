@@ -222,6 +222,11 @@ Campaigns (SC-1176, below); every other admin screen got its labels in SC-1177 (
   fails, naming file and line, on a box with no `<label for>`, no wrapping
   `<label>` and no `aria-label`. It covers every page, every script and every
   React panel; see "The rest of the admin screens" below for what it reads.
+  "Every page" includes `src/layout.html` (sign-in, pop-ups) and `src/pages/builder/`.
+  An empty `aria-label` counts as none, and an id two boxes share does not count as
+  tied to a `<label for>`. `gallery-media-filter-bar.tsx` and
+  `reminder-criteria-editor.tsx` are read as Builder files (rule 11.1): only
+  Builder panels import them.
 
 ### Box widths reach only checked layouts (SC-1175, plan A)
 
@@ -321,7 +326,9 @@ at 1440, 1024, 768 and 375 beside `main`. A section or a form wrapper wearing
 - Training, Context top box (Direct Reply Prompt Modifier): a full-width writing
   box by design; the narrowed label would wrap its hint.
 - Polls: Create and Edit Poll, Import: modal dialogs 600px wide, whose boxes
-  fill the dialog; both open from the Polls page, and 600px is what they get.
+  fill the dialog; 600px is what they get. (Create Poll does not open from the Polls
+  page today: the script finds the copy of the dialog inside a hidden screen. Not
+  part of this ticket.)
 - Contacts-style tables and filters on these screens: labels are done, widths
   are not.
 - React panels, each opened at 1440 and 375 (no box runs off the page at either):

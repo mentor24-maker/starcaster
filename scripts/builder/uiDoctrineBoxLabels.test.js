@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const { f1Problems, f1ScriptProblems, f1JsxProblems } = require('../check_ui_doctrine.cjs');
+const { f1Problems, f1ScriptProblems, f1JsxProblems, f1DuplicateBoxIds } = require('../check_ui_doctrine.cjs');
 
 /** F1 (Alphire UX 6.1, SC-1175): every box has a permanent label. */
 
@@ -146,4 +146,38 @@ test('React panel: an id taken from a prop needs every caller\'s own htmlFor', (
   assert.deepEqual(f1JsxProblems(helper + '<Field htmlFor="a"><Sel id="a" /></Field>'), []);
   assert.equal(f1JsxProblems(helper + '<label htmlFor="other">x</label><Sel id="a" />').length, 1);
   assert.equal(f1JsxProblems('function B({ name }) { return <input id={name} />; }\n<label htmlFor="z">z</label>').length, 1);
+});
+
+test('React panel: a spread inside a handler or style is not a spread of props', () => {
+  assert.equal(f1JsxProblems('<input value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />').length, 1);
+  assert.equal(f1JsxProblems('<input style={{ ...base }} value={a} />').length, 1);
+  assert.deepEqual(f1JsxProblems('<input {...props} />'), []);
+  assert.deepEqual(f1JsxProblems('<input value={a} {...rest} />'), []);
+});
+
+test('an empty aria-label names nothing', () => {
+  assert.equal(f1Problems('<input aria-label="" />').length, 1);
+  assert.equal(f1Problems("<input aria-label=' ' />").length, 1);
+  assert.equal(f1JsxProblems('<input aria-label="" value={a} />').length, 1);
+  assert.equal(f1JsxProblems('<input aria-label={""} value={a} />').length, 1);
+  assert.deepEqual(f1JsxProblems('<input aria-label="Name" value={a} />'), []);
+});
+
+test('an id two boxes share is not named by a label for', () => {
+  const dup = f1DuplicateBoxIds(['<input id="q" />', '<input id="q" />', '<input id="z" />']);
+  assert.deepEqual([...dup], ['q']);
+  assert.equal(f1Problems('<label for="q">Q</label><input id="q" />', new Set(), dup).length, 1);
+  assert.deepEqual(f1Problems('<label for="q">Q</label><input id="q" aria-label="Q" />', new Set(), dup), []);
+  assert.deepEqual(f1Problems('<label for="z">Z</label><input id="z" />', new Set(), dup), []);
+});
+
+test('the sign-in page, pop-ups and builder partials have no unlabelled box and no shared box id', () => {
+  const files = [
+    'src/layout.html',
+    ...fs.readdirSync('src/pages/builder').filter((f) => f.endsWith('.html')).map((f) => 'src/pages/builder/' + f),
+    ...fs.readdirSync('src/pages').filter((f) => f.endsWith('.html')).map((f) => 'src/pages/' + f),
+  ];
+  const texts = files.map((f) => fs.readFileSync(f, 'utf8'));
+  const dup = f1DuplicateBoxIds(texts);
+  files.forEach((f, i) => assert.deepEqual(f1Problems(texts[i], new Set(), dup), [], f));
 });

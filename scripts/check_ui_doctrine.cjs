@@ -1566,7 +1566,19 @@ function f1ScriptProblems(source) {
   }
   return out;
 }
-function f1Problems(src, knownFors = new Set()) {
+// Ids that more than one box carries across the page sources that end up in
+// public/app-shell.html (a `for` can only reach the first of them).
+function f1DuplicateBoxIds(sources) {
+  const seen = new Map();
+  for (const src of sources) {
+    for (const m of src.matchAll(/<(?:input|select|textarea)\b((?:[^>"'{]|"[^"]*"|'[^']*')*)>/gi)) {
+      const id = (/\bid=["']([^"'$]+)["']/i.exec(m[1]) || [])[1];
+      if (id) seen.set(id, (seen.get(id) || 0) + 1);
+    }
+  }
+  return new Set([...seen].filter(([, n]) => n > 1).map(([id]) => id));
+}
+function f1Problems(src, knownFors = new Set(), dupIds = new Set()) {
   const out = [];
   const lineOf = (i) => src.slice(0, i).split('\n').length;
   const re = /<(input|select|textarea)\b((?:[^>"'{]|"[^"]*"|'[^']*')*)>/gi;
@@ -1575,10 +1587,13 @@ function f1Problems(src, knownFors = new Set()) {
     const a = m[2];
     const type = (/\btype=["']([^"']+)/i.exec(a) || [])[1] || 'text';
     if (/^(hidden|submit|button|reset|image)$/i.test(type)) continue;
-    if (/\baria-label(ledby)?\s*=/i.test(a)) continue;
+    // an empty aria-label names nothing
+    if (/\baria-label(ledby)?\s*=\s*(?!["']\s*["'])/i.test(a)) continue;
     const id = (/\bid=["']([^"']+)/i.exec(a) || [])[1];
-    if (id && knownFors.has(id)) continue;
-    if (id && new RegExp(`<label\\b[^>]*\\bfor=["']${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']`, 'i').test(src)) continue;
+    // an id that two boxes in the built page share is not a name: `for` finds the first one
+    const shared = !!(id && dupIds.has(id));
+    if (id && !shared && knownFors.has(id)) continue;
+    if (id && !shared && new RegExp(`<label\\b[^>]*\\bfor=["']${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']`, 'i').test(src)) continue;
     const before = src.slice(0, m.index);
     if (before.lastIndexOf('<label') > before.lastIndexOf('</label>')) continue;
     out.push({ line: lineOf(m.index), why: `<${m[1]}${id ? ` id="${id}"` : ''}> has no label: add <label for="...">, wrap it in a <label>, or give it an aria-label (Alphire UX 6.1)` });
@@ -1591,9 +1606,25 @@ function f1Problems(src, knownFors = new Set()) {
 // aria-label / aria-labelledby, when it sits inside a <label>, or when a
 // htmlFor names its id. The Builder's own components (rule 11.1) and tests are
 // not read.
+// gallery-media-filter-bar.tsx and reminder-criteria-editor.tsx sit at the top of
+// components/ but are imported only by Builder panels (builder-gallery-modal,
+// builder-reminder-module-settings), so they are Builder files (rule 11.1).
 function isF1JsxFile(f) {
   return /^components\/.+\.tsx$/.test(f) && !/\.test\.tsx$/.test(f)
-    && !/^components\/(builder[^/]*|admin-builder[^/]*|BuilderPublicSitePage\.tsx)/.test(f);
+    && !/^components\/(builder[^/]*|admin-builder[^/]*|BuilderPublicSitePage\.tsx|gallery-media-filter-bar\.tsx|reminder-criteria-editor\.tsx)/.test(f);
+}
+// A `{...props}` that is itself an attribute (top level of the tag), not one
+// inside a handler or a style object.
+function f1HasSpreadAttr(attrs) {
+  let depth = 0; let quote = '';
+  for (let i = 0; i < attrs.length; i += 1) {
+    const c = attrs[i];
+    if (quote) { if (c === quote && attrs[i - 1] !== '\\') quote = ''; continue; }
+    if (depth === 0 && (c === '"' || c === "'")) { quote = c; continue; }
+    if (c === '{') { if (depth === 0 && /^\{\s*\.\.\./.test(attrs.slice(i))) return true; depth += 1; }
+    else if (c === '}') depth -= 1;
+  }
+  return false;
 }
 function f1JsxProblems(source) {
   const out = [];
@@ -1615,7 +1646,7 @@ function f1JsxProblems(source) {
     }
     const attrs = src.slice(m.index + m[0].length, j);
     if (/\btype=["']hidden["']/.test(attrs) || /(?:^|\s)hidden(?=\s|\/|$)/.test(attrs)) continue;
-    if (/\baria-label(ledby)?\s*=/.test(attrs) || /\{\s*\.\.\./.test(attrs)) continue;
+    if (/\baria-label(ledby)?\s*=\s*(?!(?:""|''|\{\s*(?:""|'')\s*\}))/.test(attrs) || f1HasSpreadAttr(attrs)) continue;
     const before = src.slice(0, m.index);
     if (before.lastIndexOf('<label') > before.lastIndexOf('</label>')) continue;
     const idMatch = /\bid=(?:"([^"]+)"|'([^']+)'|\{([^}]+)\})/.exec(attrs);
@@ -1639,11 +1670,17 @@ function f1JsxProblems(source) {
   return out;
 }
 
+function isF1PageFile(f) {
+  return /^src\/pages\/(?:builder\/)?[^/]+\.html$/.test(f) || f === 'src/layout.html';
+}
 function checkBoxLabels(files) {
+  // Ids are compared across every page source, however many of them changed.
+  const allPages = sh("git ls-files 'src/pages' src/layout.html").split('\n').filter((f) => isF1PageFile(f) && fs.existsSync(f));
+  const dupIds = f1DuplicateBoxIds(allPages.map((f) => fs.readFileSync(f, 'utf8')));
   for (const f of files) {
-    if (!/^src\/pages\/[^/]+\.html$/.test(f)) continue;
+    if (!isF1PageFile(f)) continue;
     const src = fs.readFileSync(f, 'utf8');
-    const problems = f1Problems(src);
+    const problems = f1Problems(src, new Set(), dupIds);
     if (!problems.length) continue;
     for (const p of problems) {
       failures.push(`[F1] ${f}:${p.line}  ${p.why}\n      (docs/ALPHIRE_UX.md, "Forms")`);
@@ -1701,7 +1738,7 @@ function run({ all = false } = {}) {
     // H1 is gated repo-wide from day one: SC-1174 gave every admin screen one
     // plain <h1>, so anything it catches is new.
     checkScreenTitles(sh("git ls-files 'src/pages' src/layout.html 'public/js/*.js'").split('\n').filter(Boolean));
-    checkBoxLabels(sh("git ls-files 'src/pages/*.html' 'public/js/*.js' 'components/*.tsx'").split('\n').filter(Boolean));
+    checkBoxLabels(sh("git ls-files 'src/pages' src/layout.html 'public/js/*.js' 'components/*.tsx'").split('\n').filter(Boolean));
   } else {
     const files = stagedFiles();
     if (!files.length) return { failures, notes };
@@ -1742,7 +1779,7 @@ function run({ all = false } = {}) {
 // w8NumberFields is exported for scripts/builder/uiDoctrineSizeStep.test.js —
 // the parser is the part with edge cases, and a checker nobody tests is a
 // checker that can silently stop catching things.
-module.exports = { run, w8NumberFields, b1SaveButtonsMissingClass, b2Problems, b2CreatedProblems, b2IconOnlyProblems, b2KindProblems, b2AllProblems, b2IconClassReplacedProblems, b2PaintProblems, b2ParentPaintProblems, h1Problems, f1Problems, f1ScriptProblems, f1JsxProblems };
+module.exports = { run, w8NumberFields, b1SaveButtonsMissingClass, b2Problems, b2CreatedProblems, b2IconOnlyProblems, b2KindProblems, b2AllProblems, b2IconClassReplacedProblems, b2PaintProblems, b2ParentPaintProblems, h1Problems, f1Problems, f1ScriptProblems, f1JsxProblems, f1DuplicateBoxIds };
 
 if (require.main === module) {
   if (String(process.env.SKIP_CONVENTIONS || '') === '1') {

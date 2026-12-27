@@ -17,3 +17,7 @@ environment settings editor, and five pick-lists in the game and gallery
 screens. The feedback pop-ups link their visible labels to their boxes. The
 Invitations form now uses the shared layout (its boxes were 1310px wide). Tests
 cover each hole the review found.
+
+### Round 4: the last unnamed boxes and a stricter check
+
+The nine sign-in boxes (Login, Register, Forgot and Reset password) are now tied to their words, and the video-target search and the document pop-up box have names. The poll Question, Category and CSV boxes exist in two page files, so each now carries its own name instead of pointing at the first copy. The label check now also reads the sign-in page and the Builder's page pieces, no longer lets a `...` inside a handler stand in for passing props along, rejects an empty name, and flags an id that two boxes share.
