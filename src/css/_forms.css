@@ -481,6 +481,14 @@ body.alphire-admin .alphire-forms .modules-clusters-layout > * { min-width: 0; }
   body.alphire-admin .alphire-forms .project-details-two-col .labeled-form .form-row { grid-template-columns: minmax(0, 1fr); }
   body.alphire-admin .alphire-forms .project-details-two-col .labeled-form .project-details-field-hint { margin-left: 0; }
 }
+/* The Tweet creator (SC-1176): its two-column grid left each box 23px wide on a
+   phone. One column, label above the box, as the project form does above. The
+   page around the form was two columns with a 360px floor on the second, so
+   the form got what was left; it stacks above the results on a phone too. */
+@media (max-width: 720px) {
+  body.alphire-admin #messagingTweetsWorkspace.messaging-create-content-layout { grid-template-columns: minmax(0, 1fr); }
+  body.alphire-admin #messagingTweetsWorkspace .standard-form-grid { grid-template-columns: minmax(0, 1fr); }
+}
 body.alphire-admin .alphire-forms .cluster-add-form { flex-wrap: wrap; }
 body.alphire-admin .alphire-forms .cluster-add-form input { flex: 1 1 8rem; min-width: 0; width: auto; }
 
@@ -492,3 +500,42 @@ body.alphire-admin .alphire-forms .crm-form-editor-setting:not(.crm-form-editor-
 
 /* The Add / Edit Contact fields are written by a script, one block each */
 body.alphire-admin .alphire-forms #crmContactFormFields { display: flex; flex-direction: column; gap: 0.75rem; }
+
+/*
+ * A box that used to carry its name only as placeholder text (Messaging and
+ * Campaigns, SC-1176) now sits in a `field-labelled` label: the name above the
+ * box, always visible (Alphire UX 6.1). Admin screens only; the box inside
+ * keeps the width it had, so a form nobody has moved to a checked layout is
+ * not narrowed by this rule.
+ */
+body.alphire-admin .field-labelled {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0 0 0.5rem;
+  text-align: left;
+}
+body.alphire-admin .field-labelled-text {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* inside a two-column grid the label is one cell, so it fills the cell */
+body.alphire-admin .grid-form > .field-labelled { margin: 0; min-width: 0; }
+/* the old 140px minimum on a bulk-quality list stays; the label sits above it */
+body.alphire-admin .page-heading-actions > .field-labelled { margin: 0; flex-direction: row; align-items: center; gap: 0.5rem; }
+body.alphire-admin .page-heading-actions > .field-labelled > .field-labelled-text { white-space: nowrap; }
+/* the label makes this button row wider, so a row that holds one may wrap
+   instead of running past the edge of the page */
+body.alphire-admin .page-heading-row:has(> .page-heading-actions > .field-labelled) { flex-wrap: wrap; }
+body.alphire-admin .page-heading-actions:has(> .field-labelled) { flex-wrap: wrap; min-width: 0; }
+
+/* Topics filter: the box keeps the full-row width it had before it got a
+   label, so the Go and Generate buttons stay on the row beneath it */
+body.alphire-admin .messaging-topics-filter-field { flex: 1 1 100%; min-width: 0; margin: 0; }
+body.alphire-admin .messaging-topics-ai-toolbar > .field-labelled { margin: 0; }
+
+/* Create Content: its other labels are plain labels at the page's own size and
+   weight, so the Saved Prompt caption takes the same, and the form reads as
+   one style */
+body.alphire-admin #messagingCreateContentForm .field-labelled-text { font-size: inherit; font-weight: inherit; }

@@ -190,8 +190,8 @@ one `<h1>` is the card's heading at 20px.
 
 ## Forms (Alphire UX 6, SC-1175)
 
-Done so far: CRM, Contacts, Segments and Settings. Messaging, Campaigns,
-Assets, Acquire, Engage and Training are the next two tickets.
+Done so far: CRM, Contacts, Segments and Settings (SC-1175); Messaging and
+Campaigns (SC-1176, below). Assets, Acquire, Engage and Training are the next ticket.
 
 - A screen opts in with the class `alphire-forms` on its `<section>` (the
   `src/pages/crm.html`, `contacts.html` and `settings.html` sections all wear
@@ -248,3 +248,37 @@ Two known exceptions, both looked at and kept on purpose (SC-1175, round 5):
 - A CRM **Number** field on Add and Edit Contact gets `field-w-short`
   (`public/js/crm.js`, `openAddEditContact`), because a value such as
   `12500000` is cut off in the six-character box the number rule gives.
+
+### Messaging and Campaigns (SC-1176)
+
+- **Every box has a label** (6.1), and `npm run check:ui` rule **F1** now
+  enforces it on `messaging.html` and `campaigns.html` as well. A box that had
+  only placeholder text (Articles, Reports, White Papers, eBooks, the Content
+  Formats form, the content creators and editors) sits in
+  `<label class="field-labelled"><span class="field-labelled-text">Name</span>box</label>`:
+  the name above the box, always visible. The box keeps its `name` and `id`, so
+  what is saved is unchanged; `scripts/builder/messagingFormLabels.test.js`
+  pins every form's field names against `main`'s.
+- A box in a table's filter row is named by its column heading and carries an
+  `aria-label`; so do the tick boxes and quality lists a script adds to a row,
+  and the search boxes in the Hashtags and image pickers (`public/js/messaging.js`).
+- The `<strong>X:</strong>` labels became plain labels at normal weight. No
+  label rule reaches the Create Content form, so its "Saved Prompt (Optional)"
+  captions take the same size and weight as its other labels
+  (`#messagingCreateContentForm .field-labelled-text` in `_forms.css`).
+- **Widths (plan A, as on SC-1175): only checked forms are narrowed.** Two
+  forms wear `alphire-forms` and so take the three box widths: the Tweet
+  creator (`#messagingTweetsWorkspace`) and Edit Tweet
+  (`#messagingTweetsEditPanel`), both looked at at 1440, 1024, 768 and 375.
+  Every other Messaging and Campaigns form keeps its present width and look
+  (Articles, Posts, Pitches, Headlines, Sub-headings, Taglines, Reports, White
+  Papers, eBooks, Descriptions, Transcripts, Calls to Action, Content Formats,
+  Create Content, Hashtags, Topics, Tags, Create/Edit Campaign); it gets a
+  label and nothing else. Moving one over means giving it a checked layout
+  and opening it at four widths.
+- A label inside a `.page-heading-actions` row (Set Quality) lets that row
+  wrap rather than adding width.
+- **Create Campaign had its Lead Magnet row twice**, both selects with
+  `id="campaignLeadMagnetSelect"`. The script reads the first (the pick-list
+  with its search box, which `campaigns.js` fills); the plain second one was
+  never read and is removed.

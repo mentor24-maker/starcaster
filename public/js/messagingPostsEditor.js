@@ -623,6 +623,7 @@
       const checkTd = document.createElement('td');
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
+      checkbox.setAttribute('aria-label', `Select option ${index + 1}`);
       checkbox.checked = true;
       checkbox.dataset.index = String(index);
       checkTd.appendChild(checkbox);
@@ -633,6 +634,7 @@
       const qualityTd = document.createElement('td');
       const select = document.createElement('select');
       select.dataset.postQualityIndex = String(index);
+      select.setAttribute('aria-label', `Score for option ${index + 1}`);
       ['', '1', '2', '3', '4', '5'].forEach((val) => {
         const opt = document.createElement('option');
         opt.value = val;

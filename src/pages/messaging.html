@@ -30,14 +30,14 @@
           <table>
             <thead>
               <tr class="contacts-filter-row">
-                <th><input id="messagingContentTextFilter" placeholder="Filter content" /></th>
+                <th><input aria-label="Filter content" id="messagingContentTextFilter" placeholder="Filter content" /></th>
                 <th>
-                  <select id="messagingContentFormatFilter">
+                  <select aria-label="Formats" id="messagingContentFormatFilter">
                     <option value="">All Formats</option>
                   </select>
                 </th>
                 <th>
-                  <select id="messagingContentTopicFilter">
+                  <select aria-label="Topics" id="messagingContentTopicFilter">
                     <option value="">All Topics</option>
                   </select>
                 </th>
@@ -71,7 +71,7 @@
           <div class="messaging-create-content-column">
             <form id="messagingCreateContentForm"  style="max-width: none;">
               
-                <label for="messagingCreateContentFormat"><strong>Format:</strong></label>
+                <label for="messagingCreateContentFormat">Format</label>
                 <select id="messagingCreateContentFormat" name="format" required>
                   <option value="">Select Format</option>
                   <option value="Headlines">Headlines</option>
@@ -93,7 +93,7 @@
                 </select>
               
               
-                <label for="messagingCreateContentTopic"><strong>Topic:</strong></label>
+                <label for="messagingCreateContentTopic">Topic</label>
                 <select id="messagingCreateContentTopic" name="topic" data-messaging-topic-select="true">
                   <option value="">No Topic</option>
                 </select>
@@ -101,40 +101,40 @@
               <div id="messagingCreateContentDynamicFields" class="stack-form" style="margin: 0;">
                 <input id="messagingCreateContentPromptId" name="prompt_id" type="hidden" />
                 
-                  <label for="messagingCreateContentPrimaryInput"><strong id="messagingCreateContentPrimaryLabel">Content:</strong></label>
+                  <label for="messagingCreateContentPrimaryInput"><span id="messagingCreateContentPrimaryLabel">Content</span></label>
                   <div class="field-stack">
-                    <select id="messagingCreateContentSavedPrompt" name="saved_prompt_id">
+                    <label class="field-labelled"><span class="field-labelled-text">Saved Prompt (Optional)</span><select id="messagingCreateContentSavedPrompt" name="saved_prompt_id">
                       <option value="">Select Saved Prompt (optional)</option>
-                    </select>
+                    </select></label>
                     <textarea id="messagingCreateContentPrimaryInput" name="primary" rows="5"></textarea>
                   </div>
                 
                 
-                  <label for="messagingCreateContentAuthor"><strong>Author:</strong></label>
+                  <label for="messagingCreateContentAuthor">Author</label>
                   <input id="messagingCreateContentAuthor" name="author" />
                 
                 
-                  <label for="messagingCreateContentSubject"><strong>Subject (hint for AI suggestions, not saved):</strong></label>
+                  <label for="messagingCreateContentSubject">Subject (Hint for AI Suggestions, Not Saved)</label>
                   <input id="messagingCreateContentSubject" name="subject" />
                 
                 
-                  <label for="messagingCreateContentTitle"><strong>Title:</strong></label>
+                  <label for="messagingCreateContentTitle">Title</label>
                   <input id="messagingCreateContentTitle" name="title" />
                 
                 
-                  <label for="messagingCreateContentSubtitle"><strong>Subtitle:</strong></label>
+                  <label for="messagingCreateContentSubtitle">Subtitle</label>
                   <input id="messagingCreateContentSubtitle" name="subtitle" />
                 
                 
-                  <label for="messagingCreateContentUrl"><strong>URL:</strong></label>
+                  <label for="messagingCreateContentUrl">URL</label>
                   <input id="messagingCreateContentUrl" name="url" />
                 
                 
-                  <label for="messagingCreateContentHashtags"><strong>Hashtags:</strong></label>
+                  <label for="messagingCreateContentHashtags">Hashtags</label>
                   <input id="messagingCreateContentHashtags" name="hashtags" />
                 
                 
-                  <label for="messagingCreateContentImagePickerBtn"><strong>Image:</strong></label>
+                  <label for="messagingCreateContentImagePickerBtn">Image</label>
                   <div class="field-stack">
                     <input id="messagingCreateContentImage" name="image_asset_id" type="hidden" />
                     <button id="messagingCreateContentImagePickerBtn" type="button" class="btn">Choose Image</button>
@@ -142,7 +142,7 @@
                   </div>
                 
                 
-                  <label for="messagingCreateContentThumbnailPickerBtn"><strong id="messagingCreateContentThumbnailLabel">Image:</strong></label>
+                  <label for="messagingCreateContentThumbnailPickerBtn"><span id="messagingCreateContentThumbnailLabel">Image</span></label>
                   <div class="field-stack">
                     <input id="messagingCreateContentThumbnail" name="thumbnail_asset_id" type="hidden" />
                     <button id="messagingCreateContentThumbnailPickerBtn" type="button" class="btn">Choose Image</button>
@@ -150,16 +150,16 @@
                   </div>
                 
                 
-                  <label for="messagingCreateContentBody"><strong id="messagingCreateContentBodyLabel">Body:</strong></label>
+                  <label for="messagingCreateContentBody"><span id="messagingCreateContentBodyLabel">Body</span></label>
                   <div class="field-stack">
-                    <select id="messagingCreateContentSavedBodyPrompt" name="saved_body_prompt_id">
+                    <label class="field-labelled"><span class="field-labelled-text">Saved Prompt (Optional)</span><select id="messagingCreateContentSavedBodyPrompt" name="saved_body_prompt_id">
                       <option value="">Select Saved Prompt (optional)</option>
-                    </select>
+                    </select></label>
                     <textarea id="messagingCreateContentBody" name="content" rows="10"></textarea>
                   </div>
                 
                 
-                  <label for="messagingCreateContentPdf"><strong>PDF:</strong></label>
+                  <label for="messagingCreateContentPdf">PDF</label>
                   <input id="messagingCreateContentPdf" name="pdf_file" type="file" accept="application/pdf,.pdf" />
                 
               </div>
@@ -186,7 +186,7 @@
                 <table>
                   <thead>
                     <tr>
-                      <th style="width: 44px;"><input id="messagingCreateContentSelectAllSuggestions" type="checkbox" /></th>
+                      <th style="width: 44px;"><input aria-label="Create Content Select All Suggestions" id="messagingCreateContentSelectAllSuggestions" type="checkbox" /></th>
                       <th>Option</th>
                     </tr>
                   </thead>
@@ -200,15 +200,15 @@
             <div id="messagingCreateContentLongSuggestions" class="hidden">
               <div class="stack-form labeled-form" style="margin: 0;">
                 <div class="form-row">
-                  <label for="messagingCreateContentGeneratedTitle"><strong>Title:</strong></label>
+                  <label for="messagingCreateContentGeneratedTitle">Title</label>
                   <input id="messagingCreateContentGeneratedTitle" />
                 </div>
                 <div class="form-row">
-                  <label for="messagingCreateContentGeneratedSubtitle"><strong>Subtitle:</strong></label>
+                  <label for="messagingCreateContentGeneratedSubtitle">Subtitle</label>
                   <input id="messagingCreateContentGeneratedSubtitle" />
                 </div>
                 <div class="form-row">
-                  <label><strong>Body:</strong></label>
+                  <label>Body</label>
                   <div>
                     <div class="messaging-richtext-toolbar">
                       <button type="button" data-richtext-command="bold" title="Bold" aria-label="Bold" class="btn"><strong>B</strong></button>
@@ -226,7 +226,7 @@
               </div>
               <div id="messagingCreateContentFeedbackWrap" class="stack-form labeled-form hidden" style="margin-top: 12px;">
                 <div class="form-row">
-                  <label for="messagingCreateContentFeedback"><strong>Feedback/Training:</strong></label>
+                  <label for="messagingCreateContentFeedback">Feedback/Training</label>
                   <textarea id="messagingCreateContentFeedback" rows="5" placeholder="Share what should change in the generated article so AI can revise it."></textarea>
                 </div>
                 <div class="page-heading-actions" style="justify-content: flex-start; margin-top: 10px;">
@@ -283,14 +283,14 @@
         <form id="messagingContentTypeForm">
           <input type="hidden" name="id" />
           <div class="grid-form">
-            <input name="content_type_name" placeholder="Content Format Name (example: Abstract)" required />
-            <select name="family" required>
+            <label class="field-labelled"><span class="field-labelled-text">Content Format Name</span><input name="content_type_name" placeholder="Example: Abstract" required /></label>
+            <label class="field-labelled"><span class="field-labelled-text">Family</span><select name="family" required>
               <option value="">Select Family</option>
               <option value="Short Form">Short Form</option>
               <option value="Long Form">Long Form</option>
               <option value="Social">Social</option>
               <option value="Support Copy">Support Copy</option>
-            </select>
+            </select></label>
             <label><input name="enabled" type="checkbox" checked /> Enabled</label>
           </div>
           <div></div>
@@ -329,28 +329,28 @@
         </div>
         <form id="messagingArticlesForm">
           <div class="grid-form messaging-articles-top-row">
-            <select name="platform">
+            <label class="field-labelled"><span class="field-labelled-text">Platform</span><select name="platform">
               <option value="">Platform</option>
               <option value="Substack">Substack</option>
               <option value="Medium">Medium</option>
               <option value="Patreon">Patreon</option>
               <option value="ISITAS Blog">ISITAS Blog</option>
-            </select>
-            <input name="author" placeholder="Author" />
-            <input name="publish_date" type="date" placeholder="Publish Date" />
+            </select></label>
+            <label class="field-labelled"><span class="field-labelled-text">Author</span><input name="author" /></label>
+            <label class="field-labelled"><span class="field-labelled-text">Publish Date</span><input name="publish_date" type="date" /></label>
           </div>
           <div class="grid-form">
-            <input name="title" placeholder="Title" required />
+            <label class="field-labelled"><span class="field-labelled-text">Title</span><input name="title" required /></label>
             <div class="field-stack">
               <input id="messagingArticleThumbnailSelect" name="thumbnail_asset_id" type="hidden" />
               <button id="messagingArticleThumbnailPickerBtn" type="button" class="btn">Choose Thumbnail</button>
               <div id="messagingArticleThumbnailPreview" class="builder-theme-asset-preview">No image selected</div>
             </div>
           </div>
-          <input name="subtitle" placeholder="Subtitle" />
-          <input name="url" placeholder="URL" />
-          <textarea name="content" rows="8" placeholder="Content" required></textarea>
-          <textarea name="feedback" rows="4" placeholder="Feedback / Training (optional)"></textarea>
+          <label class="field-labelled"><span class="field-labelled-text">Subtitle</span><input name="subtitle" /></label>
+          <label class="field-labelled"><span class="field-labelled-text">URL</span><input name="url" /></label>
+          <label class="field-labelled"><span class="field-labelled-text">Content</span><textarea name="content" rows="8" required></textarea></label>
+          <label class="field-labelled"><span class="field-labelled-text">Feedback / Training (Optional)</span><textarea name="feedback" rows="4"></textarea></label>
           <div></div>
               <button type="submit" class="btn btn-save">Save Article</button>
         </form>
@@ -362,36 +362,36 @@
             <button id="messagingArticlesCancelEditBtn" type="button" class="btn">Cancel Edit</button>
           </div>
           <div class="grid-form messaging-articles-top-row">
-            <select name="platform">
+            <label class="field-labelled"><span class="field-labelled-text">Platform</span><select name="platform">
               <option value="">Platform</option>
               <option value="Substack">Substack</option>
               <option value="Medium">Medium</option>
               <option value="Patreon">Patreon</option>
               <option value="ISITAS Blog">ISITAS Blog</option>
-            </select>
-            <input name="author" placeholder="Author" />
-            <input name="publish_date" type="date" placeholder="Publish Date" />
+            </select></label>
+            <label class="field-labelled"><span class="field-labelled-text">Author</span><input name="author" /></label>
+            <label class="field-labelled"><span class="field-labelled-text">Publish Date</span><input name="publish_date" type="date" /></label>
           </div>
           <div class="grid-form">
-            <input name="title" placeholder="Title" required />
+            <label class="field-labelled"><span class="field-labelled-text">Title</span><input name="title" required /></label>
             <div class="field-stack">
               <input id="messagingArticleEditThumbnailSelect" name="thumbnail_asset_id" type="hidden" />
               <button id="messagingArticleEditThumbnailPickerBtn" type="button" class="btn">Choose Thumbnail</button>
               <div id="messagingArticleEditThumbnailPreview" class="builder-theme-asset-preview">No image selected</div>
             </div>
           </div>
-          <input name="subtitle" placeholder="Subtitle" />
-          <input name="url" placeholder="URL" />
-          <textarea name="content" rows="8" placeholder="Content" required></textarea>
-          <textarea name="feedback" rows="4" placeholder="Feedback / Training (optional)"></textarea>
-          <select name="quality_score">
+          <label class="field-labelled"><span class="field-labelled-text">Subtitle</span><input name="subtitle" /></label>
+          <label class="field-labelled"><span class="field-labelled-text">URL</span><input name="url" /></label>
+          <label class="field-labelled"><span class="field-labelled-text">Content</span><textarea name="content" rows="8" required></textarea></label>
+          <label class="field-labelled"><span class="field-labelled-text">Feedback / Training (Optional)</span><textarea name="feedback" rows="4"></textarea></label>
+          <label class="field-labelled"><span class="field-labelled-text">Score</span><select name="quality_score">
             <option value="">Score</option>
             <option value="1">1</option>
             <option value="2">2</option>
             <option value="3">3</option>
             <option value="4">4</option>
             <option value="5">5</option>
-          </select>
+          </select></label>
           <div></div>
               <button type="submit" class="btn btn-save">Update Article</button>
         </form>
@@ -425,38 +425,38 @@
             <button id="messagingTweetsToggleFormBtn" type="button" class="btn btn-primary">Add Tweet</button>
           </div>
         </div>
-        <div id="messagingTweetsWorkspace" class="messaging-create-content-layout hidden" style="margin-bottom: 18px;">
+        <div id="messagingTweetsWorkspace" class="messaging-create-content-layout alphire-forms hidden" style="margin-bottom: 18px;">
           <div class="messaging-create-content-column">
             <form id="messagingTweetsForm" class="standard-form-grid" style="max-width: none;">
               
-                <label for="messagingTweetTopic"><strong>Topic:</strong></label>
+                <label for="messagingTweetTopic">Topic</label>
                 <select id="messagingTweetTopic" name="topic" data-messaging-topic-select="true">
                   <option value="">Select Topic</option>
                 </select>
               
               <input id="messagingTweetPromptId" name="prompt_id" type="hidden" />
               
-                <label for="messagingTweetContent"><strong>Tweet:</strong></label>
+                <label for="messagingTweetContent">Tweet</label>
                 <div class="field-stack">
-                  <select id="messagingTweetSavedPrompt" name="saved_prompt_id">
+                  <label class="field-labelled"><span class="field-labelled-text">Saved Prompt (Optional)</span><select id="messagingTweetSavedPrompt" name="saved_prompt_id">
                     <option value="">Select Saved Prompt (optional)</option>
-                  </select>
+                  </select></label>
                   <textarea id="messagingTweetContent" name="content" rows="6" required></textarea>
                 </div>
               
               
-                <label for="messagingTweetUrl"><strong>URL:</strong></label>
+                <label for="messagingTweetUrl">URL</label>
                 <input id="messagingTweetUrl" name="url" />
               
               
-                <label for="messagingTweetHashtags"><strong>Hashtags:</strong></label>
+                <label for="messagingTweetHashtags">Hashtags</label>
                 <div class="field-stack">
                   <input id="messagingTweetHashtags" name="hashtags" />
                   <button id="messagingTweetHashtagsPickerBtn" type="button" class="btn">Choose Hashtags</button>
                 </div>
               
               
-                <label for="messagingTweetImagePickerBtn"><strong>Image:</strong></label>
+                <label for="messagingTweetImagePickerBtn">Image</label>
                 <div class="field-stack">
                   <input id="messagingTweetImageSelect" name="image_asset_id" type="hidden" />
                   <button id="messagingTweetImagePickerBtn" type="button" class="btn">Choose Image</button>
@@ -464,7 +464,7 @@
                 </div>
               
               
-                <label for="messagingTweetFeedback"><strong>Feedback:</strong></label>
+                <label for="messagingTweetFeedback">Feedback</label>
                 <textarea id="messagingTweetFeedback" name="feedback" rows="4"></textarea>
               
               <div></div>
@@ -480,14 +480,14 @@
             <div class="page-heading-row" style="align-items: center;">
               <h3 style="margin: 0;">Generated Options</h3>
               <div class="page-heading-actions">
-                <select id="messagingTweetsBulkQuality" style="min-width: 140px;">
+                <label class="field-labelled"><span class="field-labelled-text">Set Quality</span><select id="messagingTweetsBulkQuality" style="min-width: 140px;">
                   <option value="">Set Quality</option>
                   <option value="1">1</option>
                   <option value="2">2</option>
                   <option value="3">3</option>
                   <option value="4">4</option>
                   <option value="5">5</option>
-                </select>
+                </select></label>
                 <button id="messagingTweetsClearSuggestionsBtn" type="button" class="btn">Clear Options</button>
               </div>
             </div>
@@ -499,7 +499,7 @@
                 <table>
                   <thead>
                     <tr>
-                      <th style="width: 44px;"><input id="messagingTweetsSelectAllSuggestions" type="checkbox" /></th>
+                      <th style="width: 44px;"><input aria-label="Tweets Select All Suggestions" id="messagingTweetsSelectAllSuggestions" type="checkbox" /></th>
                       <th>Tweet</th>
                       <th>Quality</th>
                     </tr>
@@ -514,7 +514,7 @@
           </div>
         </div>
 
-        <section id="messagingTweetsEditPanel" class="messaging-tweet-edit-layout hidden" aria-label="Edit Tweet">
+        <section id="messagingTweetsEditPanel" class="messaging-tweet-edit-layout alphire-forms hidden" aria-label="Edit Tweet">
           <div class="page-heading-row messaging-tweet-edit-heading">
             <div class="page-heading-title">
               <nav class="page-trail" aria-label="Where you are"><a
@@ -630,33 +630,33 @@
         <div id="messagingPostsWorkspace" class="messaging-create-content-layout hidden" style="margin-bottom: 18px;">
           <div class="messaging-create-content-column">
             <form id="messagingPostsForm" class="standard-form-grid" style="max-width: none;">
-              <label for="messagingPostTopic"><strong>Topic:</strong></label>
+              <label for="messagingPostTopic">Topic</label>
               <select id="messagingPostTopic" name="topic" data-messaging-topic-select="true">
                 <option value="">Select Topic</option>
               </select>
               <input id="messagingPostPromptId" name="prompt_id" type="hidden" />
-              <label for="messagingPostContent"><strong>Post:</strong></label>
+              <label for="messagingPostContent">Post</label>
               <div class="field-stack">
-                <select id="messagingPostSavedPrompt" name="saved_prompt_id">
+                <label class="field-labelled"><span class="field-labelled-text">Saved Prompt (Optional)</span><select id="messagingPostSavedPrompt" name="saved_prompt_id">
                   <option value="">Select Saved Prompt (optional)</option>
-                </select>
+                </select></label>
                 <textarea id="messagingPostContent" name="post" rows="8" maxlength="10000" required></textarea>
               </div>
-              <label for="messagingPostUrl"><strong>URL:</strong></label>
+              <label for="messagingPostUrl">URL</label>
               <input id="messagingPostUrl" name="url" />
-              <label for="messagingPostHashtags"><strong>Hashtags:</strong></label>
+              <label for="messagingPostHashtags">Hashtags</label>
               <input id="messagingPostHashtags" name="hashtags" />
-              <label for="messagingPostImagePickerBtn"><strong>Image:</strong></label>
+              <label for="messagingPostImagePickerBtn">Image</label>
               <div class="field-stack">
                 <input id="messagingPostImageSelect" name="image_asset_id" type="hidden" />
                 <button id="messagingPostImagePickerBtn" type="button" class="btn">Choose Image</button>
                 <div id="messagingPostImagePreview" class="builder-theme-asset-preview">No image selected</div>
               </div>
-              <label for="messagingPostTaggedContact"><strong>Tag Person:</strong></label>
+              <label for="messagingPostTaggedContact">Tag Person</label>
               <select id="messagingPostTaggedContact" name="tagged_contact_id">
                 <option value="">No one tagged</option>
               </select>
-              <label for="messagingPostFeedback"><strong>Feedback:</strong></label>
+              <label for="messagingPostFeedback">Feedback</label>
               <textarea id="messagingPostFeedback" name="feedback" rows="4"></textarea>
               <div></div>
               <div class="page-heading-actions standard-form-grid-full" style="justify-content: flex-start; margin-top: 10px;">
@@ -671,14 +671,14 @@
             <div class="page-heading-row" style="align-items: center;">
               <h3 style="margin: 0;">Generated Options</h3>
               <div class="page-heading-actions">
-                <select id="messagingPostsBulkQuality" style="min-width: 140px;">
+                <label class="field-labelled"><span class="field-labelled-text">Set Quality</span><select id="messagingPostsBulkQuality" style="min-width: 140px;">
                   <option value="">Set Quality</option>
                   <option value="1">1</option>
                   <option value="2">2</option>
                   <option value="3">3</option>
                   <option value="4">4</option>
                   <option value="5">5</option>
-                </select>
+                </select></label>
                 <button id="messagingPostsClearSuggestionsBtn" type="button" class="btn">Clear Options</button>
               </div>
             </div>
@@ -690,7 +690,7 @@
                 <table>
                   <thead>
                     <tr>
-                      <th style="width: 44px;"><input id="messagingPostsSelectAllSuggestions" type="checkbox" /></th>
+                      <th style="width: 44px;"><input aria-label="Posts Select All Suggestions" id="messagingPostsSelectAllSuggestions" type="checkbox" /></th>
                       <th>Post</th>
                       <th>Quality</th>
                     </tr>
@@ -821,18 +821,18 @@
             <div class="messaging-create-content-column messaging-create-content-form">
               <form id="messagingPitchesCreatorForm" class="standard-form-grid" style="max-width: none;">
                 
-                  <label for="messagingPitchesCreatorTopic"><strong>Topic:</strong></label>
+                  <label for="messagingPitchesCreatorTopic">Topic</label>
                   <select id="messagingPitchesCreatorTopic" name="topic" data-messaging-topic-select="true">
                     <option value="">No Topic</option>
                   </select>
                 
                 <input id="messagingPitchesCreatorPromptId" name="prompt_id" type="hidden" />
                 
-                  <label for="messagingPitchesCreatorPrimary"><strong>Pitch/Prompt:</strong></label>
+                  <label for="messagingPitchesCreatorPrimary">Pitch/Prompt</label>
                   <div class="field-stack">
-                    <select id="messagingPitchesCreatorSavedPrompt" name="saved_prompt_id">
+                    <label class="field-labelled"><span class="field-labelled-text">Saved Prompt (Optional)</span><select id="messagingPitchesCreatorSavedPrompt" name="saved_prompt_id">
                       <option value="">Select Saved Prompt (optional)</option>
-                    </select>
+                    </select></label>
                     <textarea id="messagingPitchesCreatorPrimary" name="pitch" rows="6"></textarea>
                   </div>
                 
@@ -849,14 +849,14 @@
               <div class="page-heading-row" style="margin-bottom: 8px;">
                 <h3 style="margin: 0;">Generated Options</h3>
                 <div class="page-heading-actions">
-                  <select id="messagingPitchesCreatorBulkQuality" style="min-width: 140px;">
+                  <label class="field-labelled"><span class="field-labelled-text">Set Quality</span><select id="messagingPitchesCreatorBulkQuality" style="min-width: 140px;">
                     <option value="">Set Quality</option>
                     <option value="1">1</option>
                     <option value="2">2</option>
                     <option value="3">3</option>
                     <option value="4">4</option>
                     <option value="5">5</option>
-                  </select>
+                  </select></label>
                   <button id="messagingPitchesCreatorClearSuggestionsBtn" type="button" class="btn">Clear</button>
                   <button id="messagingPitchesCreatorSaveSelectedBtn" type="button" class="btn btn-save">Save Selected</button>
                 </div>
@@ -890,18 +890,18 @@
             <h3>Edit Pitch</h3>
             <button id="messagingPitchCancelEditBtn" type="button" class="btn">Cancel Edit</button>
           </div>
-          <select id="messagingPitchEditTopicSelect" name="topic">
+          <label class="field-labelled"><span class="field-labelled-text">Topic</span><select id="messagingPitchEditTopicSelect" name="topic">
             <option value="">No Topic</option>
-          </select>
-          <textarea name="pitch" rows="6" placeholder="Pitch text" required></textarea>
-          <select name="quality_score">
+          </select></label>
+          <label class="field-labelled"><span class="field-labelled-text">Pitch Text</span><textarea name="pitch" rows="6" required></textarea></label>
+          <label class="field-labelled"><span class="field-labelled-text">Score</span><select name="quality_score">
             <option value="">Score</option>
             <option value="1">1</option>
             <option value="2">2</option>
             <option value="3">3</option>
             <option value="4">4</option>
             <option value="5">5</option>
-          </select>
+          </select></label>
           <div></div>
               <button type="submit" class="btn btn-save">Update Pitch</button>
         </form>
@@ -912,9 +912,9 @@
             <thead>
               <tr class="table-filter-row">
                 <th><input id="messagingPitchesSelectAllVisible" type="checkbox" aria-label="Select all visible pitches" /></th>
-                <th><input id="messagingPitchesTextFilter" placeholder="Filter pitch" /></th>
+                <th><input aria-label="Filter pitch" id="messagingPitchesTextFilter" placeholder="Filter pitch" /></th>
                 <th>
-                  <select id="messagingPitchesTopicFilter">
+                  <select aria-label="Topics" id="messagingPitchesTopicFilter">
                     <option value="">Topics</option>
                   </select>
                 </th>
@@ -981,10 +981,10 @@
           </div>
         </div>
         <form id="messagingHashtagsForm" class="standard-form-grid">
-          <textarea id="messagingHashtagsInput" name="hashtags" rows="8" placeholder="Enter hashtags in bulk, separated by spaces or line breaks" required></textarea>
-          <select id="messagingHashtagsCampaignSelect" name="campaign_id" required>
+          <label class="field-labelled"><span class="field-labelled-text">Hashtags (Separated by Spaces or Line Breaks)</span><textarea id="messagingHashtagsInput" name="hashtags" rows="8" required></textarea></label>
+          <label class="field-labelled"><span class="field-labelled-text">Campaign</span><select id="messagingHashtagsCampaignSelect" name="campaign_id" required>
             <option value="">Campaign (placeholder until campaigns are created)</option>
-          </select>
+          </select></label>
           <div></div>
               <button type="submit" class="btn btn-save">Save Hashtags</button>
         </form>
@@ -1031,18 +1031,18 @@
             <div class="messaging-create-content-column">
               <form id="messagingHeadlinesCreatorForm" class="standard-form-grid" style="max-width: none;">
                 
-                  <label for="messagingHeadlinesCreatorTopic"><strong>Topic:</strong></label>
+                  <label for="messagingHeadlinesCreatorTopic">Topic</label>
                   <select id="messagingHeadlinesCreatorTopic" name="topic" data-messaging-topic-select="true">
                     <option value="">No Topic</option>
                   </select>
                 
                 <input id="messagingHeadlinesCreatorPromptId" name="prompt_id" type="hidden" />
                 
-                  <label for="messagingHeadlinesCreatorPrimary"><strong>Headline/Prompt:</strong></label>
+                  <label for="messagingHeadlinesCreatorPrimary">Headline/Prompt</label>
                   <div class="field-stack">
-                    <select id="messagingHeadlinesCreatorSavedPrompt" name="saved_prompt_id">
+                    <label class="field-labelled"><span class="field-labelled-text">Saved Prompt (Optional)</span><select id="messagingHeadlinesCreatorSavedPrompt" name="saved_prompt_id">
                       <option value="">Select Saved Prompt (optional)</option>
-                    </select>
+                    </select></label>
                     <textarea id="messagingHeadlinesCreatorPrimary" name="headline" rows="4"></textarea>
                   </div>
                 
@@ -1059,14 +1059,14 @@
               <div class="page-heading-row" style="margin-bottom: 8px;">
                 <h3 style="margin: 0;">Generated Options</h3>
                 <div class="page-heading-actions">
-                  <select id="messagingHeadlinesCreatorBulkQuality" style="min-width: 140px;">
+                  <label class="field-labelled"><span class="field-labelled-text">Set Quality</span><select id="messagingHeadlinesCreatorBulkQuality" style="min-width: 140px;">
                     <option value="">Set Quality</option>
                     <option value="1">1</option>
                     <option value="2">2</option>
                     <option value="3">3</option>
                     <option value="4">4</option>
                     <option value="5">5</option>
-                  </select>
+                  </select></label>
                   <button id="messagingHeadlinesCreatorClearSuggestionsBtn" type="button" class="btn">Clear</button>
                   <button id="messagingHeadlinesCreatorSaveSelectedBtn" type="button" class="btn btn-save">Save Selected</button>
                 </div>
@@ -1160,14 +1160,14 @@
             <thead>
               <tr class="table-filter-row">
                 <th><input id="messagingHeadlinesSelectAllVisible" type="checkbox" aria-label="Select all visible headlines" /></th>
-                <th><input id="messagingHeadlinesHeadlineFilter" placeholder="Filter headline" /></th>
+                <th><input aria-label="Filter headline" id="messagingHeadlinesHeadlineFilter" placeholder="Filter headline" /></th>
                 <th>
-                  <select id="messagingHeadlinesTopicFilter">
+                  <select aria-label="Topics" id="messagingHeadlinesTopicFilter">
                     <option value="">All Topics</option>
                   </select>
                 </th>
                 <th>
-                  <select id="messagingHeadlinesFormatFilter">
+                  <select aria-label="Formats" id="messagingHeadlinesFormatFilter">
                     <option value="">All Formats</option>
                   </select>
                 </th>
@@ -1221,10 +1221,10 @@
           </div>
         </div>
         <div class="messaging-topics-ai-toolbar" style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
-          <select id="messagingTopicsFormatFilter" aria-label="Filter by format">
+          <label class="field-labelled messaging-topics-filter-field"><span class="field-labelled-text">Filter by Format</span><select id="messagingTopicsFormatFilter">
             <option value="">All Formats</option>
-          </select>
-          <input id="messagingTopicsTopicFilter" type="text" placeholder="Filter topic" autocomplete="off" />
+          </select></label>
+          <label class="field-labelled messaging-topics-filter-field"><span class="field-labelled-text">Filter Topic</span><input id="messagingTopicsTopicFilter" type="text" autocomplete="off" /></label>
           <button id="messagingTopicsFiltersGoBtn" type="button" class="btn">Go</button>
           <button id="messagingTopicsGenerateBtn" type="button" class="btn">Generate AI Suggestions</button>
         </div>
@@ -1365,9 +1365,9 @@
             <thead>
               <tr class="table-filter-row">
                 <th><input id="messagingTagsSelectAllVisible" type="checkbox" aria-label="Select all visible tags" /></th>
-                <th><input id="messagingTagsTextFilter" placeholder="Filter tag" /></th>
+                <th><input aria-label="Filter tag" id="messagingTagsTextFilter" placeholder="Filter tag" /></th>
                 <th>
-                  <select id="messagingTagsTopicFilter" data-messaging-topic-select="true" data-messaging-topic-role="filter">
+                  <select aria-label="Topics" id="messagingTagsTopicFilter" data-messaging-topic-select="true" data-messaging-topic-role="filter">
                     <option value="">All Topics</option>
                   </select>
                 </th>
@@ -1512,18 +1512,18 @@
             <div class="messaging-create-content-column messaging-create-content-form">
               <form id="messagingSubheadingsCreatorForm" class="standard-form-grid" style="max-width: none;">
                 
-                  <label for="messagingSubheadingsCreatorTopic"><strong>Topic:</strong></label>
+                  <label for="messagingSubheadingsCreatorTopic">Topic</label>
                   <select id="messagingSubheadingsCreatorTopic" name="topic" data-messaging-topic-select="true">
                     <option value="">No Topic</option>
                   </select>
                 
                 <input id="messagingSubheadingsCreatorPromptId" name="prompt_id" type="hidden" />
                 
-                  <label for="messagingSubheadingsCreatorPrimary"><strong>Sub-heading/Prompt:</strong></label>
+                  <label for="messagingSubheadingsCreatorPrimary">Sub-heading/Prompt</label>
                   <div class="field-stack">
-                    <select id="messagingSubheadingsCreatorSavedPrompt" name="saved_prompt_id">
+                    <label class="field-labelled"><span class="field-labelled-text">Saved Prompt (Optional)</span><select id="messagingSubheadingsCreatorSavedPrompt" name="saved_prompt_id">
                       <option value="">Select Saved Prompt (optional)</option>
-                    </select>
+                    </select></label>
                     <textarea id="messagingSubheadingsCreatorPrimary" name="subheading" rows="4"></textarea>
                   </div>
                 
@@ -1540,14 +1540,14 @@
               <div class="page-heading-row" style="margin-bottom: 8px;">
                 <h3 style="margin: 0;">Generated Options</h3>
                 <div class="page-heading-actions">
-                  <select id="messagingSubheadingsCreatorBulkQuality" style="min-width: 140px;">
+                  <label class="field-labelled"><span class="field-labelled-text">Set Quality</span><select id="messagingSubheadingsCreatorBulkQuality" style="min-width: 140px;">
                     <option value="">Set Quality</option>
                     <option value="1">1</option>
                     <option value="2">2</option>
                     <option value="3">3</option>
                     <option value="4">4</option>
                     <option value="5">5</option>
-                  </select>
+                  </select></label>
                   <button id="messagingSubheadingsCreatorClearSuggestionsBtn" type="button" class="btn">Clear</button>
                   <button id="messagingSubheadingsCreatorSaveSelectedBtn" type="button" class="btn btn-save">Save Selected</button>
                 </div>
@@ -1581,18 +1581,18 @@
             <h3>Edit Sub-heading</h3>
             <button id="messagingSubheadingCancelEditBtn" type="button" class="btn">Cancel Edit</button>
           </div>
-          <select id="messagingSubheadingEditCategorySelect" name="topic">
+          <label class="field-labelled"><span class="field-labelled-text">Topic</span><select id="messagingSubheadingEditCategorySelect" name="topic">
             <option value="">No Topic</option>
-          </select>
-          <textarea name="subheading" rows="4" placeholder="Sub-heading text" required></textarea>
-          <select name="quality_score">
+          </select></label>
+          <label class="field-labelled"><span class="field-labelled-text">Sub-heading Text</span><textarea name="subheading" rows="4" required></textarea></label>
+          <label class="field-labelled"><span class="field-labelled-text">Score</span><select name="quality_score">
             <option value="">Score</option>
             <option value="1">1</option>
             <option value="2">2</option>
             <option value="3">3</option>
             <option value="4">4</option>
             <option value="5">5</option>
-          </select>
+          </select></label>
           <div></div>
               <button type="submit" class="btn btn-save">Update Sub-heading</button>
         </form>
@@ -1603,9 +1603,9 @@
             <thead>
               <tr class="table-filter-row">
                 <th><input id="messagingSubheadingsSelectAllVisible" type="checkbox" aria-label="Select all visible sub-headings" /></th>
-                <th><input id="messagingSubheadingsTextFilter" placeholder="Filter sub-heading" /></th>
+                <th><input aria-label="Filter sub-heading" id="messagingSubheadingsTextFilter" placeholder="Filter sub-heading" /></th>
                 <th>
-                  <select id="messagingSubheadingsCategoryFilter">
+                  <select aria-label="Topics" id="messagingSubheadingsCategoryFilter">
                     <option value="">Topics</option>
                   </select>
                 </th>
@@ -1667,18 +1667,18 @@
             <div class="messaging-create-content-column messaging-create-content-form">
               <form id="messagingTaglinesCreatorForm" class="standard-form-grid" style="max-width: none;">
                 
-                  <label for="messagingTaglinesCreatorTopic"><strong>Topic:</strong></label>
+                  <label for="messagingTaglinesCreatorTopic">Topic</label>
                   <select id="messagingTaglinesCreatorTopic" name="topic" data-messaging-topic-select="true">
                     <option value="">No Topic</option>
                   </select>
                 
                 <input id="messagingTaglinesCreatorPromptId" name="prompt_id" type="hidden" />
                 
-                  <label for="messagingTaglinesCreatorPrimary"><strong>Tagline/Prompt:</strong></label>
+                  <label for="messagingTaglinesCreatorPrimary">Tagline/Prompt</label>
                   <div class="field-stack">
-                    <select id="messagingTaglinesCreatorSavedPrompt" name="saved_prompt_id">
+                    <label class="field-labelled"><span class="field-labelled-text">Saved Prompt (Optional)</span><select id="messagingTaglinesCreatorSavedPrompt" name="saved_prompt_id">
                       <option value="">Select Saved Prompt (optional)</option>
-                    </select>
+                    </select></label>
                     <textarea id="messagingTaglinesCreatorPrimary" name="tagline" rows="4"></textarea>
                   </div>
                 
@@ -1695,14 +1695,14 @@
               <div class="page-heading-row" style="margin-bottom: 8px;">
                 <h3 style="margin: 0;">Generated Options</h3>
                 <div class="page-heading-actions">
-                  <select id="messagingTaglinesCreatorBulkQuality" style="min-width: 140px;">
+                  <label class="field-labelled"><span class="field-labelled-text">Set Quality</span><select id="messagingTaglinesCreatorBulkQuality" style="min-width: 140px;">
                     <option value="">Set Quality</option>
                     <option value="1">1</option>
                     <option value="2">2</option>
                     <option value="3">3</option>
                     <option value="4">4</option>
                     <option value="5">5</option>
-                  </select>
+                  </select></label>
                   <button id="messagingTaglinesCreatorClearSuggestionsBtn" type="button" class="btn">Clear</button>
                   <button id="messagingTaglinesCreatorSaveSelectedBtn" type="button" class="btn btn-save">Save Selected</button>
                 </div>
@@ -1736,18 +1736,18 @@
             <h3>Edit Tagline</h3>
             <button id="messagingTaglineCancelEditBtn" type="button" class="btn">Cancel Edit</button>
           </div>
-          <select id="messagingTaglineEditCategorySelect" name="topic">
+          <label class="field-labelled"><span class="field-labelled-text">Topic</span><select id="messagingTaglineEditCategorySelect" name="topic">
             <option value="">No Topic</option>
-          </select>
-          <textarea name="tagline" rows="4" placeholder="Tagline text" required></textarea>
-          <select name="quality_score">
+          </select></label>
+          <label class="field-labelled"><span class="field-labelled-text">Tagline Text</span><textarea name="tagline" rows="4" required></textarea></label>
+          <label class="field-labelled"><span class="field-labelled-text">Score</span><select name="quality_score">
             <option value="">Score</option>
             <option value="1">1</option>
             <option value="2">2</option>
             <option value="3">3</option>
             <option value="4">4</option>
             <option value="5">5</option>
-          </select>
+          </select></label>
           <div></div>
               <button type="submit" class="btn btn-save">Update Tagline</button>
         </form>
@@ -1758,9 +1758,9 @@
             <thead>
               <tr class="table-filter-row">
                 <th><input id="messagingTaglinesSelectAllVisible" type="checkbox" aria-label="Select all visible taglines" /></th>
-                <th><input id="messagingTaglinesTextFilter" placeholder="Filter tagline" /></th>
+                <th><input aria-label="Filter tagline" id="messagingTaglinesTextFilter" placeholder="Filter tagline" /></th>
                 <th>
-                  <select id="messagingTaglinesCategoryFilter">
+                  <select aria-label="Topics" id="messagingTaglinesCategoryFilter">
                     <option value="">Topics</option>
                   </select>
                 </th>
@@ -1815,31 +1815,31 @@
         </div>
         <form id="messagingReportsForm">
           <div class="grid-form messaging-articles-top-row">
-            <select name="platform">
+            <label class="field-labelled"><span class="field-labelled-text">Platform</span><select name="platform">
               <option value="">Platform</option>
               <option value="Download">Download</option>
               <option value="Website">Website</option>
               <option value="Google Drive">Google Drive</option>
               <option value="Direct PDF">Direct PDF</option>
-            </select>
-            <input name="author" placeholder="Author" />
-            <input name="publish_date" type="date" placeholder="Publish Date" />
+            </select></label>
+            <label class="field-labelled"><span class="field-labelled-text">Author</span><input name="author" /></label>
+            <label class="field-labelled"><span class="field-labelled-text">Publish Date</span><input name="publish_date" type="date" /></label>
           </div>
           <div class="grid-form">
-            <input name="title" placeholder="Title" required />
+            <label class="field-labelled"><span class="field-labelled-text">Title</span><input name="title" required /></label>
             <div class="field-stack">
               <input id="messagingReportThumbnailSelect" name="thumbnail_asset_id" type="hidden" />
               <button id="messagingReportThumbnailPickerBtn" type="button" class="btn">Choose Thumbnail</button>
               <div id="messagingReportThumbnailPreview" class="builder-theme-asset-preview">No image selected</div>
             </div>
           </div>
-          <input name="subtitle" placeholder="Subtitle" />
+          <label class="field-labelled"><span class="field-labelled-text">Subtitle</span><input name="subtitle" /></label>
           <div class="grid-form">
-            <input name="url" placeholder="URL (optional if PDF uploaded)" />
-            <input name="pdf_file" type="file" accept="application/pdf,.pdf" />
+            <label class="field-labelled"><span class="field-labelled-text">URL (Optional With PDF Upload)</span><input name="url" /></label>
+            <label class="field-labelled"><span class="field-labelled-text">PDF File</span><input name="pdf_file" type="file" accept="application/pdf,.pdf" /></label>
           </div>
-          <textarea name="content" rows="8" placeholder="Content" required></textarea>
-          <textarea name="feedback" rows="4" placeholder="Feedback / Training (optional)"></textarea>
+          <label class="field-labelled"><span class="field-labelled-text">Content</span><textarea name="content" rows="8" required></textarea></label>
+          <label class="field-labelled"><span class="field-labelled-text">Feedback / Training (Optional)</span><textarea name="feedback" rows="4"></textarea></label>
           <div></div>
               <button type="submit" class="btn btn-save">Save Report</button>
         </form>
@@ -1851,40 +1851,40 @@
             <button id="messagingReportsCancelEditBtn" type="button" class="btn">Cancel Edit</button>
           </div>
           <div class="grid-form messaging-articles-top-row">
-            <select name="platform">
+            <label class="field-labelled"><span class="field-labelled-text">Platform</span><select name="platform">
               <option value="">Platform</option>
               <option value="Download">Download</option>
               <option value="Website">Website</option>
               <option value="Google Drive">Google Drive</option>
               <option value="Direct PDF">Direct PDF</option>
-            </select>
-            <input name="author" placeholder="Author" />
-            <input name="publish_date" type="date" placeholder="Publish Date" />
+            </select></label>
+            <label class="field-labelled"><span class="field-labelled-text">Author</span><input name="author" /></label>
+            <label class="field-labelled"><span class="field-labelled-text">Publish Date</span><input name="publish_date" type="date" /></label>
           </div>
           <div class="grid-form">
-            <input name="title" placeholder="Title" required />
+            <label class="field-labelled"><span class="field-labelled-text">Title</span><input name="title" required /></label>
             <div class="field-stack">
               <input id="messagingReportEditThumbnailSelect" name="thumbnail_asset_id" type="hidden" />
               <button id="messagingReportEditThumbnailPickerBtn" type="button" class="btn">Choose Thumbnail</button>
               <div id="messagingReportEditThumbnailPreview" class="builder-theme-asset-preview">No image selected</div>
             </div>
           </div>
-          <input name="subtitle" placeholder="Subtitle" />
+          <label class="field-labelled"><span class="field-labelled-text">Subtitle</span><input name="subtitle" /></label>
           <div class="grid-form">
-            <input name="url" placeholder="URL (optional if PDF uploaded)" />
-            <input name="pdf_file" type="file" accept="application/pdf,.pdf" />
+            <label class="field-labelled"><span class="field-labelled-text">URL (Optional With PDF Upload)</span><input name="url" /></label>
+            <label class="field-labelled"><span class="field-labelled-text">PDF File</span><input name="pdf_file" type="file" accept="application/pdf,.pdf" /></label>
           </div>
           <p class="micro-copy">Leave the PDF field blank to keep the existing file.</p>
-          <textarea name="content" rows="8" placeholder="Content" required></textarea>
-          <textarea name="feedback" rows="4" placeholder="Feedback / Training (optional)"></textarea>
-          <select name="quality_score">
+          <label class="field-labelled"><span class="field-labelled-text">Content</span><textarea name="content" rows="8" required></textarea></label>
+          <label class="field-labelled"><span class="field-labelled-text">Feedback / Training (Optional)</span><textarea name="feedback" rows="4"></textarea></label>
+          <label class="field-labelled"><span class="field-labelled-text">Score</span><select name="quality_score">
             <option value="">Score</option>
             <option value="1">1</option>
             <option value="2">2</option>
             <option value="3">3</option>
             <option value="4">4</option>
             <option value="5">5</option>
-          </select>
+          </select></label>
           <div></div>
               <button type="submit" class="btn btn-save">Update Report</button>
         </form>
@@ -1920,31 +1920,31 @@
         </div>
         <form id="messagingWhitePapersForm">
           <div class="grid-form messaging-articles-top-row">
-            <select name="platform">
+            <label class="field-labelled"><span class="field-labelled-text">Platform</span><select name="platform">
               <option value="">Platform</option>
               <option value="Download">Download</option>
               <option value="Website">Website</option>
               <option value="Google Drive">Google Drive</option>
               <option value="Direct PDF">Direct PDF</option>
-            </select>
-            <input name="author" placeholder="Author" />
-            <input name="publish_date" type="date" placeholder="Publish Date" />
+            </select></label>
+            <label class="field-labelled"><span class="field-labelled-text">Author</span><input name="author" /></label>
+            <label class="field-labelled"><span class="field-labelled-text">Publish Date</span><input name="publish_date" type="date" /></label>
           </div>
           <div class="grid-form">
-            <input name="title" placeholder="Title" required />
+            <label class="field-labelled"><span class="field-labelled-text">Title</span><input name="title" required /></label>
             <div class="field-stack">
               <input id="messagingWhitePaperThumbnailSelect" name="thumbnail_asset_id" type="hidden" />
               <button id="messagingWhitePaperThumbnailPickerBtn" type="button" class="btn">Choose Thumbnail</button>
               <div id="messagingWhitePaperThumbnailPreview" class="builder-theme-asset-preview">No image selected</div>
             </div>
           </div>
-          <input name="subtitle" placeholder="Subtitle" />
+          <label class="field-labelled"><span class="field-labelled-text">Subtitle</span><input name="subtitle" /></label>
           <div class="grid-form">
-            <input name="url" placeholder="URL (optional if PDF uploaded)" />
-            <input name="pdf_file" type="file" accept="application/pdf,.pdf" />
+            <label class="field-labelled"><span class="field-labelled-text">URL (Optional With PDF Upload)</span><input name="url" /></label>
+            <label class="field-labelled"><span class="field-labelled-text">PDF File</span><input name="pdf_file" type="file" accept="application/pdf,.pdf" /></label>
           </div>
-          <textarea name="content" rows="8" placeholder="Content" required></textarea>
-          <textarea name="feedback" rows="4" placeholder="Feedback / Training (optional)"></textarea>
+          <label class="field-labelled"><span class="field-labelled-text">Content</span><textarea name="content" rows="8" required></textarea></label>
+          <label class="field-labelled"><span class="field-labelled-text">Feedback / Training (Optional)</span><textarea name="feedback" rows="4"></textarea></label>
           <div></div>
               <button type="submit" class="btn btn-save">Save White Paper</button>
         </form>
@@ -1956,40 +1956,40 @@
             <button id="messagingWhitePapersCancelEditBtn" type="button" class="btn">Cancel Edit</button>
           </div>
           <div class="grid-form messaging-articles-top-row">
-            <select name="platform">
+            <label class="field-labelled"><span class="field-labelled-text">Platform</span><select name="platform">
               <option value="">Platform</option>
               <option value="Download">Download</option>
               <option value="Website">Website</option>
               <option value="Google Drive">Google Drive</option>
               <option value="Direct PDF">Direct PDF</option>
-            </select>
-            <input name="author" placeholder="Author" />
-            <input name="publish_date" type="date" placeholder="Publish Date" />
+            </select></label>
+            <label class="field-labelled"><span class="field-labelled-text">Author</span><input name="author" /></label>
+            <label class="field-labelled"><span class="field-labelled-text">Publish Date</span><input name="publish_date" type="date" /></label>
           </div>
           <div class="grid-form">
-            <input name="title" placeholder="Title" required />
+            <label class="field-labelled"><span class="field-labelled-text">Title</span><input name="title" required /></label>
             <div class="field-stack">
               <input id="messagingWhitePaperEditThumbnailSelect" name="thumbnail_asset_id" type="hidden" />
               <button id="messagingWhitePaperEditThumbnailPickerBtn" type="button" class="btn">Choose Thumbnail</button>
               <div id="messagingWhitePaperEditThumbnailPreview" class="builder-theme-asset-preview">No image selected</div>
             </div>
           </div>
-          <input name="subtitle" placeholder="Subtitle" />
+          <label class="field-labelled"><span class="field-labelled-text">Subtitle</span><input name="subtitle" /></label>
           <div class="grid-form">
-            <input name="url" placeholder="URL (optional if PDF uploaded)" />
-            <input name="pdf_file" type="file" accept="application/pdf,.pdf" />
+            <label class="field-labelled"><span class="field-labelled-text">URL (Optional With PDF Upload)</span><input name="url" /></label>
+            <label class="field-labelled"><span class="field-labelled-text">PDF File</span><input name="pdf_file" type="file" accept="application/pdf,.pdf" /></label>
           </div>
           <p class="micro-copy">Leave the PDF field blank to keep the existing file.</p>
-          <textarea name="content" rows="8" placeholder="Content" required></textarea>
-          <textarea name="feedback" rows="4" placeholder="Feedback / Training (optional)"></textarea>
-          <select name="quality_score">
+          <label class="field-labelled"><span class="field-labelled-text">Content</span><textarea name="content" rows="8" required></textarea></label>
+          <label class="field-labelled"><span class="field-labelled-text">Feedback / Training (Optional)</span><textarea name="feedback" rows="4"></textarea></label>
+          <label class="field-labelled"><span class="field-labelled-text">Score</span><select name="quality_score">
             <option value="">Score</option>
             <option value="1">1</option>
             <option value="2">2</option>
             <option value="3">3</option>
             <option value="4">4</option>
             <option value="5">5</option>
-          </select>
+          </select></label>
           <div></div>
               <button type="submit" class="btn btn-save">Update White Paper</button>
         </form>
@@ -2025,31 +2025,31 @@
         </div>
         <form id="messagingEbooksForm">
           <div class="grid-form messaging-articles-top-row">
-            <select name="platform">
+            <label class="field-labelled"><span class="field-labelled-text">Platform</span><select name="platform">
               <option value="">Platform</option>
               <option value="Download">Download</option>
               <option value="Website">Website</option>
               <option value="Google Drive">Google Drive</option>
               <option value="Direct PDF">Direct PDF</option>
-            </select>
-            <input name="author" placeholder="Author" />
-            <input name="publish_date" type="date" placeholder="Publish Date" />
+            </select></label>
+            <label class="field-labelled"><span class="field-labelled-text">Author</span><input name="author" /></label>
+            <label class="field-labelled"><span class="field-labelled-text">Publish Date</span><input name="publish_date" type="date" /></label>
           </div>
           <div class="grid-form">
-            <input name="title" placeholder="Title" required />
+            <label class="field-labelled"><span class="field-labelled-text">Title</span><input name="title" required /></label>
             <div class="field-stack">
               <input id="messagingEbookThumbnailSelect" name="thumbnail_asset_id" type="hidden" />
               <button id="messagingEbookThumbnailPickerBtn" type="button" class="btn">Choose Thumbnail</button>
               <div id="messagingEbookThumbnailPreview" class="builder-theme-asset-preview">No image selected</div>
             </div>
           </div>
-          <input name="subtitle" placeholder="Subtitle" />
+          <label class="field-labelled"><span class="field-labelled-text">Subtitle</span><input name="subtitle" /></label>
           <div class="grid-form">
-            <input name="url" placeholder="URL (optional if PDF uploaded)" />
-            <input name="pdf_file" type="file" accept="application/pdf,.pdf" />
+            <label class="field-labelled"><span class="field-labelled-text">URL (Optional With PDF Upload)</span><input name="url" /></label>
+            <label class="field-labelled"><span class="field-labelled-text">PDF File</span><input name="pdf_file" type="file" accept="application/pdf,.pdf" /></label>
           </div>
-          <textarea name="content" rows="8" placeholder="Content" required></textarea>
-          <textarea name="feedback" rows="4" placeholder="Feedback / Training (optional)"></textarea>
+          <label class="field-labelled"><span class="field-labelled-text">Content</span><textarea name="content" rows="8" required></textarea></label>
+          <label class="field-labelled"><span class="field-labelled-text">Feedback / Training (Optional)</span><textarea name="feedback" rows="4"></textarea></label>
           <div></div>
               <button type="submit" class="btn btn-save">Save eBook</button>
         </form>
@@ -2061,40 +2061,40 @@
             <button id="messagingEbooksCancelEditBtn" type="button" class="btn">Cancel Edit</button>
           </div>
           <div class="grid-form messaging-articles-top-row">
-            <select name="platform">
+            <label class="field-labelled"><span class="field-labelled-text">Platform</span><select name="platform">
               <option value="">Platform</option>
               <option value="Download">Download</option>
               <option value="Website">Website</option>
               <option value="Google Drive">Google Drive</option>
               <option value="Direct PDF">Direct PDF</option>
-            </select>
-            <input name="author" placeholder="Author" />
-            <input name="publish_date" type="date" placeholder="Publish Date" />
+            </select></label>
+            <label class="field-labelled"><span class="field-labelled-text">Author</span><input name="author" /></label>
+            <label class="field-labelled"><span class="field-labelled-text">Publish Date</span><input name="publish_date" type="date" /></label>
           </div>
           <div class="grid-form">
-            <input name="title" placeholder="Title" required />
+            <label class="field-labelled"><span class="field-labelled-text">Title</span><input name="title" required /></label>
             <div class="field-stack">
               <input id="messagingEbookEditThumbnailSelect" name="thumbnail_asset_id" type="hidden" />
               <button id="messagingEbookEditThumbnailPickerBtn" type="button" class="btn">Choose Thumbnail</button>
               <div id="messagingEbookEditThumbnailPreview" class="builder-theme-asset-preview">No image selected</div>
             </div>
           </div>
-          <input name="subtitle" placeholder="Subtitle" />
+          <label class="field-labelled"><span class="field-labelled-text">Subtitle</span><input name="subtitle" /></label>
           <div class="grid-form">
-            <input name="url" placeholder="URL (optional if PDF uploaded)" />
-            <input name="pdf_file" type="file" accept="application/pdf,.pdf" />
+            <label class="field-labelled"><span class="field-labelled-text">URL (Optional With PDF Upload)</span><input name="url" /></label>
+            <label class="field-labelled"><span class="field-labelled-text">PDF File</span><input name="pdf_file" type="file" accept="application/pdf,.pdf" /></label>
           </div>
           <p class="micro-copy">Leave the PDF field blank to keep the existing file.</p>
-          <textarea name="content" rows="8" placeholder="Content" required></textarea>
-          <textarea name="feedback" rows="4" placeholder="Feedback / Training (optional)"></textarea>
-          <select name="quality_score">
+          <label class="field-labelled"><span class="field-labelled-text">Content</span><textarea name="content" rows="8" required></textarea></label>
+          <label class="field-labelled"><span class="field-labelled-text">Feedback / Training (Optional)</span><textarea name="feedback" rows="4"></textarea></label>
+          <label class="field-labelled"><span class="field-labelled-text">Score</span><select name="quality_score">
             <option value="">Score</option>
             <option value="1">1</option>
             <option value="2">2</option>
             <option value="3">3</option>
             <option value="4">4</option>
             <option value="5">5</option>
-          </select>
+          </select></label>
           <div></div>
               <button type="submit" class="btn btn-save">Update eBook</button>
         </form>
@@ -2158,7 +2158,7 @@
   <form id="messagingFormatImportForm" method="dialog" class="standard-form-grid" style="max-width: 520px;">
     <h3 id="messagingFormatImportTitle" style="grid-column: 1 / -1; margin: 0;">Import CSV</h3>
     <p id="messagingFormatImportHint" style="grid-column: 1 / -1; margin: 0; color: var(--ink-primary);"></p>
-    <label for="messagingFormatImportCsvFile"><strong>CSV File:</strong></label>
+    <label for="messagingFormatImportCsvFile">CSV File</label>
     <input id="messagingFormatImportCsvFile" type="file" accept=".csv,text/csv" required />
     <p id="messagingFormatImportPreview" class="hidden" style="grid-column: 1 / -1; margin: 0;"></p>
     <div></div>
