@@ -227,12 +227,12 @@ export function BuilderGalleryModal({
       <th
         aria-sort={ariaSort}
         className={`builder-gallery-table-sortable${extraClass ? ` ${extraClass}` : ""}${active ? " is-sorted" : ""}`}
+        onClick={() => toggleListSort(key)}
         scope="col"
       >
         <button
           className="table-sort-btn"
           data-btn-exception="a column heading that sorts, not an action button"
-          onClick={() => toggleListSort(key)}
           type="button"
         >
           <span className="builder-gallery-table-sort-label">

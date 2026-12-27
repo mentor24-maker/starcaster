@@ -349,14 +349,8 @@ App.contactPersonas = (function () {
 
     // The Create Persona buttons carry their own onclick in contacts.html;
     // binding them here as well would open the page twice.
-
-    Promise.resolve()
-      .then(() => refresh())
-      .catch((err) => notify(err.message || 'Unable to load personas', true));
-
-    window.setTimeout(() => {
-      refresh().catch((err) => notify(err.message || 'Unable to load personas', true));
-    }, 400);
+    // The list is loaded by openPersonasPage and App.refresh, not here: init()
+    // runs on every admin page, so loading here would fetch it everywhere.
   }
 
   return {

@@ -126,6 +126,12 @@ body.alphire-admin table:not(.builder-module-preview-table):not(.builder-preview
   text-align: left;
 }
 
+/* A number column's heading sits over its numbers: as strong as the Actions
+   rules above, so the last-child rule cannot pull Score to the left or centre. */
+body.alphire-admin table:not(.builder-module-preview-table):not(.builder-preview-table) thead tr:not(.table-filter-row) th.col-score:last-child {
+  text-align: right;
+}
+
 .table-sort-btn {
   appearance: none;
   background: none;

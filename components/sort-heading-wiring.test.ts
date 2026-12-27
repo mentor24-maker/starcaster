@@ -48,6 +48,25 @@ describe("sort headings are wired to a script", () => {
     const init = persona.slice(persona.indexOf("function init()"), persona.indexOf("return {", persona.indexOf("function init()")));
     // The Create buttons carry their own onclick; init binding them too opens the page twice.
     expect(init).not.toContain("openCreatePage");
+    // init() runs on every admin page: it must not load the list there too.
+    expect(init).not.toContain("refresh(");
+    expect(init).not.toContain("setTimeout");
+  });
+
+  it("Builder gallery and extensions tables: the whole heading cell sorts, the button only gives the keyboard a stop", () => {
+    for (const file of ["components/builder/builder-gallery-modal.tsx", "components/builder/builder-extensions-page.tsx"]) {
+      const src = readFileSync(join(root, file), "utf8");
+      const btn = src.indexOf('className="table-sort-btn"');
+      const buttonTag = src.slice(src.lastIndexOf("<button", btn), src.indexOf(">", btn));
+      expect(buttonTag, file).not.toContain("onClick");
+      const thTag = src.slice(src.lastIndexOf("<th", btn), src.lastIndexOf("<button", btn));
+      expect(thTag, file).toContain("onClick");
+    }
+  });
+
+  it("Acquire Score heading stays right-aligned over its numbers", () => {
+    const css = readFileSync(join(root, "src/css/_tables.css"), "utf8");
+    expect(css).toMatch(/th\.col-score:last-child\s*\{\s*text-align: right;/);
   });
 
   it("YouTube saved runs: Hashtags sorts whether tags arrive as a list or as plain text", () => {

@@ -28,3 +28,5 @@ Left for a follow-up: hand-written inline styles added from script on a few tabl
 - Searching CRM contacts reads the date as it shows on screen (12/27/2026), not the raw timestamp.
 - Sort headings keep their capitals and letter spacing in shared grids and pickers; the Acquire Score heading stays right-aligned over its numbers.
 - Campaigns: the arrow and aria-sort follow a click even when the filter matches nothing.
+
+Round 4: the Personas script no longer loads its list on every admin page (it was fetching twice on each load and could show an error on unrelated screens). The two Builder tables (gallery list and extensions) sort from a click anywhere in the heading cell again, with the button still there for the keyboard. The Acquire keyword Score heading is right-aligned over its numbers, measured in a browser.
