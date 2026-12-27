@@ -1367,11 +1367,24 @@ function checkScreenTitles(files) {
 // inside an empty box is an example, never the label. Hidden boxes and buttons
 // are not boxes.
 //
-// The screens are moved over a ticket at a time: F1_DONE_PAGES are enforced,
-// and every other page under src/pages is only counted, so the list of screens
-// not done yet is printed rather than failing the commit. A page that reaches
-// zero belongs in F1_DONE_PAGES in the same change.
-const F1_DONE_PAGES = new Set(['src/pages/crm.html', 'src/pages/contacts.html', 'src/pages/settings.html', 'src/pages/messaging.html', 'src/pages/campaigns.html']);
+// Every page under src/pages is enforced (SC-1177 finished the set; no list of
+// screens left to do). Boxes a script builds with document.createElement are
+// checked in the four files that build them (F1_SCRIPT_FILES).
+const F1_SCRIPT_FILES = ['public/js/assets.js', 'public/js/assetsVideo.js', 'public/js/acquire.js', 'public/js/youtube.js'];
+function f1ScriptProblems(src) {
+  const out = [];
+  const L = src.split('\n');
+  L.forEach((l, i) => {
+    const m = /^\s*(?:const|var|let)\s+(\w+)\s*=\s*document\.createElement\((['"])(input|select|textarea)\2\)/.exec(l);
+    if (!m) return;
+    const v = m[1];
+    const win = L.slice(i, i + 14).join('\n');
+    if (new RegExp(`\\b${v}\\.setAttribute\\(['"](aria-label|id)['"]|\\b${v}\\.id\\s*=`).test(win) && /aria-label|setAttribute\(['"]for['"]/.test(win)) return;
+    if (new RegExp(`\\b\\w*[lL]abel\\w*\\.appendChild\\(${v}\\)`).test(win)) return;
+    out.push({ line: i + 1, why: `${m[3]} "${v}" built by script has no aria-label: add ${v}.setAttribute('aria-label', '...') (Alphire UX 6.1)` });
+  });
+  return out;
+}
 function f1Problems(src) {
   const out = [];
   const lineOf = (i) => src.slice(0, i).split('\n').length;
@@ -1397,12 +1410,14 @@ function checkBoxLabels(files) {
     const src = fs.readFileSync(f, 'utf8');
     const problems = f1Problems(src);
     if (!problems.length) continue;
-    if (F1_DONE_PAGES.has(f)) {
-      for (const p of problems) {
-        failures.push(`[F1] ${f}:${p.line}  ${p.why}\n      (docs/ALPHIRE_UX.md, "Forms")`);
-      }
-    } else {
-      notes.push(`F1: ${f} still has ${problems.length} box(es) with no label (not enforced yet; first at line ${problems[0].line})`);
+    for (const p of problems) {
+      failures.push(`[F1] ${f}:${p.line}  ${p.why}\n      (docs/ALPHIRE_UX.md, "Forms")`);
+    }
+  }
+  for (const f of files) {
+    if (!F1_SCRIPT_FILES.includes(f)) continue;
+    for (const p of f1ScriptProblems(fs.readFileSync(f, 'utf8'))) {
+      failures.push(`[F1] ${f}:${p.line}  ${p.why}\n      (docs/ALPHIRE_UX.md, "Forms")`);
     }
   }
 }
@@ -1445,7 +1460,7 @@ function run({ all = false } = {}) {
     // H1 is gated repo-wide from day one: SC-1174 gave every admin screen one
     // plain <h1>, so anything it catches is new.
     checkScreenTitles(sh("git ls-files 'src/pages' src/layout.html 'public/js/*.js'").split('\n').filter(Boolean));
-    checkBoxLabels(sh("git ls-files 'src/pages/*.html'").split('\n').filter(Boolean));
+    checkBoxLabels(sh("git ls-files 'src/pages/*.html' 'public/js/*.js'").split('\n').filter(Boolean));
   } else {
     const files = stagedFiles();
     if (!files.length) return { failures, notes };
@@ -1486,7 +1501,7 @@ function run({ all = false } = {}) {
 // w8NumberFields is exported for scripts/builder/uiDoctrineSizeStep.test.js —
 // the parser is the part with edge cases, and a checker nobody tests is a
 // checker that can silently stop catching things.
-module.exports = { run, w8NumberFields, b1SaveButtonsMissingClass, b2Problems, b2CreatedProblems, b2IconOnlyProblems, b2KindProblems, b2AllProblems, b2IconClassReplacedProblems, b2PaintProblems, b2ParentPaintProblems, h1Problems, f1Problems };
+module.exports = { run, w8NumberFields, b1SaveButtonsMissingClass, b2Problems, b2CreatedProblems, b2IconOnlyProblems, b2KindProblems, b2AllProblems, b2IconClassReplacedProblems, b2PaintProblems, b2ParentPaintProblems, h1Problems, f1Problems, f1ScriptProblems };
 
 if (require.main === module) {
   if (String(process.env.SKIP_CONVENTIONS || '') === '1') {

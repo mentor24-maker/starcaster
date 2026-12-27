@@ -193,9 +193,9 @@
             <thead>
               <tr class="table-filter-row">
                 <th><input id="builderPagesSelectAllVisible" type="checkbox" aria-label="Select all visible pages" /></th>
-                <th><input id="builderPagesNameFilter" placeholder="Page Name" /></th>
+                <th><input aria-label="Filter by page name" id="builderPagesNameFilter" placeholder="Page Name" /></th>
                 <th>
-                  <select id="builderPagesTemplateFilter">
+                  <select aria-label="Filter by template" id="builderPagesTemplateFilter">
                     <option value="">All Templates</option>
                   </select>
                 </th>
@@ -788,14 +788,14 @@
             <p id="builderPageTemplateEditorMeta" class="meta">Build landing-page templates as ordered sections with configurable layouts and module slots.</p>
             <input id="builderPageTemplateEditorIdInput" type="hidden" />
             <div class="grid-form" style="margin-bottom:0.75rem;">
-              <input id="builderPageTemplateEditorNameInput" type="text" placeholder="Template name" />
-              <input id="builderLandingPageSlugInput" type="text" placeholder="URL slug (e.g. about)" class="hidden" />
+              <input aria-label="Template name" id="builderPageTemplateEditorNameInput" type="text" placeholder="Template name" />
+              <input aria-label="URL slug" id="builderLandingPageSlugInput" type="text" placeholder="URL slug (e.g. about)" class="hidden" />
               <label id="builderLandingPagePublishedWrap" class="builder-landing-page-published-wrap hidden">
                 <input id="builderLandingPagePublishedInput" type="checkbox" />
                 Published on Public Site
               </label>
               <div id="builderPageTemplateEditorBaseTemplateWrap">
-                <select id="builderPageTemplateEditorBaseTemplateSelect"></select>
+                <select aria-label="Base template" id="builderPageTemplateEditorBaseTemplateSelect"></select>
               </div>
             </div>
             <div id="builderPageTemplateEditorTopActions" class="page-heading-actions" style="justify-content:flex-start; margin-bottom:0.75rem;">
@@ -858,12 +858,12 @@
             <p id="builderTemplateEditorMeta" class="meta">Drag modules to reorder, then select content for each block.</p>
             <input id="builderTemplateEditorIdInput" type="hidden" />
             <div class="grid-form" style="margin-bottom:0.75rem;">
-              <input id="builderTemplateEditorNameInput" type="text" placeholder="Template name" />
-              <input id="builderTemplateEditorSlugInput" type="text" placeholder="Slug (optional)" />
-              <input id="builderTemplateEditorCtaInput" type="text" placeholder="CTA label" />
+              <input aria-label="Template name" id="builderTemplateEditorNameInput" type="text" placeholder="Template name" />
+              <input aria-label="Slug" id="builderTemplateEditorSlugInput" type="text" placeholder="Slug (optional)" />
+              <input aria-label="CTA label" id="builderTemplateEditorCtaInput" type="text" placeholder="CTA label" />
             </div>
-            <input id="builderTemplateEditorSummaryInput" type="text" placeholder="Summary: when to use this template." style="margin-bottom:0.75rem;" />
-            <input id="builderTemplateEditorSubjectInput" type="text" placeholder="Default subject line" style="margin-bottom:0.75rem;" />
+            <input aria-label="Summary" id="builderTemplateEditorSummaryInput" type="text" placeholder="Summary: when to use this template." style="margin-bottom:0.75rem;" />
+            <input aria-label="Default subject line" id="builderTemplateEditorSubjectInput" type="text" placeholder="Default subject line" style="margin-bottom:0.75rem;" />
             <div class="page-heading-actions" style="justify-content:flex-start; margin-bottom:0.75rem;">
               <button id="builderTemplateEditorSaveBtnTop" type="button" class="btn btn-save">Save Template</button>
             </div>

@@ -191,7 +191,7 @@ one `<h1>` is the card's heading at 20px.
 ## Forms (Alphire UX 6, SC-1175)
 
 Done so far: CRM, Contacts, Segments and Settings (SC-1175); Messaging and
-Campaigns (SC-1176, below). Assets, Acquire, Engage and Training are the next ticket.
+Campaigns (SC-1176, below); every other admin screen got its labels in SC-1177 (end of this section).
 
 - A screen opts in with the class `alphire-forms` on its `<section>` (the
   `src/pages/crm.html`, `contacts.html` and `settings.html` sections all wear
@@ -282,3 +282,19 @@ Two known exceptions, both looked at and kept on purpose (SC-1175, round 5):
   `id="campaignLeadMagnetSelect"`. The script reads the first (the pick-list
   with its search box, which `campaigns.js` fills); the plain second one was
   never read and is removed.
+
+### The rest of the admin screens (SC-1177)
+
+- **F1 now covers every page** under `src/pages` (no list of screens left to do)
+  and the boxes built by `document.createElement` in `assets.js`,
+  `assetsVideo.js`, `acquire.js` and `youtube.js`: each needs `aria-label`,
+  a `<label for>` or a wrapping label. Filter boxes in table headers are named
+  by their column ("Filter by topic").
+- **Plan A applies: no form on these screens was moved to the narrowed box
+  widths.** Assets, Acquire, Engage, Promote, Polls, Training, Channels,
+  Admin, Docs and Observe forms, and the React panels, keep their present
+  look. Only attributes were added, so a screen cannot overlap or run off the
+  page because of this change. Moving a form over still means giving it a
+  checked layout and opening it at 1440, 1024, 768 and 375.
+- Boxes built inside template strings (`innerHTML = `...``) are not seen by the
+  script check; `assetsVideo.js` was fixed by hand.

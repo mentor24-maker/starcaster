@@ -218,7 +218,7 @@
                 <table>
                   <thead>
                     <tr>
-                      <th style="width: 44px;"><input id="directAcquireKeywordSelectAll" type="checkbox" /></th>
+                      <th style="width: 44px;"><input aria-label="Select all keywords" id="directAcquireKeywordSelectAll" type="checkbox" /></th>
                       <th>Keyword</th>
                       <th>Score</th>
                       <th>Topics</th>
@@ -296,7 +296,7 @@
                 <input id="directAcquireImageSelectAll" type="checkbox" />
                 Check All
               </label>
-              <select id="directAcquireImageBulkCategory">
+              <select aria-label="Category for selected images" id="directAcquireImageBulkCategory">
                 <option value="">Select Image Category</option>
               </select>
               <button id="directAcquireSaveImagesBtn" type="button" class="btn btn-save" disabled>Save Selected To Assets</button>
@@ -384,9 +384,9 @@
                 <thead>
                   <tr class="table-filter-row">
                     <th style="width: 44px;"></th>
-                    <th><input id="directAcquirePagesFilterUrl" type="search" placeholder="Filter URL" autocomplete="off" /></th>
-                    <th><input id="directAcquirePagesFilterTitle" type="search" placeholder="Filter title" autocomplete="off" /></th>
-                    <th><input id="directAcquirePagesFilterEmails" type="search" placeholder="Filter emails" autocomplete="off" /></th>
+                    <th><input aria-label="Filter URL" id="directAcquirePagesFilterUrl" type="search" placeholder="Filter URL" autocomplete="off" /></th>
+                    <th><input aria-label="Filter title" id="directAcquirePagesFilterTitle" type="search" placeholder="Filter title" autocomplete="off" /></th>
+                    <th><input aria-label="Filter emails" id="directAcquirePagesFilterEmails" type="search" placeholder="Filter emails" autocomplete="off" /></th>
                     <th></th>
                     <th class="actions-col contacts-go-cell">
                       <button id="directAcquirePagesGoBtn" type="button" class="btn">Filter</button>
@@ -422,7 +422,7 @@
                 <thead>
                   <tr class="table-filter-row">
                     <th style="width: 44px;"></th>
-                    <th><input id="directAcquirePeerDiscoveryFilterScore" type="search" placeholder="Filter score" autocomplete="off" /></th>
+                    <th><input aria-label="Filter score" id="directAcquirePeerDiscoveryFilterScore" type="search" placeholder="Filter score" autocomplete="off" /></th>
                     <th class="direct-acquire-peer-discovery-type-col">
                       <select id="directAcquirePeerDiscoveryFilterType" aria-label="Filter type">
                         <option value="">All Types</option>
@@ -437,9 +437,9 @@
                         <option value="">All Categories</option>
                       </select>
                     </th>
-                    <th><input id="directAcquirePeerDiscoveryFilterDomain" type="search" placeholder="Filter domain" autocomplete="off" /></th>
-                    <th><input id="directAcquirePeerDiscoveryFilterSite" type="search" placeholder="Filter site" autocomplete="off" /></th>
-                    <th><input id="directAcquirePeerDiscoveryFilterKeywords" type="search" placeholder="Filter keywords" autocomplete="off" /></th>
+                    <th><input aria-label="Filter domain" id="directAcquirePeerDiscoveryFilterDomain" type="search" placeholder="Filter domain" autocomplete="off" /></th>
+                    <th><input aria-label="Filter site" id="directAcquirePeerDiscoveryFilterSite" type="search" placeholder="Filter site" autocomplete="off" /></th>
+                    <th><input aria-label="Filter keywords" id="directAcquirePeerDiscoveryFilterKeywords" type="search" placeholder="Filter keywords" autocomplete="off" /></th>
                     <th class="actions-col contacts-go-cell">
                       <button id="directAcquirePeerDiscoveryFilterGoBtn" type="button" class="btn">Filter</button>
                     </th>
@@ -917,18 +917,18 @@
                           </label>
                         </div>
                       </th>
-                      <th><input id="youtubeRunsTitleFilter" placeholder="Video Title" /></th>
-                      <th><input id="youtubeRunsChannelFilter" placeholder="Channel" /></th>
+                      <th><input aria-label="Filter by video title" id="youtubeRunsTitleFilter" placeholder="Video Title" /></th>
+                      <th><input aria-label="Filter by channel" id="youtubeRunsChannelFilter" placeholder="Channel" /></th>
                       <th>
-                        <select id="youtubeRunsTopicFilter">
+                        <select aria-label="Filter by topic" id="youtubeRunsTopicFilter">
                           <option value="">Topics</option>
                         </select>
                       </th>
                       <th>
-                        <input id="youtubeRunsHashtagsFilter" placeholder="Hashtags" />
+                        <input aria-label="Filter by hashtags" id="youtubeRunsHashtagsFilter" placeholder="Hashtags" />
                       </th>
                       <th>
-                        <select id="youtubeRunsTranscriptFilter">
+                        <select aria-label="Filter by transcript" id="youtubeRunsTranscriptFilter">
                           <option value="">All</option>
                           <option value="found">Found</option>
                           <option value="unavailable">Unavailable</option>
@@ -1044,16 +1044,16 @@
                       <th colspan="8" class="youtube-comment-filter-row">
                         <div class="youtube-comment-filter-grid">
                           <div></div>
-                          <div><input id="youtubeMinerContentVideoFilter" type="text" placeholder="Video" /></div>
-                          <div><input id="youtubeMinerContentAuthorFilter" type="text" placeholder="Author" /></div>
+                          <div><input aria-label="Filter by video" id="youtubeMinerContentVideoFilter" type="text" placeholder="Video" /></div>
+                          <div><input aria-label="Filter by author" id="youtubeMinerContentAuthorFilter" type="text" placeholder="Author" /></div>
                           <div>
-                            <select id="youtubeMinerContentTopicFilter">
+                            <select aria-label="Filter by topic" id="youtubeMinerContentTopicFilter">
                               <option value="">All Topics</option>
                             </select>
                           </div>
-                          <div><input id="youtubeMinerContentCommentFilter" type="text" placeholder="Comment" /></div>
+                          <div><input aria-label="Filter by comment" id="youtubeMinerContentCommentFilter" type="text" placeholder="Comment" /></div>
                           <div>
-                            <select id="youtubeMinerContentApproachFilter">
+                            <select aria-label="Filter by approach" id="youtubeMinerContentApproachFilter">
                               <option value="">All Approaches</option>
                             </select>
                           </div>
@@ -1073,10 +1073,10 @@
                           <button id="youtubeCommentMinerDeleteSelectedBtn" type="button" disabled class="btn btn-danger">Delete Selected</button>
                           <button id="youtubeCommentMinerAddContactBtn" type="button" disabled class="btn">Add Contact</button>
                           &nbsp;&nbsp;|&nbsp;&nbsp;
-                          <select id="youtubeCommentMinerAssignSelect" class="form-input" style="max-width: 150px; display: inline-block;">
+                          <select aria-label="Assign selected comments to" id="youtubeCommentMinerAssignSelect" class="form-input" style="max-width: 150px; display: inline-block;">
                             <option value="">-- Campaign --</option>
                           </select>
-                          <select id="youtubeCommentMinerAssignTopicSelect" class="form-input" style="max-width: 150px; display: inline-block;">
+                          <select aria-label="Assign selected comments to topic" id="youtubeCommentMinerAssignTopicSelect" class="form-input" style="max-width: 150px; display: inline-block;">
                             <option value="">-- Topic --</option>
                           </select>
                           <button id="youtubeCommentMinerAssignBtn" type="button" disabled class="btn">Assign</button>

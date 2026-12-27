@@ -123,9 +123,9 @@
               <tr class="table-filter-row">
                 <th><input id="assetsSelectAllVisible" class="assets-select-checkbox" type="checkbox" aria-label="Select all visible assets" /></th>
                 <th></th>
-                <th><input id="assetsFilterName" placeholder="Asset Name" /></th>
+                <th><input aria-label="Filter by asset name" id="assetsFilterName" placeholder="Asset Name" /></th>
                 <th>
-                  <select id="assetsFilterWidth">
+                  <select aria-label="Filter by width" id="assetsFilterWidth">
                     <option value="">All Widths</option>
                     <option value="3840">3840</option>
                     <option value="2560">2560</option>
@@ -141,7 +141,7 @@
                   </select>
                 </th>
                 <th>
-                  <select id="assetsFilterHeight">
+                  <select aria-label="Filter by height" id="assetsFilterHeight">
                     <option value="">All Heights</option>
                     <option value="2160">2160</option>
                     <option value="1440">1440</option>
@@ -157,7 +157,7 @@
                   </select>
                 </th>
                 <th>
-                <select id="assetsFilterType">
+                <select aria-label="Filter by type" id="assetsFilterType">
                   <option value="">All Types</option>
                     <option value="Image">Image</option>
                     <option value="Video">Video</option>
@@ -167,17 +167,17 @@
                   </select>
                 </th>
                 <th>
-                  <select id="assetsFilterCategory">
+                  <select aria-label="Filter by category" id="assetsFilterCategory">
                     <option value="">Select Asset Type First</option>
                   </select>
                 </th>
                 <th>
-                  <select id="assetsFilterTopic">
+                  <select aria-label="Filter by topic" id="assetsFilterTopic">
                     <option value="">All Topics</option>
                   </select>
                 </th>
                 <th>
-                  <select id="assetsFilterAspect">
+                  <select aria-label="Filter by aspect ratio" id="assetsFilterAspect">
                     <option value="">All Aspects</option>
                     <option value="wide">Wide</option>
                     <option value="square">Square</option>
@@ -185,14 +185,14 @@
                   </select>
                 </th>
                 <th>
-                  <select id="assetsFilterUsage">
+                  <select aria-label="Filter by usage" id="assetsFilterUsage">
                     <option value="">All Usage</option>
                     <option value="used">Used on a page</option>
                     <option value="unused">Not used</option>
                   </select>
                 </th>
                 <th>
-                  <select id="assetsFilterCopies">
+                  <select aria-label="Filter by copies" id="assetsFilterCopies">
                     <option value="">All Copies</option>
                     <option value="has">Has smaller copies</option>
                     <option value="needs">Could be smaller</option>
@@ -476,7 +476,7 @@
             <thead>
               <tr class="table-filter-row">
                 <th>
-                  <select id="assetCategoriesFilterType">
+                  <select aria-label="Filter by type" id="assetCategoriesFilterType">
                     <option value="">All Types</option>
                     <option value="Image">Image</option>
                     <option value="Video">Video</option>
@@ -693,14 +693,14 @@
                   <div class="form-group">
                     <label style="font-size: 0.8rem;">Start Time (sec)</label>
                     <div style="display: flex; gap: 0.5rem;">
-                      <input type="number" id="vClipStart" placeholder="0" />
+                      <input aria-label="Clip start (seconds)" type="number" id="vClipStart" placeholder="0" />
                       <button type="button" class="btn" aria-label="Grab Current Player Time" onclick="App.assetsVideo.markClipStart()" title="Grab Current Player Time">📍</button>
                     </div>
                   </div>
                   <div class="form-group">
                     <label style="font-size: 0.8rem;">End Time (sec)</label>
                     <div style="display: flex; gap: 0.5rem;">
-                      <input type="number" id="vClipEnd" placeholder="0" />
+                      <input aria-label="Clip end (seconds)" type="number" id="vClipEnd" placeholder="0" />
                       <button type="button" class="btn" aria-label="Grab Current Player Time" onclick="App.assetsVideo.markClipEnd()" title="Grab Current Player Time">📍</button>
                     </div>
                   </div>
@@ -782,22 +782,22 @@
                  <div id="creationAssetSearchForm" class="creation-asset-picker" style="border: 1px solid var(--border); border-radius: var(--radius-md); padding: 1rem; background: var(--bg-card);">
                    <!-- Row 1: Dropdowns -->
                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem;">
-                     <select id="creationRefAssetType" style="width: 100%;">
+                     <select aria-label="Reference asset type" id="creationRefAssetType" style="width: 100%;">
                        <option value="">All Types</option>
                        <option value="Image">Image</option>
                        <option value="Video">Video</option>
                        <option value="Audio">Audio</option>
                      </select>
-                     <select id="creationRefAssetCategory" style="width: 100%;">
+                     <select aria-label="Reference asset category" id="creationRefAssetCategory" style="width: 100%;">
                        <option value="">All Categories</option>
                      </select>
-                     <select id="creationRefAssetTopic" class="topic-dropdown" style="width: 100%;">
+                     <select aria-label="Reference asset topic" id="creationRefAssetTopic" class="topic-dropdown" style="width: 100%;">
                        <option value="">All Topics</option>
                      </select>
                    </div>
                    <!-- Row 2: Search -->
                    <div style="margin-bottom: 0.5rem;">
-                     <input id="creationRefSearchInput" type="text" placeholder="Search by name or tags..." style="width: 100%; box-sizing: border-box;" />
+                     <input aria-label="Search reference assets by name or tags" id="creationRefSearchInput" type="text" placeholder="Search by name or tags..." style="width: 100%; box-sizing: border-box;" />
                    </div>
                    <!-- Row 3: Button -->
                    <div>
@@ -849,7 +849,7 @@
                 <div class="crud-bulk-actions-row youtube-comment-bulk-actions">
                   <button id="generationHistoryDeleteBtn" type="button" disabled onclick="App.assetsVideo.deleteSelectedGenerations()" class="btn btn-danger">Delete Selected</button>
                   &nbsp;&nbsp;|&nbsp;&nbsp;
-                  <select id="generationHistoryAssignTopicSelect" class="form-input" style="max-width: 150px; display: inline-block;">
+                  <select aria-label="Assign selected items to topic" id="generationHistoryAssignTopicSelect" class="form-input" style="max-width: 150px; display: inline-block;">
                     <option value="">-- Topic --</option>
                   </select>
                 </div>

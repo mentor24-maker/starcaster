@@ -32,13 +32,13 @@
         </div>
         <form id="adminAddUserForm" class="standard-form-grid" style="max-width:420px;">
           <label>Name</label>
-          <input id="adminAddName" type="text" autocomplete="off" required />
+          <input aria-label="Name" id="adminAddName" type="text" autocomplete="off" required />
           <label>Email</label>
-          <input id="adminAddEmail" type="email" autocomplete="off" required />
+          <input aria-label="Email" id="adminAddEmail" type="email" autocomplete="off" required />
           <label>Password</label>
-          <input id="adminAddPassword" type="password" autocomplete="new-password" minlength="8" required />
+          <input aria-label="Password" id="adminAddPassword" type="password" autocomplete="new-password" minlength="8" required />
           <label>Role</label>
-          <select id="adminAddRole">
+          <select aria-label="Role" id="adminAddRole">
             <option value="user">User</option>
             <option value="admin">Admin</option>
             <option value="owner">Owner</option>
@@ -61,11 +61,11 @@
         <form id="adminEditUserForm" class="standard-form-grid" style="max-width:420px;">
           <input type="hidden" id="adminEditUserId" />
           <label>Name</label>
-          <input id="adminEditName" type="text" autocomplete="off" required />
+          <input aria-label="Name" id="adminEditName" type="text" autocomplete="off" required />
           <label>Email</label>
-          <input id="adminEditEmail" type="text" disabled style="opacity:0.6;" />
+          <input aria-label="Email" id="adminEditEmail" type="text" disabled style="opacity:0.6;" />
           <label>Role</label>
-          <select id="adminEditRole">
+          <select aria-label="Role" id="adminEditRole">
             <option value="user">User</option>
             <option value="admin">Admin</option>
             <option value="owner">Owner</option>
