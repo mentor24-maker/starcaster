@@ -1,0 +1,107 @@
+// @vitest-environment jsdom
+import fs from 'node:fs';
+import path from 'node:path';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { confirmDialog, promptDialog } from './admin-dialog';
+
+/**
+ * The shared admin question (SC-1180, Alphire UX 9). Loads the real
+ * public/js/components.js into a page and drives it the way a screen does:
+ * Cancel, the corner x and Escape change nothing; only the named button goes
+ * ahead, once; a second press while it is open does nothing.
+ */
+const SOURCE = fs.readFileSync(path.join(__dirname, '..', 'public/js/components.js'), 'utf8');
+const dlg = () => document.querySelector('.c-modal__dialog') as HTMLElement | null;
+const footerBtn = (label: string) =>
+  Array.from(document.querySelectorAll<HTMLButtonElement>('.c-modal__footer button')).find((b) => b.textContent === label)!;
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+beforeEach(() => {
+  document.body.innerHTML = '<button id="opener">Delete</button><div id="appMessageStrip"></div>';
+  (window as any).App = {};
+  window.scrollTo = (() => {}) as typeof window.scrollTo;
+  (0, eval)(SOURCE);
+});
+
+describe('confirmDialog', () => {
+  const ask = () => confirmDialog({ title: 'Delete contact', message: 'Delete Ann?', confirmLabel: 'Delete contact' });
+
+  it('goes ahead only on the named button, and the button is red', async () => {
+    const p = ask();
+    expect(dlg()?.textContent).toContain('Delete Ann?');
+    expect(footerBtn('Delete contact').className).toContain('btn-danger');
+    footerBtn('Delete contact').click();
+    expect(await p).toBe(true);
+    expect(dlg()).toBeNull();
+  });
+
+  it('Cancel changes nothing', async () => {
+    const p = ask();
+    footerBtn('Cancel').click();
+    expect(await p).toBe(false);
+    expect(dlg()).toBeNull();
+  });
+
+  it('the corner x changes nothing', async () => {
+    const p = ask();
+    (document.querySelector('.c-modal__close') as HTMLButtonElement).click();
+    expect(await p).toBe(false);
+  });
+
+  it('Escape changes nothing', async () => {
+    const p = ask();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(await p).toBe(false);
+    expect(dlg()).toBeNull();
+  });
+
+  it('a second question while one is open does nothing, and the first still answers once', async () => {
+    const first = ask();
+    expect(await ask()).toBe(false);
+    expect(document.querySelectorAll('.c-modal__dialog')).toHaveLength(1);
+    footerBtn('Delete contact').click();
+    footerBtn('Delete contact')?.click();
+    expect(await first).toBe(true);
+  });
+
+  it('keeps the keyboard inside and gives focus back to the opener', async () => {
+    const opener = document.getElementById('opener')!;
+    opener.focus();
+    const p = ask();
+    expect(document.activeElement).toBe(footerBtn('Cancel'));
+    footerBtn('Delete contact').focus();
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    document.activeElement!.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(true);
+    expect(dlg()!.contains(document.activeElement)).toBe(true);
+    footerBtn('Cancel').click();
+    await p;
+    expect(document.activeElement).toBe(opener);
+  });
+
+  it('says no, and asks nothing, when the dialog is not loaded', async () => {
+    (window as any).App = {};
+    expect(await confirmDialog({ title: 't', message: 'm', confirmLabel: 'Go' })).toBe(false);
+    expect(await promptDialog({ title: 't', label: 'l', confirmLabel: 'Go' })).toBeNull();
+  });
+});
+
+describe('promptDialog', () => {
+  it('answers the typed text on the named button and on Enter, null otherwise', async () => {
+    let p = promptDialog({ title: 'Rename', label: 'Name', value: 'Old', confirmLabel: 'Rename' });
+    const input = document.querySelector('.c-ask__input') as HTMLInputElement;
+    expect(input.value).toBe('Old');
+    input.value = 'New';
+    footerBtn('Rename').click();
+    expect(await p).toBe('New');
+
+    p = promptDialog({ title: 'Rename', label: 'Name', value: 'Old', confirmLabel: 'Rename' });
+    (document.querySelector('.c-ask__input') as HTMLInputElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    expect(await p).toBe('Old');
+
+    p = promptDialog({ title: 'Rename', label: 'Name', confirmLabel: 'Rename' });
+    footerBtn('Cancel').click();
+    expect(await p).toBeNull();
+    await flush();
+  });
+});

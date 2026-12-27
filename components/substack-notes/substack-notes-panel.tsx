@@ -3,6 +3,7 @@ import { agoText, whenText, MINI_STALE_MS, type BrowserCheck } from '../youtube-
 import DraftChooser, { keptOptions, type DraftOption } from '../outreach-wizard/draft-chooser';
 import ReasonPicker, { decisionNotice, rejectNotice, rejectProblem, type DecisionFeedback, type RejectReason } from '../outreach-wizard/reason-picker';
 import { done as stripDone, end, endAll, failed as stripFailed, saved as stripSaved } from '../admin-messages';
+import { confirmDialog } from '../admin-dialog';
 
 /**
  * Engage › Substack Notes — where Dane feeds the Substack Notes agent: ideas
@@ -1053,7 +1054,7 @@ export default function SubstackNotesPanel(): React.ReactElement {
   const removeItem = async (item: NoteItem, what: string) => {
     const api = getApi();
     if (!api) return;
-    if (!window.confirm(`Delete this ${what}? It cannot be brought back.`)) return;
+    if (!(await confirmDialog({ title: `Delete ${what}`, message: `Delete this ${what}? It cannot be brought back.`, confirmLabel: `Delete ${what}` }))) return;
     const epoch = projectEpoch.current;
     setRowBusy(item.id);
     setError('');

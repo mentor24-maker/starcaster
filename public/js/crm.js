@@ -1373,7 +1373,7 @@ App.crm = (function () {
   }
 
   async function deleteContact(id) {
-    if (!confirm('Delete this contact? This cannot be undone.')) return;
+    if (!(await App.components.confirmDialog({ title: 'Delete contact', message: 'Delete this contact? This cannot be undone.', confirmLabel: 'Delete contact' }))) return;
     try {
       await api(`/api/crm/contacts/${encodeURIComponent(id)}`, { method: 'DELETE' });
       notify('Contact deleted.');
@@ -2279,13 +2279,13 @@ ${fieldHtml}
       // SC-1088: submissions can only be read through the form, so they go
       // with it. Say so, and point at the download first.
       const noun = held === 1 ? 'submission' : 'submissions';
-      if (!confirm(`This form has ${held} ${noun}. Deleting the form deletes them too, and this cannot be undone.\n\nPress Cancel, open Submissions and use Download CSV first if you want a copy.\n\nDelete the form and its ${held} ${noun}?`)) return;
+      if (!(await App.components.confirmDialog({ title: 'Delete form and submissions', message: `This form has ${held} ${noun}. Deleting the form deletes them too, and this cannot be undone.\n\nPress Cancel, open Submissions and use Download CSV first if you want a copy.\n\nDelete the form and its ${held} ${noun}?`, confirmLabel: `Delete form and ${held} ${noun}` }))) return;
       withSubmissions = true;
     } else {
       const countNote = form && form.submissionCount === null
         ? ' Its submissions could not be counted just now; the server will refuse if it holds any.'
         : '';
-      if (!confirm(`Delete this form? It has no submissions. This cannot be undone.${countNote}`)) return;
+      if (!(await App.components.confirmDialog({ title: 'Delete form', message: `Delete this form? It has no submissions. This cannot be undone.${countNote}`, confirmLabel: 'Delete form' }))) return;
     }
     try {
       await api(`/api/crm/forms/${encodeURIComponent(id)}${withSubmissions ? '?withSubmissions=1' : ''}`, { method: 'DELETE' });

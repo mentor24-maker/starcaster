@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { end, errorText, failed } from '../admin-messages';
+import { confirmDialog } from '../admin-dialog';
 
 /**
  * CRM › Follow-ups (SC-1142, CRM overhaul 4 of 7). "What do I owe": every open
@@ -196,7 +197,7 @@ export default function CrmTasksPanel() {
   const tick = (t: Task, done: boolean) => act(`/api/crm/tasks/${encodeURIComponent(t.id)}`, { method: 'PATCH', body: JSON.stringify({ done }) }, 'The follow-up could not be updated.');
 
   const remove = async (t: Task) => {
-    if (!window.confirm('Remove this follow-up? The contact stays in the CRM.')) return;
+    if (!(await confirmDialog({ title: 'Remove follow-up', message: 'Remove this follow-up? The contact stays in the CRM.', confirmLabel: 'Remove follow-up' }))) return;
     await act(`/api/crm/tasks/${encodeURIComponent(t.id)}`, { method: 'DELETE' }, 'The follow-up could not be removed.');
   };
 

@@ -237,7 +237,7 @@ App.promoLeads = (function () {
       });
       const tdActions = document.createElement('td');
       const delBtn = App.makeIconButton('delete', 'Delete Lead', async () => {
-        if (!confirm(`Delete lead ${row.id}?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete lead', message: `Delete lead ${row.id}?`, confirmLabel: 'Delete lead' }))) return;
         try { await deleteLead(row.id); renderLeadGrid(); notify(`Deleted row ${row.id}`); }
         catch (err) { notify(err.message, true); }
       }, { danger: true });
@@ -322,8 +322,8 @@ App.promoLeads = (function () {
     // Add lead button
     if (els.addLeadRowBtn) {
       els.addLeadRowBtn.addEventListener('click', async () => {
-        const email = prompt('New lead email:');
-        if (!email) return;
+        const email = await App.components.promptDialog({ title: 'Add lead', label: 'New lead email', confirmLabel: 'Add lead', tone: 'save' });
+        if (!email || !email.trim()) return;
         try {
           await api('/api/promo-leads', { method: 'POST', body: JSON.stringify({ email }) });
           notify('Lead added');

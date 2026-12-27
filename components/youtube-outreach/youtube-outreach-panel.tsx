@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import DraftChooser, { keptOptions, type DraftOption } from '../outreach-wizard/draft-chooser';
 import ReasonPicker, { decisionNotice, rejectNotice, rejectProblem, type DecisionFeedback, type RejectReason } from '../outreach-wizard/reason-picker';
 import { done as stripDone, end, endAll, failed as stripFailed, saved as stripSaved } from '../admin-messages';
+import { confirmDialog } from '../admin-dialog';
 
 /**
  * Engage › YouTube Outreach — the list of videos the outreach agent should
@@ -1059,7 +1060,7 @@ export default function YoutubeOutreachPanel(): React.ReactElement {
     const api = getApi();
     if (!api) return;
     const name = target.videoTitle || target.videoUrl;
-    if (!window.confirm(`Remove "${name}" from the outreach list? Its settings and its comment drafts are deleted with it.`)) return;
+    if (!(await confirmDialog({ title: 'Remove from outreach list', message: `Remove "${name}" from the outreach list? Its settings and its comment drafts are deleted with it.`, confirmLabel: 'Remove video' }))) return;
     setRowBusy(target.id);
     setError('');
     end(`youtube-outreach:removeTarget:${target.id}`);

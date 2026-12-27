@@ -391,3 +391,27 @@ In `_tables.css` the heading cell has no hover colour (12.16) and the Actions
 heading is left-aligned (12.15), both under `body.alphire-admin` so a published
 page's tables are unchanged. The old convention check that forbade a button in a
 `<th>` (`check_conventions.cjs` check 3) is retired.
+
+## Dialogs (Alphire UX 9, SC-1180)
+
+One shared "are you sure?" replaces the browser's own `confirm()` and
+`prompt()` boxes on the CRM, Contacts, Contact Personas, Segments, Settings,
+Promo Leads, Admin and Channels screens and on the React panels for the CRM
+(pipeline, find, tasks, timeline), connections, invitations, inbound email,
+Substack notes and YouTube outreach.
+
+- It lives in `public/js/components.js`: `App.components.confirmDialog(opts)`
+  and `App.components.promptDialog(opts)`, built on the shared Modal. React
+  panels call them through `components/admin-dialog.ts`. Both answer later
+  (a promise): `true` / the typed text only on the named button; Cancel, the
+  corner ×, Escape and a second question while one is open all answer
+  `false` / `null`, and nothing the question guards happens before the answer.
+- The keyboard stays inside, Cancel takes focus first, and focus returns to
+  the button that opened it. Delete is red, a choice blue, a save green,
+  Cancel white.
+- Every window the shared Modal draws takes `--bg-surface` and a 1px
+  `--border-strong` border on admin screens (`src/css/_layout.css`, fenced to
+  `body.alphire-admin` and kept off `.builder-public-site`).
+- Still to move, in the next ticket: Messaging, Acquire, YouTube, Assets,
+  Training and the rest. The Builder's own questions stay (rule 11.1).
+- Test: `components/admin-dialog.test.ts`.

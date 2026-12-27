@@ -301,8 +301,7 @@ beforeEach(() => {
   };
   activeProject = "proj_doe";
   requests = [];
-  (window as unknown as { App: unknown }).App = { api: vi.fn(fakeApi) };
-  vi.spyOn(window, "confirm").mockReturnValue(true);
+  (window as unknown as { App: unknown }).App = { api: vi.fn(fakeApi), components: { confirmDialog: vi.fn(async () => true) } };
 });
 
 afterEach(() => {

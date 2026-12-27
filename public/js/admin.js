@@ -153,7 +153,7 @@ App.admin = (function () {
   // ── Delete ───────────────────────────────────────────────────────────────────
 
   async function deleteUser(userId, email) {
-    if (!confirm(`Delete user "${email}"? This cannot be undone.`)) return;
+    if (!(await App.components.confirmDialog({ title: 'Delete user', message: `Delete user "${email}"? This cannot be undone.`, confirmLabel: 'Delete user' }))) return;
     try {
       await api(`/api/admin/platform-users/${encodeURIComponent(userId)}`, { method: 'DELETE' });
       users = users.filter((u) => u.id !== userId);

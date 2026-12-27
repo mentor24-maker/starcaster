@@ -158,7 +158,7 @@ App.contactPersonas = (function () {
 
   async function deletePersona(item) {
     if (!item || !item.id) return notify('Persona id is missing', true);
-    if (!window.confirm(`Delete persona "${safeText(item.persona)}"?`)) return;
+    if (!(await App.components.confirmDialog({ title: 'Delete persona', message: `Delete persona "${safeText(item.persona)}"?`, confirmLabel: 'Delete persona' }))) return;
     try {
       await api(`/api/contact-personas/${item.id}`, { method: 'DELETE' });
       notify('Persona deleted');

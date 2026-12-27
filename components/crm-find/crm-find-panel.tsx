@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { done, end, errorText, failed } from '../admin-messages';
+import { confirmDialog } from '../admin-dialog';
 
 /**
  * CRM › Find (SC-1144, CRM overhaul 6 of 7). Search every contact, narrow with
@@ -258,7 +259,7 @@ export default function CrmFindPanel() {
   const deleteActive = async () => {
     const l = lists.find((x) => x.id === activeList);
     if (!configId || !l) return;
-    if (!window.confirm(`Delete the list "${l.name}"? The people stay in the CRM; only the saved search is removed.`)) return;
+    if (!(await confirmDialog({ title: 'Delete list', message: `Delete the list "${l.name}"? The people stay in the CRM; only the saved search is removed.`, confirmLabel: 'Delete list' }))) return;
     const res = await act(`/api/crm/find/lists/${encodeURIComponent(l.id)}`, { method: 'DELETE' }, 'The list could not be deleted.');
     if (res) { setActiveList(''); await loadLists(configId); }
   };
@@ -321,7 +322,7 @@ export default function CrmFindPanel() {
 
   const sendMail = async () => {
     if (!mailSubject.trim() || !mailBody.trim()) { setError('Write a subject and a message first.'); return; }
-    if (!window.confirm(`Send this email to ${picked.size} ${picked.size === 1 ? 'person' : 'people'}? It cannot be recalled. Anyone who unsubscribed is skipped.`)) return;
+    if (!(await confirmDialog({ title: 'Send email', message: `Send this email to ${picked.size} ${picked.size === 1 ? 'person' : 'people'}? It cannot be recalled. Anyone who unsubscribed is skipped.`, confirmLabel: `Send to ${picked.size} ${picked.size === 1 ? 'person' : 'people'}`, tone: 'primary' }))) return;
     const ok = await bulk({ action: 'email', subject: mailSubject, body: mailBody }, 'Email');
     if (ok) { setMailSubject(''); setMailBody(''); setShowMail(false); }
   };

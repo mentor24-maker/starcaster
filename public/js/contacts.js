@@ -960,7 +960,8 @@ App.contacts = (function () {
       actionsTd.appendChild(editBtn);
 
       const deleteBtn = App.makeIconButton('delete', 'Delete Peer Site', async () => {
-        if (!window.confirm(`Delete ${String(peer?.domain || peer?.site_url || 'this website').trim()}?`)) return;
+        const peerName = String(peer?.domain || peer?.site_url || 'this website').trim();
+        if (!(await App.components.confirmDialog({ title: 'Delete peer site', message: `Delete ${peerName}?`, confirmLabel: 'Delete peer site' }))) return;
         try {
           await api(`/api/acquire/website-peers/${encodeURIComponent(peer.id)}`, { method: 'DELETE' });
           websitePeers = websitePeers.filter((item) => String(item?.id || '') !== String(peer.id));
@@ -2101,7 +2102,7 @@ App.contacts = (function () {
       notify('Contact not found', true);
       return;
     }
-    if (!window.confirm(`Delete contact ${contactValue(contact, 'email') || contactValue(contact, 'first_name') || id}?`)) return;
+    if (!(await App.components.confirmDialog({ title: 'Delete contact', message: `Delete contact ${contactValue(contact, 'email') || contactValue(contact, 'first_name') || id}?`, confirmLabel: 'Delete contact' }))) return;
     try {
       await api(`/api/contacts/${encodeURIComponent(id)}`, { method: 'DELETE' });
       notify('Contact deleted');
@@ -3173,7 +3174,7 @@ App.contacts = (function () {
       activeInput.addEventListener('change', saveChanges);
       
       const delBtn = App.makeIconButton('delete', 'Delete Option', async () => {
-        if (!confirm('Are you sure you want to delete this option?')) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete option', message: `Delete the option "${labelInput.value || 'this option'}"?`, confirmLabel: 'Delete option' }))) return;
         try {
           if (item.id) {
             await api(`/api/settings/contacts/${category}/${item.id}`, { method: 'DELETE' });
