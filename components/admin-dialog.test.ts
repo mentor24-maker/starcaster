@@ -79,6 +79,17 @@ describe('confirmDialog', () => {
     expect(document.activeElement).toBe(opener);
   });
 
+  it('ignores Escape and Enter while an input method is composing a word', async () => {
+    const p = promptDialog({ title: 'Rename', label: 'Name', value: 'x', confirmLabel: 'Rename' });
+    const input = document.querySelector('.c-ask__input') as HTMLInputElement;
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, isComposing: true });
+    input.dispatchEvent(enter);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, isComposing: true }));
+    expect(dlg()).not.toBeNull();
+    footerBtn('Cancel').click();
+    expect(await p).toBeNull();
+  });
+
   it('says no, and asks nothing, when the dialog is not loaded', async () => {
     (window as any).App = {};
     expect(await confirmDialog({ title: 't', message: 'm', confirmLabel: 'Go' })).toBe(false);
@@ -103,5 +114,19 @@ describe('promptDialog', () => {
     footerBtn('Cancel').click();
     expect(await p).toBeNull();
     await flush();
+  });
+});
+
+describe('the CRM delete-contact question names the contact (SC-1180 review)', () => {
+  it('puts the contact\'s email in the question', async () => {
+    const crm = fs.readFileSync(path.join(__dirname, '..', 'public/js/crm.js'), 'utf8');
+    const m = crm.match(/async function deleteContact\(id\) \{([\s\S]*?)\n    try \{/);
+    expect(m).not.toBeNull();
+    const asked: string[] = [];
+    const run = new Function('currentContacts', 'App', 'id', `return (async () => {${m![1]}})();`);
+    const App = { components: { confirmDialog: async (o: { message: string }) => { asked.push(o.message); return false; } } };
+    await run([{ id: 'c1', email: 'ann@example.test' }, { id: 'c2', email: 'bob@example.test' }], App, 'c2');
+    expect(asked[0]).toContain('bob@example.test');
+    expect(asked[0]).not.toContain('ann@example.test');
   });
 });

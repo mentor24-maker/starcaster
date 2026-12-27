@@ -1373,7 +1373,9 @@ App.crm = (function () {
   }
 
   async function deleteContact(id) {
-    if (!(await App.components.confirmDialog({ title: 'Delete contact', message: 'Delete this contact? This cannot be undone.', confirmLabel: 'Delete contact' }))) return;
+    const contact = currentContacts.find((c) => c.id === id);
+    const contactName = (contact && (contact.email || contact.name || contact.fullName)) || 'this contact';
+    if (!(await App.components.confirmDialog({ title: 'Delete contact', message: `Delete ${contactName}? This cannot be undone.`, confirmLabel: 'Delete contact' }))) return;
     try {
       await api(`/api/crm/contacts/${encodeURIComponent(id)}`, { method: 'DELETE' });
       notify('Contact deleted.');
@@ -2270,6 +2272,7 @@ ${fieldHtml}
   async function deleteForm(id) {
     const form = currentForms.find((f) => f.id === id);
     const held = Number(form?.submissionCount);
+    const formName = (form && form.name) ? `"${form.name}"` : 'this form';
     let withSubmissions = false;
     if (held > 500) {
       notify(`This form has ${held} submissions, more than the 500 that can be downloaded at once, so it cannot be deleted.`, true);
@@ -2279,13 +2282,13 @@ ${fieldHtml}
       // SC-1088: submissions can only be read through the form, so they go
       // with it. Say so, and point at the download first.
       const noun = held === 1 ? 'submission' : 'submissions';
-      if (!(await App.components.confirmDialog({ title: 'Delete form and submissions', message: `This form has ${held} ${noun}. Deleting the form deletes them too, and this cannot be undone.\n\nPress Cancel, open Submissions and use Download CSV first if you want a copy.\n\nDelete the form and its ${held} ${noun}?`, confirmLabel: `Delete form and ${held} ${noun}` }))) return;
+      if (!(await App.components.confirmDialog({ title: 'Delete form and submissions', message: `${formName} has ${held} ${noun}. Deleting the form deletes them too, and this cannot be undone.\n\nPress Cancel, open Submissions and use Download CSV first if you want a copy.\n\nDelete ${formName} and its ${held} ${noun}?`, confirmLabel: `Delete form and ${held} ${noun}` }))) return;
       withSubmissions = true;
     } else {
       const countNote = form && form.submissionCount === null
         ? ' Its submissions could not be counted just now; the server will refuse if it holds any.'
         : '';
-      if (!(await App.components.confirmDialog({ title: 'Delete form', message: `Delete this form? It has no submissions. This cannot be undone.${countNote}`, confirmLabel: 'Delete form' }))) return;
+      if (!(await App.components.confirmDialog({ title: 'Delete form', message: `Delete ${formName}? It has no submissions. This cannot be undone.${countNote}`, confirmLabel: 'Delete form' }))) return;
     }
     try {
       await api(`/api/crm/forms/${encodeURIComponent(id)}${withSubmissions ? '?withSubmissions=1' : ''}`, { method: 'DELETE' });

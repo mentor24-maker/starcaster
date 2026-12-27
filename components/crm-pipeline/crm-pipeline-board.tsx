@@ -170,7 +170,7 @@ export default function CrmPipelineBoard() {
   };
 
   const removeCard = async (deal: Deal) => {
-    if (!(await confirmDialog({ title: 'Remove card', message: 'Take this card off the board? The contact stays in the CRM.', confirmLabel: 'Remove card' }))) return;
+    if (!(await confirmDialog({ title: 'Remove card', message: `Take "${deal.title || 'this card'}" off the board? The contact stays in the CRM.`, confirmLabel: 'Remove card' }))) return;
     await act(`/api/crm/pipeline/deals/${encodeURIComponent(deal.id)}`, { method: 'DELETE' }, 'The card could not be removed.');
   };
 

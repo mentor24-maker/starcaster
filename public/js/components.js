@@ -386,6 +386,7 @@ App.components.Modal = function Modal(opts) {
 
   // Trap Escape key
   function onKeydown(e) {
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Escape') close();
   }
 
@@ -436,7 +437,7 @@ App.components.Modal = function Modal(opts) {
  *
  *   await App.components.confirmDialog({ title, message, confirmLabel, tone })
  *       -> true only when the named button is pressed; Cancel, the corner ×,
- *          Escape and a click outside all answer false.
+ *          and Escape all answer false; a click outside does nothing.
  *   await App.components.promptDialog({ title, label, value, confirmLabel })
  *       -> the text typed, or null for every way out.
  *
@@ -486,6 +487,9 @@ App.components.Modal = function Modal(opts) {
 
       function onKey(e) {
         if (!modal || !modal.el.isConnected) return;
+        // Accepting a word in an input method editor (Japanese, Chinese,
+        // Korean) must not submit or close, as the browser's prompt() did not.
+        if (e.isComposing || e.keyCode === 229) return;
         if (e.key === 'Escape') {
           e.preventDefault();
           e.stopImmediatePropagation();

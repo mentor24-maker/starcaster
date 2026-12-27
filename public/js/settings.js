@@ -1093,7 +1093,8 @@ App.settings = (function () {
       btn.addEventListener('click', async () => {
         const uid = String(btn.dataset.id || '').trim();
         if (!uid) return;
-        if (!(await App.components.confirmDialog({ title: 'Remove admin user', message: 'Remove this admin user? They will immediately lose access.', confirmLabel: 'Remove admin user' }))) return;
+        const adminEmail = String(btn.getAttribute('aria-label') || '').replace(/^Remove\s+/, '').trim() || 'this admin user';
+        if (!(await App.components.confirmDialog({ title: 'Remove admin user', message: 'Remove ' + adminEmail + '? They will immediately lose access.', confirmLabel: 'Remove admin user' }))) return;
         try {
           const pid = getSettingsDetailProjectId();
           const deleteUrl = `/api/admin/users/${encodeURIComponent(uid)}${pid ? '?projectId=' + encodeURIComponent(pid) : ''}`;
@@ -1969,7 +1970,9 @@ App.settings = (function () {
   }
 
   async function disconnectFacebookPage() {
-    if (!(await App.components.confirmDialog({ title: 'Disconnect Facebook Page', message: 'Disconnect the Facebook Page from this project?', confirmLabel: 'Disconnect Page' }))) return;
+    const fbConn = connectionOpsState.facebookConnection || null;
+    const fbPageName = String(fbConn?.pageName || '').trim();
+    if (!(await App.components.confirmDialog({ title: 'Disconnect Facebook Page', message: 'Disconnect ' + (fbPageName ? 'the Facebook Page "' + fbPageName + '"' : 'the Facebook Page') + ' from this project?', confirmLabel: 'Disconnect Page' }))) return;
     await api('/api/promote/social/facebook/connection', { method: 'DELETE' });
     connectionOpsState.facebookConnection = null;
     await refreshConnectionOps('facebook');

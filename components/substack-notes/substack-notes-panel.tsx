@@ -1054,7 +1054,9 @@ export default function SubstackNotesPanel(): React.ReactElement {
   const removeItem = async (item: NoteItem, what: string) => {
     const api = getApi();
     if (!api) return;
-    if (!(await confirmDialog({ title: `Delete ${what}`, message: `Delete this ${what}? It cannot be brought back.`, confirmLabel: `Delete ${what}` }))) return;
+    const itemText = String(item.ideaText || item.finalText || item.draftText || item.targetText || item.contentTitle || '').trim();
+    const itemName = itemText ? `"${itemText.length > 60 ? `${itemText.slice(0, 60)}…` : itemText}"` : `this ${what}`;
+    if (!(await confirmDialog({ title: `Delete ${what}`, message: `Delete the ${what} ${itemName}? It cannot be brought back.`, confirmLabel: `Delete ${what}` }))) return;
     const epoch = projectEpoch.current;
     setRowBusy(item.id);
     setError('');

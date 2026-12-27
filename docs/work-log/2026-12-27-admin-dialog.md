@@ -11,3 +11,9 @@ invitations, inbound email, Substack notes and YouTube outreach panels were
 moved. Messaging, Acquire, YouTube and the rest are the next ticket.
 Every window the shared dialog draws also takes the shared surface colour and
 a thin border on admin screens only; published pages are unchanged.
+
+Review follow-up: the delete questions now say which thing they are about
+(the contact's email, the form's name, the admin user's email, the pipeline
+card, the follow-up, the history entry, the Substack item and the Facebook
+Page), not just "this one". Typing with an input method (Japanese, Chinese,
+Korean) no longer submits or closes the dialog when a word is accepted.

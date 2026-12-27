@@ -197,7 +197,8 @@ export default function CrmTasksPanel() {
   const tick = (t: Task, done: boolean) => act(`/api/crm/tasks/${encodeURIComponent(t.id)}`, { method: 'PATCH', body: JSON.stringify({ done }) }, 'The follow-up could not be updated.');
 
   const remove = async (t: Task) => {
-    if (!(await confirmDialog({ title: 'Remove follow-up', message: 'Remove this follow-up? The contact stays in the CRM.', confirmLabel: 'Remove follow-up' }))) return;
+    const who = data?.contacts.find((c) => c.id === t.crmContactId)?.label;
+    if (!(await confirmDialog({ title: 'Remove follow-up', message: `Remove the follow-up "${t.title || 'this follow-up'}"${who ? ` for ${who}` : ''}? The contact stays in the CRM.`, confirmLabel: 'Remove follow-up' }))) return;
     await act(`/api/crm/tasks/${encodeURIComponent(t.id)}`, { method: 'DELETE' }, 'The follow-up could not be removed.');
   };
 
