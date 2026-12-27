@@ -529,3 +529,13 @@ body.alphire-admin .page-heading-actions > .field-labelled > .field-labelled-tex
    instead of running past the edge of the page */
 body.alphire-admin .page-heading-row:has(> .page-heading-actions > .field-labelled) { flex-wrap: wrap; }
 body.alphire-admin .page-heading-actions:has(> .field-labelled) { flex-wrap: wrap; min-width: 0; }
+
+/* Topics filter: the box keeps the full-row width it had before it got a
+   label, so the Go and Generate buttons stay on the row beneath it */
+body.alphire-admin .messaging-topics-filter-field { flex: 1 1 100%; min-width: 0; margin: 0; }
+body.alphire-admin .messaging-topics-ai-toolbar > .field-labelled { margin: 0; }
+
+/* Create Content: its other labels are plain labels at the page's own size and
+   weight, so the Saved Prompt caption takes the same, and the form reads as
+   one style */
+body.alphire-admin #messagingCreateContentForm .field-labelled-text { font-size: inherit; font-weight: inherit; }

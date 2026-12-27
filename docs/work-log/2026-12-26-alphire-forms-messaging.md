@@ -24,3 +24,9 @@ of tick boxes (assets on a tweet, topic suggestions) lost the item names a
 screen reader reads out; they have them again. The generated Posts options now
 name their tick boxes and score lists. Create Content captions no longer mix
 bold-with-colon and plain styles. Tests cover each.
+
+### Review round 2
+
+- The shared creator on Emails, Comments, Keywords, Hashtags, Descriptions, Transcripts and Calls to Action now shows "Saved Prompt (Optional)" and "Set Quality" as visible labels, the same as the Tweets and Posts creators.
+- On Topics, both filter boxes have visible labels, and the Filter Topic box keeps the full-row width it had before.
+- On Create Content, the "Saved Prompt (Optional)" captions take the same size and weight as every other label on that form.

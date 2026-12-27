@@ -262,8 +262,10 @@ Two known exceptions, both looked at and kept on purpose (SC-1175, round 5):
 - A box in a table's filter row is named by its column heading and carries an
   `aria-label`; so do the tick boxes and quality lists a script adds to a row,
   and the search boxes in the Hashtags and image pickers (`public/js/messaging.js`).
-- The `<strong>X:</strong>` labels became plain labels; the label rule gives
-  them the heavier weight.
+- The `<strong>X:</strong>` labels became plain labels at normal weight. No
+  label rule reaches the Create Content form, so its "Saved Prompt (Optional)"
+  captions take the same size and weight as its other labels
+  (`#messagingCreateContentForm .field-labelled-text` in `_forms.css`).
 - **Widths (plan A, as on SC-1175): only checked forms are narrowed.** Two
   forms wear `alphire-forms` and so take the three box widths: the Tweet
   creator (`#messagingTweetsWorkspace`) and Edit Tweet

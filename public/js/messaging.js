@@ -520,9 +520,9 @@ App.messaging = (function () {
                 <div class="form-row">
                   <label for="${ids.creatorPrimaryId}">${config.singularLabel}/Prompt</label>
                   <div class="field-stack">
-                    <select id="${ids.creatorSavedPromptId}" name="saved_prompt_id" aria-label="Saved prompt (optional)">
+                    <label class="field-labelled"><span class="field-labelled-text">Saved Prompt (Optional)</span><select id="${ids.creatorSavedPromptId}" name="saved_prompt_id">
                       <option value="">Select Saved Prompt (optional)</option>
-                    </select>
+                    </select></label>
                     <textarea id="${ids.creatorPrimaryId}" name="${config.field}" rows="${config.rows}" placeholder="Enter ${config.singularLower} or prompt"></textarea>
                   </div>
                 </div>
@@ -537,14 +537,14 @@ App.messaging = (function () {
               <div class="page-heading-row" style="margin-bottom: 8px;">
                 <h3 style="margin: 0;">Generated Options</h3>
                 <div class="page-heading-actions">
-                  <select id="${ids.creatorBulkQualityId}" aria-label="Set quality" style="min-width: 140px;">
+                  <label class="field-labelled"><span class="field-labelled-text">Set Quality</span><select id="${ids.creatorBulkQualityId}" style="min-width: 140px;">
                     <option value="">Set Quality</option>
                     <option value="1">1</option>
                     <option value="2">2</option>
                     <option value="3">3</option>
                     <option value="4">4</option>
                     <option value="5">5</option>
-                  </select>
+                  </select></label>
                   <button id="${ids.creatorClearSuggestionsBtnId}" type="button" class="btn">Clear</button>
                   <button id="${ids.creatorSaveSelectedBtnId}" type="button" class="btn btn-save">Save Selected</button>
                 </div>

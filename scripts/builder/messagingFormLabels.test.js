@@ -381,3 +381,23 @@ test('the Tweet creator goes to one column on a phone', () => {
   assert.match(css, /#messagingTweetsWorkspace\.messaging-create-content-layout \{ grid-template-columns: minmax\(0, 1fr\)/);
   assert.match(css, /max-width: 720px\)\s*\{[\s\S]*?body\.alphire-admin #messagingTweetsWorkspace \.standard-form-grid \{ grid-template-columns: minmax\(0, 1fr\)/);
 });
+
+test('the shared creator shows a visible label on its Saved Prompt and Set Quality boxes', () => {
+  const js = readSrc('public/js/messaging.js');
+  assert.match(js, /<label class="field-labelled"><span class="field-labelled-text">Saved Prompt \(Optional\)<\/span><select id="\$\{ids\.creatorSavedPromptId\}"/);
+  assert.match(js, /<label class="field-labelled"><span class="field-labelled-text">Set Quality<\/span><select id="\$\{ids\.creatorBulkQualityId\}"/);
+  assert.ok(!/<select id="\$\{ids\.creator(SavedPrompt|BulkQuality)Id\}"[^>]*aria-label/.test(js));
+});
+
+test('the Topics filter row labels both boxes and keeps the filter box full width', () => {
+  const html = readSrc('src/pages/messaging.html');
+  const css = readSrc('src/css/_forms.css');
+  assert.match(html, /<label class="field-labelled"><span class="field-labelled-text">Filter by Format<\/span><select id="messagingTopicsFormatFilter"/);
+  assert.match(html, /class="field-labelled messaging-topics-filter-field"/);
+  assert.match(css, /\.messaging-topics-filter-field \{ flex: 1 1 100%/);
+});
+
+test('Create Content captions take the same size and weight as its other labels', () => {
+  const css = readSrc('src/css/_forms.css');
+  assert.match(css, /#messagingCreateContentForm \.field-labelled-text \{ font-size: inherit; font-weight: inherit; \}/);
+});
