@@ -314,7 +314,7 @@ at 1440, 1024, 768 and 375 beside `main`. A section or a form wrapper wearing
 | Acquire: Settings (ban reasons, Website Search Defaults) | page wears `alphire-forms` | 1440 1024 768 375 |
 | Acquire, Web: Website details, peer site form | wrapper | 1440 1024 768 375 |
 | Acquire, Reddit: Thread Discovery | wrapper | 1440 1024 768 375 |
-| Acquire, BlueSky posting | wrapper | 1440 1024 768 375 (no change: its boxes already sit at 522) |
+| Acquire, BlueSky posting | wrapper | 1440 1024 768 375 (Post URL takes the long width, 48ch) |
 | Training, Context: the filters | wrapper | 1440 1024 768 375 |
 | Admin: Add User, Edit User | page wears `alphire-forms` | 1440 1024 768 375 |
 

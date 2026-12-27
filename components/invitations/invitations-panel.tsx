@@ -284,7 +284,7 @@ export default function InvitationsPanel(): JSX.Element {
           </div>
           <div className="form-field-above">
             <label htmlFor="inviteRole">Role</label>
-            <select id="inviteRole" value={role} onChange={(e) => setRole(e.target.value)}>
+            <select id="inviteRole" className="field-w-long" value={role} onChange={(e) => setRole(e.target.value)}>
               <option value="member">Member</option>
               <option value="owner">Owner — can invite others to this workspace</option>
             </select>

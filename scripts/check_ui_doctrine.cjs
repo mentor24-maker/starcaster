@@ -1501,7 +1501,7 @@ function f1ScriptProblems(source) {
     const asg = /([\w$.]+)\s*=(?!=)[^=;]*$/.exec(head);
     const after = src.slice(m.index + m[0].length);
     if (!asg) {
-      if (/^\s*\.setAttribute\(\s*['"]aria-label(ledby)?['"]/.test(after)) continue;
+      if (/^\s*\.setAttribute\(\s*['"]aria-label(ledby)?['"]\s*,(?!\s*(?:''|"")\s*\))/.test(after)) continue;
       out.push({ line: lineOf(m.index), why: `${m[2]} built by script has no variable to label: assign it to a name and set its aria-label (Alphire UX 6.1)` });
       continue;
     }
@@ -1516,10 +1516,22 @@ function f1ScriptProblems(source) {
     const win = after.slice(0, Math.min(next ? next.index : after.length, blockEnd));
     if (new RegExp(`(?:^|[^\\w$.])${v}\\.type\\s*=\\s*['"\`]hidden`).test(win)) continue;
     const nearby = src.slice(Math.max(0, m.index - 900), m.index) + win.slice(0, 900);
-    const labelVars = [...src.matchAll(/([\w$]+)\s*=\s*document\.createElement\(\s*['"`]label['"`]\s*\)/g)].map((x) => x[1]);
+    // A label name counts only while it still IS that label here: its latest
+    // assignment before this box is createElement('label'), and the block that made
+    // it has not closed. A `row` label in another function is not this `row`.
+    const before = src.slice(0, m.index);
+    const labelVars = [...new Set([...before.matchAll(/([\w$]+)\s*=\s*document\.createElement\(\s*['"`]label['"`]\s*\)/g)].map((x) => x[1]))].filter((name) => {
+      const esc = name.replace(/\$/g, '\\$');
+      const last = [...before.matchAll(new RegExp(`(?:^|[^\\w$.])${esc}\\s*=(?!=)`, 'g'))].pop();
+      if (!last || !new RegExp(`^\\s*=\\s*document\\.createElement\\(\\s*['"\`]label['"\`]`).test(before.slice(last.index + last[0].length - 1))) return false;
+      let depth = 0;
+      for (const ch of before.slice(last.index)) { if (ch === '{') depth += 1; else if (ch === '}') { depth -= 1; if (depth < 0) return false; } }
+      return true;
+    });
     const labelHost = `(?:${labelVars.map((x) => x.replace(/\$/g, '\\$')).join('|') || '(?!)'})`;
-    const named = new RegExp(`(?:^|[^\\w$.])${v}\\.setAttribute\\(\\s*['"\`]aria-label(?:ledby)?['"\`]`).test(win)
-      || new RegExp(`(?:^|[^\\w$.])${v}\\.ariaLabel\\s*=`).test(win)
+    // an empty name ('' or "") names nothing
+    const named = new RegExp(`(?:^|[^\\w$.])${v}\\.setAttribute\\(\\s*['"\`]aria-label(?:ledby)?['"\`]\\s*,(?!\\s*(?:''|""|\`\`)\\s*\\))`).test(win)
+      || new RegExp(`(?:^|[^\\w$.])${v}\\.ariaLabel\\s*=(?!\\s*(?:''|""|\`\`)\\s*[;\\n])`).test(win)
       || f1IdPaired(v, win, nearby)
       || new RegExp(`(?:^|[^\\w$.])${labelHost}\\.(?:appendChild|append|prepend)\\(\\s*${v}\\s*\\)`).test(win);
     if (!named) out.push({ line: lineOf(m.index), why: `${m[2]} "${asg[1]}" built by script has no label: call ${asg[1]}.setAttribute('aria-label', '...') or put it inside a <label> (Alphire UX 6.1)` });
@@ -1543,7 +1555,14 @@ function f1ScriptProblems(source) {
   for (const lit of sorted) {
     const last = [...groups].reverse().find((g) => !g.nested);
     if (last && lit.start < last.end) { groups.push({ start: lit.start, end: lit.end, text: lit.text, parts: [lit], nested: true }); continue; }
-    if (last && lit.start - 1 >= last.end && /^\s*[,+]\s*$/.test(src.slice(last.end, lit.start - 1))) {
+    const gap = last ? src.slice(last.end, lit.start - 1) : '';
+    // `'<input id="' + id + '">'`: a variable between two pieces is one value inside
+    // one tag, so the pieces stay joined and the value is kept by name (a label's
+    // `for` and a box's `id` must name the same one), as a template literal does.
+    const splice = last && lit.start - 1 >= last.end ? /^\s*\+\s*([\w$.]+(?:\([^()\n]*\))?)\s*\+\s*$/.exec(gap) : null;
+    if (splice) {
+      last.text += 'X_' + splice[1].replace(/\W+/g, '_') + lit.text; last.end = lit.end; last.parts.push(lit);
+    } else if (last && lit.start - 1 >= last.end && /^\s*[,+]\s*$/.test(gap)) {
       last.text += '\n' + lit.text; last.end = lit.end; last.parts.push(lit);
     } else groups.push({ start: lit.start, end: lit.end, text: lit.text, parts: [lit] });
   }
@@ -1595,7 +1614,16 @@ function f1Problems(src, knownFors = new Set(), dupIds = new Set()) {
     if (id && !shared && knownFors.has(id)) continue;
     if (id && !shared && new RegExp(`<label\\b[^>]*\\bfor=["']${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["']`, 'i').test(src)) continue;
     const before = src.slice(0, m.index);
-    if (before.lastIndexOf('<label') > before.lastIndexOf('</label>')) continue;
+    if (before.lastIndexOf('<label') > before.lastIndexOf('</label>')) {
+      // a wrapping label names the box only if it has words: a switch drawn from
+      // a box and an empty span sits in a label that says nothing
+      const open = before.lastIndexOf('<label');
+      const close = src.indexOf('</label>', m.index);
+      const words = src.slice(open, close < 0 ? src.length : close)
+        .replace(/<(?:input|select|textarea)\b(?:[^>"'{]|"[^"]*"|'[^']*')*>/gi, ' ')
+        .replace(/<[^>]*>/g, ' ').replace(/&nbsp;|\s+/g, ' ').trim();
+      if (words || close < 0) continue;
+    }
     out.push({ line: lineOf(m.index), why: `<${m[1]}${id ? ` id="${id}"` : ''}> has no label: add <label for="...">, wrap it in a <label>, or give it an aria-label (Alphire UX 6.1)` });
   }
   return out;
@@ -1628,8 +1656,10 @@ function f1HasSpreadAttr(attrs) {
 }
 function f1JsxProblems(source) {
   const out = [];
+  // A quoted string is kept whole, so `accept="image/*"` is not read as the start
+  // of a comment that swallows every box up to the next `*/` in the file.
   const src = source
-    .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
+    .replace(/("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|\/\*[\s\S]*?\*\//g, (c, str) => (str ? c : c.replace(/[^\n]/g, ' ')))
     .replace(/^(\s*)\/\/.*$/gm, (c) => c.replace(/[^\n]/g, ' '));
   const lineOf = (i) => src.slice(0, i).split('\n').length;
   const re = /<(input|select|textarea)(?=[\s/>])/g;

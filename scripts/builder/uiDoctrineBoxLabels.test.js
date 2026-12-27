@@ -181,3 +181,45 @@ test('the sign-in page, pop-ups and builder partials have no unlabelled box and 
   const dup = f1DuplicateBoxIds(texts);
   files.forEach((f, i) => assert.deepEqual(f1Problems(texts[i], new Set(), dup), [], f));
 });
+
+/** F1: the five cases SC-1177 review round 5 found the check passing. */
+
+test('flags a switch inside a label that has no words in it', () => {
+  const out = f1Problems('<label class="toggle-switch"><input type="checkbox" id="t" /><span class="toggle-track"></span></label>');
+  assert.equal(out.length, 1);
+  assert.deepEqual(f1Problems('<label class="toggle-switch"><input type="checkbox" id="t" /><span>CRM</span></label>'), []);
+  assert.deepEqual(f1Problems('<label class="toggle-switch"><input type="checkbox" id="t" aria-label="CRM" /></label>'), []);
+});
+
+test('React: accept="image/*" does not hide a later box behind a comment', () => {
+  const src = [
+    '<input type="file" accept="image/*" aria-label="Logo" />',
+    '<input id="bad" />',
+    '/* a comment later in the file */',
+  ].join('\n');
+  const out = f1JsxProblems(src);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].line, 2);
+});
+
+test("script: an empty aria-label names nothing", () => {
+  assert.equal(f1ScriptProblems("const a = document.createElement('input');\na.setAttribute('aria-label', '');").length, 1);
+  assert.equal(f1ScriptProblems("const a = document.createElement('input');\na.ariaLabel = '';").length, 1);
+  assert.equal(f1ScriptProblems("document.createElement('input').setAttribute('aria-label', '');").length, 1);
+  assert.deepEqual(f1ScriptProblems("const a = document.createElement('input');\na.setAttribute('aria-label', 'Name');"), []);
+});
+
+test('script: a label called row in another function does not name this box', () => {
+  const other = "function one() {\n  const row = document.createElement('label');\n  row.textContent = 'x';\n}\n";
+  const mine = "function two() {\n  const row = document.createElement('div');\n  const a = document.createElement('input');\n  row.appendChild(a);\n}\n";
+  assert.equal(f1ScriptProblems(other + mine).length, 1);
+  assert.equal(f1ScriptProblems(mine + other).length, 1);
+  const ok = "function three() {\n  const row = document.createElement('label');\n  const a = document.createElement('input');\n  row.appendChild(a);\n}\n";
+  assert.deepEqual(f1ScriptProblems(ok), []);
+});
+
+test('script: a variable that splits the tag does not hide a box without a label', () => {
+  assert.equal(f1ScriptProblems("const html = '<input id=\"' + id + '\">';").length, 1);
+  assert.deepEqual(f1ScriptProblems("const html = '<input aria-label=\"Name\" id=\"' + id + '\">';"), []);
+  assert.deepEqual(f1ScriptProblems("const html = '<label for=\"' + id + '\">Name</label><input id=\"' + id + '\">';"), []);
+});

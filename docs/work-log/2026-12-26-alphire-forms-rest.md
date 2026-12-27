@@ -21,3 +21,7 @@ cover each hole the review found.
 ### Round 4: the last unnamed boxes and a stricter check
 
 The nine sign-in boxes (Login, Register, Forgot and Reset password) are now tied to their words, and the video-target search and the document pop-up box have names. The poll Question, Category and CSV boxes exist in two page files, so each now carries its own name instead of pointing at the first copy. The label check now also reads the sign-in page and the Builder's page pieces, no longer lets a `...` inside a handler stand in for passing props along, rejects an empty name, and flags an id that two boxes share.
+
+### Round 5: long boxes, two unnamed switches, five more holes in the check
+
+Seven boxes that hold long text were given the short width and cut the text off. They now take the long width (Alphire UX 6.4): the video address, title and hashtags on Edit YouTube Run, the hashtags on Bulk Edit, the Post URL on BlueSky posting, the Subreddit or URL box on Reddit Thread Discovery, and the Role list on Invitations. The CRM and Blog switches on Settings now have names. The label check no longer passes five cases it used to: a box inside a label with no words, a React box followed later in the file by a comment (`accept="image/*"` was read as the start of one), an empty `aria-label` set by a script, a box added to a `row` when another function has a label called `row`, and a tag split by a variable. Each has a test that failed before the fix.
