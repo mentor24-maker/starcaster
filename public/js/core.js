@@ -522,7 +522,7 @@ const els = App.els;
 // (App.components.Toast). The old #message bar at the bottom of the screen
 // is gone (task 86bcyrqbu) — it covered the last table rows and repeated
 // every message the toast already showed.
-App.notify = function notify(text, isError = false) {
+App.notify = function notify(text, isError = false, opts) {
   if (isError) console.error(text); else console.log(text);
 };
 
@@ -690,6 +690,9 @@ App.setActivePage = function setActivePage(pageId, options = {}) {
   document.querySelectorAll('.menu-link[data-page]').forEach((link) => {
     link.classList.toggle('active', link.dataset.page === target);
   });
+
+  // Opening another screen: errors from the one left do not follow (SC-1178).
+  if (App.components && App.components.Toast) App.components.Toast.screenChanged();
 
   const manifests = Array.isArray(App.manifests) ? App.manifests : [];
   manifests.forEach((mod) => {

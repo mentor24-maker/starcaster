@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { PROJECT_EDITOR_OPENED_EVENT } from './project-share-panel';
+import { done, end, errorText, failed, saved } from '../admin-messages';
 
 /**
  * Settings › Projects › (a project) › Email (SC-928): which addresses on the
@@ -368,22 +369,28 @@ export default function InboundEmailPanel() {
     void load();
   }, [projectId, opened, load]);
 
-  const write = useCallback(async (path: string, init: { method: string; body?: unknown }, done: string) => {
+  const write = useCallback(async (path: string, init: { method: string; body?: unknown }, doneText: string, asCard = true) => {
     const app = getApp();
     if (typeof app?.api !== 'function' || !projectId) return false;
     setBusy(true);
     setError('');
     setMessage('');
+    const actionId = `inbound-email:${init.method} ${path}`;
+    end(actionId); // trying the same thing again clears its old error
     try {
       const body = await app.api(path, {
         method: init.method,
         ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
       });
       setState(readInboundState(body));
-      setMessage(done);
+      // The strip says it; the in-panel line is only the fallback if the strip is not there (SC-1178).
+      // A Save uses the small card; a switch or a delete on one row says so in the
+      // strip, because the card scrolls the page to the top, away from the row.
+      if (!(asCard ? saved(actionId, doneText) : done(actionId, doneText))) setMessage(doneText);
       return true;
     } catch (err) {
-      setError(`Not saved: ${(err as Error)?.message || 'unknown error'}`);
+      const failure = `Not saved: ${errorText(err, 'unknown error')}. Check what you entered and save again.`;
+      if (!failed(actionId, failure)) setError(failure);
       return false;
     } finally {
       setBusy(false);
@@ -416,11 +423,11 @@ export default function InboundEmailPanel() {
         if (ok) setEditingId('');
       }}
       onToggleEnabled={(r) => {
-        void write(`${base}/routes/${encodeURIComponent(r.id)}`, { method: 'PATCH', body: { enabled: !r.enabled } }, r.enabled ? `${r.address} is switched off: its email is no longer forwarded.` : `${r.address} is switched on.`);
+        void write(`${base}/routes/${encodeURIComponent(r.id)}`, { method: 'PATCH', body: { enabled: !r.enabled } }, r.enabled ? `${r.address} is switched off: its email is no longer forwarded.` : `${r.address} is switched on.`, false);
       }}
       onDelete={(r) => {
         if (!window.confirm(`Stop receiving email for ${r.address} and delete it? Email sent there afterwards is not forwarded.`)) return;
-        void write(`${base}/routes/${encodeURIComponent(r.id)}`, { method: 'DELETE' }, `Deleted ${r.address}.`);
+        void write(`${base}/routes/${encodeURIComponent(r.id)}`, { method: 'DELETE' }, `Deleted ${r.address}.`, false);
       }}
       onToggleLog={(id) => setLogOpenId((cur) => (cur === id ? '' : id))}
     />

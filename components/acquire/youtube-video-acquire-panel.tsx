@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { done, end, failed } from '../admin-messages';
 
 /**
  * "YouTube Video" — paste one URL, get the whole video.
@@ -77,9 +78,10 @@ async function apiCall(path: string, options?: RequestInit): Promise<Record<stri
   return api(path, options);
 }
 
-function notify(message: string, isError = false): void {
-  const app = (window as unknown as { App?: { notify?: (m: string, e?: boolean) => void } }).App;
-  if (typeof app?.notify === 'function') app.notify(message, isError);
+// One shared rule for showing and keeping a message: the strip's own script,
+// reached through components/admin-messages.ts. A result names its ACTION.
+function notify(id: string, message: string, isError = false): void {
+  if (isError) failed(id, message); else done(id, message);
 }
 
 /**
@@ -236,11 +238,11 @@ export function YoutubeVideoAcquirePanel(): React.ReactElement {
           });
 
           if (status === 'done') {
-            notify('Video and audio files ready.');
+            notify('youtube-acquire:media', 'Video and audio files ready.');
             return;
           }
           if (status === 'failed') {
-            notify(safeText(body.error) || 'Media download failed.', true);
+            notify('youtube-acquire:media', safeText(body.error) || 'Media download failed. Press Acquire again to retry.', true);
             return;
           }
           if (Date.now() - startedAt > MEDIA_POLL_TIMEOUT_MS) {
@@ -279,6 +281,7 @@ export function YoutubeVideoAcquirePanel(): React.ReactElement {
     }
 
     stopPolling();
+    end('youtube-acquire:media'); // pressing Acquire again takes back the old media failure
     setBusy(true);
     setError('');
     setSummary(null);
@@ -326,7 +329,7 @@ export function YoutubeVideoAcquirePanel(): React.ReactElement {
         }
       }
 
-      notify('YouTube acquire complete');
+      notify('youtube-acquire:run', 'YouTube acquire complete');
     } catch (err) {
       setError((err as Error)?.message || 'Acquisition failed.');
     } finally {

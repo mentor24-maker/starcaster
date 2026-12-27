@@ -1731,6 +1731,40 @@ function checkBoxLabels(files) {
 }
 
 // ---------------------------------------------------------------------------
+// M1 (SC-1178, Alphire UX 7.1): ONE place shows, keeps and takes back a
+// message — the strip's own script, public/js/components.js. A screen that
+// keeps its own copy is how Phoebe's 26 copies hid an error in every review
+// round. So: nothing else draws a strip, and a React panel never calls
+// App.notify itself — it goes through components/admin-messages.ts, which
+// names the action with an id so a message is taken back by id, not words.
+// ---------------------------------------------------------------------------
+function m1Problems(file, src) {
+  const out = [];
+  const lines = src.split('\n');
+  const isScript = /^public\/js\/[^/]+\.js$/.test(file) && !/\/(components|core)\.js$/.test(file);
+  const isPanel = /^components\/.+\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && file !== 'components/admin-messages.ts';
+  lines.forEach((l, i) => {
+    if (/^\s*(\/\/|\*|\/\*)/.test(l)) return;
+    if ((isScript || isPanel) && /['"`]appMessageStrip['"`]|c-message-strip/.test(l)) {
+      out.push({ line: i + 1, why: 'draws or styles its own message strip; the strip belongs to App.components.Toast alone' });
+    }
+    if (isPanel && /\b(?:app|App|getApp\(\))\??\.notify\b/.test(l)) {
+      out.push({ line: i + 1, why: 'calls App.notify itself; use components/admin-messages.ts (done / saved / failed with an action id)' });
+    }
+  });
+  return out;
+}
+function checkOneMessageRule(files) {
+  for (const f of files) {
+    if (!fs.existsSync(f)) continue;
+    if (!/^(public\/js\/[^/]+\.js|components\/.+\.tsx?)$/.test(f)) continue;
+    for (const p of m1Problems(f, fs.readFileSync(f, 'utf8'))) {
+      failures.push(`[M1] ${f}:${p.line}  ${p.why}\n      (docs/ALPHIRE_UX.md, "Messages")`);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 
 function run({ all = false } = {}) {
   failures.length = 0;
@@ -1769,6 +1803,9 @@ function run({ all = false } = {}) {
     // plain <h1>, so anything it catches is new.
     checkScreenTitles(sh("git ls-files 'src/pages' src/layout.html 'public/js/*.js'").split('\n').filter(Boolean));
     checkBoxLabels(sh("git ls-files 'src/pages' src/layout.html 'public/js/*.js' 'components/*.tsx'").split('\n').filter(Boolean));
+    // M1 is gated repo-wide from day one: SC-1178 moved every panel onto the one
+    // message script, so anything it catches is new.
+    checkOneMessageRule(sh("git ls-files 'public/js/*.js' 'components/**/*.tsx' 'components/**/*.ts'").split('\n').filter(Boolean));
   } else {
     const files = stagedFiles();
     if (!files.length) return { failures, notes };
@@ -1786,6 +1823,7 @@ function run({ all = false } = {}) {
     checkAdminButtons(files);
     checkScreenTitles(files);
     checkBoxLabels(files);
+    checkOneMessageRule(files);
     // The paint check reads the css and the admin files together, so a change to
     // either side re-reads both.
     if (files.some((f) => /^(src\/css\/|src\/pages\/|src\/layout\.html|public\/js\/|components\/)/.test(f))) {

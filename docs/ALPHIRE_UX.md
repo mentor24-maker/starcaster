@@ -344,3 +344,37 @@ at 1440, 1024, 768 and 375 beside `main`. A section or a form wrapper wearing
 
 Already wide at 375 on `main` and unchanged: the Channels page and the Asset
 Categories page scroll sideways at 375 because of the list beneath the form.
+
+## Messages (Alphire UX 7, SC-1178)
+
+One script owns showing, keeping and taking back a message: the strip's own,
+`App.components.Toast` in `public/js/components.js`. A screen never keeps a
+copy of that. The check `[M1]` in `scripts/check_ui_doctrine.cjs` fails the
+commit if a script or panel draws its own strip, or if a React panel calls
+`App.notify` itself; panels go through `components/admin-messages.ts`.
+
+- **A message names its action with an id**, and is taken back by that id,
+  never by its words (two screens can fail with the same words).
+- **An error that names its action is never lost.** If another message takes
+  its place, it waits and comes back when that message closes, or, when the
+  caller gave an `anchor`, is written again in red beside it. It leaves only on
+  its ×, when the same action is tried again, or when another screen opens.
+  **An error with no action id is the exception:** it has nothing to be taken
+  back by, so the next message replaces it for good (holding it would bring a
+  fixed failure back after the retry worked). Give every error an id.
+- **A list that fails to load is NOT part of this rule yet.** It still says so
+  the way it did before SC-1178, on the strip. Four rounds of review each found
+  another gap in a rule for it (which screen to write on, a timer versus a
+  person, two reads of one address), so it was split into its own ticket with a
+  narrower plan. Do not add a second place for it in the meantime.
+- **A progress line** (`working`) has no timer: it stays until `end(id)` or a
+  result with the same id.
+- **Inside a window,** a message shows in that window; an error, progress line
+  or success still there when it closes moves to the strip. A message with an
+  id first takes its old copy back wherever it sits.
+- **A Save** uses the small saved card, which takes the strip's place but never
+  an error's.
+
+Tests: `components/admin-messages.test.ts` drives the real script.
+Not changed: the Builder's own notices (`UI_NORMALIZATION.md` question 10) and
+messages on published pages.

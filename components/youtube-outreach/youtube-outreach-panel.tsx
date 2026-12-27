@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import DraftChooser, { keptOptions, type DraftOption } from '../outreach-wizard/draft-chooser';
-import ReasonPicker, { decisionNotice, rejectNotice, type DecisionFeedback, type RejectReason } from '../outreach-wizard/reason-picker';
+import ReasonPicker, { decisionNotice, rejectNotice, rejectProblem, type DecisionFeedback, type RejectReason } from '../outreach-wizard/reason-picker';
+import { done as stripDone, end, endAll, failed as stripFailed, saved as stripSaved } from '../admin-messages';
 
 /**
  * Engage › YouTube Outreach — the list of videos the outreach agent should
@@ -885,6 +886,15 @@ export default function YoutubeOutreachPanel(): React.ReactElement {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  // Action results go to the message strip, whose own script keeps, buries and
+  // takes them back; the in-panel line is only the fallback if the strip is
+  // not there, so a failure never goes silent (SC-1178).
+  const say = (id: string, text: string) => { end(id); if (!stripDone(id, text)) setNotice(text); };
+  const sayFailed = (id: string, text: string) => { if (!stripFailed(id, text)) setError(text); };
+  // A Save says so with the small card at the top of the screen (Alphire UX 7.2).
+  const saySaved = (id: string, text: string) => { if (!stripSaved(id, text)) setNotice(text); };
+  // A reply that carries a problem ("the reason was NOT saved") is a failure, not a success.
+  const sayOutcome = (id: string, text: string, problem: boolean) => (problem ? sayFailed(id, text) : say(id, text));
   const [addUrl, setAddUrl] = useState('');
   const [adding, setAdding] = useState(false);
   const [rowBusy, setRowBusy] = useState('');
@@ -977,6 +987,7 @@ export default function YoutubeOutreachPanel(): React.ReactElement {
   // and read the new client's now if the page is on screen.
   useEffect(() => {
     const onSwitch = () => {
+      endAll('youtube-outreach:'); // the old client's messages do not follow the switch
       requestSeq.current += 1;
       projectEpoch.current += 1;
       setTargets(null);
@@ -1017,12 +1028,12 @@ export default function YoutubeOutreachPanel(): React.ReactElement {
       const created = body?.data as Target;
       setAddUrl('');
       setTab('targets');
-      setNotice(created?.detailsError
+      sayOutcome('youtube-outreach:addTarget', created?.detailsError
         ? `Added, but the title and channel could not be read: ${created.detailsError}`
-        : `Added "${created?.videoTitle || videoUrl}".`);
+        : `Added "${created?.videoTitle || videoUrl}".`, Boolean(created?.detailsError));
       await load();
     } catch (err) {
-      setError(`The video was not added: ${errorText(err, 'unknown error')}`);
+      sayFailed('youtube-outreach:addTarget', `The video was not added: ${errorText(err, 'unknown error')}`);
     } finally {
       setAdding(false);
     }
@@ -1033,11 +1044,12 @@ export default function YoutubeOutreachPanel(): React.ReactElement {
     if (!api) return;
     setRowBusy(target.id);
     setError('');
+    end(`youtube-outreach:setStatus:${target.id}`); // trying it again clears its old error
     try {
       const body = await api(`${TARGETS_PATH}/${encodeURIComponent(target.id)}/${action}`, { method: 'POST' });
       replaceTarget(body.data as Target);
     } catch (err) {
-      setError(`Could not ${action} "${target.videoTitle || target.videoUrl}": ${errorText(err, 'unknown error')}`);
+      sayFailed(`youtube-outreach:setStatus:${target.id}`, `Could not ${action} "${target.videoTitle || target.videoUrl}": ${errorText(err, 'unknown error')}`);
     } finally {
       setRowBusy('');
     }
@@ -1050,6 +1062,7 @@ export default function YoutubeOutreachPanel(): React.ReactElement {
     if (!window.confirm(`Remove "${name}" from the outreach list? Its settings and its comment drafts are deleted with it.`)) return;
     setRowBusy(target.id);
     setError('');
+    end(`youtube-outreach:removeTarget:${target.id}`);
     try {
       await api(`${TARGETS_PATH}/${encodeURIComponent(target.id)}`, { method: 'DELETE' });
       setTargets((list) => (list || []).filter((t) => t.id !== target.id));
@@ -1057,9 +1070,9 @@ export default function YoutubeOutreachPanel(): React.ReactElement {
       setComments((list) => (list || []).filter((c) => c.targetId !== target.id));
       if (editingId === target.id) setEditingId('');
       if (historyId === target.id) setHistoryId('');
-      setNotice(`Removed "${name}".`);
+      say(`youtube-outreach:removeTarget:${target.id}`, `Removed "${name}".`);
     } catch (err) {
-      setError(`"${name}" was not removed: ${errorText(err, 'unknown error')}`);
+      sayFailed(`youtube-outreach:removeTarget:${target.id}`, `"${name}" was not removed: ${errorText(err, 'unknown error')}`);
     } finally {
       setRowBusy('');
     }
@@ -1077,7 +1090,7 @@ export default function YoutubeOutreachPanel(): React.ReactElement {
       });
       replaceTarget(body.data as Target);
       setEditingId('');
-      setNotice(`Saved "${target.videoTitle || target.videoUrl}".`);
+      saySaved('youtube-outreach:saveTarget', `Saved "${target.videoTitle || target.videoUrl}".`);
     } catch (err) {
       setEditError(`Not saved: ${errorText(err, 'unknown error')}`);
     } finally {
@@ -1098,7 +1111,7 @@ export default function YoutubeOutreachPanel(): React.ReactElement {
       if (epoch !== projectEpoch.current) return;
       setSettings(body.data as OutreachSettings);
       setSettingsOpen(false);
-      setNotice('Account settings saved.');
+      saySaved('youtube-outreach:saveSettings', 'Account settings saved.');
     } catch (err) {
       if (epoch !== projectEpoch.current) return;
       setSettingsError(`Not saved: ${errorText(err, 'unknown error')}`);
@@ -1115,6 +1128,7 @@ export default function YoutubeOutreachPanel(): React.ReactElement {
     setDraftingId(target.id);
     setError('');
     setNotice('');
+    end(`youtube-outreach:writeDraft:${target.id}`);
     try {
       const body = await api(`${TARGETS_PATH}/${encodeURIComponent(target.id)}/drafts`, { method: 'POST' });
       if (epoch !== projectEpoch.current) return;
@@ -1122,13 +1136,13 @@ export default function YoutubeOutreachPanel(): React.ReactElement {
       setComments((list) => [made, ...(list || [])]);
       if (historyId === target.id) setHistory((list) => (list ? [made, ...list] : list));
       const choices = optionsNotice(made);
-      setNotice(choices
+      say(`youtube-outreach:writeDraft:${target.id}`, choices
         ? `${choices} for "${name}" — on the Approvals tab, ready to pick.`
         : `A draft for "${name}" is waiting on the Approvals tab.`);
       setTab('approvals');
     } catch (err) {
       if (epoch !== projectEpoch.current) return;
-      setError(`No draft for "${name}": ${errorText(err, 'unknown error')}`);
+      sayFailed(`youtube-outreach:writeDraft:${target.id}`, `No draft for "${name}": ${errorText(err, 'unknown error')}`);
     } finally {
       setDraftingId('');
     }
@@ -1164,6 +1178,7 @@ export default function YoutubeOutreachPanel(): React.ReactElement {
     setCommentBusyAction(action === 'redraft' ? 'draft' : action);
     setCommentErrors((errors) => ({ ...errors, [comment.id]: '' }));
     setNotice('');
+    end(`youtube-outreach:decide:${comment.id}`);
     try {
       const body = await api(`${COMMENTS_PATH}/${encodeURIComponent(comment.id)}/${action}`, {
         method: 'POST',
@@ -1173,14 +1188,14 @@ export default function YoutubeOutreachPanel(): React.ReactElement {
       const next = body?.data as OutreachComment;
       if (action === 'approve') {
         setComments((list) => (list || []).map((c) => (c.id === comment.id ? next : c)));
-        setNotice(decisionNotice('Approved. The Mini posts it from Dane of Earth\'s browser once the account\'s limits allow — if it is waiting, the card says why.', (body?.data as { feedback?: DecisionFeedback })?.feedback));
+        sayOutcome(`youtube-outreach:decide:${comment.id}`, decisionNotice('Approved. The Mini posts it from Dane of Earth\'s browser once the account\'s limits allow — if it is waiting, the card says why.', (body?.data as { feedback?: DecisionFeedback })?.feedback), Boolean((body?.data as { feedback?: DecisionFeedback })?.feedback?.lessons?.error));
       } else if (action === 'reject') {
         setComments((list) => (list || []).filter((c) => c.id !== comment.id));
-        setNotice(rejectNotice(`Rejected. It stays in the history for "${comment.videoTitle || comment.videoId}".`, (body?.data as { feedback?: DecisionFeedback })?.feedback));
+        sayOutcome(`youtube-outreach:decide:${comment.id}`, rejectNotice(`Rejected. It stays in the history for "${comment.videoTitle || comment.videoId}".`, (body?.data as { feedback?: DecisionFeedback })?.feedback), rejectProblem((body?.data as { feedback?: DecisionFeedback })?.feedback));
       } else {
         setComments((list) => [next, ...(list || []).filter((c) => c.id !== comment.id)]);
         const choices = optionsNotice(next);
-        setNotice(choices
+        say(`youtube-outreach:decide:${comment.id}`, choices
           ? `${choices} — the old ones are kept in the history as rejected.`
           : 'A new draft replaced the old one, which is kept in the history as rejected.');
       }

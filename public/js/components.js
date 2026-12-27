@@ -396,6 +396,7 @@ App.components.Modal = function Modal(opts) {
   }
 
   function open() {
+    backdrop.setAttribute('data-dialog-open', '');
     document.body.appendChild(backdrop);
     document.addEventListener('keydown', onKeydown);
     // Focus first focusable element
@@ -404,8 +405,10 @@ App.components.Modal = function Modal(opts) {
   }
 
   function close() {
+    backdrop.removeAttribute('data-dialog-open');
     backdrop.remove();
     document.removeEventListener('keydown', onKeydown);
+    if (App.components.Toast && App.components.Toast.dialogClosed) App.components.Toast.dialogClosed(backdrop);
     if (onClose) onClose();
   }
 
@@ -514,8 +517,24 @@ App.components.Card = function Card(opts) {
  * Rules: docs/UI_RULES.md S9.
  */
 App.components.Toast = (function () {
-  let current = null;
-  let timer = null;
+  // Showing, keeping, burying and taking back a message all live HERE, once.
+  // A screen never keeps its own copy of any of it (SC-1178; a test fails if
+  // one does). Every message may carry an `id` naming the ACTION it belongs
+  // to, and taking one back matches that id, never its words, because two
+  // screens can fail with the same words.
+  //
+  //   id      — names the action ("contact:save:42"). Trying that action again
+  //             (working / show with the same id) clears its old error.
+  //   anchor  — an element: if the error is pushed out of the strip by another
+  //             message it is written again in red beside that element.
+  //
+  // An error is never lost. When another message takes its place it waits, and
+  // comes back when that message closes, or is written beside its anchor. It
+  // leaves only on its ×, on the same action being tried again, or on opening
+  // another screen. A progress line ("Saving…") stays until its step ends.
+  const slots = new Map();   // host element → { el, current, timer }
+  const held = [];           // errors and progress lines pushed out, oldest first
+  let seq = 0;
 
   function getStrip() {
     let strip = document.getElementById('appMessageStrip');
@@ -526,54 +545,261 @@ App.components.Toast = (function () {
     return strip;
   }
 
-  function show(message, opts) {
-    const options = typeof opts === 'string' ? { type: opts } : (opts || {});
-    const type = ['success', 'error', 'info'].includes(options.type) ? options.type : 'info';
-    const duration = options.duration !== undefined
-      ? options.duration
-      : (type === 'error' ? 0 : 4000);
+  function topDialog() {
+    // Only a window the Modal component has OPENED counts: the page also holds
+    // closed windows in its own markup, and a message must never land in one.
+    const all = document.querySelectorAll('.c-modal__backdrop[data-dialog-open]');
+    return all.length ? all[all.length - 1] : null;
+  }
 
-    const strip = getStrip();
-    if (timer) { clearTimeout(timer); timer = null; }
-    strip.textContent = '';
+  function dialogSlotEl(backdrop) {
+    const dialog = backdrop.querySelector('.c-modal__dialog');
+    if (!dialog) return null;
+    let slot = dialog.querySelector(':scope > .c-modal__message');
+    if (!slot) {
+      slot = h('div', { class: 'c-modal__message c-message-strip', 'aria-live': 'polite' });
+      const header = dialog.querySelector(':scope > .c-modal__header');
+      if (header && header.nextSibling) dialog.insertBefore(slot, header.nextSibling);
+      else dialog.appendChild(slot);
+    }
+    return slot;
+  }
 
+  function slotFor(el) {
+    let slot = slots.get(el);
+    if (!slot) { slot = { el, current: null, timer: null, backdrop: null }; slots.set(el, slot); }
+    return slot;
+  }
+
+  function sameAction(rec, id) { return id != null && rec.id === id; }
+
+  function clearInline(id) {
+    document.querySelectorAll('.c-inline-error').forEach((node) => {
+      if (id == null || node.dataset.msgId === id) node.remove();
+    });
+  }
+
+  function dropHeld(id) {
+    for (let i = held.length - 1; i >= 0; i -= 1) {
+      if (id == null || held[i].id === id) held.splice(i, 1);
+    }
+  }
+
+  function writeInline(rec) {
+    if (!rec.anchor || !rec.anchor.isConnected) return false;
+    clearInline(rec.id == null ? '__none__' : rec.id);
+    const note = h('div', { class: 'c-inline-error', role: 'alert' },
+      h('span', { class: 'c-inline-error__text' }, rec.text),
+      h('button', { type: 'button', class: 'c-inline-error__close', 'aria-label': 'Dismiss',
+                    onclick: () => note.remove() }, '×'));
+    if (rec.id != null) note.dataset.msgId = rec.id;
+    rec.anchor.insertAdjacentElement('afterend', note);
+    return true;
+  }
+
+  // Put a displaced error or progress line somewhere it is not lost.
+  function bury(rec, backdrop) {
+    if (rec.type === 'error' && writeInline(rec)) return;
+    // An error with no action id cannot be taken back by its own success (there
+    // is nothing to match), so holding it would bring a FIXED failure back after
+    // the retry worked. Like every message before it, it is replaced.
+    if ((rec.type === 'error' && rec.id != null) || rec.progress) {
+      rec.fromDialog = backdrop || null;
+      held.push(rec);
+    }
+  }
+
+  function render(slot, rec) {
+    slot.el.textContent = '';
     const item = h('div', {
-      class: `c-message-strip__item c-message-strip__item--${type}`,
-      role: type === 'error' ? 'alert' : 'status',
+      class: `c-message-strip__item c-message-strip__item--${rec.type}`,
+      role: rec.type === 'error' ? 'alert' : 'status',
     },
-      h('span', { class: 'c-message-strip__text' }, String(message)),
+      h('span', { class: 'c-message-strip__text' }, rec.text),
       h('button', { type: 'button', class: 'c-message-strip__close', 'aria-label': 'Dismiss',
-                    onclick: () => dismiss(item) }, '×')
-    );
-    strip.appendChild(item);
-    current = item;
-
-    const top = strip.getBoundingClientRect().top;
-    if (top < 0 || top > window.innerHeight) {
-      strip.scrollIntoView({ block: 'nearest' });
-    }
-
-    if (duration > 0) {
-      timer = setTimeout(() => dismiss(item), duration);
-    }
+                    onclick: () => release(slot, rec) }, '×'));
+    rec.item = item;
+    slot.el.appendChild(item);
+    slot.current = rec;
+    if (slot.timer) { clearTimeout(slot.timer); slot.timer = null; }
+    if (rec.duration > 0) slot.timer = setTimeout(() => release(slot, rec), rec.duration);
     return item;
   }
 
-  function dismiss(item) {
-    if (!item) return;
-    item.remove();
-    if (current === item) {
-      current = null;
-      if (timer) { clearTimeout(timer); timer = null; }
+  // The message is finished (× pressed, or its time ran out): take it off and
+  // bring back whatever it had pushed out.
+  function release(slot, rec) {
+    if (slot.current !== rec) return;
+    if (rec.item) rec.item.remove();
+    slot.current = null;
+    if (slot.timer) { clearTimeout(slot.timer); slot.timer = null; }
+    if (rec.progress && rec.onDismiss) rec.onDismiss();
+    showNext(slot);
+  }
+
+  function showNext(slot) {
+    const isStrip = slot.el.id === 'appMessageStrip';
+    // A window's own line gets back what it displaced; the strip gets back what
+    // the strip displaced and any window that closed.
+    for (let i = held.length - 1; i >= 0; i -= 1) {
+      const rec = held[i];
+      if (isStrip) {
+        if (rec.fromDialog && rec.fromDialog.isConnected) continue;
+      } else if (!slot.backdrop || rec.fromDialog !== slot.backdrop) continue;
+      held.splice(i, 1);
+      render(slot, rec);
+      return;
     }
+  }
+
+  function show(message, opts) {
+    const options = typeof opts === 'string' ? { type: opts } : (opts || {});
+    const type = ['success', 'error', 'info'].includes(options.type) ? options.type : 'info';
+    const rec = {
+      n: (seq += 1),
+      at: Date.now(),
+      id: options.id == null ? null : String(options.id),
+      type,
+      text: String(message),
+      anchor: options.anchor || null,
+      progress: options.progress === true,
+      duration: options.duration !== undefined
+        ? options.duration
+        : (type === 'error' || options.progress === true ? 0 : 4000),
+    };
+
+    // Trying the same action again, or finishing it, takes the old message back
+    // wherever it sits: the strip, a window, held or beside a control. Without
+    // this a "Saving..." in the strip outlived the window that said "Imported".
+    if (rec.id != null) take(rec.id);
+    if (rec.id != null && type !== 'error') { dropHeld(rec.id); clearInline(rec.id); }
+    if (rec.id != null && type === 'error') { clearInline(rec.id); }
+
+    const backdrop = options.inDialog === false ? null : topDialog();
+    const hostEl = backdrop ? dialogSlotEl(backdrop) : getStrip();
+    const slot = slotFor(hostEl || getStrip());
+    slot.backdrop = backdrop || null;
+
+    const prev = slot.current;
+    if (prev && !sameAction(prev, rec.id)) {
+      if (prev.item) prev.item.remove();
+      bury(prev, backdrop);
+    } else if (prev && prev.item) {
+      prev.item.remove();
+    }
+    // a held copy of this same action is replaced by the new message
+    if (rec.id != null) dropHeld(rec.id);
+
+    const item = render(slot, rec);
+    const top = slot.el.getBoundingClientRect().top;
+    if (top < 0 || top > window.innerHeight) slot.el.scrollIntoView({ block: 'nearest' });
+    return item;
+  }
+
+  // Take a message back by its action id. Words are never compared.
+  function take(id) {
+    if (id == null) return false;
+    const key = String(id);
+    let found = false;
+    slots.forEach((slot) => {
+      if (slot.current && slot.current.id === key) {
+        const rec = slot.current;
+        if (rec.item) rec.item.remove();
+        slot.current = null;
+        if (slot.timer) { clearTimeout(slot.timer); slot.timer = null; }
+        found = true;
+        showNext(slot);
+      }
+    });
+    const before = held.length;
+    dropHeld(key);
+    if (held.length !== before) found = true;
+    if (document.querySelector(`.c-inline-error[data-msg-id="${CSS && CSS.escape ? CSS.escape(key) : key}"]`)) {
+      clearInline(key);
+      found = true;
+    }
+    return found;
+  }
+
+  // Take back every message whose action id starts with `prefix` (a panel that
+  // is switched to another project drops the old client's messages). Ids only.
+  function takePrefix(prefix) {
+    const p = String(prefix || '');
+    if (!p) return false;
+    const ids = new Set();
+    slots.forEach((slot) => { if (slot.current && slot.current.id && slot.current.id.startsWith(p)) ids.add(slot.current.id); });
+    held.forEach((rec) => { if (rec.id && rec.id.startsWith(p)) ids.add(rec.id); });
+    document.querySelectorAll('.c-inline-error[data-msg-id]').forEach((n) => {
+      if (n.dataset.msgId.startsWith(p)) ids.add(n.dataset.msgId);
+    });
+    ids.forEach((id) => take(id));
+    return ids.size > 0;
+  }
+
+  // A window just closed: whatever error, progress line or success it still held
+  // moves to the strip (a success said just before closing is otherwise never
+  // seen); a plain note goes with the window.
+  function dialogClosed(backdrop) {
+    const slotEl = backdrop && backdrop.querySelector('.c-modal__message');
+    const slot = slotEl ? slots.get(slotEl) : null;
+    if (slot) {
+      const rec = slot.current;
+      slots.delete(slotEl);
+      if (slot.timer) clearTimeout(slot.timer);
+      // The window keeps no copy: opened again, it starts empty.
+      slotEl.textContent = '';
+      if (rec && (rec.type === 'error' || rec.type === 'success' || rec.progress)) {
+        const stripSlot = slotFor(getStrip());
+        const prev = stripSlot.current;
+        if (prev && prev.id !== rec.id) { if (prev.item) prev.item.remove(); bury(prev, null); }
+        render(stripSlot, rec);
+      }
+    }
+    for (const rec of held) {
+      if (rec.fromDialog === backdrop) rec.fromDialog = null;
+    }
+    const stripSlot = slotFor(getStrip());
+    if (!stripSlot.current) showNext(stripSlot);
+  }
+
+  // Opening another screen: errors from the one left do not follow.
+  // An error raised in the moment of opening a screen (its own load failing, as
+  // Add Contact opens) belongs to that screen and stays; so does a progress line.
+  const OPENING_GRACE_MS = 2000;
+  function screenChanged() {
+    const now = Date.now();
+    const fresh = (rec) => now - rec.at < OPENING_GRACE_MS;
+    for (let i = held.length - 1; i >= 0; i -= 1) {
+      if (held[i].type === 'error' && !held[i].progress && !fresh(held[i])) held.splice(i, 1);
+    }
+    document.querySelectorAll('.c-inline-error').forEach((node) => node.remove());
+    const stripSlot = slotFor(getStrip());
+    const rec = stripSlot.current;
+    if (rec && rec.type === 'error' && !rec.progress && !fresh(rec)) release(stripSlot, rec);
+  }
+
+  // The saved card takes the strip's place: one message at a time (7.2).
+  // An error is never given up for it.
+  function settle() {
+    const stripSlot = slotFor(getStrip());
+    const rec = stripSlot.current;
+    if (rec && rec.type !== 'error' && !rec.progress) release(stripSlot, rec);
   }
 
   return {
     show,
-    dismiss: () => dismiss(current),
+    take,
+    takePrefix,
+    dialogClosed,
+    screenChanged,
+    settle,
+    dismiss: () => { const s = slotFor(getStrip()); if (s.current) release(s, s.current); },
     success: (msg, opts) => show(msg, { ...opts, type: 'success' }),
     error:   (msg, opts) => show(msg, { ...opts, type: 'error' }),
     info:    (msg, opts) => show(msg, { ...opts, type: 'info' }),
+    // "Saving…" — stays until end(id) / a result with the same id.
+    working: (msg, opts) => show(msg, { ...opts, type: 'info', progress: true, duration: 0 }),
+    end: (id) => take(id),
   };
 }());
 
@@ -611,6 +837,7 @@ App.components.SavedNotice = (function () {
 
   function show(message, { page = null, duration = 3000 } = {}) {
     const target = page || document.querySelector('.app-page:not(.hidden)');
+    if (App.components.Toast && App.components.Toast.settle) App.components.Toast.settle();
     scrollPageToTop(target);
     focusHeading(target);
 
@@ -643,6 +870,6 @@ App.components.SavedNotice = (function () {
 // App.notify used to write the old #message bar AND show a toast, so every
 // message appeared twice (task 86bcyrqbu). It now shows exactly one.
 
-App.notify = function notify(text, isError = false) {
-  App.components.Toast.show(text, { type: isError ? 'error' : 'success' });
+App.notify = function notify(text, isError = false, opts) {
+  App.components.Toast.show(text, { ...(opts || {}), type: isError ? 'error' : 'success' });
 };

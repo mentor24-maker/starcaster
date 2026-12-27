@@ -80,6 +80,12 @@ export function decisionNotice(lead: string, feedback: DecisionFeedback): string
   return failed ? `${lead} ${sentence(failed)}` : lead;
 }
 
+/** True when the server's answer to a Reject carries a problem the person must not miss. */
+export function rejectProblem(feedback: DecisionFeedback): boolean {
+  if (!feedback) return false;
+  return !feedback.recorded || Boolean(feedback.lessons?.error);
+}
+
 /** The line the screen shows after a Reject, from the server's answer. */
 export function rejectNotice(lead: string, feedback: DecisionFeedback): string {
   if (!feedback || feedback.recorded) return decisionNotice(lead, feedback);

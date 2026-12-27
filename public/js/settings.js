@@ -2648,11 +2648,11 @@ App.settings = (function () {
     const settingsProjectDetailsSaveBtn = byId('settingsProjectDetailsSaveBtn');
     if (settingsProjectDetailsSaveBtn) {
       settingsProjectDetailsSaveBtn.addEventListener('click', async () => {
-        // Errors stay up until dismissed, so clear the last attempt's: otherwise
-        // an old refusal sits beside "Project saved" and reads as "not saved".
-        App.components.Toast.dismiss();
+        // Trying the same save again clears ITS old error and no one else's
+        // (SC-1178: taken back by the action's id, never by wiping the strip).
+        App.components.Toast.take('project:save');
         const activeId = getSettingsDetailProjectId();
-        if (!activeId) return notify('Select a project first', true);
+        if (!activeId) return notify('Select a project first', true, { id: 'project:save' });
         const name = String(els.settingsProjectDetailsName?.value || '').trim();
         const slug = String(els.settingsProjectDetailsSlug?.value || '').trim();
         const domain = String(getProjectDetailsDomainInput()?.value || '').trim().toLowerCase().replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/.*$/, '');
@@ -2661,30 +2661,30 @@ App.settings = (function () {
         const timezone = String(els.settingsProjectTimezoneSelect?.value || '').trim() || 'UTC';
         const supportEmail = String(els.settingsProjectSupportEmail?.value || '').trim().toLowerCase();
         const supportPhone = String(els.settingsProjectSupportPhone?.value || '').trim();
-        if (!name) return notify('Project name is required', true);
-        if (!slug) return notify('Project slug is required', true);
+        if (!name) return notify('Project name is required', true, { id: 'project:save' });
+        if (!slug) return notify('Project slug is required', true, { id: 'project:save' });
         if (supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail)) {
-          return notify('Support Email must be a valid email address (or blank)', true);
+          return notify('Support Email must be a valid email address (or blank)', true, { id: 'project:save' });
         }
         if (domain && !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(domain)) {
-          return notify('Custom domain must be a valid hostname (e.g. benvin.org)', true);
+          return notify('Custom domain must be a valid hostname (e.g. benvin.org)', true, { id: 'project:save' });
         }
         // Blank is allowed: it removes the Default URL (SC-1093).
         if (projectUrl) {
           try {
             const parsed = new URL(projectUrl);
             if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-              return notify('Default URL must start with http:// or https://', true);
+              return notify('Default URL must start with http:// or https://', true, { id: 'project:save' });
             }
           } catch {
-            return notify('Default URL must be a valid URL', true);
+            return notify('Default URL must be a valid URL', true, { id: 'project:save' });
           }
         }
         try {
           try {
             await flushPendingProjectBrandingUploads();
           } catch (err) {
-            notify(err?.message || 'Could not upload branding image', true);
+            notify(`The project was not saved: ${err?.message || 'the branding image could not be uploaded'}. Your changes are still in the form; press Save again.`, true, { id: 'project:save' });
             return;
           }
           const res = await api(`/api/projects/${encodeURIComponent(activeId)}`, {
@@ -2700,7 +2700,8 @@ App.settings = (function () {
           applyProjectToHeader();
           App.components.SavedNotice.show('Project saved', { page: byId('settingsProjectDetailPage') });
         } catch (err) {
-          notify(err.message, true);
+          // The form is not redrawn on a failure, so what was typed is still there.
+          notify(`The project was not saved: ${err.message}. Your changes are still in the form; press Save again.`, true, { id: 'project:save' });
         }
       });
     }

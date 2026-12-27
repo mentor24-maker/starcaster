@@ -23,6 +23,7 @@ function between(start, end) {
 async function pressSave(fields) {
   const calls = [];
   const shown = [];
+  const notes = [];
   let click = null;
   const value = (v) => ({ value: v });
   const els = {
@@ -36,7 +37,7 @@ async function pressSave(fields) {
   };
   const App = {
     components: {
-      Toast: { dismiss: () => shown.push('cleared') },
+      Toast: { take: (id) => shown.push(`cleared:${id}`) },
       SavedNotice: { show: (text) => shown.push(text) },
     },
   };
@@ -50,13 +51,17 @@ async function pressSave(fields) {
   );
   wire(
     App, els, () => ({ addEventListener: (_type, fn) => { click = fn; } }),
-    (text) => shown.push(text),
-    async (url, options) => { calls.push({ url, body: JSON.parse(options.body) }); return { project: { id: 'p1' } }; },
+    (text, isError, opts) => { shown.push(text); notes.push({ text, isError, opts }); },
+    async (url, options) => {
+      calls.push({ url, body: JSON.parse(options.body) });
+      if (fields.failWith) throw new Error(fields.failWith);
+      return { project: { id: 'p1' } };
+    },
     () => 'p1', () => value(fields.domain || ''),
     nothing, nothing, nothing, nothing, nothing,
   );
   await click();
-  return { calls, shown };
+  return { calls, shown, notes, els };
 }
 
 test('clearing the custom domain and the Default URL together is sent to the server', async () => {
@@ -74,10 +79,23 @@ test('a Default URL that is not a web address is still refused', async () => {
   assert.match(shown.at(-1), /Default URL must be a valid URL/);
 });
 
-test('each press of Save clears the previous message before anything else', async () => {
+test('each press of Save clears ITS previous error, by id, before anything else', async () => {
   for (const projectUrl of ['', 'not a url']) {
-    assert.equal((await pressSave({ projectUrl })).shown[0], 'cleared');
+    assert.equal((await pressSave({ projectUrl })).shown[0], 'cleared:project:save');
   }
+});
+
+// SC-1178: a failed save says so, under the save's own id so only a retry of it
+// takes the error back, and leaves the form exactly as typed.
+test('a failed project save says so, keeps the error up under its id, and leaves what was typed', async () => {
+  const { notes, els, shown } = await pressSave({ description: 'my new words', failWith: 'The server is not answering' });
+  const error = notes.find((n) => n.isError);
+  assert.ok(error, `no error was shown; the screen said: ${shown.join(' / ')}`);
+  assert.match(error.text, /project was not saved: The server is not answering/);
+  assert.match(error.text, /still in the form/);
+  assert.equal(error.opts.id, 'project:save');
+  assert.equal(els.settingsProjectDetailsName.value, 'Press Play');
+  assert.equal(shown.includes('Project saved'), false);
 });
 
 function loadStore() {
