@@ -101,11 +101,7 @@ App.assetPicker = (function () {
   function compareAssetsForList(a, b, sort, assetLabel) {
     const av = listSortValue(a, sort.key, assetLabel);
     const bv = listSortValue(b, sort.key, assetLabel);
-    const result =
-      typeof av === 'number' && typeof bv === 'number'
-        ? av - bv
-        : String(av).localeCompare(String(bv));
-    return sort.dir === 'asc' ? result : -result;
+    return App.compareSortValues(av, bv, sort.dir === 'asc' ? 'asc' : 'desc');
   }
 
   function safeText(value) {

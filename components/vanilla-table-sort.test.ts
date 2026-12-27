@@ -88,3 +88,68 @@ describe("App.compareSortValues", () => {
     expect(sort([long, "a"], "asc")).toEqual(["a", long]);
   });
 });
+
+/** Cuts a whole top-of-line function out of a browser script, by its opening and closing marker. */
+function sliceBetween(file: string, from: string, to: string) {
+  const source = readFileSync(join(process.cwd(), file), "utf8");
+  const a = source.indexOf(from);
+  const b = source.indexOf(to, a);
+  expect(a).toBeGreaterThan(-1);
+  expect(b).toBeGreaterThan(a);
+  return source.slice(a, b);
+}
+
+describe("the shared DataGrid (vanilla table)", () => {
+  it("sorts both ways from the keyboard and keeps focus on the sorted heading", () => {
+    const grid: Record<string, any> = { setSortHeader: App.setSortHeader, compareSortValues: App.compareSortValues };
+    const w: Record<string, any> = { App: grid };
+    const source = readFileSync(join(process.cwd(), "public/js/components.js"), "utf8");
+    new Function("window", "App", "document", source)(w, grid, document);
+    const g = grid.components.DataGrid({
+      columns: [{ key: "name", label: "Name" }],
+      rows: [{ id: 1, name: "b" }, { id: 2, name: "a" }, { id: 3, name: "" }],
+      filterable: false,
+    });
+    document.body.appendChild(g.el);
+    const th = () => g.el.querySelector("th[data-sort-col='name']") as HTMLElement;
+    (th().querySelector("button") as HTMLButtonElement).focus();
+    (th().querySelector("button") as HTMLButtonElement).click();
+    expect(th().getAttribute("aria-sort")).toBe("ascending");
+    expect(document.activeElement).toBe(th().querySelector("button"));
+    (document.activeElement as HTMLButtonElement).click();
+    expect(th().getAttribute("aria-sort")).toBe("descending");
+    expect(document.activeElement).toBe(th().querySelector("button"));
+    const cells = Array.from(g.el.querySelectorAll("tbody tr")).map((r: any) => r.cells[0].textContent);
+    expect(cells.slice(0, 2)).toEqual(["b", "a"]);
+    expect(cells[2]).toBe("");
+  });
+});
+
+describe("the Contacts table heading", () => {
+  it("shows which way it is sorted when the columns have not changed", () => {
+    document.body.innerHTML = '<table><thead id="contactsTableHead"></thead></table>';
+    const code = sliceBetween("public/js/contacts.js", "function renderContactsTableHead()", "async function loadExploreReferenceOptions");
+    const state: Record<string, any> = {
+      contactsSortColumn: null, contactsSortDirection: "asc", contactsFilters: {},
+      availableCampaigns: [], availableTopics: [], availableReferenceOptions: { sources: [], statuses: [], types: [] },
+    };
+    const run = new Function(
+      "App", "document", "state", "getVisibleContactsColumns", "openAddContactToProjectsModal", "renderContacts", "notify",
+      code + "; return renderContactsTableHead;"
+    );
+    const render = run(
+      App, document, state,
+      () => [{ key: "name", label: "Name" }, { key: "email", label: "Email" }],
+      async () => {}, () => {}, () => {}
+    );
+    render();
+    const sortCell = (key: string) => document.querySelector(`th[data-sort-key="${key}"]`) as HTMLElement;
+    expect(sortCell("name").getAttribute("aria-sort")).toBe("none");
+    state.contactsSortColumn = "name";
+    state.contactsSortDirection = "desc";
+    render();
+    expect(sortCell("name").getAttribute("aria-sort")).toBe("descending");
+    expect(sortCell("name").textContent).toContain("▼");
+    expect(sortCell("email").getAttribute("aria-sort")).toBe("none");
+  });
+});

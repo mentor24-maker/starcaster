@@ -111,18 +111,18 @@ export function accountText(row: AiKeyRow): string {
 /** The table alone, pure, so a test can assert what Dane actually sees. */
 export function AiKeysTable({ keys }: { keys: AiKeyRow[] }): React.ReactElement {
   return (
-    <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+    <table className="ai-table">
       <thead>
-        <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
-          <th style={{ padding: '0.4rem 0.5rem 0.4rem 0' }}>Key</th>
-          <th style={{ padding: '0.4rem 0.5rem 0.4rem 0' }}>Bills account</th>
-          <th style={{ padding: '0.4rem 0' }}>Right now</th>
+        <tr>
+          <th>Key</th>
+          <th>Bills account</th>
+          <th>Right now</th>
         </tr>
       </thead>
       <tbody>
         {keys.map((row) => (
-          <tr key={row.id} style={{ borderBottom: '1px solid var(--border)', verticalAlign: 'top' }} data-ai-key={row.id}>
-            <td style={{ padding: '0.5rem 0.5rem 0.5rem 0', overflowWrap: 'anywhere' }}>
+          <tr key={row.id} data-ai-key={row.id}>
+            <td>
               <strong>
                 {row.inSwitch && row.position ? `${row.position}. ` : ''}
                 {providerName(row)}
@@ -136,8 +136,8 @@ export function AiKeysTable({ keys }: { keys: AiKeyRow[] }): React.ReactElement 
               </div>
               <div style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>Used by {row.job}</div>
             </td>
-            <td style={{ padding: '0.5rem 0.5rem 0.5rem 0', overflowWrap: 'anywhere' }}>{accountText(row)}</td>
-            <td style={{ padding: '0.5rem 0', overflowWrap: 'anywhere' }}>
+            <td>{accountText(row)}</td>
+            <td>
               <strong style={{ color: VERDICT_COLOR[row.verdict] || 'inherit' }}>{row.verdict}</strong>
               <div style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>{row.reason}</div>
             </td>

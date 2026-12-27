@@ -64,7 +64,7 @@ App.admin = (function () {
           <td>${esc(u.email || '—')}</td>
           <td><span class="badge">${esc(u.role || 'user')}</span></td>
           <td class="meta">${esc(created)}</td>
-          <td style="white-space:nowrap;">
+          <td class="cell-nowrap">
             <button type="button" class="btn btn-sm"
               onclick="App.admin.openEditUserPage('${esc(u.id)}')">Edit</button>
             <button type="button" class="btn btn-sm btn-danger"

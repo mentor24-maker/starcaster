@@ -1201,50 +1201,98 @@ App.crm = (function () {
     renderContactsTable();
   }
 
+  const crmContactsSort = { key: null, dir: 'asc' };
+  let crmContactsSearchBound = false;
+
+  function crmContactCellValue(c, key) {
+    if (key === '__source') return c.source || '';
+    if (key === '__added') return c.createdAt || '';
+    return key === 'email' ? (c.email || '') : (c.data?.[key] || '');
+  }
+
   function renderContactsTable() {
     const head = el('crmContactsTableHead');
     const body = el('crmContactsTableBody');
     if (!head || !body) return;
 
-    const fields = allConfigFields(currentConfig);
+    const fields = allConfigFields(currentConfig).slice(0, 6);
+    const columns = fields.map((f) => ({ key: f.key, label: f.label }))
+      .concat([{ key: '__source', label: 'Source' }, { key: '__added', label: 'Added' }]);
 
-    head.innerHTML = `<tr>
-      ${fields.slice(0, 6).map((f) => `<th>${escHtml(f.label)}</th>`).join('')}
-      <th>Source</th>
-      <th>Added</th>
-      <th>Actions</th>
-    </tr>`;
+    const searchEl = el('crmContactsSearch');
+    if (searchEl && !crmContactsSearchBound) {
+      crmContactsSearchBound = true;
+      searchEl.addEventListener('input', () => renderContactsTable());
+    }
+    const needle = String(searchEl?.value || '').trim().toLowerCase();
 
+    // Headings: a real button per column (Alphire UX 8.7); rebuilt only
+    // when the columns change so keyboard focus survives a sort.
+    const colsKey = columns.map((c) => c.key).join(',');
+    if (head.dataset.renderedCols !== colsKey) {
+      head.dataset.renderedCols = colsKey;
+      head.textContent = '';
+      const tr = document.createElement('tr');
+      columns.forEach((col) => {
+        const th = document.createElement('th');
+        th.dataset.sortKey = col.key;
+        th.addEventListener('click', () => {
+          if (crmContactsSort.key === col.key) crmContactsSort.dir = crmContactsSort.dir === 'asc' ? 'desc' : 'asc';
+          else { crmContactsSort.key = col.key; crmContactsSort.dir = 'asc'; }
+          renderContactsTable();
+        });
+        tr.appendChild(th);
+      });
+      const actionsTh = document.createElement('th');
+      actionsTh.className = 'actions-col';
+      actionsTh.textContent = 'Actions';
+      tr.appendChild(actionsTh);
+      head.appendChild(tr);
+    }
+    columns.forEach((col) => {
+      const th = Array.from(head.querySelectorAll('th')).find((c) => c.dataset.sortKey === col.key);
+      if (th) App.setSortHeader(th, col.label, crmContactsSort.key === col.key ? crmContactsSort.dir : null);
+    });
+
+    body.textContent = '';
     if (!currentContacts.length) {
-      body.innerHTML = `<tr><td colspan="${fields.slice(0,6).length + 3}" class="table-empty-cell">No contacts yet. Add one or set up a form to start capturing leads.</td></tr>`;
+      body.innerHTML = `<tr><td colspan="${columns.length + 1}" class="table-empty-cell">No contacts yet. Add one or set up a form to start capturing leads.</td></tr>`;
       return;
     }
 
-    body.innerHTML = currentContacts.map((c) => {
-      const cols = fields.slice(0, 6).map((f) => {
-        const val = f.key === 'email' ? (c.email || '') : (c.data?.[f.key] || '');
-        return `<td class="table-cell-clipped">${escHtml(String(val))}</td>`;
-      }).join('');
-      const added = c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '—';
-      return `<tr>
-        ${cols}
-        <td>${escHtml(c.source || '')}</td>
-        <td>${added}</td>
-        <td>
-          <button class="btn btn-sm" data-edit-contact="${escHtml(c.id)}">Edit</button>
-          <button class="btn btn-sm btn-danger" data-delete-contact="${escHtml(c.id)}">Delete</button>
-        </td>
-      </tr>`;
-    }).join('');
+    let rows = currentContacts.slice();
+    if (needle) {
+      rows = rows.filter((c) => columns.some((col) => String(crmContactCellValue(c, col.key)).toLowerCase().includes(needle)));
+    }
+    if (crmContactsSort.key) {
+      rows.sort((a, b) => App.compareSortValues(crmContactCellValue(a, crmContactsSort.key), crmContactCellValue(b, crmContactsSort.key), crmContactsSort.dir));
+    }
+    if (!rows.length) {
+      body.innerHTML = `<tr><td colspan="${columns.length + 1}" class="table-empty-cell">No contacts match "${escHtml(needle)}".</td></tr>`;
+      return;
+    }
 
-    body.querySelectorAll('[data-edit-contact]').forEach((btn) => {
-      btn.onclick = () => {
-        const contact = currentContacts.find((c) => c.id === btn.dataset.editContact);
-        if (contact) openAddEditContact(contact);
-      };
-    });
-    body.querySelectorAll('[data-delete-contact]').forEach((btn) => {
-      btn.onclick = () => deleteContact(btn.dataset.deleteContact);
+    rows.forEach((c) => {
+      const tr = document.createElement('tr');
+      fields.forEach((f) => {
+        const td = document.createElement('td');
+        td.textContent = String(crmContactCellValue(c, f.key));
+        tr.appendChild(td);
+      });
+      const sourceTd = document.createElement('td');
+      sourceTd.textContent = c.source || '';
+      tr.appendChild(sourceTd);
+      const addedTd = document.createElement('td');
+      addedTd.textContent = c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '—';
+      tr.appendChild(addedTd);
+      const actionsTd = document.createElement('td');
+      actionsTd.className = 'actions-col';
+      App.appendTableActions(actionsTd, [
+        App.makeIconButton('edit', 'Edit contact', () => openAddEditContact(c)),
+        App.makeIconButton('delete', 'Delete contact', () => deleteContact(c.id), { danger: true }),
+      ]);
+      tr.appendChild(actionsTd);
+      body.appendChild(tr);
     });
   }
 
@@ -1372,8 +1420,7 @@ App.crm = (function () {
           <div style="display:flex; gap:0.5rem; flex-shrink:0;">
             <button class="btn btn-sm" data-view-submissions="${escHtml(f.id)}">Submissions</button>
             <button class="btn btn-sm" data-view-embed="${escHtml(f.id)}">Embed Code</button>
-            <button class="btn btn-sm" data-edit-form="${escHtml(f.id)}">Edit</button>
-            <button class="btn btn-sm btn-danger" data-delete-form="${escHtml(f.id)}">Delete</button>
+            <span data-form-row-icons="${escHtml(f.id)}"></span>
           </div>
         </div>
       </div>
@@ -1391,12 +1438,13 @@ App.crm = (function () {
         if (form) openFormEmbedModal(form);
       };
     });
-    container.querySelectorAll('[data-edit-form]').forEach((btn) => {
-      const form = currentForms.find((f) => f.id === btn.dataset.editForm);
-      if (form) btn.onclick = () => openFormEditor(form);
-    });
-    container.querySelectorAll('[data-delete-form]').forEach((btn) => {
-      btn.onclick = () => deleteForm(btn.dataset.deleteForm);
+    container.querySelectorAll('[data-form-row-icons]').forEach((slot) => {
+      const form = currentForms.find((f) => f.id === slot.dataset.formRowIcons);
+      if (!form) return;
+      App.appendTableActions(slot, [
+        App.makeIconButton('edit', 'Edit form', () => openFormEditor(form)),
+        App.makeIconButton('delete', 'Delete form', () => deleteForm(form.id), { danger: true }),
+      ]);
     });
   }
 
@@ -1459,7 +1507,7 @@ App.crm = (function () {
           <tbody>
             ${rows.map((row) => `
               <tr>
-                <td style="white-space:nowrap;">${escHtml(formatSubmissionDate(row.createdAt))}</td>
+                <td class="cell-nowrap">${escHtml(formatSubmissionDate(row.createdAt))}</td>
                 <td>${escHtml(row.email || '—')}</td>
                 <td>${escHtml(row.pageUrl || '—')}</td>
                 <td>${submissionFieldsMarkup(form, row.data)}</td>

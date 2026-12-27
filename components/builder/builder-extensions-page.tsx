@@ -412,10 +412,18 @@ export function BuilderExtensionsPage({ onRegisterOpenItem }: Props) {
                 {SORT_COLS.map((col) => (
                   <th
                     key={col.key}
+                    aria-sort={sort.key === col.key ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
                     className="builder-ext-sort-th"
-                    onClick={() => toggleSort(col.key, col.defaultDir)}
+                    scope="col"
                   >
-                    {col.label}{sortIndicator(col.key)}
+                    <button
+                      type="button"
+                      className="table-sort-btn"
+                      data-btn-exception="a column heading that sorts, not an action button"
+                      onClick={() => toggleSort(col.key, col.defaultDir)}
+                    >
+                      {col.label}{sortIndicator(col.key)}
+                    </button>
                   </th>
                 ))}
                 <th>Actions</th>

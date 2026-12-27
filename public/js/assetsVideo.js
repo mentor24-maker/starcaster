@@ -828,7 +828,7 @@
       const generated = allAssets.filter(a => a.category === 'Generated');
 
       if (generated.length === 0) {
-         tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 1rem;" class="muted">No generation history tracked natively.</td></tr>';
+         tbody.innerHTML = '<tr><td colspan="5" class="muted cell-message">No generation history tracked natively.</td></tr>';
          return;
       }
       
@@ -979,15 +979,15 @@
 
          const safeName = App.escHtml(JSON.stringify(asset.assetName || 'Untitled LRO'));
          row.innerHTML = `
-           <td style="text-align: center;"><input type="checkbox" name="genItem" aria-label="Select generated item" value="${App.safeId(asset.id)}" onchange="App.assetsVideo.updateBulkActionsGenerations()" /></td>
+           <td class="cell-center"><input type="checkbox" name="genItem" aria-label="Select generated item" value="${App.safeId(asset.id)}" onchange="App.assetsVideo.updateBulkActionsGenerations()" /></td>
            <td>
               ${titleHTML}
               <button type="button" class="btn tiny-btn icon-btn" title="Edit Name" aria-label="Edit Name" onclick="App.assetsVideo.editGenerationName('${App.safeId(asset.id)}', ${safeName})"><span class="icon-btn-glyph" style="opacity: 0.6;"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.edit}</svg></span></button>
            </td>
-           <td style="font-size:0.85rem;" class="muted">${App.escHtml(asset.topic || '-')}</td>
+           <td class="muted cell-small">${App.escHtml(asset.topic || '-')}</td>
            <td><strong style="color:${statusColor}; text-transform:uppercase; font-size:0.85rem;">${App.escHtml(asset.generationStatus || 'unknown')}</strong></td>
-           <td style="font-size:0.85rem;">${dateString}</td>
-           <td style="font-size:0.85rem;" class="muted">${initialElapsed}</td>
+           <td class="cell-small">${dateString}</td>
+           <td class="muted cell-small">${initialElapsed}</td>
            <td>${actionHTML}</td>
          `;
          tbody.appendChild(row);
@@ -1008,7 +1008,7 @@
 
     } catch (err) {
       console.error('Failed fetching Generation History natively:', err);
-      tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 1rem;" class="muted">Server API routing error.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5" class="muted cell-message">Server API routing error.</td></tr>';
     }
   }
 

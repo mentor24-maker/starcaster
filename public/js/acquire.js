@@ -2992,11 +2992,7 @@ App.acquire = (function () {
     if (projectWebsitesSortState.key) {
       const { key, dir } = projectWebsitesSortState;
       peers = peers.slice().sort((a, b) => {
-        const av = String(a[key] || '').toLowerCase();
-        const bv = String(b[key] || '').toLowerCase();
-        if (av < bv) return dir === 'asc' ? -1 : 1;
-        if (av > bv) return dir === 'asc' ? 1 : -1;
-        return 0;
+        return App.compareSortValues(String(a[key] || ''), String(b[key] || ''), dir === 'asc' ? 'asc' : 'desc');
       });
     }
     if (countEl) countEl.textContent = `${peers.length} saved`;
@@ -3364,7 +3360,7 @@ App.acquire = (function () {
     table.className = 'data-table';
     table.style.cssText = 'width:100%;margin-bottom:1rem';
     const thead = document.createElement('thead');
-    thead.innerHTML = '<tr><th style="width:2rem"></th><th>Keyword</th><th style="width:6rem;text-align:right">Score</th></tr>';
+    thead.innerHTML = '<tr><th class="col-check"></th><th>Keyword</th><th class="col-score">Score</th></tr>';
     table.appendChild(thead);
     const tbody = document.createElement('tbody');
     keywords.forEach(({ keyword, score }) => {

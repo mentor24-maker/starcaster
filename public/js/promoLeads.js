@@ -210,12 +210,17 @@ App.promoLeads = (function () {
     const trHead = document.createElement('tr');
     state.leadColumns.forEach((key) => {
       const th  = document.createElement('th');
+      th.dataset.sortCol = key;
       const btn = App.setSortHeader(th, key, state.leadSort.key === key ? state.leadSort.dir : null);
       btn.addEventListener('click', () => {
         if (state.leadSort.key === key) {
           state.leadSort.dir = state.leadSort.dir === 'asc' ? 'desc' : 'asc';
         } else { state.leadSort.key = key; state.leadSort.dir = 'asc'; }
         renderLeadGrid();
+        // Headings were rebuilt: put keyboard focus back on the sorted column.
+        const again = Array.from(els.promoLeadsHead.querySelectorAll('th')).find((c) => c.dataset.sortCol === key);
+        const againBtn = again && again.querySelector('button.table-sort-btn');
+        if (againBtn) againBtn.focus();
       });
       trHead.appendChild(th);
     });

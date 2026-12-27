@@ -2404,11 +2404,13 @@ App.messaging = (function () {
     if (!column) return list;
 
     list.sort((a, b) => {
-      const result = compareSortValues(
-        typeof column.getValue === 'function' ? column.getValue(a) : a?.[key],
-        typeof column.getValue === 'function' ? column.getValue(b) : b?.[key],
-        column.type
-      );
+      const left = typeof column.getValue === 'function' ? column.getValue(a) : a?.[key];
+      const right = typeof column.getValue === 'function' ? column.getValue(b) : b?.[key];
+      // Blanks sort last in both directions (Alphire UX 8.7).
+      const leftBlank = left == null || String(left).trim() === '';
+      const rightBlank = right == null || String(right).trim() === '';
+      if (leftBlank || rightBlank) return leftBlank && rightBlank ? 0 : (leftBlank ? 1 : -1);
+      const result = compareSortValues(left, right, column.type);
       return dir === 'asc' ? result : -result;
     });
 
@@ -6464,16 +6466,16 @@ App.messaging = (function () {
     const tbody = document.getElementById('messagingContentTypesTable');
     if (!tbody) return;
     tbody.innerHTML = '';
-    const rows = currentMessagingFormats.slice().sort((a, b) => {
-      const sortKey = messagingFormatTableState.sort.key;
-      const dir = messagingFormatTableState.sort.dir === 'desc' ? -1 : 1;
-      const left = sortKey === 'updatedAt'
-        ? String(a.updatedAt || '')
-        : String(sortKey === 'family' ? a.family : a.format || '').toLowerCase();
-      const right = sortKey === 'updatedAt'
-        ? String(b.updatedAt || '')
-        : String(sortKey === 'family' ? b.family : b.format || '').toLowerCase();
-      return left.localeCompare(right) * dir;
+    const fmtSort = messagingFormatTableState.sort;
+    const fmtDir = fmtSort.dir === 'desc' ? 'desc' : 'asc';
+    const fmtValue = (row) => (fmtSort.key === 'updatedAt' ? row.updatedAt : (fmtSort.key === 'family' ? row.family : row.format));
+    const rows = currentMessagingFormats.slice().sort((a, b) => App.compareSortValues(fmtValue(a), fmtValue(b), fmtDir));
+    [
+      ['messagingContentTypesSortLabelBtn', 'Name', 'format'],
+      ['messagingContentTypesSortFamilyBtn', 'Family', 'family'],
+      ['messagingContentTypesSortUpdatedBtn', 'Updated', 'updatedAt'],
+    ].forEach(([id, label, key]) => {
+      App.setSortHeader(document.getElementById(id), label, fmtSort.key === key ? fmtDir : null);
     });
     if (!rows.length) {
       const tr = document.createElement('tr');

@@ -230,7 +230,6 @@ const VERDICT_COLOR: Record<string, string> = {
   'NOT SET': 'var(--muted)',
 };
 
-const cell: React.CSSProperties = { padding: '0.5rem 0.5rem 0.5rem 0', verticalAlign: 'top', overflowWrap: 'anywhere' };
 const smallInput: React.CSSProperties = { width: '100%', boxSizing: 'border-box' };
 
 /**
@@ -276,14 +275,14 @@ export function ProviderTable({ rows, reading, onChange, lists = {}, onList }: {
 }): React.ReactElement {
   const set = (i: number, patch: Partial<ProviderRow>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   return (
-    <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+    <table className="ai-table">
       <thead>
-        <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
-          <th style={{ ...cell, width: '6.5rem' }}>Order</th>
-          <th style={cell}>Provider</th>
-          <th style={cell}>Right now</th>
-          <th style={cell}>Fast Model</th>
-          <th style={cell}>Strong Model</th>
+        <tr>
+          <th>Order</th>
+          <th>Provider</th>
+          <th>Right now</th>
+          <th>Fast Model</th>
+          <th>Strong Model</th>
         </tr>
       </thead>
       <tbody>
@@ -292,14 +291,14 @@ export function ProviderTable({ rows, reading, onChange, lists = {}, onList }: {
           const list = lists[row.id];
           const models = list?.models || [];
           return (
-            <tr key={row.id} data-ai-provider={row.id} style={{ borderBottom: '1px solid var(--border)', opacity: row.enabled ? 1 : 0.6 }}>
-              <td style={cell}>
+            <tr key={row.id} data-ai-provider={row.id} className={row.enabled ? undefined : 'ai-row-off'}>
+              <td>
                 <span className="ai-provider-order">
                   <button type="button" className="btn" aria-label={`Move ${row.label} up`} disabled={i === 0} onClick={() => onChange(moveRow(rows, i, -1))}>↑</button>
                   <button type="button" className="btn" aria-label={`Move ${row.label} down`} disabled={i === rows.length - 1} onClick={() => onChange(moveRow(rows, i, 1))}>↓</button>
                 </span>
               </td>
-              <td style={cell}>
+              <td>
                 <label className="ai-provider-switch">
                   <input
                     type="checkbox"
@@ -327,15 +326,15 @@ export function ProviderTable({ rows, reading, onChange, lists = {}, onList }: {
                   </div>
                 )}
               </td>
-              <td style={cell}>
+              <td>
                 <strong style={{ color: VERDICT_COLOR[r.verdict] || 'inherit' }}>{r.verdict}</strong>
                 <div style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>{r.detail}</div>
               </td>
-              <td style={cell}>
+              <td>
                 <input type="text" className="ai-provider-model" style={smallInput} value={row.fast} placeholder={row.defaultFast} aria-label={`${row.label} fast model`} onChange={(e) => set(i, { fast: e.target.value })} />
                 {models.length > 0 && <ModelChooser label={row.label} tier="fast" value={row.fast} models={models} onPick={(m) => set(i, { fast: m })} />}
               </td>
-              <td style={cell}>
+              <td>
                 <input type="text" className="ai-provider-model" style={smallInput} value={row.strong} placeholder={row.defaultStrong} aria-label={`${row.label} strong model`} onChange={(e) => set(i, { strong: e.target.value })} />
                 {models.length > 0 && <ModelChooser label={row.label} tier="strong" value={row.strong} models={models} onPick={(m) => set(i, { strong: m })} />}
               </td>

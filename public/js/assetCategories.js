@@ -156,15 +156,13 @@ App.assetCategories = (function () {
       const lookup = categoriesById();
       const aParent = parentLabel(a, lookup).toLowerCase();
       const bParent = parentLabel(b, lookup).toLowerCase();
+      if ((!aParent || !bParent) && aParent !== bParent) return aParent ? -1 : 1;
       if (aParent === bParent) {
         return safeText(a.category).localeCompare(safeText(b.category)) * direction;
       }
       return aParent.localeCompare(bParent) * direction;
     }
-    const aValue = safeText(a?.[key]).toLowerCase();
-    const bValue = safeText(b?.[key]).toLowerCase();
-    if (aValue === bValue) return 0;
-    return (aValue < bValue ? -1 : 1) * direction;
+    return App.compareSortValues(safeText(a?.[key]), safeText(b?.[key]), dir === 'desc' ? 'desc' : 'asc');
   }
 
   function buildCategoryTreeRows(items) {

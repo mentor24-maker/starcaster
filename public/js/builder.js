@@ -14891,7 +14891,7 @@ App.builder = (function () {
       if (!tbody) return;
       tbody.innerHTML = '';
       if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="${App.escHtml(emptyColspan)}" style="color:#999;font-style:italic;">None</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${App.escHtml(emptyColspan)}" class="cell-none">None</td></tr>`;
         return;
       }
       for (const row of rows) {
@@ -14948,9 +14948,9 @@ App.builder = (function () {
         });
         fillTable('builderPopulateExactBody', exactMatches, 5, (m) =>
           `<td>${escapeHtml(m.builderName)}</td>`
-          + `<td style="font-size:0.88em;">${escapeHtml(m.acquiredTitle)}</td>`
-          + `<td style="font-size:0.88em;color:#555;">${escapeHtml(m.acquiredSlug)}</td>`
-          + `<td style="font-size:0.82em;color:#888;">${escapeHtml(m.matchedBy || '')}</td>`
+          + `<td class="cell-small">${escapeHtml(m.acquiredTitle)}</td>`
+          + `<td class="cell-small cell-dim">${escapeHtml(m.acquiredSlug)}</td>`
+          + `<td class="cell-small cell-dim">${escapeHtml(m.matchedBy || '')}</td>`
           + `<td>${contentBadge(m.hasContent, m.chars, m.acquiredUrl)}</td>`
         );
 
@@ -14969,7 +14969,7 @@ App.builder = (function () {
           const ambiguous = (m.candidates || []).length > 1;
           return `<td>${escapeHtml(m.builderName)}${ambiguous ? ' <span style="color:#c00;font-size:0.8em;">(ambiguous)</span>' : ''}</td>`
             + `<td>${candidateHtml}</td>`
-            + `<td style="font-size:0.82em;color:#888;">${escapeHtml(allBy)}</td>`
+            + `<td class="cell-small cell-dim">${escapeHtml(allBy)}</td>`
             + `<td></td>`;
         });
 
@@ -14977,7 +14977,7 @@ App.builder = (function () {
         const ubCount = byId('builderPopulateUnmatchedBuilderCount');
         if (ubCount) ubCount.textContent = unmatchedBuilder.length;
         fillTable('builderPopulateUnmatchedBuilderBody', unmatchedBuilder, 2, (p) =>
-          `<td>${escapeHtml(p.name)}</td><td style="color:#888;">${escapeHtml(p.slug)}</td>`
+          `<td>${escapeHtml(p.name)}</td><td class="cell-dim">${escapeHtml(p.slug)}</td>`
         );
 
         const unmatchedAcquired = data.unmatchedAcquiredPages || [];
@@ -14987,9 +14987,9 @@ App.builder = (function () {
           if (p.url) contentByUrl[p.url] = { title: p.title, url: p.url, content: p.content || '' };
         });
         fillTable('builderPopulateUnmatchedAcquiredBody', unmatchedAcquired, 4, (p) =>
-          `<td style="font-size:0.88em;">${escapeHtml(p.title)}</td>`
-          + `<td style="font-size:0.88em;color:#555;">${escapeHtml(p.slug || '')}</td>`
-          + `<td style="font-size:0.82em;color:#888;">${escapeHtml(p.url)}</td>`
+          `<td class="cell-small">${escapeHtml(p.title)}</td>`
+          + `<td class="cell-small cell-dim">${escapeHtml(p.slug || '')}</td>`
+          + `<td class="cell-small cell-dim">${escapeHtml(p.url)}</td>`
           + `<td>${contentBadge(p.hasContent, p.chars, p.url)}</td>`
         );
 

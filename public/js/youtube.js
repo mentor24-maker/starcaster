@@ -4867,11 +4867,7 @@ App.youtube = (function () {
   function getSortedYoutubeTopics() {
     var items = getYoutubeTopics().slice();
     items.sort(function(a, b) {
-      var left = safeText(a && a.topic).toLowerCase();
-      var right = safeText(b && b.topic).toLowerCase();
-      if (left === right) return 0;
-      var result = left < right ? -1 : 1;
-      return topicTableState.sort.dir === 'asc' ? result : -result;
+      return App.compareSortValues(safeText(a && a.topic), safeText(b && b.topic), topicTableState.sort.dir === 'desc' ? 'desc' : 'asc');
     });
     return items;
   }

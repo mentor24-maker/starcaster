@@ -196,9 +196,15 @@ App.components.DataGrid = function DataGrid(opts) {
           else { sortKey = col.key; sortDir = 'asc'; }
           renderHeader();
           renderBody();
+          // The heading row was rebuilt, so put keyboard focus back on the
+          // sorted column's button or a second Enter does nothing.
+          const keep = Array.from(thead.querySelectorAll('th[data-sort-col]')).find((c) => c.dataset.sortCol === String(col.key));
+          const keepBtn = keep && keep.querySelector('button.table-sort-btn');
+          if (keepBtn) keepBtn.focus();
         } : null
       }, isSortable ? '' : (col.label || col.key));
       // A sortable heading is a real button with aria-sort (Alphire UX 8.7).
+      if (isSortable) th.dataset.sortCol = String(col.key);
       if (isSortable) App.setSortHeader(th, col.label || col.key, isSorted ? sortDir : null);
       tr.appendChild(th);
     }

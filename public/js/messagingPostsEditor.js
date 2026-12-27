@@ -216,7 +216,14 @@
     const col = (columns || []).find((entry) => entry.key === state.sortColumn);
     if (!col) return list;
     const dir = state.sortDirection === 'asc' ? 1 : -1;
-    return list.sort((left, right) => compareSortValues(left[col.key], right[col.key], col.type) * dir);
+    const isBlank = (v) => v == null || String(v).trim() === '';
+    // Blanks sort last in both directions (Alphire UX 8.7).
+    return list.sort((left, right) => {
+      const lb = isBlank(left[col.key]);
+      const rb = isBlank(right[col.key]);
+      if (lb || rb) return lb && rb ? 0 : (lb ? 1 : -1);
+      return compareSortValues(left[col.key], right[col.key], col.type) * dir;
+    });
   }
 
   function updateSortButtonLabels(buttons, state) {
