@@ -23,7 +23,7 @@
         </div>
       </section>
 
-      <section id="adminAddUserPage" class="app-page hidden">
+      <section id="adminAddUserPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <h1>Add Admin User</h1>
           <div class="page-heading-actions">
@@ -31,14 +31,14 @@
           </div>
         </div>
         <form id="adminAddUserForm" class="standard-form-grid" style="max-width:420px;">
-          <label>Name</label>
-          <input aria-label="Name" id="adminAddName" type="text" autocomplete="off" required />
-          <label>Email</label>
-          <input aria-label="Email" id="adminAddEmail" type="email" autocomplete="off" required />
-          <label>Password</label>
-          <input aria-label="Password" id="adminAddPassword" type="password" autocomplete="new-password" minlength="8" required />
-          <label>Role</label>
-          <select aria-label="Role" id="adminAddRole">
+          <label for="adminAddName">Name</label>
+          <input id="adminAddName" type="text" autocomplete="off" required />
+          <label for="adminAddEmail">Email</label>
+          <input id="adminAddEmail" type="email" autocomplete="off" required />
+          <label for="adminAddPassword">Password</label>
+          <input id="adminAddPassword" type="password" autocomplete="new-password" minlength="8" required />
+          <label for="adminAddRole">Role</label>
+          <select id="adminAddRole">
             <option value="user">User</option>
             <option value="admin">Admin</option>
             <option value="owner">Owner</option>
@@ -51,7 +51,7 @@
         </form>
       </section>
 
-      <section id="adminEditUserPage" class="app-page hidden">
+      <section id="adminEditUserPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <h1>Edit Admin User</h1>
           <div class="page-heading-actions">
@@ -60,12 +60,12 @@
         </div>
         <form id="adminEditUserForm" class="standard-form-grid" style="max-width:420px;">
           <input type="hidden" id="adminEditUserId" />
-          <label>Name</label>
-          <input aria-label="Name" id="adminEditName" type="text" autocomplete="off" required />
-          <label>Email</label>
-          <input aria-label="Email" id="adminEditEmail" type="text" disabled style="opacity:0.6;" />
-          <label>Role</label>
-          <select aria-label="Role" id="adminEditRole">
+          <label for="adminEditName">Name</label>
+          <input id="adminEditName" type="text" autocomplete="off" required />
+          <label for="adminEditEmail">Email</label>
+          <input id="adminEditEmail" type="text" disabled style="opacity:0.6;" />
+          <label for="adminEditRole">Role</label>
+          <select id="adminEditRole">
             <option value="user">User</option>
             <option value="admin">Admin</option>
             <option value="owner">Owner</option>

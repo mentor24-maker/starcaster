@@ -98,6 +98,7 @@
           <div class="stack-form asset-drive-folder-import" style="margin: 1rem 0 0;">
             <h3>Import From Google Drive Folder</h3>
             <p class="meta" style="margin: 0 0 0.5rem;">Paste a shared folder link. StarCaster imports each image in that folder (not subfolders), generates thumbnails, and assigns aspect. Skips files already linked in Assets.</p>
+            <div class="alphire-forms">
             <form id="assetDriveFolderImportForm" class="standard-form-grid">
               <label for="assetDriveFolderUrl">Folder URL</label>
               <input id="assetDriveFolderUrl" name="folder_url" type="url" placeholder="https://drive.google.com/drive/folders/..." required />
@@ -115,6 +116,7 @@
                 <progress id="assetDriveFolderProgressBar" max="100" value="0"></progress>
               </div>
             </form>
+            </div>
           </div>
         </section>
         <div class="table-wrap">
@@ -300,7 +302,7 @@
           </div>
         </div>
       </section>
-      <section id="addAssetPage" class="app-page hidden">
+      <section id="addAssetPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-click="assets.openAssetsLanding">Assets</a></nav>
@@ -446,6 +448,7 @@
             <h3>Create Topic</h3>
             <button type="button" onclick="App.assetCategories.openCategoriesPage(); return false;" class="btn">Back To Categories</button>
           </div>
+          <div class="alphire-forms">
           <form id="assetCategoryForm" class="standard-form-grid" onsubmit="App.assetCategories.submitCategoryCreate(event); return false;">
             
               <label for="assetCategoryType">Asset Type</label>
@@ -470,6 +473,7 @@
             <div></div>
               <button type="submit" class="btn btn-save">Save Category</button>
           </form>
+          </div>
         </section>
         <div class="table-wrap" style="margin-top: 1rem;">
           <table>
@@ -519,7 +523,7 @@
         </div>
         <p class="page-heading-desc">The create form now opens inline on the main Categories page.</p>
       </section>
-      <section id="editAssetCategoryPage" class="app-page hidden">
+      <section id="editAssetCategoryPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-click="assetCategories.openCategoriesPage">Assets &rsaquo; Categories</a></nav>

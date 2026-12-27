@@ -255,9 +255,12 @@ App.assetPicker = (function () {
 
     const filterInput = document.createElement('input');
     filterInput.placeholder = 'Search images by name, category, or tag';
+    filterInput.setAttribute('aria-label', 'Search images');
 
     const categoryFilter = document.createElement('select');
     const tagFilter = document.createElement('select');
+    categoryFilter.setAttribute('aria-label', 'Filter by category');
+    tagFilter.setAttribute('aria-label', 'Filter by tag');
 
     const resultCount = document.createElement('div');
     resultCount.className = 'builder-theme-picker-result-count';

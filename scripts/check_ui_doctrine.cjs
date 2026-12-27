@@ -1370,19 +1370,78 @@ function checkScreenTitles(files) {
 // Every page under src/pages is enforced (SC-1177 finished the set; no list of
 // screens left to do). Boxes a script builds with document.createElement are
 // checked in the four files that build them (F1_SCRIPT_FILES).
-const F1_SCRIPT_FILES = ['public/js/assets.js', 'public/js/assetsVideo.js', 'public/js/acquire.js', 'public/js/youtube.js'];
-function f1ScriptProblems(src) {
+// Every hand-written file in public/js, except the Builder's (rule 11.1) and
+// the generated or vendored ones.
+const F1_SCRIPT_SKIP = /^public\/js\/(builder[^/]*|richtext[^/]*|CLAUDE\.md)$/;
+function isF1ScriptFile(f) {
+  return /^public\/js\/[^/]+\.js$/.test(f) && !F1_SCRIPT_SKIP.test(f);
+}
+// Text of the matching close of an opener at `i` (a "(" or "{"), or '' if none.
+function f1Balanced(src, i) {
+  const open = src[i];
+  const close = open === '(' ? ')' : '}';
+  let depth = 0;
+  for (let j = i; j < src.length; j += 1) {
+    if (src[j] === open) depth += 1;
+    else if (src[j] === close) { depth -= 1; if (!depth) return src.slice(i, j + 1); }
+  }
+  return '';
+}
+function f1ScriptProblems(source) {
   const out = [];
-  const L = src.split('\n');
-  L.forEach((l, i) => {
-    const m = /^\s*(?:const|var|let)\s+(\w+)\s*=\s*document\.createElement\((['"])(input|select|textarea)\2\)/.exec(l);
-    if (!m) return;
-    const v = m[1];
-    const win = L.slice(i, i + 14).join('\n');
-    if (new RegExp(`\\b${v}\\.setAttribute\\(['"](aria-label|id)['"]|\\b${v}\\.id\\s*=`).test(win) && /aria-label|setAttribute\(['"]for['"]/.test(win)) return;
-    if (new RegExp(`\\b\\w*[lL]abel\\w*\\.appendChild\\(${v}\\)`).test(win)) return;
-    out.push({ line: i + 1, why: `${m[3]} "${v}" built by script has no aria-label: add ${v}.setAttribute('aria-label', '...') (Alphire UX 6.1)` });
-  });
+  // Comments are not code: blank them out, keeping line numbers.
+  const src = source
+    .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
+    .replace(/^(\s*)\/\/.*$/gm, (c) => c.replace(/[^\n]/g, ' '));
+  const lineOf = (i) => src.slice(0, i).split('\n').length;
+  // 1. A box made with document.createElement: the label must be set on THAT
+  //    variable, from its creation until the same name is created again.
+  const re = /document\.createElement\(\s*(['"`])(input|select|textarea)\1\s*\)/g;
+  let m;
+  while ((m = re.exec(src))) {
+    const lineStart = src.lastIndexOf('\n', m.index) + 1;
+    const head = src.slice(lineStart, m.index);
+    const asg = /([\w$.]+)\s*=(?!=)[^=;]*$/.exec(head);
+    const after = src.slice(m.index + m[0].length);
+    if (!asg) {
+      if (/^\s*\.setAttribute\(\s*['"]aria-label(ledby)?['"]/.test(after)) continue;
+      out.push({ line: lineOf(m.index), why: `${m[2]} built by script has no variable to label: assign it to a name and set its aria-label (Alphire UX 6.1)` });
+      continue;
+    }
+    const v = asg[1].replace(/[.$]/g, '\\$&');
+    const next = new RegExp(`(?:^|[^\\w$.])${v}\\s*=\\s*document\\.createElement\\(`).exec(after);
+    const win = next ? after.slice(0, next.index) : after;
+    if (new RegExp(`(?:^|[^\\w$.])${v}\\.type\\s*=\\s*['"\`]hidden`).test(win)) continue;
+    const nearby = src.slice(Math.max(0, m.index - 900), m.index) + win.slice(0, 900);
+    const labelVars = [...src.matchAll(/([\w$]+)\s*=\s*document\.createElement\(\s*['"`]label['"`]\s*\)/g)].map((x) => x[1]);
+    const labelHost = `(?:\\w*[lL]abel\\w*${labelVars.map((x) => `|${x.replace(/\$/g, '\\$')}`).join('')})`;
+    const named = new RegExp(`(?:^|[^\\w$.])${v}\\.setAttribute\\(\\s*['"\`]aria-label(?:ledby)?['"\`]`).test(win)
+      || new RegExp(`(?:^|[^\\w$.])${v}\\.ariaLabel\\s*=`).test(win)
+      || (new RegExp(`(?:^|[^\\w$.])${v}\\.id\\s*=`).test(win) && /\.htmlFor\s*=|setAttribute\(\s*['"]for['"]/.test(nearby))
+      || new RegExp(`(?:^|[^\\w$.])${labelHost}\\.(?:appendChild|append|prepend)\\(\\s*${v}\\s*\\)`).test(win);
+    if (!named) out.push({ line: lineOf(m.index), why: `${m[2]} "${asg[1]}" built by script has no label: call ${asg[1]}.setAttribute('aria-label', '...') or put it inside a <label> (Alphire UX 6.1)` });
+  }
+  // 2. A box made with the shared h('input', { ... }) helper.
+  const hre = /\bh\(\s*(['"`])(input|select|textarea)\1\s*(,|\))/g;
+  while ((m = hre.exec(src))) {
+    if (m[3] === ')') { out.push({ line: lineOf(m.index), why: `${m[2]} built with h() has no props, so no aria-label (Alphire UX 6.1)` }); continue; }
+    const rest = src.slice(m.index + m[0].length);
+    const brace = /^\s*\{/.exec(rest);
+    const props = brace ? f1Balanced(rest, brace[0].length - 1) : '';
+    if (/type\s*:\s*['"]hidden['"]/.test(props)) continue;
+    if (/['"]?aria-label(ledby)?['"]?\s*:/.test(props)) continue;
+    out.push({ line: lineOf(m.index), why: `${m[2]} built with h() has no 'aria-label' prop (Alphire UX 6.1)` });
+  }
+  // 3. Boxes written inside an innerHTML / template string: the same reading as a page.
+  const strRe = /(['"`])((?:\\.|(?!\1)[^\\])*<(?:input|select|textarea)\b(?:\\.|(?!\1)[^\\])*)\1/g;
+  while ((m = strRe.exec(src))) {
+    const text = m[2];
+    const strStart = m.index + 1;
+    for (const p of f1Problems(text.replace(/\$\{[^}]*\}/g, 'X'))) {
+      const upto = text.split('\n').slice(0, p.line - 1).join('\n').length;
+      out.push({ line: lineOf(strStart + upto), why: p.why });
+    }
+  }
   return out;
 }
 function f1Problems(src) {
@@ -1404,6 +1463,53 @@ function f1Problems(src) {
   return out;
 }
 
+
+// React panels (SC-1177): the same rule over JSX. A box is labelled when it has
+// aria-label / aria-labelledby, when it sits inside a <label>, or when a
+// htmlFor names its id. The Builder's own components (rule 11.1) and tests are
+// not read.
+function isF1JsxFile(f) {
+  return /^components\/.+\.tsx$/.test(f) && !/\.test\.tsx$/.test(f)
+    && !/^components\/(builder[^/]*|admin-builder[^/]*|BuilderPublicSitePage\.tsx)/.test(f);
+}
+function f1JsxProblems(source) {
+  const out = [];
+  const src = source
+    .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
+    .replace(/^(\s*)\/\/.*$/gm, (c) => c.replace(/[^\n]/g, ' '));
+  const lineOf = (i) => src.slice(0, i).split('\n').length;
+  const re = /<(input|select|textarea)(?=[\s/>])/g;
+  let m;
+  while ((m = re.exec(src))) {
+    let depth = 0; let j = m.index + m[0].length; let quote = '';
+    for (; j < src.length; j += 1) {
+      const c = src[j];
+      if (quote) { if (c === quote && src[j - 1] !== '\\') quote = ''; continue; }
+      if (depth === 0 && (c === '"' || c === "'")) { quote = c; continue; }
+      if (c === '{') depth += 1;
+      else if (c === '}') depth -= 1;
+      else if (c === '>' && depth === 0) break;
+    }
+    const attrs = src.slice(m.index + m[0].length, j);
+    if (/\btype=["']hidden["']/.test(attrs) || /(?:^|\s)hidden(?=\s|\/|$)/.test(attrs)) continue;
+    if (/\baria-label(ledby)?\s*=/.test(attrs) || /\{\s*\.\.\./.test(attrs)) continue;
+    const before = src.slice(0, m.index);
+    if (before.lastIndexOf('<label') > before.lastIndexOf('</label>')) continue;
+    const idMatch = /\bid=(?:"([^"]+)"|'([^']+)'|\{([^}]+)\})/.exec(attrs);
+    if (idMatch) {
+      const lit = idMatch[1] || idMatch[2];
+      const expr = idMatch[3];
+      if (lit && new RegExp(`htmlFor=(?:"${lit}"|'${lit}'|\\{\\s*['"\`]${lit}['"\`]\\s*\\})`).test(src)) continue;
+      if (expr && src.includes(`htmlFor={${expr.trim()}}`)) continue;
+      // A helper that takes its id as a prop (`<select id={id}>`) is named by the
+      // callers' own `<Field htmlFor="...">`, so a file that pairs labels that way passes.
+      if (expr && /^[A-Za-z_]\w*$/.test(expr.trim()) && /\bhtmlFor=/.test(src)) continue;
+    }
+    out.push({ line: lineOf(m.index), why: `<${m[1]}> in a React panel has no label: give it an aria-label, wrap it in a <label>, or point a htmlFor at its id (Alphire UX 6.1)` });
+  }
+  return out;
+}
+
 function checkBoxLabels(files) {
   for (const f of files) {
     if (!/^src\/pages\/[^/]+\.html$/.test(f)) continue;
@@ -1415,7 +1521,13 @@ function checkBoxLabels(files) {
     }
   }
   for (const f of files) {
-    if (!F1_SCRIPT_FILES.includes(f)) continue;
+    if (isF1JsxFile(f)) {
+      for (const p of f1JsxProblems(fs.readFileSync(f, 'utf8'))) {
+        failures.push(`[F1] ${f}:${p.line}  ${p.why}\n      (docs/ALPHIRE_UX.md, "Forms")`);
+      }
+      continue;
+    }
+    if (!isF1ScriptFile(f)) continue;
     for (const p of f1ScriptProblems(fs.readFileSync(f, 'utf8'))) {
       failures.push(`[F1] ${f}:${p.line}  ${p.why}\n      (docs/ALPHIRE_UX.md, "Forms")`);
     }
@@ -1460,7 +1572,7 @@ function run({ all = false } = {}) {
     // H1 is gated repo-wide from day one: SC-1174 gave every admin screen one
     // plain <h1>, so anything it catches is new.
     checkScreenTitles(sh("git ls-files 'src/pages' src/layout.html 'public/js/*.js'").split('\n').filter(Boolean));
-    checkBoxLabels(sh("git ls-files 'src/pages/*.html' 'public/js/*.js'").split('\n').filter(Boolean));
+    checkBoxLabels(sh("git ls-files 'src/pages/*.html' 'public/js/*.js' 'components/**/*.tsx'").split('\n').filter(Boolean));
   } else {
     const files = stagedFiles();
     if (!files.length) return { failures, notes };
@@ -1501,7 +1613,7 @@ function run({ all = false } = {}) {
 // w8NumberFields is exported for scripts/builder/uiDoctrineSizeStep.test.js —
 // the parser is the part with edge cases, and a checker nobody tests is a
 // checker that can silently stop catching things.
-module.exports = { run, w8NumberFields, b1SaveButtonsMissingClass, b2Problems, b2CreatedProblems, b2IconOnlyProblems, b2KindProblems, b2AllProblems, b2IconClassReplacedProblems, b2PaintProblems, b2ParentPaintProblems, h1Problems, f1Problems, f1ScriptProblems };
+module.exports = { run, w8NumberFields, b1SaveButtonsMissingClass, b2Problems, b2CreatedProblems, b2IconOnlyProblems, b2KindProblems, b2AllProblems, b2IconClassReplacedProblems, b2PaintProblems, b2ParentPaintProblems, h1Problems, f1Problems, f1ScriptProblems, f1JsxProblems };
 
 if (require.main === module) {
   if (String(process.env.SKIP_CONVENTIONS || '') === '1') {

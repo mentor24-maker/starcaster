@@ -136,6 +136,7 @@
           <div class="acquire-web-project-detail-row">
             <div class="acquire-web-project-detail-col">
               <h4 style="margin: 0 0 0.75rem;">Website Details</h4>
+              <div class="alphire-forms">
               <form id="directAcquireWebsiteDetailsForm" class="standard-form-grid">
                 <input type="hidden" id="directAcquireWebsiteDetailsId" name="id" />
 
@@ -159,6 +160,7 @@
                   <button id="directAcquireWebsiteDetailsSaveBtn" type="submit" class="btn btn-save">Save Website Details</button>
                 </div>
               </form>
+              </div>
             </div>
 
             <div class="acquire-web-project-detail-col">
@@ -470,6 +472,7 @@
           </summary>
           <div id="directAcquireOtherWebsitesSection" class="acquire-web-expandable-body">
             <div id="directAcquireWebsitePeersMeta" class="meta" style="margin-bottom: 0.75rem;">Peer and model websites for this project.</div>
+            <div class="alphire-forms">
             <form id="directAcquireWebsitePeerForm" class="standard-form-grid" style="margin-bottom: 1rem;">
               <input type="hidden" id="directAcquireWebsitePeerId" name="id" />
 
@@ -511,6 +514,7 @@
                 <button id="directAcquireWebsitePeerCancelBtn" type="button" class="btn">Cancel</button>
               </div>
             </form>
+            </div>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -636,7 +640,7 @@
         </details>
         </div>
       </section>
-      <section id="acquireSettingsPage" class="app-page hidden">
+      <section id="acquireSettingsPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><span>Acquire</span></nav>
@@ -1120,7 +1124,7 @@
         </section>
 
       </section>
-      <section id="editYoutubeRunPage" class="app-page hidden">
+      <section id="editYoutubeRunPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <h1>Edit YouTube Run</h1>
           <button id="backFromEditYoutubeRunBtn" type="button" class="btn">Back To YouTube</button>
@@ -1165,7 +1169,7 @@
           </aside>
         </div>
       </section>
-      <section id="bulkEditYoutubeRunsPage" class="app-page hidden">
+      <section id="bulkEditYoutubeRunsPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <h1>Bulk Edit YouTube Runs</h1>
           <button id="backFromBulkEditYoutubeRunsBtn" type="button" class="btn">Back To YouTube</button>
@@ -1407,7 +1411,7 @@
           </table>
         </div>
       </section>
-      <section id="createYoutubeTopicPage" class="app-page hidden">
+      <section id="createYoutubeTopicPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <h1>Create YouTube Category</h1>
           <button id="backToYoutubeTopicsBtn" type="button" class="btn">Back To Categories</button>
@@ -1421,7 +1425,7 @@
               <button type="submit" class="btn btn-save">Save Category</button>
         </form>
       </section>
-      <section id="editYoutubeTopicPage" class="app-page hidden">
+      <section id="editYoutubeTopicPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <h1>Edit YouTube Category</h1>
           <button id="backFromEditYoutubeTopicBtn" type="button" class="btn">Back To Categories</button>
@@ -1597,6 +1601,7 @@
             </div>
           </div>
           <p style="margin-top: 0;">Find and rank candidate Reddit threads directly before moving into acquire or reply work.</p>
+          <div class="alphire-forms">
           <form id="redditDiscoveryForm" class="standard-form-grid" style="max-width: 980px;">
               <label for="redditDiscoveryTarget">Subreddit or URL</label>
               <input id="redditDiscoveryTarget" name="target" required placeholder="/r/example" />
@@ -1638,6 +1643,7 @@
               </div>
             <div id="redditDiscoveryStatus" class="youtube-comments-schedule-summary">Reddit discovery is idle.</div>
           </form>
+          </div>
 
           <div class="table-wrap" style="margin-top: 1rem;">
             <table>
@@ -1787,6 +1793,7 @@
             <h3 style="margin: 0;">Posting Operator</h3>
           </div>
           <p style="margin-top: 0;">Check auth readiness now, then use this section for dry-run and live-post testing as the BlueSky posting workflow comes online.</p>
+          <div class="alphire-forms">
           <form id="blueskyPostingForm" class="standard-form-grid" style="max-width: 980px;">
             
               <label for="blueskyPostingTarget">Post URL</label>
@@ -1804,6 +1811,7 @@
             </div>
             <div id="blueskyPostingStatus" class="youtube-comments-schedule-summary">BlueSky posting operator is idle.</div>
           </form>
+          </div>
           <details style="margin-top: 0.75rem;">
             <summary style="cursor: pointer;">Show Posting Diagnostics</summary>
             <pre id="blueskyPostingPreview" class="mono-preview" style="margin-top: 0.75rem;">{}</pre>

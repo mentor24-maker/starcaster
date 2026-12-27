@@ -44,11 +44,11 @@
     <form id="pollForm" class="standard-form-grid">
       <input type="hidden" id="pollEditId" name="id" />
       
-      <label>Question *</label>
-      <input aria-label="Question" type="text" id="pollQuestion" name="question" required placeholder="What is your favorite color?" />
+      <label for="pollQuestion">Question *</label>
+      <input type="text" id="pollQuestion" name="question" required placeholder="What is your favorite color?" />
       
-      <label>Category</label>
-      <input aria-label="Category" type="text" id="pollCategory" name="category" placeholder="General" />
+      <label for="pollCategory">Category</label>
+      <input type="text" id="pollCategory" name="category" placeholder="General" />
       
       <div style="grid-column: 1 / -1; margin-top: 1rem; border-top: 1px solid var(--border); padding-top: 1rem;">
         <h3 style="margin: 0 0 0.5rem 0; font-size: 1.1rem;">Options</h3>
@@ -77,8 +77,8 @@
     </div>
     
     <form id="importPollsForm" class="standard-form-grid">
-      <label>CSV File *</label>
-      <input aria-label="CSV file" type="file" id="pollsCsvFile" accept=".csv" required />
+      <label for="pollsCsvFile">CSV File *</label>
+      <input type="file" id="pollsCsvFile" accept=".csv" required />
       
       <div id="pollsCsvPreview" style="grid-column: 1/-1; font-size: 0.85rem; background: var(--bg-alt); padding: 1rem; border-radius: 6px; display: none;"></div>
       

@@ -1449,6 +1449,7 @@ App.campaigns = (function () {
       row.style.gap = '0.5rem';
       row.style.marginBottom = '0.25rem';
       const input = document.createElement('input');
+      input.setAttribute('aria-label', item.label);
       input.type = 'checkbox';
       input.name = name;
       input.value = item.id;

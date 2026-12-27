@@ -992,6 +992,7 @@ App.contacts = (function () {
 
   function createWebsitePeerTypeSelect(selectedValue) {
     const select = document.createElement('select');
+    select.setAttribute('aria-label', 'Peer type');
     WEBSITE_PEER_MODELS.forEach((model) => {
       const option = document.createElement('option');
       option.value = model;
@@ -1028,6 +1029,7 @@ App.contacts = (function () {
 
       const selectTd = document.createElement('td');
       const checkbox = document.createElement('input');
+      checkbox.setAttribute('aria-label', 'Include ' + (String(item.domain || '').trim() || 'this site'));
       checkbox.type = 'checkbox';
       checkbox.checked = item.selected !== false;
       checkbox.addEventListener('change', function () {
@@ -2364,6 +2366,7 @@ App.contacts = (function () {
           if (isEngagementField(key)) {
             const fieldConfig = ENGAGEMENT_FILTER_FIELDS.find((field) => field.key === key) || { options: [] };
             const metricSelect = document.createElement('select');
+            metricSelect.setAttribute('aria-label', label);
             const metricPlaceholder = document.createElement('option');
             metricPlaceholder.value = '';
             metricPlaceholder.textContent = key === 'engagement_forms' ? 'Select Form' : (key === 'engagement_meetings' ? 'Select Meeting' : 'Select Metric');
@@ -2381,6 +2384,7 @@ App.contacts = (function () {
             controls.appendChild(metricSelect);
 
             const bucketSelect = document.createElement('select');
+            bucketSelect.setAttribute('aria-label', label + ' bucket');
             const bucketPlaceholder = document.createElement('option');
             bucketPlaceholder.value = '';
             bucketPlaceholder.textContent = 'Select Bucket';
@@ -2406,6 +2410,7 @@ App.contacts = (function () {
             });
           } else if (isCommentField(key)) {
             const select = document.createElement('select');
+            select.setAttribute('aria-label', label + ' comparison');
             let modes = [];
             if (key === 'comments_score') {
               modes = [
@@ -2451,6 +2456,7 @@ App.contacts = (function () {
               
               if (key === 'comments_score') {
                 const valSel = document.createElement('select');
+                valSel.setAttribute('aria-label', label + ' value');
                 valSel.style.width = '100%';
                 for (let i = 1; i <= 5; i++) {
                   const opt = document.createElement('option');
@@ -2468,6 +2474,7 @@ App.contacts = (function () {
                 inputContainer.appendChild(valSel);
               } else if (mode === 'equals' && key === 'comments_campaign') {
                  const valSel = document.createElement('select');
+                 valSel.setAttribute('aria-label', label + ' value');
                  valSel.style.width = '100%';
                  const loadOpt = document.createElement('option');
                  loadOpt.value = state.segmentContactsFilters[key].value || '';
@@ -2498,6 +2505,7 @@ App.contacts = (function () {
                  inputContainer.appendChild(valSel);
               } else if (mode === 'equals' && key === 'comments_topic') {
                  const valSel = document.createElement('select');
+                 valSel.setAttribute('aria-label', label + ' value');
                  valSel.style.width = '100%';
                  const loadOpt = document.createElement('option');
                  loadOpt.value = state.segmentContactsFilters[key].value || '';
@@ -2528,6 +2536,7 @@ App.contacts = (function () {
                  inputContainer.appendChild(valSel);
               } else {
                  const input = document.createElement('input');
+                 input.setAttribute('aria-label', label + ' filter');
                  input.type = 'text';
                  input.placeholder = label + ' filter';
                  input.value = state.segmentContactsFilters[key].value;
@@ -2551,6 +2560,7 @@ App.contacts = (function () {
             });
           } else {
         const select = document.createElement('select');
+        select.setAttribute('aria-label', label + ' comparison');
         EXPLORE_FILTER_MODES.forEach((mode) => {
           const option = document.createElement('option');
           option.value = mode.value;
@@ -2562,6 +2572,7 @@ App.contacts = (function () {
 
         const personaField = key === 'persona';
         const input = personaField ? document.createElement('select') : document.createElement('input');
+        input.setAttribute('aria-label', label + ' value');
         if (personaField) {
         const emptyOption = document.createElement('option');
         emptyOption.value = '';
@@ -2987,6 +2998,7 @@ App.contacts = (function () {
           const tr = document.createElement('tr');
           const checkTd = document.createElement('td');
           const rowCheck = document.createElement('input');
+          rowCheck.setAttribute('aria-label', 'Select contact');
           rowCheck.type = 'checkbox';
           rowCheck.className = 'contact-row-check';
           rowCheck.value = contact.id;
@@ -3123,6 +3135,7 @@ App.contacts = (function () {
 
       const orderTd = document.createElement('td');
       const orderInput = document.createElement('input');
+      orderInput.setAttribute('aria-label', 'Sort order');
       orderInput.type = 'number';
       orderInput.value = item.sort_order || 0;
       orderInput.style.width = '60px';
@@ -3130,6 +3143,7 @@ App.contacts = (function () {
 
       const activeTd = document.createElement('td');
       const activeInput = document.createElement('input');
+      activeInput.setAttribute('aria-label', 'Active');
       activeInput.type = 'checkbox';
       activeInput.checked = !!item.is_active;
       activeTd.appendChild(activeInput);
@@ -3331,6 +3345,7 @@ App.contacts = (function () {
     const checkTh = document.createElement('th');
     checkTh.className = 'contacts-go-cell';
     const checkAll = document.createElement('input');
+    checkAll.setAttribute('aria-label', 'Select all filtered contacts');
     checkAll.id = 'contactsCheckAll';
     checkAll.type = 'checkbox';
     checkAll.title = 'Select all filtered contacts';
@@ -3385,6 +3400,7 @@ App.contacts = (function () {
         th.appendChild(container);
       } else if (isSelectFilter) {
         const select = document.createElement('select');
+        select.setAttribute('aria-label', 'Filter by ' + column.label);
         const defaultOption = document.createElement('option');
         defaultOption.value = '';
         defaultOption.textContent = column.filterPlaceholder;
@@ -3439,11 +3455,13 @@ App.contacts = (function () {
           const filterState = state.contactsFilters[column.key] || { from: '', to: '' };
           
           const fromInput = document.createElement('input');
+          fromInput.setAttribute('aria-label', 'From: ' + column.label);
           fromInput.type = 'date';
           fromInput.title = 'From: ' + column.label;
           fromInput.value = filterState.from || '';
 
           const toInput = document.createElement('input');
+          toInput.setAttribute('aria-label', 'To: ' + column.label);
           toInput.type = 'date';
           toInput.title = 'To: ' + column.label;
           toInput.value = filterState.to || '';
@@ -3467,6 +3485,7 @@ App.contacts = (function () {
           th.appendChild(container);
         } else {
           const input = document.createElement('input');
+          input.setAttribute('aria-label', 'Filter by ' + column.label);
           input.type = 'text';
           input.placeholder = column.filterPlaceholder;
           const currentVal = state.contactsFilters[column.key];
@@ -3674,6 +3693,7 @@ App.contacts = (function () {
 
       const tdInclude = document.createElement('td');
       const cbInclude = document.createElement('input');
+      cbInclude.setAttribute('aria-label', 'Include column ' + map.header);
       cbInclude.type = 'checkbox';
       cbInclude.dataset.idx = idx;
       cbInclude.dataset.field = 'include';
@@ -3683,6 +3703,7 @@ App.contacts = (function () {
 
       const tdTargetKey = document.createElement('td');
       const inTargetKey = document.createElement('input');
+      inTargetKey.setAttribute('aria-label', 'Field key for ' + map.header);
       inTargetKey.dataset.idx = idx;
       inTargetKey.dataset.field = 'targetKey';
       inTargetKey.value = String(map.targetKey || '');
@@ -3691,6 +3712,7 @@ App.contacts = (function () {
 
       const tdType = document.createElement('td');
       const selType = document.createElement('select');
+      selType.setAttribute('aria-label', 'Field type for ' + map.header);
       selType.dataset.idx = idx;
       selType.dataset.field = 'type';
       ['text','number','boolean','date','select','multi_select'].forEach((t) => {
@@ -3712,6 +3734,7 @@ App.contacts = (function () {
 
       const tdCreate = document.createElement('td');
       const cbCreate = document.createElement('input');
+      cbCreate.setAttribute('aria-label', 'Create field for ' + map.header);
       cbCreate.type = 'checkbox';
       cbCreate.dataset.idx = idx;
       cbCreate.dataset.field = 'createField';
@@ -3721,6 +3744,7 @@ App.contacts = (function () {
 
       const tdOptions = document.createElement('td');
       const inOptions = document.createElement('input');
+      inOptions.setAttribute('aria-label', 'Options for ' + map.header);
       inOptions.dataset.idx = idx;
       inOptions.dataset.field = 'optionsText';
       inOptions.value = String(map.optionsText || '');

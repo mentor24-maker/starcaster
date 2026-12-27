@@ -1719,13 +1719,13 @@ App.crm = (function () {
 
   function previewFieldInputMarkup(field) {
     if (field.type === 'textarea') {
-      return `<textarea readonly tabindex="-1"></textarea>`;
+      return `<textarea readonly tabindex="-1" aria-label="${escHtml(field.label || field.key || 'Field')}"></textarea>`;
     }
     if (field.type === 'select') {
       const options = (field.options || []).length
         ? field.options.map((opt) => `<option>${escHtml(opt)}</option>`).join('')
         : '<option>Option one</option><option>Option two</option>';
-      return `<select disabled tabindex="-1">${options}</select>`;
+      return `<select disabled tabindex="-1" aria-label="${escHtml(field.label || field.key || 'Field')}">${options}</select>`;
     }
     if (isChoiceGroupFieldType(field.type)) {
       // Same sample the Builder canvas shows for a field with no options yet.
@@ -1738,9 +1738,9 @@ App.crm = (function () {
     }
     const inputType = field.type === 'boolean' ? 'checkbox' : (field.type || 'text');
     if (inputType === 'checkbox') {
-      return `<input type="checkbox" disabled tabindex="-1" />`;
+      return `<input type="checkbox" disabled tabindex="-1" aria-label="${escHtml(field.label || field.key || 'Field')}" />`;
     }
-    return `<input type="${escHtml(inputType)}" readonly tabindex="-1" />`;
+    return `<input type="${escHtml(inputType)}" readonly tabindex="-1" aria-label="${escHtml(field.label || field.key || 'Field')}" />`;
   }
 
   function renderFormEditorPreview() {
@@ -1832,6 +1832,7 @@ App.crm = (function () {
     codeLabel.style.margin = '0 0 0.35rem';
 
     const textarea = document.createElement('textarea');
+    textarea.setAttribute('aria-label', 'Embed code');
     textarea.className = 'crm-embed-modal-code';
     textarea.readOnly = true;
     textarea.value = buildEmbedCode(form);

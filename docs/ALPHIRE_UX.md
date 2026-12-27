@@ -285,16 +285,51 @@ Two known exceptions, both looked at and kept on purpose (SC-1175, round 5):
 
 ### The rest of the admin screens (SC-1177)
 
-- **F1 now covers every page** under `src/pages` (no list of screens left to do)
-  and the boxes built by `document.createElement` in `assets.js`,
-  `assetsVideo.js`, `acquire.js` and `youtube.js`: each needs `aria-label`,
-  a `<label for>` or a wrapping label. Filter boxes in table headers are named
-  by their column ("Filter by topic").
-- **Plan A applies: no form on these screens was moved to the narrowed box
-  widths.** Assets, Acquire, Engage, Promote, Polls, Training, Channels,
-  Admin, Docs and Observe forms, and the React panels, keep their present
-  look. Only attributes were added, so a screen cannot overlap or run off the
-  page because of this change. Moving a form over still means giving it a
-  checked layout and opening it at 1440, 1024, 768 and 375.
-- Boxes built inside template strings (`innerHTML = `...``) are not seen by the
-  script check; `assetsVideo.js` was fixed by hand.
+**Labels (6.1).** `npm run check:ui` rule F1 reads every page under
+`src/pages`, every hand-written file in `public/js` except the Builder's, and
+every React panel under `components` except the Builder's. A box passes only
+when **that box** carries an `aria-label`, is inside a `<label>`, or is tied to
+a `<label for>` by its id; a label on a neighbouring box does not count. It
+reads boxes made with `document.createElement` (with or without `const`),
+with the shared `h('input', ...)` helper, written inside `innerHTML` strings,
+and in JSX. `scripts/builder/uiDoctrineBoxLabels.test.js` pins each case.
+Where a visible label already sits beside a box it is linked with `for` and
+`id`, not repeated in an `aria-label`, so a click on the label reaches the box.
+
+**Widths (plan A).** These forms were moved onto the checked layouts and opened
+at 1440, 1024, 768 and 375 beside `main`. A section or a form wrapper wearing
+`alphire-forms` is how a form is moved; a form nobody opened does not wear it.
+
+| Form | How | Checked |
+|---|---|---|
+| Assets: Edit Category | page wears `alphire-forms` | 1440 1024 768 375 |
+| Assets: Create Category | wrapper | 1440 1024 768 375 |
+| Assets: Add Asset | page wears `alphire-forms` | 1440 1024 768 375 |
+| Assets: Google Drive import | wrapper | 1440 1024 768 375 |
+| Channels: Edit Channel | page wears `alphire-forms` | 1440 1024 768 375 |
+| Channels: Create Channel | wrapper | 1440 1024 768 375 |
+| Acquire, YouTube: Add Topic, Edit Topic, Bulk Edit, Edit Run | page wears `alphire-forms` | 1440 1024 768 375 |
+| Acquire: Settings (ban reasons, Website Search Defaults) | page wears `alphire-forms` | 1440 1024 768 375 |
+| Acquire, Web: Website details, peer site form | wrapper | 1440 1024 768 375 |
+| Acquire, Reddit: Thread Discovery | wrapper | 1440 1024 768 375 |
+| Acquire, BlueSky posting | wrapper | 1440 1024 768 375 (no change: its boxes already sit at 522) |
+| Training, Context: the filters | wrapper | 1440 1024 768 375 |
+| Admin: Add User, Edit User | page wears `alphire-forms` | 1440 1024 768 375 |
+
+**Left alone, with the reason.** Their boxes keep today's width.
+
+- Acquire, Reddit "Reddit Acquire", X, YouTube "Advanced Workflow", the YouTube
+  and Reddit hero forms: built in `.grid-form` rows with inline widths, not a
+  checked layout; each needs its markup rewritten first.
+- Training, Context top box (Direct Reply Prompt Modifier): a full-width writing
+  box by design; the narrowed label would wrap its hint.
+- Polls: Create and Edit Poll, Import: modal dialogs 600px wide, whose boxes
+  fill the dialog; they have no page of their own to open.
+- Contacts-style tables and filters on these screens, and every React panel
+  (Outreach, YouTube outreach, Reddit comments, Substack, Fonts, Connections,
+  Invitations): they use their own panel classes; labels are done, widths are not.
+- Admin's user list and forms that only open with data in them (an open contact,
+  a sent invitation): not opened here.
+
+Already wide at 375 on `main` and unchanged: the Channels page and the Asset
+Categories page scroll sideways at 375 because of the list beneath the form.

@@ -1036,6 +1036,7 @@ export default function FontsManager(): React.ReactElement {
                           <input
                             type="text"
                             name="previewText"
+                            aria-label={`Sample line for ${font.family}`}
                             value={sampleDraft}
                             maxLength={300}
                             onChange={(e) => setSampleDraft(e.target.value)}

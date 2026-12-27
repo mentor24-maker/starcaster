@@ -3344,7 +3344,7 @@ App.youtube = (function () {
     var qualityLabel = document.createElement('label');
     qualityLabel.textContent = 'Quality (1-5)';
     var qualityInput = document.createElement('select');
-    qualityInput.setAttribute('aria-label', 'Quality rating');
+    qualityInput.id = qualityLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
     qualityInput.textContent = '';
     qualityInput.appendChild(new Option('0 (unset)', '0'));
     for (var i = 1; i <= 5; i++) qualityInput.appendChild(new Option(String(i), String(i)));
@@ -3358,7 +3358,7 @@ App.youtube = (function () {
     var catLabel = document.createElement('label');
     catLabel.textContent = 'Topic (multi-select)';
     var catInput = document.createElement('select');
-    catInput.setAttribute('aria-label', 'Categories');
+    catInput.id = catLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
     catInput.multiple = true;
     catInput.size = 5;
     youtubeMinerTopicConfig.map(function(item) {
@@ -3371,7 +3371,7 @@ App.youtube = (function () {
       catInput.appendChild(option);
     });
     var catExplain = document.createElement('input');
-    catExplain.setAttribute('aria-label', 'Category explanation');
+    catExplain.setAttribute('aria-label', 'Topic explanation');
     catExplain.type = 'text';
     catExplain.placeholder = 'Explain';
     catExplain.value = safeText(feedback.topic_explain);
@@ -3385,7 +3385,7 @@ App.youtube = (function () {
     var attrLabel = document.createElement('label');
     attrLabel.textContent = 'Attributes (multi-select)';
     var attrInput = document.createElement('select');
-    attrInput.setAttribute('aria-label', 'Attributes');
+    attrInput.id = attrLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
     attrInput.multiple = true;
     attrInput.size = 5;
     youtubeMinerAttributeConfig.map(function(item) {
@@ -3412,7 +3412,7 @@ App.youtube = (function () {
     var approachLabel = document.createElement('label');
     approachLabel.textContent = 'Approach (multi-select)';
     var approachInput = document.createElement('select');
-    approachInput.setAttribute('aria-label', 'Approaches');
+    approachInput.id = approachLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
     approachInput.multiple = true;
     approachInput.size = 5;
     youtubeMinerApproachConfig.map(function(item) {

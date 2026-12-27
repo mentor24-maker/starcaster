@@ -311,7 +311,7 @@ export default function InvitationsPanel(): JSX.Element {
               This link is shown once and cannot be shown again — copy it now if you need to send it yourself.
             </p>
             <div className="form-row">
-              <input readOnly value={sent.signupUrl} onFocus={(e) => e.currentTarget.select()} />
+              <input aria-label="Sign-up link" readOnly value={sent.signupUrl} onFocus={(e) => e.currentTarget.select()} />
               <button type="button" className="btn" onClick={onCopy}>
                 {copied ? 'Copied' : 'Copy Link'}
               </button>

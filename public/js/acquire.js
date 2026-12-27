@@ -1778,7 +1778,6 @@ App.acquire = (function () {
       checkboxLabel.className = 'checkbox-row';
       checkboxLabel.style.margin = '0';
       const checkbox = document.createElement('input');
-      checkbox.setAttribute('aria-label', 'Select row');
       checkbox.type = 'checkbox';
       checkbox.checked = directAcquireSelectedImages.has(url);
       checkbox.dataset.imageUrl = url;
@@ -4013,7 +4012,7 @@ App.acquire = (function () {
       const catLabel = document.createElement('label');
       catLabel.textContent = 'Category (multi-select)';
       const catInput = document.createElement('select');
-      catInput.setAttribute('aria-label', 'Categories');
+      catInput.id = catLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       catInput.multiple = true;
       catInput.size = 5;
       categoryNames.forEach((name) => {
@@ -4038,7 +4037,7 @@ App.acquire = (function () {
       const attrLabel = document.createElement('label');
       attrLabel.textContent = 'Attributes (multi-select)';
       const attrInput = document.createElement('select');
-      attrInput.setAttribute('aria-label', 'Attributes');
+      attrInput.id = attrLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       attrInput.multiple = true;
       attrInput.size = 5;
       attributeNames.forEach((name) => {
@@ -4063,7 +4062,7 @@ App.acquire = (function () {
       const approachLabel = document.createElement('label');
       approachLabel.textContent = 'Approach (multi-select)';
       const approachInput = document.createElement('select');
-      approachInput.setAttribute('aria-label', 'Approaches');
+      approachInput.id = approachLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       approachInput.multiple = true;
       approachInput.size = 5;
       approachNames.forEach((name) => {
@@ -4313,7 +4312,7 @@ App.acquire = (function () {
       const qualityLabel = document.createElement('label');
       qualityLabel.textContent = 'Quality (1-5)';
       const popQuality = document.createElement('select');
-      popQuality.setAttribute('aria-label', 'Quality rating');
+      popQuality.id = qualityLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       popQuality.appendChild(new Option('0 (unset)', '0'));
       for (let i = 1; i <= 5; i++) popQuality.appendChild(new Option(String(i), String(i)));
       popQuality.value = String(feedback.quality || 0);
@@ -4326,7 +4325,7 @@ App.acquire = (function () {
       const catLabel = document.createElement('label');
       catLabel.textContent = 'Category (multi-select)';
       const catInput = document.createElement('select');
-      catInput.setAttribute('aria-label', 'Categories');
+      catInput.id = catLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       catInput.multiple = true;
       catInput.size = 5;
       categoryNames.forEach((name) => {
@@ -4351,7 +4350,7 @@ App.acquire = (function () {
       const attrLabel = document.createElement('label');
       attrLabel.textContent = 'Attributes (multi-select)';
       const attrInput = document.createElement('select');
-      attrInput.setAttribute('aria-label', 'Attributes');
+      attrInput.id = attrLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       attrInput.multiple = true;
       attrInput.size = 5;
       attributeNames.forEach((name) => {
@@ -4376,7 +4375,7 @@ App.acquire = (function () {
       const approachLabel = document.createElement('label');
       approachLabel.textContent = 'Approach (multi-select)';
       const approachInput = document.createElement('select');
-      approachInput.setAttribute('aria-label', 'Approaches');
+      approachInput.id = approachLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       approachInput.multiple = true;
       approachInput.size = 5;
       approachNames.forEach((name) => {
