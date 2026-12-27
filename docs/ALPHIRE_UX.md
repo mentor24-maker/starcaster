@@ -362,14 +362,19 @@ commit if a script or panel draws its own strip, or if a React panel calls
   **An error with no action id is the exception:** it has nothing to be taken
   back by, so the next message replaces it for good (holding it would bring a
   fixed failure back after the retry worked). Give every error an id.
-- **A load that fails** writes at the top of the screen it was reading for
-  (`App.readFailed(owner, text, err)`), never on the strip and never on another
-  screen. The same read starting again takes the line back; that happens once,
-  in `App.api`. A read the person started by a click reports in the strip.
+- **A load that fails** writes at the top of the screen that was open when the
+  read STARTED, if that screen is still open when it fails; if the person has
+  left, it writes nothing (`App.readFailed(owner, text, err)`; `App.api` stamps
+  the error with the screen). Never on the strip. A person trying the same read
+  again takes the line back, once, in `App.api`; a read that runs by itself
+  passes `{ background: true }` and does not, so a timer cannot hide an error
+  nobody has seen. Two callers saying the same read failed make one line. A read
+  the person started by a click reports in the strip.
 - **A progress line** (`working`) has no timer: it stays until `end(id)` or a
   result with the same id.
-- **Inside a window,** a message shows in that window; an error still there
-  when it closes moves to the strip.
+- **Inside a window,** a message shows in that window; an error, progress line
+  or success still there when it closes moves to the strip. A message with an
+  id first takes its old copy back wherever it sits.
 - **A Save** uses the small saved card, which takes the strip's place but never
   an error's.
 - **A read that runs by itself** (a page load, a timer) never touches the

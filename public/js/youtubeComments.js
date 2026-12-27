@@ -80,7 +80,7 @@ App.youtubeComments = (function () {
   // empties the queue (SC-1178).
   async function refreshAgents(options) {
     try {
-      const res = await api('/api/engage/youtube-comment-agents');
+      const res = await api('/api/engage/youtube-comment-agents', options && options.background ? { background: true } : undefined);
       allAgents = Array.isArray(res.agents) ? res.agents : (Array.isArray(res.data) ? res.data : []);
     } catch (err) {
       if (options && options.strict) throw err;
@@ -394,8 +394,8 @@ App.youtubeComments = (function () {
     notify(`Processed ${Number(res.totalProcessed || 0)} due YouTube comment agent${Number(res.totalProcessed || 0) === 1 ? '' : 's'}`);
   }
 
-  async function refreshQueue() {
-    await refreshAgents({ strict: true });
+  async function refreshQueue(options) {
+    await refreshAgents({ strict: true, background: Boolean(options && options.background) });
     const currentVideoUrl = String(document.getElementById('commentsVideoUrlSelect')?.value || currentRun?.video_url || '').trim();
     currentAgent = matchingAgent(currentVideoUrl) || currentAgent;
     updateScheduleStatusFromAgent();
@@ -408,7 +408,7 @@ App.youtubeComments = (function () {
       if (!page || page.classList.contains('hidden')) return;
       // A read that runs by itself says so beside its own list, and never on the
       // message strip (SC-1178).
-      refreshQueue().catch((err) => {
+      refreshQueue({ background: true }).catch((err) => {
         const RE = App.components && App.components.ReadError;
         if (RE) RE.show(page, 'youtubeComments:queue', `The comment queue could not be refreshed: ${err && err.message ? err.message : 'unknown error'}. It will try again in a few seconds.`, err && err.requestPath);
       });

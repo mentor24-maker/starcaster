@@ -225,17 +225,73 @@ describe('review fixes (SC-1178 round 2)', () => {
     expect(src).toContain('if (loadFailure) setBrowserStatus(loadFailure, true)');
   });
 
-  it('a load error is written only on the screen it was reading for', () => {
+  it('a load error is written on the screen open when the read started, if still open', () => {
     document.body.insertAdjacentHTML('beforeend', '<section id="pageB" class="app-page hidden"><div id="lineB">b</div></section>');
-    // the person left screen B for A before B's read failed
-    win().App.readFailed('lineB', 'Could not load tags: offline', Object.assign(new Error('offline'), { requestPath: '/api/tags' }));
-    expect(document.querySelector('#pageA .c-read-errors__item')).toBeNull();
-    expect(document.querySelector('.c-read-errors__item')).toBeNull(); // not written anywhere
+    const pageA = document.getElementById('pageA')!;
+    const pageB = document.getElementById('pageB')!;
+    // a list owned by screen B, read while A is open (Create Content reading topics)
+    win().App.readFailed('lineB', 'Could not load topics: offline', Object.assign(new Error('offline'), { requestPath: '/api/topics', startedOn: pageA }));
+    expect(document.querySelector('#pageA .c-read-errors__item')?.textContent).toContain('Could not load topics');
+    document.querySelectorAll('.c-read-errors__item').forEach((n) => n.remove());
+    // the person left B before B's read failed: nothing, anywhere
+    win().App.readFailed('lineB', 'Could not load tags: offline', Object.assign(new Error('offline'), { requestPath: '/api/tags', startedOn: pageB }));
+    expect(document.querySelector('.c-read-errors__item')).toBeNull();
     expect(strip().textContent).toBe('');
-    // and on its own screen, when open, it shows there
-    win().App.readFailed('line', 'Could not load rows: offline', Object.assign(new Error('offline'), { requestPath: '/api/rows' }));
-    expect(document.querySelector('#pageA .c-read-errors__item')?.textContent).toContain('Could not load rows');
-    expect(strip().textContent).toBe('');
+  });
+
+  it('a read that runs by itself does not take back an error; a person retrying does', async () => {
+    const core = fs.readFileSync(path.join(__dirname, '..', 'public/js/core.js'), 'utf8');
+    const bad = { ok: false, status: 500, statusText: 'x', headers: new Headers({ 'content-type': 'application/json' }), text: async () => '{"ok":false,"error":{"message":"down"}}' };
+    const ok = { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), text: async () => '{"ok":true}' };
+    let next: any = bad;
+    (window as any).fetch = async () => next;
+    (0, eval)(core);
+    const api = win().App.api;
+    let caught: any = null;
+    try { await api('/api/queue', { background: true }); } catch (e) { caught = e; }
+    expect(caught.startedOn).toBe(document.getElementById('pageA'));
+    win().App.readFailed('line', 'Could not load queue: down', caught);
+    next = ok;
+    await api('/api/queue', { background: true }); // the 15-second timer working
+    expect(document.querySelectorAll('#pageA .c-read-errors__item').length).toBe(1);
+    await api('/api/queue'); // a person opening or refreshing it
+    expect(document.querySelectorAll('#pageA .c-read-errors__item').length).toBe(0);
+  });
+
+  it('the same read said by two callers is one line', () => {
+    const pageA = document.getElementById('pageA')!;
+    const RE = win().App.components.ReadError;
+    RE.show(pageA, 'a', 'Queue could not be read', '/api/queue?x=1');
+    RE.show(pageA, 'b', 'YouTube Comments refresh failed', '/api/queue');
+    expect(document.querySelectorAll('#pageA .c-read-errors__item').length).toBe(1);
+  });
+
+  it('a progress line is finished when a window says its result under the same id', () => {
+    const T = win().App.components.Toast;
+    T.working('Importing...', { id: 'imp' });
+    document.body.insertAdjacentHTML('beforeend', '<div class="c-modal__backdrop" data-dialog-open><div class="c-modal__dialog"><div class="c-modal__header">H</div></div></div>');
+    T.show('Imported', { id: 'imp', type: 'success' });
+    const backdrop = document.querySelector('.c-modal__backdrop') as HTMLElement;
+    expect(backdrop.textContent).toContain('Imported');
+    expect(text()).not.toContain('Importing');
+    backdrop.remove();
+    T.dialogClosed(backdrop);
+    expect(text()).not.toContain('Importing');
+  });
+
+  it('a success said just before its window closes is still seen in the strip', () => {
+    document.body.insertAdjacentHTML('beforeend', '<div class="c-modal__backdrop" data-dialog-open><div class="c-modal__dialog"><div class="c-modal__header">H</div></div></div>');
+    const T = win().App.components.Toast;
+    T.success('Image uploaded successfully!');
+    const backdrop = document.querySelector('.c-modal__backdrop') as HTMLElement;
+    backdrop.remove();
+    T.dialogClosed(backdrop);
+    expect(text()).toContain('Image uploaded successfully!');
+  });
+
+  it('a new pipeline move takes back the old History warning', () => {
+    const src = fs.readFileSync(path.join(__dirname, 'crm-pipeline/crm-pipeline-board.tsx'), 'utf8');
+    expect(src).toContain('end(`crm-pipeline:history:${dealId}`)');
   });
 
   it('the same read starting again takes its own load error back, and only its own', async () => {

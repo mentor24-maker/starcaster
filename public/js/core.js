@@ -900,18 +900,27 @@ App.api = async function api(path, options = {}) {
 
 // A read that is tried again takes back its own old load error, once, here
 // (SC-1178): every list reads through this one door, so no screen has to. A
-// failure also carries the path it was reading, so a load error can be matched
-// to it.
+// read that runs by itself (a timer) passes { background: true } and does NOT
+// take it back: the person has not seen it yet. A failure carries the path it
+// was reading and the screen that was open when it STARTED, so a load error is
+// written on that screen, or nowhere if the person has already left it.
 const rawApi = App.api;
 App.api = async function api(path, options = {}) {
   const method = String((options && options.method) || 'GET').toUpperCase();
-  if (method === 'GET' && App.components && App.components.ReadError) {
+  const background = Boolean(options && options.background);
+  let passed = options;
+  if (options && 'background' in options) { passed = { ...options }; delete passed.background; }
+  const startedOn = document.querySelector('.app-page:not(.hidden)');
+  if (method === 'GET' && !background && App.components && App.components.ReadError) {
     App.components.ReadError.clearPath(path);
   }
   try {
-    return await rawApi(path, options);
+    return await rawApi(path, passed);
   } catch (err) {
-    if (err && typeof err === 'object' && !err.requestPath) err.requestPath = String(path);
+    if (err && typeof err === 'object') {
+      if (!err.requestPath) err.requestPath = String(path);
+      if (!err.startedOn) err.startedOn = startedOn;
+    }
     throw err;
   }
 };

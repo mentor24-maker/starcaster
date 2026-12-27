@@ -133,6 +133,7 @@ export default function CrmPipelineBoard() {
   const move = async (dealId: string, stageId: string) => {
     const deal = board?.deals.find((d) => d.id === dealId);
     if (!deal || deal.stageId === stageId) return;
+    end(`crm-pipeline:history:${dealId}`); // a new move takes back the old History warning
     const res = await act(`/api/crm/pipeline/deals/${encodeURIComponent(dealId)}`, { method: 'PATCH', body: JSON.stringify({ stageId }) }, 'The card could not be moved.');
     const kept = (res?.data as { historyRecorded?: boolean } | undefined);
     if (res && kept && kept.historyRecorded === false) {

@@ -37,3 +37,13 @@ asset list ignores a slow answer for a list that is no longer open; and things
 a click starts (choosing a project image, the hashtag picker) report in the
 strip, where the click happened. The style guide now says plainly that an error
 with no action name is replaced by the next message.
+
+Fourth round: a "Could not load …" line is written on the screen that was open
+when the read started (so a list borrowed by another screen, such as Create
+Content reading topics, still says so), and nowhere if the person has left. A
+read that runs on a timer no longer takes back an error nobody has seen; only
+Refresh Queue, opening the screen again or the × does. A "Saving…" line is
+finished even when its result is said inside a window, and a success said just
+before a window closes now shows in the strip. The app's own "refresh failed"
+for a screen now sits on the page, not the strip, and is not said twice. A new
+pipeline move takes back the old History warning.

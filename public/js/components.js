@@ -668,7 +668,10 @@ App.components.Toast = (function () {
         : (type === 'error' || options.progress === true ? 0 : 4000),
     };
 
-    // Trying the same action again — or finishing it — clears its old error.
+    // Trying the same action again, or finishing it, takes the old message back
+    // wherever it sits: the strip, a window, held or beside a control. Without
+    // this a "Saving..." in the strip outlived the window that said "Imported".
+    if (rec.id != null) take(rec.id);
     if (rec.id != null && type !== 'error') { dropHeld(rec.id); clearInline(rec.id); }
     if (rec.id != null && type === 'error') { clearInline(rec.id); }
 
@@ -733,8 +736,9 @@ App.components.Toast = (function () {
     return ids.size > 0;
   }
 
-  // A window just closed: whatever error or progress line it still held moves
-  // to the strip; a success or note goes with the window.
+  // A window just closed: whatever error, progress line or success it still held
+  // moves to the strip (a success said just before closing is otherwise never
+  // seen); a plain note goes with the window.
   function dialogClosed(backdrop) {
     const slotEl = backdrop && backdrop.querySelector('.c-modal__message');
     const slot = slotEl ? slots.get(slotEl) : null;
@@ -742,7 +746,7 @@ App.components.Toast = (function () {
       const rec = slot.current;
       slots.delete(slotEl);
       if (slot.timer) clearTimeout(slot.timer);
-      if (rec && (rec.type === 'error' || rec.progress)) {
+      if (rec && (rec.type === 'error' || rec.type === 'success' || rec.progress)) {
         const stripSlot = slotFor(getStrip());
         const prev = stripSlot.current;
         if (prev && prev.id !== rec.id) { if (prev.item) prev.item.remove(); bury(prev, null); }
@@ -825,7 +829,10 @@ App.components.ReadError = (function () {
     const el = box(pageEl, true);
     if (!el) return false;
     const k = String(key);
-    el.querySelectorAll('.c-read-errors__item').forEach((n) => { if (n.dataset.readKey === k) n.remove(); });
+    // The same read said twice (a screen's own line and the app's) is one line.
+    el.querySelectorAll('.c-read-errors__item').forEach((n) => {
+      if (n.dataset.readKey === k || (path && n.dataset.readPath === pathOf(path))) n.remove();
+    });
     const item = h('div', { class: 'c-read-errors__item', role: 'alert' },
       h('span', { class: 'c-read-errors__text' }, String(text)),
       h('button', { type: 'button', class: 'c-read-errors__close', 'aria-label': 'Dismiss',
@@ -851,26 +858,29 @@ App.components.ReadError = (function () {
   return { show, clear, clearPath, clearAll };
 }());
 
-// A load that fails says so at the top of the screen it was reading FOR, naming
-// what it could not read (one line per thing, so several failing together all
-// show). Never on the message strip.
-//   owners — the id (or ids) of an element on the owning screen. If that screen
-//            is not the one open any more, nothing is written: the person left,
-//            and opening it again reads again.
-//   err    — the error thrown; its request path lets the same read, tried again,
-//            take this line back (done once, in App.api).
-// Falls back to the strip only if the owning screen cannot be found at all.
+// A load that fails says so at the top of the screen that was open when the
+// read STARTED, if that screen is still open when it fails. If the person has
+// already left it, nothing is written (opening it again reads again). A read
+// made for another screen's list (Create Content reading topics) therefore
+// reports where the person is looking, with no owner list to keep.
+//   err — the error thrown; App.api stamps it with the screen it started on and
+//         the request path, which also lets the same read, tried again, take
+//         this line back.
+// `owners` is kept for old callers and ignored. Falls back to the strip only
+// when no screen can be found at all.
 App.readFailed = function readFailed(owners, text, err) {
   const message = String(text);
-  const pages = (Array.isArray(owners) ? owners : [owners])
-    .map((id) => document.getElementById(id))
-    .filter(Boolean)
-    .map((node) => node.closest('.app-page') || node);
-  if (!pages.length) { App.components.Toast.show(message, { type: 'error' }); return; }
-  const open = pages.find((page) => !page.classList.contains('hidden'));
-  if (!open) return;
+  const started = err && err.startedOn;
+  let page = null;
+  if (started) {
+    if (started.isConnected && !started.classList.contains('hidden')) page = started;
+    else return;
+  } else {
+    page = document.querySelector('.app-page:not(.hidden)');
+  }
+  if (!page) { App.components.Toast.show(message, { type: 'error' }); return; }
   const key = `load:${message.split(':')[0]}`;
-  App.components.ReadError.show(open, key, `${message}. Open the screen again to retry.`, err && err.requestPath);
+  App.components.ReadError.show(page, key, `${message}. Open the screen again to retry.`, err && err.requestPath);
 };
 
 // ---------------------------------------------------------------------------
