@@ -535,7 +535,8 @@ button[type="submit"] {
   align-items: center;
 }
 
-.standard-form-grid > label {
+.standard-form-grid > label,
+.campaign-content-row > label {
   text-align: right;
   margin: 0;
   font-size: 0.95rem;

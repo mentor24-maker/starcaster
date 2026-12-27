@@ -392,12 +392,17 @@ test('the shared creator shows a visible label on its Saved Prompt and Set Quali
 test('the Topics filter row labels both boxes and keeps the filter box full width', () => {
   const html = readSrc('src/pages/messaging.html');
   const css = readSrc('src/css/_forms.css');
-  assert.match(html, /<label class="field-labelled"><span class="field-labelled-text">Filter by Format<\/span><select id="messagingTopicsFormatFilter"/);
-  assert.match(html, /class="field-labelled messaging-topics-filter-field"/);
+  assert.match(html, /<label class="field-labelled messaging-topics-filter-field"><span class="field-labelled-text">Filter by Format<\/span><select id="messagingTopicsFormatFilter"/);
+  assert.match(html, /<label class="field-labelled messaging-topics-filter-field"><span class="field-labelled-text">Filter Topic<\/span>/);
   assert.match(css, /\.messaging-topics-filter-field \{ flex: 1 1 100%/);
 });
 
 test('Create Content captions take the same size and weight as its other labels', () => {
   const css = readSrc('src/css/_forms.css');
   assert.match(css, /#messagingCreateContentForm \.field-labelled-text \{ font-size: inherit; font-weight: inherit; \}/);
+});
+
+test('every Create Campaign content row label reads the same size and weight as the form\'s other labels', () => {
+  const css = readSrc('src/css/legacy.css');
+  assert.match(css, /\.standard-form-grid > label,\s*\.campaign-content-row > label \{[^}]*font-size: 0\.95rem;\s*font-weight: 600;/);
 });

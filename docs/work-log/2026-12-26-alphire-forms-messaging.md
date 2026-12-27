@@ -30,3 +30,8 @@ bold-with-colon and plain styles. Tests cover each.
 - The shared creator on Emails, Comments, Keywords, Hashtags, Descriptions, Transcripts and Calls to Action now shows "Saved Prompt (Optional)" and "Set Quality" as visible labels, the same as the Tweets and Posts creators.
 - On Topics, both filter boxes have visible labels, and the Filter Topic box keeps the full-row width it had before.
 - On Create Content, the "Saved Prompt (Optional)" captions take the same size and weight as every other label on that form.
+
+### Review round 3
+
+- On Topics, the "Filter by Format" list is back to the full row width it had before it got a label, so it no longer floats as a small box above the Filter Topic box.
+- On Create Campaign, the content rows (Topics, Headline, Email Body and the others) now read in the same bold size as Campaign Name, Status and the rest, instead of mixing heavy and plain labels. Tests cover both.
