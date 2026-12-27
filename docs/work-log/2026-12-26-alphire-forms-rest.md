@@ -7,3 +7,13 @@ Every box on the admin screens now has a name, and thirteen forms have the share
 **Look.** Edit and Create Category, Add Asset, the Google Drive import, Edit and Create Channel, the YouTube topic and run forms, Acquire Settings, the Web site forms, Reddit Thread Discovery, BlueSky posting, the Training filters and Admin Add and Edit User moved onto the shared form layouts: boxes are sized to what goes in them instead of stretching across the page. Each was opened at 1440, 1024, 768 and 375 beside `main`. Forms nobody opened keep today's look; the list, with the reason for each one left alone, is in `docs/ALPHIRE_UX.md`.
 
 Published pages are untouched: only admin markup and admin styles changed.
+
+**Round 3 (review fixes).** The label check was reading too loosely, so it
+passed boxes that had no name. It now reads each script properly (strings,
+comments, regular expressions), accepts a label only when it names that very
+box, and also reads the top-level React panel files it used to skip. That
+turned up and fixed unnamed boxes in Contacts Settings, CRM field setup, the
+environment settings editor, and five pick-lists in the game and gallery
+screens. The feedback pop-ups link their visible labels to their boxes. The
+Invitations form now uses the shared layout (its boxes were 1310px wide). Tests
+cover each hole the review found.

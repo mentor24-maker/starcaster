@@ -3129,6 +3129,7 @@ App.contacts = (function () {
       const labelTd = document.createElement('td');
       const labelInput = document.createElement('input');
       labelInput.type = 'text';
+      labelInput.setAttribute('aria-label', 'Label for ' + (item.key || item.name || item.id || 'this option'));
       labelInput.value = item.label || item.name || item.key || '';
       labelInput.style.width = '100%';
       labelTd.appendChild(labelInput);

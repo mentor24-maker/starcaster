@@ -260,7 +260,7 @@ export default function InvitationsPanel(): JSX.Element {
           for their email address, once, and expires in 7 days.
         </p>
         <form onSubmit={onSend}>
-          <div className="form-row">
+          <div className="form-field-above">
             <label htmlFor="inviteEmail">Email</label>
             <input
               id="inviteEmail"
@@ -271,7 +271,7 @@ export default function InvitationsPanel(): JSX.Element {
               autoComplete="off"
             />
           </div>
-          <div className="form-row">
+          <div className="form-field-above">
             <label htmlFor="inviteProject">Workspace</label>
             <select id="inviteProject" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
               {platformOwner && <option value="">No workspace yet — they'll ask you</option>}
@@ -282,7 +282,7 @@ export default function InvitationsPanel(): JSX.Element {
               ))}
             </select>
           </div>
-          <div className="form-row">
+          <div className="form-field-above">
             <label htmlFor="inviteRole">Role</label>
             <select id="inviteRole" value={role} onChange={(e) => setRole(e.target.value)}>
               <option value="member">Member</option>

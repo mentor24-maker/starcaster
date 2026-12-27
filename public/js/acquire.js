@@ -3357,7 +3357,6 @@ App.acquire = (function () {
     const selectAllRow = document.createElement('div');
     selectAllRow.style.cssText = 'display:flex;align-items:center;gap:0.5rem;margin-bottom:0.75rem';
     const selectAllCb = document.createElement('input');
-    selectAllCb.setAttribute('aria-label', 'Select all keywords');
     selectAllCb.type = 'checkbox';
     selectAllCb.id = 'peerKeywordSelectAll';
     selectAllCb.checked = true;
@@ -3999,7 +3998,7 @@ App.acquire = (function () {
       const popQualityLabel = document.createElement('label');
       popQualityLabel.textContent = 'Quality (1-5)';
       const popQualitySelect = document.createElement('select');
-      popQualitySelect.setAttribute('aria-label', 'Quality rating');
+      popQualitySelect.id = popQualityLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       popQualitySelect.appendChild(new Option('0 (unset)', '0'));
       for (let i = 1; i <= 5; i++) popQualitySelect.appendChild(new Option(String(i), String(i)));
       popQualitySelect.value = String(Number(feedback.quality || 0));
@@ -4087,7 +4086,7 @@ App.acquire = (function () {
       const noteLabel = document.createElement('label');
       noteLabel.textContent = 'What do you like about this comment?';
       const noteInput = document.createElement('textarea');
-      noteInput.setAttribute('aria-label', 'Note');
+      noteInput.id = noteLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       noteInput.rows = 8;
       noteInput.placeholder = 'Explain what makes this comment valuable, what signals matter, and what reply style would fit.';
       noteInput.value = String(feedback.note || '');
@@ -4100,7 +4099,7 @@ App.acquire = (function () {
       const suggestedLabel = document.createElement('label');
       suggestedLabel.textContent = 'Suggested Response';
       const suggestedInput = document.createElement('textarea');
-      suggestedInput.setAttribute('aria-label', 'Suggested response');
+      suggestedInput.id = suggestedLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       suggestedInput.rows = 4;
       suggestedInput.placeholder = 'Optional: write the exact style or sample response you would want here.';
       suggestedInput.value = String(feedback.suggested_response || '');
@@ -4400,7 +4399,7 @@ App.acquire = (function () {
       const noteLabel = document.createElement('label');
       noteLabel.textContent = 'What do you like about this comment?';
       const noteInput = document.createElement('textarea');
-      noteInput.setAttribute('aria-label', 'Note');
+      noteInput.id = noteLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       noteInput.rows = 8;
       noteInput.placeholder = 'Explain what makes this reply valuable, what signals matter, and what style should be reinforced.';
       noteInput.value = String(feedback.note || '');
@@ -4413,7 +4412,7 @@ App.acquire = (function () {
       const suggestedLabel = document.createElement('label');
       suggestedLabel.textContent = 'Suggested Response';
       const suggestedInput = document.createElement('textarea');
-      suggestedInput.setAttribute('aria-label', 'Suggested response');
+      suggestedInput.id = suggestedLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       suggestedInput.rows = 4;
       suggestedInput.placeholder = 'Optional: refine the ideal version of this reply.';
       suggestedInput.value = String(feedback.suggested_response || '');

@@ -62,6 +62,7 @@ App.envConfig = (function () {
           ? `<td class="env-value-cell">
                <input
                  id="envInput-${entry.key}"
+                 aria-label="Value for ${entry.key}"
                  class="env-input"
                  type="${entry.secret ? 'password' : 'text'}"
                  placeholder="${entry.secret ? '(hidden — paste new value to update)' : entry.env}"

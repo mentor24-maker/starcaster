@@ -961,7 +961,7 @@ App.crm = (function () {
         ${handle}
         ${locked ? `<div class="crm-field-config-col-field">${fieldCol}</div>` : fieldCol}
         <div class="crm-field-config-col-type">
-          <select data-field-type="${index}"${locked ? ' disabled' : ''}>${fieldTypeOptionsMarkup(row.type)}</select>
+          <select data-field-type="${index}" aria-label="Type for ${escHtml(row.label)}"${locked ? ' disabled' : ''}>${fieldTypeOptionsMarkup(row.type)}</select>
         </div>
         ${fieldDetailsMarkup(row, index)}
       </div>

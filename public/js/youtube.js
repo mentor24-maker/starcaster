@@ -3439,7 +3439,7 @@ App.youtube = (function () {
     var noteLabel = document.createElement('label');
     noteLabel.textContent = 'What do you like about this comment?';
     var noteInput = document.createElement('textarea');
-    noteInput.setAttribute('aria-label', 'Note');
+    noteInput.id = noteLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
     noteInput.rows = 8;
     noteInput.placeholder = 'Explain what makes this comment valuable, what signals matter, and what reply style would fit.';
     noteInput.value = safeText(feedback.note);
@@ -3452,7 +3452,7 @@ App.youtube = (function () {
     var suggestedLabel = document.createElement('label');
     suggestedLabel.textContent = 'Suggested Response';
     var suggestedInput = document.createElement('textarea');
-    suggestedInput.setAttribute('aria-label', 'Suggested response');
+    suggestedInput.id = suggestedLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
     suggestedInput.rows = 4;
     suggestedInput.placeholder = 'Optional: write the exact style or sample response you would want here.';
     suggestedInput.value = safeText(feedback.suggested_response);

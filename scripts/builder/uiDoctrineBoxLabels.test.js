@@ -104,3 +104,46 @@ test('React panel: flags a bare box, passes one with aria-label, a wrapping labe
   assert.deepEqual(f1JsxProblems('<label htmlFor="x">Name</label><input id="x" value={a} />'), []);
   assert.deepEqual(f1JsxProblems('<input type="file" hidden onChange={f} />'), []);
 });
+
+test('script: a label for ANOTHER box does not name this one', () => {
+  const src = "const a = document.createElement('input');\na.id = 'one';\nconst l = document.createElement('label');\nl.htmlFor = 'two';";
+  assert.equal(f1ScriptProblems(src).length, 1);
+  assert.deepEqual(f1ScriptProblems("const a = document.createElement('input');\na.id = 'one';\nconst l = document.createElement('label');\nl.htmlFor = 'one';"), []);
+});
+
+test('script: a table cell whose variable name contains "label" is not a label', () => {
+  const src = "const labelTd = document.createElement('td');\nconst labelInput = document.createElement('input');\nlabelTd.appendChild(labelInput);";
+  assert.equal(f1ScriptProblems(src).length, 1);
+});
+
+test('script: a box in a template string with quotes and nested backticks is still read', () => {
+  const src = "const x = `<td>${a ? `<b>x</b>` : ''}<input id=\"v-${k}\" class='e' /></td>`;";
+  assert.equal(f1ScriptProblems(src).length, 1);
+  assert.deepEqual(f1ScriptProblems("const x = `<td><input aria-label=\"V ${k}\" class='e' /></td>`;"), []);
+});
+
+test('script: accept="image/*" does not hide the boxes after it', () => {
+  const src = "const a = '<input type=\"file\" accept=\"image/*\" aria-label=\"Pic\" />';\nconst b = '<input name=\"q\" />';";
+  assert.equal(f1ScriptProblems(src).length, 1);
+});
+
+test('script: a regular expression holding a quote does not swallow the code after it', () => {
+  const src = "const q = `\"${s.replace(/\"/g, '\"\"')}\"`;\nconst b = '<input name=\"q\" />';";
+  assert.equal(f1ScriptProblems(src).length, 1);
+});
+
+test('script: a label for one templated id does not name a box with a different one', () => {
+  assert.equal(f1ScriptProblems("const x = `<label for=\"${a}\">A</label><input id=\"${b}\" />`;").length, 1);
+  assert.deepEqual(f1ScriptProblems("const x = `<label for=\"${a}\">A</label><input id=\"${a}\" />`;"), []);
+});
+
+test('script: a label in one line of an array of lines names a box in the next', () => {
+  assert.deepEqual(f1ScriptProblems("const x = ['<label for=\"q\">Q</label>', '<input id=\"q\" />'];"), []);
+});
+
+test('React panel: an id taken from a prop needs every caller\'s own htmlFor', () => {
+  const helper = 'function Sel({ id }) { return <select id={id}></select>; }\n';
+  assert.deepEqual(f1JsxProblems(helper + '<Field htmlFor="a"><Sel id="a" /></Field>'), []);
+  assert.equal(f1JsxProblems(helper + '<label htmlFor="other">x</label><Sel id="a" />').length, 1);
+  assert.equal(f1JsxProblems('function B({ name }) { return <input id={name} />; }\n<label htmlFor="z">z</label>').length, 1);
+});

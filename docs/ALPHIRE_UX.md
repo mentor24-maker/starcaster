@@ -219,12 +219,9 @@ Campaigns (SC-1176, below); every other admin screen got its labels in SC-1177 (
   form swatch shows and the width a client chose for a form preview, both of
   which are the client's value, not admin chrome.
 - **The check:** `npm run check:ui` rule **F1** (`scripts/check_ui_doctrine.cjs`)
-  fails, naming file and line, on a box in `crm.html`, `contacts.html` or
-  `settings.html` with no `<label for>`, no wrapping `<label>` and no
-  `aria-label`. For every other page under `src/pages` it prints how many
-  boxes are still unlabelled, as the list of screens not done yet; a page that
-  reaches zero goes into `F1_DONE_PAGES`. It reads the markup in
-  `src/pages` only: boxes a script builds are not seen.
+  fails, naming file and line, on a box with no `<label for>`, no wrapping
+  `<label>` and no `aria-label`. It covers every page, every script and every
+  React panel; see "The rest of the admin screens" below for what it reads.
 
 ### Box widths reach only checked layouts (SC-1175, plan A)
 
@@ -290,7 +287,7 @@ Two known exceptions, both looked at and kept on purpose (SC-1175, round 5):
 every React panel under `components` except the Builder's. A box passes only
 when **that box** carries an `aria-label`, is inside a `<label>`, or is tied to
 a `<label for>` by its id; a label on a neighbouring box does not count. It
-reads boxes made with `document.createElement` (with or without `const`),
+reads boxes made with `document.createElement` (with or without `const`; the label must be on that variable, or its `for` must carry the same value as the box's `id`; a table cell named "label" is not a label),
 with the shared `h('input', ...)` helper, written inside `innerHTML` strings,
 and in JSX. `scripts/builder/uiDoctrineBoxLabels.test.js` pins each case.
 Where a visible label already sits beside a box it is linked with `for` and
@@ -324,10 +321,17 @@ at 1440, 1024, 768 and 375 beside `main`. A section or a form wrapper wearing
 - Training, Context top box (Direct Reply Prompt Modifier): a full-width writing
   box by design; the narrowed label would wrap its hint.
 - Polls: Create and Edit Poll, Import: modal dialogs 600px wide, whose boxes
-  fill the dialog; they have no page of their own to open.
-- Contacts-style tables and filters on these screens, and every React panel
-  (Outreach, YouTube outreach, Reddit comments, Substack, Fonts, Connections,
-  Invitations): they use their own panel classes; labels are done, widths are not.
+  fill the dialog; both open from the Polls page, and 600px is what they get.
+- Contacts-style tables and filters on these screens: labels are done, widths
+  are not.
+- React panels, each opened at 1440 and 375 (no box runs off the page at either):
+  Substack Miner (560 / 126 / 178 wide), Fonts (161 / 560 / 517), Reddit
+  comments, YouTube outreach and Substack Notes (one 560 box each), DM list
+  (220), Invitations (**moved**: `form-field-above`, 516 for the email and 274
+  for the pick-lists, from 1310). The others use their own panel classes at
+  sizes already inside the ladder, so they are left. **Not opened**, because
+  nothing shows without data or a click: Outreach wizard, Context library, AI
+  keys and provider, AI quota, Connections, AI spend.
 - Admin's user list and forms that only open with data in them (an open contact,
   a sent invitation): not opened here.
 
