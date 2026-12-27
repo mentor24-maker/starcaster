@@ -121,7 +121,7 @@ body.alphire-admin table:not(.builder-module-preview-table):not(.builder-preview
   color: var(--table-head-ink);
 }
 
-body.alphire-admin table:not(.builder-module-preview-table):not(.builder-preview-table) thead tr:not(.table-filter-row) th:last-child,
+body.alphire-admin table:not(.builder-module-preview-table):not(.builder-preview-table) thead tr:not(.table-filter-row) th:last-child:not(.col-score),
 body.alphire-admin table:not(.builder-module-preview-table):not(.builder-preview-table) thead th.actions-col {
   text-align: left;
 }
@@ -134,6 +134,8 @@ body.alphire-admin table:not(.builder-module-preview-table):not(.builder-preview
   padding: 0;
   font: inherit;
   color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
   text-align: left;
   white-space: nowrap;
   cursor: pointer;

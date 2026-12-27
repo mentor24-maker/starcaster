@@ -347,15 +347,8 @@ App.contactPersonas = (function () {
       });
     }
 
-    const openCreateBtn = byId('openCreateContactPersonaPageBtn');
-    const openCreateFromLandingBtn = byId('openCreateContactPersonaFromLandingBtn');
-    if (openCreateBtn) {
-      openCreateBtn.addEventListener('click', () => openCreatePage());
-    }
-
-    if (openCreateFromLandingBtn) {
-      openCreateFromLandingBtn.addEventListener('click', () => openCreatePage());
-    }
+    // The Create Persona buttons carry their own onclick in contacts.html;
+    // binding them here as well would open the page twice.
 
     Promise.resolve()
       .then(() => refresh())

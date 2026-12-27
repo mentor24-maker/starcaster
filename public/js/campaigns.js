@@ -1948,10 +1948,20 @@ App.campaigns = (function () {
     ['campaignSortSubjectBtn', 'subject', 'Subject'],
   ];
 
+  function drawCampaignSortHeadings() {
+    CAMPAIGN_SORT_HEADINGS.forEach(([id, key, label]) => {
+      const th = byId(id);
+      if (th) App.setSortHeader(th, label, campaignSortState.key === key ? campaignSortState.dir : null);
+    });
+  }
+
   function renderCampaigns() {
     const tbody = byId('campaignCards');
     if (!tbody) return;
     tbody.innerHTML = '';
+    // Drawn first so the arrow and aria-sort follow a click even when the
+    // filter matches nothing and the function returns early below.
+    drawCampaignSortHeadings();
 
     const allRows = Array.isArray(state.campaigns) ? state.campaigns : [];
     if (!allRows.length) {
@@ -2026,11 +2036,6 @@ App.campaigns = (function () {
     if (campaignSortState.key) {
       rows.sort((a, b) => App.compareSortValues(sortValue(a, campaignSortState.key), sortValue(b, campaignSortState.key), campaignSortState.dir));
     }
-    CAMPAIGN_SORT_HEADINGS.forEach(([id, key, label]) => {
-      const th = byId(id);
-      if (th) App.setSortHeader(th, label, campaignSortState.key === key ? campaignSortState.dir : null);
-    });
-
     rows.forEach((campaign) => {
       const config = parseCampaignConfig(campaign);
       const tr = document.createElement('tr');

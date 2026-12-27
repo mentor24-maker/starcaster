@@ -1262,7 +1262,12 @@ App.crm = (function () {
 
     let rows = currentContacts.slice();
     if (needle) {
-      rows = rows.filter((c) => columns.some((col) => String(crmContactCellValue(c, col.key)).toLowerCase().includes(needle)));
+      // Search what the cell shows (the Added date as written on screen),
+      // not the raw timestamp, which sort still uses.
+      const shownText = (c, key) => (key === '__added'
+        ? (c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '')
+        : String(crmContactCellValue(c, key)));
+      rows = rows.filter((c) => columns.some((col) => shownText(c, col.key).toLowerCase().includes(needle)));
     }
     if (crmContactsSort.key) {
       rows.sort((a, b) => App.compareSortValues(crmContactCellValue(a, crmContactsSort.key), crmContactCellValue(b, crmContactsSort.key), crmContactsSort.dir));

@@ -1286,8 +1286,10 @@ App.compareSortValues = function compareSortValues(a, b, dir) {
   const bBlank = blank(b);
   if (aBlank || bBlank) return aBlank && bBlank ? 0 : (aBlank ? 1 : -1);
   let result;
-  if (typeof a === 'number' && typeof b === 'number') {
-    result = a - b;
+  const plainNumber = (v) => typeof v === 'number' || (typeof v === 'string' && /^\s*-?\d+(\.\d+)?\s*$/.test(v));
+  if (plainNumber(a) && plainNumber(b)) {
+    // Numbers written as text (7.25, -2) still compare as numbers.
+    result = Number(a) - Number(b);
   } else {
     result = String(a).toLowerCase().localeCompare(String(b).toLowerCase(), undefined, { numeric: true });
   }

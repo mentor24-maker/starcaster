@@ -40,4 +40,19 @@ describe("sort headings are wired to a script", () => {
       expect(block, id).toContain(`'${id}'`);
     }
   });
+
+  it("Personas: its script is started by app.js, so the heading's click handler gets bound", () => {
+    const app = readFileSync(join(root, "public/app.js"), "utf8");
+    expect(app).toMatch(/App\.manifests = \[[^\]]*App\.contactPersonas,/);
+    const persona = readFileSync(join(jsDir, "contactPersonas.js"), "utf8");
+    const init = persona.slice(persona.indexOf("function init()"), persona.indexOf("return {", persona.indexOf("function init()")));
+    // The Create buttons carry their own onclick; init binding them too opens the page twice.
+    expect(init).not.toContain("openCreatePage");
+  });
+
+  it("YouTube saved runs: Hashtags sorts whether tags arrive as a list or as plain text", () => {
+    const yt = readFileSync(join(jsDir, "youtube.js"), "utf8");
+    const line = yt.split("\n").find((l) => l.includes("key === 'hashtags'")) || "";
+    expect(line).toContain("Array.isArray(row.tags)");
+  });
 });

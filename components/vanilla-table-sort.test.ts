@@ -153,3 +153,14 @@ describe("the Contacts table heading", () => {
     expect(sortCell("email").getAttribute("aria-sort")).toBe("none");
   });
 });
+
+describe("App.compareSortValues with numbers written as text", () => {
+  const src = readFileSync(join(process.cwd(), "public/js/core.js"), "utf8");
+  const App2: Record<string, any> = {};
+  new Function("App", "document", src.slice(src.indexOf("App.compareSortValues = function")))(App2, document);
+  const sortWith = (v: string[]) => [...v].sort((a, b) => App2.compareSortValues(a, b, "asc"));
+  it("puts 7.25 before 7.5 before 10, and -5 before -2 before 3", () => {
+    expect(sortWith(["10", "7.5", "7.25"])).toEqual(["7.25", "7.5", "10"]);
+    expect(sortWith(["3", "-5", "-2"])).toEqual(["-5", "-2", "3"]);
+  });
+});

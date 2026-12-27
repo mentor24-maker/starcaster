@@ -72,7 +72,7 @@ App.youtube = (function () {
     if (key === 'title') return safeText(row.video_title).toLowerCase();
     if (key === 'channel_name') return safeText(row.channel_name).toLowerCase();
     if (key === 'topic') return safeText(row.topic).toLowerCase();
-    if (key === 'hashtags') return safeText((row.tags || []).join(' ')).toLowerCase();
+    if (key === 'hashtags') return safeText(Array.isArray(row.tags) ? row.tags.join(' ') : row.tags).toLowerCase();
     if (key === 'transcript') return String(!!(row.transcript || row.video_transcript)).toLowerCase();
     return '';
   }
