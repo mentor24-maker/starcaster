@@ -111,6 +111,7 @@
       lbl.style.wordBreak = 'break-word';
       
       const cb = document.createElement('input');
+      cb.setAttribute('aria-label', topic);
       cb.type = 'checkbox';
       cb.value = topic;
       cb.className = 'video-curation-topic-cb';
@@ -743,6 +744,7 @@
       header.appendChild(remBtn);
 
       const ta = document.createElement('textarea');
+      ta.setAttribute('aria-label', 'Layout instructions');
       ta.rows = 4;
       ta.style.width = '100%';
       ta.style.boxSizing = 'border-box';
@@ -977,7 +979,7 @@
 
          const safeName = App.escHtml(JSON.stringify(asset.assetName || 'Untitled LRO'));
          row.innerHTML = `
-           <td style="text-align: center;"><input type="checkbox" name="genItem" value="${App.safeId(asset.id)}" onchange="App.assetsVideo.updateBulkActionsGenerations()" /></td>
+           <td style="text-align: center;"><input type="checkbox" name="genItem" aria-label="Select generated item" value="${App.safeId(asset.id)}" onchange="App.assetsVideo.updateBulkActionsGenerations()" /></td>
            <td>
               ${titleHTML}
               <button type="button" class="btn tiny-btn icon-btn" title="Edit Name" aria-label="Edit Name" onclick="App.assetsVideo.editGenerationName('${App.safeId(asset.id)}', ${safeName})"><span class="icon-btn-glyph" style="opacity: 0.6;"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.edit}</svg></span></button>

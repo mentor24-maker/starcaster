@@ -137,6 +137,7 @@ App.promoLeads = (function () {
     state.leadColumns.forEach((key) => {
       const input = document.createElement('input');
       input.placeholder = key;
+      input.setAttribute('aria-label', 'Filter by ' + key);
       input.value = state.leadFilters[key] || '';
       input.addEventListener('input', () => { state.leadFilters[key] = input.value; renderLeadGrid(); });
       els.promoLeadsFilters.appendChild(input);
@@ -232,6 +233,7 @@ App.promoLeads = (function () {
       state.leadColumns.forEach((key) => {
         const td = document.createElement('td');
         const input = document.createElement('input');
+        input.setAttribute('aria-label', key + ' for row ' + row.id);
         input.value = leadCellValue(row, key);
         input.addEventListener('change', async () => {
           try { await updateLeadCell(row.id, key, input.value); notify(`Saved row ${row.id}`); }

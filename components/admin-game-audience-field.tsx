@@ -10,6 +10,7 @@ export function AdminGameAudienceField({ value, onChange }: AdminGameAudienceFie
   return (
     <BuilderSettingRow fullWidth label="Audience">
       <select
+        aria-label="Audience"
         className="admin-game-reward-field-select"
         value={value}
         onChange={(event) => onChange(event.target.value as GameAudience)}

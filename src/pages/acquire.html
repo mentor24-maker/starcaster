@@ -136,6 +136,7 @@
           <div class="acquire-web-project-detail-row">
             <div class="acquire-web-project-detail-col">
               <h4 style="margin: 0 0 0.75rem;">Website Details</h4>
+              <div class="alphire-forms">
               <form id="directAcquireWebsiteDetailsForm" class="standard-form-grid">
                 <input type="hidden" id="directAcquireWebsiteDetailsId" name="id" />
 
@@ -159,6 +160,7 @@
                   <button id="directAcquireWebsiteDetailsSaveBtn" type="submit" class="btn btn-save">Save Website Details</button>
                 </div>
               </form>
+              </div>
             </div>
 
             <div class="acquire-web-project-detail-col">
@@ -218,7 +220,7 @@
                 <table>
                   <thead>
                     <tr>
-                      <th style="width: 44px;"><input id="directAcquireKeywordSelectAll" type="checkbox" /></th>
+                      <th style="width: 44px;"><input aria-label="Select all keywords" id="directAcquireKeywordSelectAll" type="checkbox" /></th>
                       <th>Keyword</th>
                       <th>Score</th>
                       <th>Topics</th>
@@ -296,7 +298,7 @@
                 <input id="directAcquireImageSelectAll" type="checkbox" />
                 Check All
               </label>
-              <select id="directAcquireImageBulkCategory">
+              <select aria-label="Category for selected images" id="directAcquireImageBulkCategory">
                 <option value="">Select Image Category</option>
               </select>
               <button id="directAcquireSaveImagesBtn" type="button" class="btn btn-save" disabled>Save Selected To Assets</button>
@@ -384,9 +386,9 @@
                 <thead>
                   <tr class="table-filter-row">
                     <th style="width: 44px;"></th>
-                    <th><input id="directAcquirePagesFilterUrl" type="search" placeholder="Filter URL" autocomplete="off" /></th>
-                    <th><input id="directAcquirePagesFilterTitle" type="search" placeholder="Filter title" autocomplete="off" /></th>
-                    <th><input id="directAcquirePagesFilterEmails" type="search" placeholder="Filter emails" autocomplete="off" /></th>
+                    <th><input aria-label="Filter URL" id="directAcquirePagesFilterUrl" type="search" placeholder="Filter URL" autocomplete="off" /></th>
+                    <th><input aria-label="Filter title" id="directAcquirePagesFilterTitle" type="search" placeholder="Filter title" autocomplete="off" /></th>
+                    <th><input aria-label="Filter emails" id="directAcquirePagesFilterEmails" type="search" placeholder="Filter emails" autocomplete="off" /></th>
                     <th></th>
                     <th class="actions-col contacts-go-cell">
                       <button id="directAcquirePagesGoBtn" type="button" class="btn">Filter</button>
@@ -422,7 +424,7 @@
                 <thead>
                   <tr class="table-filter-row">
                     <th style="width: 44px;"></th>
-                    <th><input id="directAcquirePeerDiscoveryFilterScore" type="search" placeholder="Filter score" autocomplete="off" /></th>
+                    <th><input aria-label="Filter score" id="directAcquirePeerDiscoveryFilterScore" type="search" placeholder="Filter score" autocomplete="off" /></th>
                     <th class="direct-acquire-peer-discovery-type-col">
                       <select id="directAcquirePeerDiscoveryFilterType" aria-label="Filter type">
                         <option value="">All Types</option>
@@ -437,9 +439,9 @@
                         <option value="">All Categories</option>
                       </select>
                     </th>
-                    <th><input id="directAcquirePeerDiscoveryFilterDomain" type="search" placeholder="Filter domain" autocomplete="off" /></th>
-                    <th><input id="directAcquirePeerDiscoveryFilterSite" type="search" placeholder="Filter site" autocomplete="off" /></th>
-                    <th><input id="directAcquirePeerDiscoveryFilterKeywords" type="search" placeholder="Filter keywords" autocomplete="off" /></th>
+                    <th><input aria-label="Filter domain" id="directAcquirePeerDiscoveryFilterDomain" type="search" placeholder="Filter domain" autocomplete="off" /></th>
+                    <th><input aria-label="Filter site" id="directAcquirePeerDiscoveryFilterSite" type="search" placeholder="Filter site" autocomplete="off" /></th>
+                    <th><input aria-label="Filter keywords" id="directAcquirePeerDiscoveryFilterKeywords" type="search" placeholder="Filter keywords" autocomplete="off" /></th>
                     <th class="actions-col contacts-go-cell">
                       <button id="directAcquirePeerDiscoveryFilterGoBtn" type="button" class="btn">Filter</button>
                     </th>
@@ -470,6 +472,7 @@
           </summary>
           <div id="directAcquireOtherWebsitesSection" class="acquire-web-expandable-body">
             <div id="directAcquireWebsitePeersMeta" class="meta" style="margin-bottom: 0.75rem;">Peer and model websites for this project.</div>
+            <div class="alphire-forms">
             <form id="directAcquireWebsitePeerForm" class="standard-form-grid" style="margin-bottom: 1rem;">
               <input type="hidden" id="directAcquireWebsitePeerId" name="id" />
 
@@ -511,6 +514,7 @@
                 <button id="directAcquireWebsitePeerCancelBtn" type="button" class="btn">Cancel</button>
               </div>
             </form>
+            </div>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -636,7 +640,7 @@
         </details>
         </div>
       </section>
-      <section id="acquireSettingsPage" class="app-page hidden">
+      <section id="acquireSettingsPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><span>Acquire</span></nav>
@@ -917,18 +921,18 @@
                           </label>
                         </div>
                       </th>
-                      <th><input id="youtubeRunsTitleFilter" placeholder="Video Title" /></th>
-                      <th><input id="youtubeRunsChannelFilter" placeholder="Channel" /></th>
+                      <th><input aria-label="Filter by video title" id="youtubeRunsTitleFilter" placeholder="Video Title" /></th>
+                      <th><input aria-label="Filter by channel" id="youtubeRunsChannelFilter" placeholder="Channel" /></th>
                       <th>
-                        <select id="youtubeRunsTopicFilter">
+                        <select aria-label="Filter by topic" id="youtubeRunsTopicFilter">
                           <option value="">Topics</option>
                         </select>
                       </th>
                       <th>
-                        <input id="youtubeRunsHashtagsFilter" placeholder="Hashtags" />
+                        <input aria-label="Filter by hashtags" id="youtubeRunsHashtagsFilter" placeholder="Hashtags" />
                       </th>
                       <th>
-                        <select id="youtubeRunsTranscriptFilter">
+                        <select aria-label="Filter by transcript" id="youtubeRunsTranscriptFilter">
                           <option value="">All</option>
                           <option value="found">Found</option>
                           <option value="unavailable">Unavailable</option>
@@ -1044,16 +1048,16 @@
                       <th colspan="8" class="youtube-comment-filter-row">
                         <div class="youtube-comment-filter-grid">
                           <div></div>
-                          <div><input id="youtubeMinerContentVideoFilter" type="text" placeholder="Video" /></div>
-                          <div><input id="youtubeMinerContentAuthorFilter" type="text" placeholder="Author" /></div>
+                          <div><input aria-label="Filter by video" id="youtubeMinerContentVideoFilter" type="text" placeholder="Video" /></div>
+                          <div><input aria-label="Filter by author" id="youtubeMinerContentAuthorFilter" type="text" placeholder="Author" /></div>
                           <div>
-                            <select id="youtubeMinerContentTopicFilter">
+                            <select aria-label="Filter by topic" id="youtubeMinerContentTopicFilter">
                               <option value="">All Topics</option>
                             </select>
                           </div>
-                          <div><input id="youtubeMinerContentCommentFilter" type="text" placeholder="Comment" /></div>
+                          <div><input aria-label="Filter by comment" id="youtubeMinerContentCommentFilter" type="text" placeholder="Comment" /></div>
                           <div>
-                            <select id="youtubeMinerContentApproachFilter">
+                            <select aria-label="Filter by approach" id="youtubeMinerContentApproachFilter">
                               <option value="">All Approaches</option>
                             </select>
                           </div>
@@ -1073,10 +1077,10 @@
                           <button id="youtubeCommentMinerDeleteSelectedBtn" type="button" disabled class="btn btn-danger">Delete Selected</button>
                           <button id="youtubeCommentMinerAddContactBtn" type="button" disabled class="btn">Add Contact</button>
                           &nbsp;&nbsp;|&nbsp;&nbsp;
-                          <select id="youtubeCommentMinerAssignSelect" class="form-input" style="max-width: 150px; display: inline-block;">
+                          <select aria-label="Assign selected comments to" id="youtubeCommentMinerAssignSelect" class="form-input" style="max-width: 150px; display: inline-block;">
                             <option value="">-- Campaign --</option>
                           </select>
-                          <select id="youtubeCommentMinerAssignTopicSelect" class="form-input" style="max-width: 150px; display: inline-block;">
+                          <select aria-label="Assign selected comments to topic" id="youtubeCommentMinerAssignTopicSelect" class="form-input" style="max-width: 150px; display: inline-block;">
                             <option value="">-- Topic --</option>
                           </select>
                           <button id="youtubeCommentMinerAssignBtn" type="button" disabled class="btn">Assign</button>
@@ -1120,7 +1124,7 @@
         </section>
 
       </section>
-      <section id="editYoutubeRunPage" class="app-page hidden">
+      <section id="editYoutubeRunPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <h1>Edit YouTube Run</h1>
           <button id="backFromEditYoutubeRunBtn" type="button" class="btn">Back To YouTube</button>
@@ -1130,11 +1134,11 @@
             <input id="youtubeRunEditId" name="run_id" type="hidden" />
             
               <label for="youtubeRunEditVideoUrl">Video URL</label>
-              <input id="youtubeRunEditVideoUrl" name="video_url" readonly />
+              <input id="youtubeRunEditVideoUrl" class="field-w-long" name="video_url" readonly />
             
             
               <label for="youtubeRunEditTitle">Video Title</label>
-              <input id="youtubeRunEditTitle" name="title" />
+              <input id="youtubeRunEditTitle" class="field-w-long" name="title" />
             
             
               <label for="youtubeRunEditTopic">Topic</label>
@@ -1144,7 +1148,7 @@
             
             
               <label for="youtubeRunEditTags">Hashtags</label>
-              <input id="youtubeRunEditTags" name="tags" />
+              <input id="youtubeRunEditTags" class="field-w-long" name="tags" />
             
             <label id="youtubeRunEditCaptureWrap" class="checkbox-row hidden">
               <input id="youtubeRunEditCaptureContact" name="capture_contact" type="checkbox" />
@@ -1165,7 +1169,7 @@
           </aside>
         </div>
       </section>
-      <section id="bulkEditYoutubeRunsPage" class="app-page hidden">
+      <section id="bulkEditYoutubeRunsPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <h1>Bulk Edit YouTube Runs</h1>
           <button id="backFromBulkEditYoutubeRunsBtn" type="button" class="btn">Back To YouTube</button>
@@ -1180,7 +1184,7 @@
           
           
             <label for="youtubeBulkEditTags">Hashtags</label>
-            <input id="youtubeBulkEditTags" name="tags" />
+            <input id="youtubeBulkEditTags" class="field-w-long" name="tags" />
           
           <div></div>
               <button type="submit" class="btn btn-save btn-row-end">Apply To Selected Runs</button>
@@ -1407,7 +1411,7 @@
           </table>
         </div>
       </section>
-      <section id="createYoutubeTopicPage" class="app-page hidden">
+      <section id="createYoutubeTopicPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <h1>Create YouTube Category</h1>
           <button id="backToYoutubeTopicsBtn" type="button" class="btn">Back To Categories</button>
@@ -1421,7 +1425,7 @@
               <button type="submit" class="btn btn-save">Save Category</button>
         </form>
       </section>
-      <section id="editYoutubeTopicPage" class="app-page hidden">
+      <section id="editYoutubeTopicPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <h1>Edit YouTube Category</h1>
           <button id="backFromEditYoutubeTopicBtn" type="button" class="btn">Back To Categories</button>
@@ -1597,9 +1601,10 @@
             </div>
           </div>
           <p style="margin-top: 0;">Find and rank candidate Reddit threads directly before moving into acquire or reply work.</p>
+          <div class="alphire-forms">
           <form id="redditDiscoveryForm" class="standard-form-grid" style="max-width: 980px;">
               <label for="redditDiscoveryTarget">Subreddit or URL</label>
-              <input id="redditDiscoveryTarget" name="target" required placeholder="/r/example" />
+              <input id="redditDiscoveryTarget" class="field-w-long" name="target" required placeholder="/r/example" />
               
               <label for="redditDiscoverySourceMode">Source Mode</label>
               <select id="redditDiscoverySourceMode" name="source_mode">
@@ -1638,6 +1643,7 @@
               </div>
             <div id="redditDiscoveryStatus" class="youtube-comments-schedule-summary">Reddit discovery is idle.</div>
           </form>
+          </div>
 
           <div class="table-wrap" style="margin-top: 1rem;">
             <table>
@@ -1787,10 +1793,11 @@
             <h3 style="margin: 0;">Posting Operator</h3>
           </div>
           <p style="margin-top: 0;">Check auth readiness now, then use this section for dry-run and live-post testing as the BlueSky posting workflow comes online.</p>
+          <div class="alphire-forms">
           <form id="blueskyPostingForm" class="standard-form-grid" style="max-width: 980px;">
             
               <label for="blueskyPostingTarget">Post URL</label>
-              <input id="blueskyPostingTarget" name="target" />
+              <input id="blueskyPostingTarget" class="field-w-long" name="target" />
             
             
               <label for="blueskyPostingReplyText">Approved Reply</label>
@@ -1804,6 +1811,7 @@
             </div>
             <div id="blueskyPostingStatus" class="youtube-comments-schedule-summary">BlueSky posting operator is idle.</div>
           </form>
+          </div>
           <details style="margin-top: 0.75rem;">
             <summary style="cursor: pointer;">Show Posting Diagnostics</summary>
             <pre id="blueskyPostingPreview" class="mono-preview" style="margin-top: 0.75rem;">{}</pre>

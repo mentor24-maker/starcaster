@@ -1615,6 +1615,7 @@ App.youtube = (function () {
       if (editing) {
         if (kind === 'topic') {
           var nameSelect = document.createElement('select');
+          nameSelect.setAttribute('aria-label', 'Name');
           nameSelect.className = 'yt-miner-config-name';
           var currentVal = safeText(row && row.name);
           nameSelect.textContent = '';
@@ -1639,6 +1640,7 @@ App.youtube = (function () {
           nameTd.appendChild(nameSelect);
         } else {
           var nameInput = document.createElement('input');
+          nameInput.setAttribute('aria-label', 'Name');
           nameInput.type = 'text';
           nameInput.className = 'yt-miner-config-name';
           nameInput.value = safeText(row && row.name);
@@ -1660,6 +1662,7 @@ App.youtube = (function () {
         rationaleTd.appendChild(rationaleWrap);
 
         var rankInput = document.createElement('input');
+        rankInput.setAttribute('aria-label', 'Rank');
         rankInput.type = 'number';
         rankInput.min = '1';
         rankInput.max = '5';
@@ -1669,6 +1672,7 @@ App.youtube = (function () {
         rankTd.appendChild(rankInput);
 
         var tagsInput = document.createElement('input');
+        tagsInput.setAttribute('aria-label', 'Tags');
         tagsInput.type = 'text';
         tagsInput.className = 'yt-miner-config-tags';
         tagsInput.value = toArray(row && (row.match_hashtags || row.match_tags)).join(', ');
@@ -1915,6 +1919,7 @@ App.youtube = (function () {
 
       var selectTd = document.createElement('td');
       var checkbox = document.createElement('input');
+      checkbox.setAttribute('aria-label', 'Select row');
       checkbox.type = 'checkbox';
       checkbox.checked = youtubeMinerRuleGuideSelectedIds.has(rowId);
       checkbox.addEventListener('change', function() {
@@ -1931,12 +1936,14 @@ App.youtube = (function () {
 
       if (editing) {
         var enabledInput = document.createElement('input');
+        enabledInput.setAttribute('aria-label', 'Enabled');
         enabledInput.type = 'checkbox';
         enabledInput.className = 'yt-miner-ruleguide-enabled';
         enabledInput.checked = row.enabled !== false;
         enabledTd.appendChild(enabledInput);
 
         var typeSelect = document.createElement('select');
+        typeSelect.setAttribute('aria-label', 'Rule type');
         typeSelect.className = 'yt-miner-ruleguide-type';
         ['rule', 'guide'].forEach(function(value) {
           var option = document.createElement('option');
@@ -1948,6 +1955,7 @@ App.youtube = (function () {
         typeTd.appendChild(typeSelect);
 
         var textInput = document.createElement('textarea');
+        textInput.setAttribute('aria-label', 'Rule text');
         textInput.className = 'yt-miner-ruleguide-text';
         textInput.rows = 3;
         textInput.value = safeText(row && row.text);
@@ -3075,6 +3083,7 @@ App.youtube = (function () {
       var label = document.createElement('label');
       label.className = 'youtube-miner-reply-offer';
       var radio = document.createElement('input');
+      radio.setAttribute('aria-label', 'Use this reply');
       radio.type = 'radio';
       radio.name = 'ytMinerReplyOffer';
       radio.value = String(idx);
@@ -3083,6 +3092,7 @@ App.youtube = (function () {
         selectedIndex = idx;
       });
       var text = document.createElement('textarea');
+      text.setAttribute('aria-label', 'Reply text');
       text.rows = 4;
       text.value = offer;
       text.addEventListener('input', function() {
@@ -3093,6 +3103,7 @@ App.youtube = (function () {
       rateLabel.className = 'youtube-miner-reply-mini-label';
       rateLabel.textContent = 'Rating';
       var rateInput = document.createElement('select');
+      rateInput.setAttribute('aria-label', 'Rating');
       rateInput.className = 'youtube-miner-reply-rating';
       rateInput.innerHTML = ''
         + '<option value="0">\u2606\u2606\u2606\u2606\u2606</option>'
@@ -3109,6 +3120,7 @@ App.youtube = (function () {
       whyLabel.className = 'youtube-miner-reply-mini-label';
       whyLabel.textContent = 'Why?';
       var whyInput = document.createElement('input');
+      whyInput.setAttribute('aria-label', 'Why this works or fails');
       whyInput.type = 'text';
       whyInput.className = 'youtube-miner-reply-why';
       whyInput.placeholder = 'Why this works / fails';
@@ -3332,6 +3344,7 @@ App.youtube = (function () {
     var qualityLabel = document.createElement('label');
     qualityLabel.textContent = 'Quality (1-5)';
     var qualityInput = document.createElement('select');
+    qualityInput.id = qualityLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
     qualityInput.textContent = '';
     qualityInput.appendChild(new Option('0 (unset)', '0'));
     for (var i = 1; i <= 5; i++) qualityInput.appendChild(new Option(String(i), String(i)));
@@ -3345,6 +3358,7 @@ App.youtube = (function () {
     var catLabel = document.createElement('label');
     catLabel.textContent = 'Topic (multi-select)';
     var catInput = document.createElement('select');
+    catInput.id = catLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
     catInput.multiple = true;
     catInput.size = 5;
     youtubeMinerTopicConfig.map(function(item) {
@@ -3357,6 +3371,7 @@ App.youtube = (function () {
       catInput.appendChild(option);
     });
     var catExplain = document.createElement('input');
+    catExplain.setAttribute('aria-label', 'Topic explanation');
     catExplain.type = 'text';
     catExplain.placeholder = 'Explain';
     catExplain.value = safeText(feedback.topic_explain);
@@ -3370,6 +3385,7 @@ App.youtube = (function () {
     var attrLabel = document.createElement('label');
     attrLabel.textContent = 'Attributes (multi-select)';
     var attrInput = document.createElement('select');
+    attrInput.id = attrLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
     attrInput.multiple = true;
     attrInput.size = 5;
     youtubeMinerAttributeConfig.map(function(item) {
@@ -3382,6 +3398,7 @@ App.youtube = (function () {
       attrInput.appendChild(option);
     });
     var attrExplain = document.createElement('input');
+    attrExplain.setAttribute('aria-label', 'Attribute explanation');
     attrExplain.type = 'text';
     attrExplain.placeholder = 'Explain';
     attrExplain.value = safeText(feedback.attributes_explain);
@@ -3395,6 +3412,7 @@ App.youtube = (function () {
     var approachLabel = document.createElement('label');
     approachLabel.textContent = 'Approach (multi-select)';
     var approachInput = document.createElement('select');
+    approachInput.id = approachLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
     approachInput.multiple = true;
     approachInput.size = 5;
     youtubeMinerApproachConfig.map(function(item) {
@@ -3407,6 +3425,7 @@ App.youtube = (function () {
       approachInput.appendChild(option);
     });
     var approachExplain = document.createElement('input');
+    approachExplain.setAttribute('aria-label', 'Approach explanation');
     approachExplain.type = 'text';
     approachExplain.placeholder = 'Explain';
     approachExplain.value = safeText(feedback.approaches_explain);
@@ -3420,6 +3439,7 @@ App.youtube = (function () {
     var noteLabel = document.createElement('label');
     noteLabel.textContent = 'What do you like about this comment?';
     var noteInput = document.createElement('textarea');
+    noteInput.id = noteLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
     noteInput.rows = 8;
     noteInput.placeholder = 'Explain what makes this comment valuable, what signals matter, and what reply style would fit.';
     noteInput.value = safeText(feedback.note);
@@ -3432,6 +3452,7 @@ App.youtube = (function () {
     var suggestedLabel = document.createElement('label');
     suggestedLabel.textContent = 'Suggested Response';
     var suggestedInput = document.createElement('textarea');
+    suggestedInput.id = suggestedLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
     suggestedInput.rows = 4;
     suggestedInput.placeholder = 'Optional: write the exact style or sample response you would want here.';
     suggestedInput.value = safeText(feedback.suggested_response);
@@ -4412,6 +4433,7 @@ App.youtube = (function () {
     var label = document.createElement('label');
     label.textContent = 'Ban Reason';
     var select = document.createElement('select');
+    select.setAttribute('aria-label', 'Ban reason');
     select.textContent = '';
     select.appendChild(new Option('Select reason', ''));
     getYoutubeBanReasonOptions().forEach(function(optionData) {
@@ -4549,6 +4571,7 @@ App.youtube = (function () {
       var topicTd = document.createElement('td');
       if (safeText(run.video_record_id) || safeText(run.detail_run_id)) {
         var topicSelect = document.createElement('select');
+        topicSelect.setAttribute('aria-label', 'Topic');
         var currentTopic = safeText(run.topic);
         pendingTopicSelects.push({ select: topicSelect, value: currentTopic });
         topicSelect.addEventListener('change', function() {
@@ -4611,6 +4634,7 @@ App.youtube = (function () {
         return new Promise(function(resolve, reject) {
           try {
             var ta = document.createElement('textarea');
+            ta.setAttribute('aria-label', 'Copy buffer');
             ta.value = value;
             ta.setAttribute('readonly', 'readonly');
             ta.style.position = 'absolute';

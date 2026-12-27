@@ -11,6 +11,7 @@
         <div class="channels-page-layout">
           <section id="channelsCreatePanel" class="channels-page-panel">
             <h3>Create Channel</h3>
+            <div class="alphire-forms">
             <form id="channelForm" class="standard-form-grid" onsubmit="App.channels.submitChannelCreate(event); return false;">
               <label for="channelPlatformInput">Platform</label>
               <select id="channelPlatformInput" name="channel" required>
@@ -35,6 +36,7 @@
               <div></div>
               <button type="submit" class="btn btn-save">Save Channel</button>
             </form>
+            </div>
           </section>
 
           <section id="channelsListPanel" class="channels-page-panel">
@@ -86,7 +88,7 @@
           </section>
         </div>
       </section>
-      <section id="editChannelPage" class="app-page hidden">
+      <section id="editChannelPage" class="app-page alphire-forms hidden">
         <div class="page-heading-row">
           <div class="page-heading-title">
             <nav class="page-trail" aria-label="Where you are"><a href="#" class="page-heading-back-link" data-back-click="channels.openChannelsPage">Channels</a></nav>

@@ -162,6 +162,7 @@ export function ReminderCriteriaEditor({
     <>
       <BuilderSettingRow fullWidth label="Match Logic">
         <select
+          aria-label="Match logic"
           disabled={disabled}
           value={criteriaLogic}
           onChange={(event) => onCriteriaLogicChange(event.target.value as GameReminderCriteriaLogic)}

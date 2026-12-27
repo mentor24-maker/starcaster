@@ -122,6 +122,7 @@ App.polls = (function() {
     if (optionId) input.dataset.optionId = optionId;
     input.value = val;
     input.placeholder = 'Option text...';
+    input.setAttribute('aria-label', 'Answer option');
     input.required = true;
     input.style.flex = '1';
     

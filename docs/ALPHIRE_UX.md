@@ -191,7 +191,7 @@ one `<h1>` is the card's heading at 20px.
 ## Forms (Alphire UX 6, SC-1175)
 
 Done so far: CRM, Contacts, Segments and Settings (SC-1175); Messaging and
-Campaigns (SC-1176, below). Assets, Acquire, Engage and Training are the next ticket.
+Campaigns (SC-1176, below); every other admin screen got its labels in SC-1177 (end of this section).
 
 - A screen opts in with the class `alphire-forms` on its `<section>` (the
   `src/pages/crm.html`, `contacts.html` and `settings.html` sections all wear
@@ -219,12 +219,14 @@ Campaigns (SC-1176, below). Assets, Acquire, Engage and Training are the next ti
   form swatch shows and the width a client chose for a form preview, both of
   which are the client's value, not admin chrome.
 - **The check:** `npm run check:ui` rule **F1** (`scripts/check_ui_doctrine.cjs`)
-  fails, naming file and line, on a box in `crm.html`, `contacts.html` or
-  `settings.html` with no `<label for>`, no wrapping `<label>` and no
-  `aria-label`. For every other page under `src/pages` it prints how many
-  boxes are still unlabelled, as the list of screens not done yet; a page that
-  reaches zero goes into `F1_DONE_PAGES`. It reads the markup in
-  `src/pages` only: boxes a script builds are not seen.
+  fails, naming file and line, on a box with no `<label for>`, no wrapping
+  `<label>` and no `aria-label`. It covers every page, every script and every
+  React panel; see "The rest of the admin screens" below for what it reads.
+  "Every page" includes `src/layout.html` (sign-in, pop-ups) and `src/pages/builder/`.
+  An empty `aria-label` counts as none, and an id two boxes share does not count as
+  tied to a `<label for>`. `gallery-media-filter-bar.tsx` and
+  `reminder-criteria-editor.tsx` are read as Builder files (rule 11.1): only
+  Builder panels import them.
 
 ### Box widths reach only checked layouts (SC-1175, plan A)
 
@@ -282,3 +284,63 @@ Two known exceptions, both looked at and kept on purpose (SC-1175, round 5):
   `id="campaignLeadMagnetSelect"`. The script reads the first (the pick-list
   with its search box, which `campaigns.js` fills); the plain second one was
   never read and is removed.
+
+### The rest of the admin screens (SC-1177)
+
+**Labels (6.1).** `npm run check:ui` rule F1 reads every page under
+`src/pages`, every hand-written file in `public/js` except the Builder's, and
+every React panel under `components` except the Builder's. A box passes only
+when **that box** carries an `aria-label`, is inside a `<label>`, or is tied to
+a `<label for>` by its id; a label on a neighbouring box does not count. It
+reads boxes made with `document.createElement` (with or without `const`; the label must be on that variable, or its `for` must carry the same value as the box's `id`; a table cell named "label" is not a label),
+with the shared `h('input', ...)` helper, written inside `innerHTML` strings,
+and in JSX. `scripts/builder/uiDoctrineBoxLabels.test.js` pins each case.
+Where a visible label already sits beside a box it is linked with `for` and
+`id`, not repeated in an `aria-label`, so a click on the label reaches the box.
+
+**Widths (plan A).** These forms were moved onto the checked layouts and opened
+at 1440, 1024, 768 and 375 beside `main`. A section or a form wrapper wearing
+`alphire-forms` is how a form is moved; a form nobody opened does not wear it.
+
+| Form | How | Checked |
+|---|---|---|
+| Assets: Edit Category | page wears `alphire-forms` | 1440 1024 768 375 |
+| Assets: Create Category | wrapper | 1440 1024 768 375 |
+| Assets: Add Asset | page wears `alphire-forms` | 1440 1024 768 375 |
+| Assets: Google Drive import | wrapper | 1440 1024 768 375 |
+| Channels: Edit Channel | page wears `alphire-forms` | 1440 1024 768 375 |
+| Channels: Create Channel | wrapper | 1440 1024 768 375 |
+| Acquire, YouTube: Add Topic, Edit Topic, Bulk Edit, Edit Run | page wears `alphire-forms` | 1440 1024 768 375 |
+| Acquire: Settings (ban reasons, Website Search Defaults) | page wears `alphire-forms` | 1440 1024 768 375 |
+| Acquire, Web: Website details, peer site form | wrapper | 1440 1024 768 375 |
+| Acquire, Reddit: Thread Discovery | wrapper | 1440 1024 768 375 |
+| Acquire, BlueSky posting | wrapper | 1440 1024 768 375 (Post URL takes the long width, 48ch) |
+| Training, Context: the filters | wrapper | 1440 1024 768 375 |
+| Admin: Add User, Edit User | page wears `alphire-forms` | 1440 1024 768 375 |
+
+**Left alone, with the reason.** Their boxes keep today's width.
+
+- Acquire, Reddit "Reddit Acquire", X, YouTube "Advanced Workflow", the YouTube
+  and Reddit hero forms: built in `.grid-form` rows with inline widths, not a
+  checked layout; each needs its markup rewritten first.
+- Training, Context top box (Direct Reply Prompt Modifier): a full-width writing
+  box by design; the narrowed label would wrap its hint.
+- Polls: Create and Edit Poll, Import: modal dialogs 600px wide, whose boxes
+  fill the dialog; 600px is what they get. (Create Poll does not open from the Polls
+  page today: the script finds the copy of the dialog inside a hidden screen. Not
+  part of this ticket.)
+- Contacts-style tables and filters on these screens: labels are done, widths
+  are not.
+- React panels, each opened at 1440 and 375 (no box runs off the page at either):
+  Substack Miner (560 / 126 / 178 wide), Fonts (161 / 560 / 517), Reddit
+  comments, YouTube outreach and Substack Notes (one 560 box each), DM list
+  (220), Invitations (**moved**: `form-field-above`, 516 for the email and 274
+  for the pick-lists, from 1310). The others use their own panel classes at
+  sizes already inside the ladder, so they are left. **Not opened**, because
+  nothing shows without data or a click: Outreach wizard, Context library, AI
+  keys and provider, AI quota, Connections, AI spend.
+- Admin's user list and forms that only open with data in them (an open contact,
+  a sent invitation): not opened here.
+
+Already wide at 375 on `main` and unchanged: the Channels page and the Asset
+Categories page scroll sideways at 375 because of the list beneath the form.

@@ -597,6 +597,7 @@ App.acquire = (function () {
 
   function createPeerDiscoveryReferenceRoleSelect(currentRole) {
     const select = document.createElement('select');
+    select.setAttribute('aria-label', 'Role');
     [['peer', 'Peer'], ['model', 'Model'], ['other', 'Other']].forEach(([value, label]) => {
       const option = document.createElement('option');
       option.value = value;
@@ -609,6 +610,7 @@ App.acquire = (function () {
 
   function createPeerDiscoveryCategorySelect(selectedValue) {
     const select = document.createElement('select');
+    select.setAttribute('aria-label', 'Category');
     WEBSITE_PEER_MODELS.forEach((model) => {
       const option = document.createElement('option');
       option.value = model;
@@ -950,6 +952,7 @@ App.acquire = (function () {
 
       const selectTd = document.createElement('td');
       const checkbox = document.createElement('input');
+      checkbox.setAttribute('aria-label', 'Select row');
       checkbox.type = 'checkbox';
       checkbox.checked = item.selected !== false;
       checkbox.addEventListener('change', () => {
@@ -1830,6 +1833,7 @@ App.acquire = (function () {
         meta.appendChild(pageMeta);
       }
       const categorySelect = document.createElement('select');
+      categorySelect.setAttribute('aria-label', 'Category');
       categorySelect.dataset.imageCategory = url;
       fillDirectAcquireImageCategorySelect(categorySelect, directAcquireImageCategoryByUrl.get(url) || '', 'No Category');
       categorySelect.addEventListener('change', () => {
@@ -2522,6 +2526,7 @@ App.acquire = (function () {
 
         const checkTd = document.createElement('td');
         const checkbox = document.createElement('input');
+        checkbox.setAttribute('aria-label', 'Select row');
         checkbox.type = 'checkbox';
         checkbox.checked = directAcquirePagesSelected.has(String(page.url || ''));
         checkbox.addEventListener('change', () => {
@@ -2659,6 +2664,7 @@ App.acquire = (function () {
       if (isExcluded) tr.classList.add('direct-acquire-keyword-excluded');
       const selectTd = document.createElement('td');
       const checkbox = document.createElement('input');
+      checkbox.setAttribute('aria-label', 'Select row');
       checkbox.type = 'checkbox';
       checkbox.checked = directAcquireSelectedKeywords.has(keywordLabel);
       checkbox.dataset.keyword = keywordLabel;
@@ -2680,6 +2686,7 @@ App.acquire = (function () {
       topicsTd.textContent = assignedTopics.length ? assignedTopics.join(', ') : 'No Topics';
       const reasonTd = document.createElement('td');
       const reasonSelect = document.createElement('select');
+      reasonSelect.setAttribute('aria-label', 'Reason');
       reasonSelect.dataset.keywordReason = 'true';
       reasonSelect.dataset.keyword = String(keyword || '').trim();
       DIRECT_ACQUIRE_KEYWORD_REASON_OPTIONS.forEach(([value, label]) => {
@@ -2733,6 +2740,7 @@ App.acquire = (function () {
 
       const selectTd = document.createElement('td');
       const checkbox = document.createElement('input');
+      checkbox.setAttribute('aria-label', 'Select row');
       checkbox.type = 'checkbox';
       checkbox.checked = directAcquireSelectedHashtags.has(hashtag);
       checkbox.addEventListener('change', () => {
@@ -3241,6 +3249,7 @@ App.acquire = (function () {
     maxPagesGroup.className = 'form-group';
     maxPagesGroup.innerHTML = '<label>Max Pages to Crawl</label>';
     const maxPagesInput = document.createElement('input');
+    maxPagesInput.setAttribute('aria-label', 'Maximum pages');
     maxPagesInput.type = 'number';
     maxPagesInput.id = 'peerHarvestMaxPages';
     maxPagesInput.min = '1';
@@ -3255,6 +3264,7 @@ App.acquire = (function () {
     exclusionsGroup.className = 'form-group';
     exclusionsGroup.innerHTML = '<label>Keyword Exclusions <span style="color:var(--text-secondary);font-weight:normal">(comma-separated)</span></label>';
     const exclusionsInput = document.createElement('textarea');
+    exclusionsInput.setAttribute('aria-label', 'Terms to exclude');
     exclusionsInput.className = 'form-control';
     exclusionsInput.rows = 2;
     exclusionsInput.placeholder = 'brand name, location terms…';
@@ -3337,6 +3347,7 @@ App.acquire = (function () {
     topicGroup.style.marginBottom = '1rem';
     topicGroup.innerHTML = '<label>Topic <span style="color:var(--text-secondary);font-weight:normal">(optional, applied to all selected)</span></label>';
     const topicInput = document.createElement('input');
+    topicInput.setAttribute('aria-label', 'Topic');
     topicInput.type = 'text';
     topicInput.className = 'form-control';
     topicInput.placeholder = 'e.g. SEO, Product, Brand…';
@@ -3369,6 +3380,7 @@ App.acquire = (function () {
       const tr = document.createElement('tr');
       const cbTd = document.createElement('td');
       const cb = document.createElement('input');
+      cb.setAttribute('aria-label', 'Select keyword');
       cb.type = 'checkbox';
       cb.dataset.keyword = keyword;
       cb.checked = true;
@@ -3921,6 +3933,7 @@ App.acquire = (function () {
 
       const qualityTd = document.createElement('td');
       const qualitySelect = document.createElement('select');
+      qualitySelect.setAttribute('aria-label', 'Quality rating');
       qualitySelect.className = 'bluesky-discovery-quality-select';
       makeQualityOptions(feedback.quality).forEach((option) => qualitySelect.appendChild(option));
       qualitySelect.addEventListener('change', () => {
@@ -3985,6 +3998,7 @@ App.acquire = (function () {
       const popQualityLabel = document.createElement('label');
       popQualityLabel.textContent = 'Quality (1-5)';
       const popQualitySelect = document.createElement('select');
+      popQualitySelect.id = popQualityLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       popQualitySelect.appendChild(new Option('0 (unset)', '0'));
       for (let i = 1; i <= 5; i++) popQualitySelect.appendChild(new Option(String(i), String(i)));
       popQualitySelect.value = String(Number(feedback.quality || 0));
@@ -3997,6 +4011,7 @@ App.acquire = (function () {
       const catLabel = document.createElement('label');
       catLabel.textContent = 'Category (multi-select)';
       const catInput = document.createElement('select');
+      catInput.id = catLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       catInput.multiple = true;
       catInput.size = 5;
       categoryNames.forEach((name) => {
@@ -4007,6 +4022,7 @@ App.acquire = (function () {
         catInput.appendChild(option);
       });
       const catExplain = document.createElement('input');
+      catExplain.setAttribute('aria-label', 'Category explanation');
       catExplain.type = 'text';
       catExplain.placeholder = 'Explain';
       catExplain.value = String(feedback.category_explain || '');
@@ -4020,6 +4036,7 @@ App.acquire = (function () {
       const attrLabel = document.createElement('label');
       attrLabel.textContent = 'Attributes (multi-select)';
       const attrInput = document.createElement('select');
+      attrInput.id = attrLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       attrInput.multiple = true;
       attrInput.size = 5;
       attributeNames.forEach((name) => {
@@ -4030,6 +4047,7 @@ App.acquire = (function () {
         attrInput.appendChild(option);
       });
       const attrExplain = document.createElement('input');
+      attrExplain.setAttribute('aria-label', 'Attribute explanation');
       attrExplain.type = 'text';
       attrExplain.placeholder = 'Explain';
       attrExplain.value = String(feedback.attributes_explain || '');
@@ -4043,6 +4061,7 @@ App.acquire = (function () {
       const approachLabel = document.createElement('label');
       approachLabel.textContent = 'Approach (multi-select)';
       const approachInput = document.createElement('select');
+      approachInput.id = approachLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       approachInput.multiple = true;
       approachInput.size = 5;
       approachNames.forEach((name) => {
@@ -4053,6 +4072,7 @@ App.acquire = (function () {
         approachInput.appendChild(option);
       });
       const approachExplain = document.createElement('input');
+      approachExplain.setAttribute('aria-label', 'Approach explanation');
       approachExplain.type = 'text';
       approachExplain.placeholder = 'Explain';
       approachExplain.value = String(feedback.approaches_explain || '');
@@ -4066,6 +4086,7 @@ App.acquire = (function () {
       const noteLabel = document.createElement('label');
       noteLabel.textContent = 'What do you like about this comment?';
       const noteInput = document.createElement('textarea');
+      noteInput.id = noteLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       noteInput.rows = 8;
       noteInput.placeholder = 'Explain what makes this comment valuable, what signals matter, and what reply style would fit.';
       noteInput.value = String(feedback.note || '');
@@ -4078,6 +4099,7 @@ App.acquire = (function () {
       const suggestedLabel = document.createElement('label');
       suggestedLabel.textContent = 'Suggested Response';
       const suggestedInput = document.createElement('textarea');
+      suggestedInput.id = suggestedLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       suggestedInput.rows = 4;
       suggestedInput.placeholder = 'Optional: write the exact style or sample response you would want here.';
       suggestedInput.value = String(feedback.suggested_response || '');
@@ -4253,6 +4275,7 @@ App.acquire = (function () {
 
       const qualityTd = document.createElement('td');
       const qualitySelect = document.createElement('select');
+      qualitySelect.setAttribute('aria-label', 'Quality rating');
       qualitySelect.className = 'bluesky-discovery-quality-select';
       makeQualityOptions(feedback.quality).forEach((option) => qualitySelect.appendChild(option));
       qualitySelect.addEventListener('change', () => {
@@ -4288,6 +4311,7 @@ App.acquire = (function () {
       const qualityLabel = document.createElement('label');
       qualityLabel.textContent = 'Quality (1-5)';
       const popQuality = document.createElement('select');
+      popQuality.id = qualityLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       popQuality.appendChild(new Option('0 (unset)', '0'));
       for (let i = 1; i <= 5; i++) popQuality.appendChild(new Option(String(i), String(i)));
       popQuality.value = String(feedback.quality || 0);
@@ -4300,6 +4324,7 @@ App.acquire = (function () {
       const catLabel = document.createElement('label');
       catLabel.textContent = 'Category (multi-select)';
       const catInput = document.createElement('select');
+      catInput.id = catLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       catInput.multiple = true;
       catInput.size = 5;
       categoryNames.forEach((name) => {
@@ -4310,6 +4335,7 @@ App.acquire = (function () {
         catInput.appendChild(option);
       });
       const catExplain = document.createElement('input');
+      catExplain.setAttribute('aria-label', 'Category explanation');
       catExplain.type = 'text';
       catExplain.placeholder = 'Explain';
       catExplain.value = String(feedback.category_explain || '');
@@ -4323,6 +4349,7 @@ App.acquire = (function () {
       const attrLabel = document.createElement('label');
       attrLabel.textContent = 'Attributes (multi-select)';
       const attrInput = document.createElement('select');
+      attrInput.id = attrLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       attrInput.multiple = true;
       attrInput.size = 5;
       attributeNames.forEach((name) => {
@@ -4333,6 +4360,7 @@ App.acquire = (function () {
         attrInput.appendChild(option);
       });
       const attrExplain = document.createElement('input');
+      attrExplain.setAttribute('aria-label', 'Attribute explanation');
       attrExplain.type = 'text';
       attrExplain.placeholder = 'Explain';
       attrExplain.value = String(feedback.attributes_explain || '');
@@ -4346,6 +4374,7 @@ App.acquire = (function () {
       const approachLabel = document.createElement('label');
       approachLabel.textContent = 'Approach (multi-select)';
       const approachInput = document.createElement('select');
+      approachInput.id = approachLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       approachInput.multiple = true;
       approachInput.size = 5;
       approachNames.forEach((name) => {
@@ -4356,6 +4385,7 @@ App.acquire = (function () {
         approachInput.appendChild(option);
       });
       const approachExplain = document.createElement('input');
+      approachExplain.setAttribute('aria-label', 'Approach explanation');
       approachExplain.type = 'text';
       approachExplain.placeholder = 'Explain';
       approachExplain.value = String(feedback.approaches_explain || '');
@@ -4369,6 +4399,7 @@ App.acquire = (function () {
       const noteLabel = document.createElement('label');
       noteLabel.textContent = 'What do you like about this comment?';
       const noteInput = document.createElement('textarea');
+      noteInput.id = noteLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       noteInput.rows = 8;
       noteInput.placeholder = 'Explain what makes this reply valuable, what signals matter, and what style should be reinforced.';
       noteInput.value = String(feedback.note || '');
@@ -4381,6 +4412,7 @@ App.acquire = (function () {
       const suggestedLabel = document.createElement('label');
       suggestedLabel.textContent = 'Suggested Response';
       const suggestedInput = document.createElement('textarea');
+      suggestedInput.id = suggestedLabel.htmlFor = 'fb' + Math.random().toString(36).slice(2, 9);
       suggestedInput.rows = 4;
       suggestedInput.placeholder = 'Optional: refine the ideal version of this reply.';
       suggestedInput.value = String(feedback.suggested_response || '');

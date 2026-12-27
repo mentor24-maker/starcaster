@@ -9,7 +9,7 @@
   <div class="data-table-container">
     <div class="table-actions-row">
       <div class="table-filters">
-        <input type="text" id="pollsSearchInput" placeholder="Search polls..." class="hero-action-input" style="max-width: 300px;" />
+        <input aria-label="Search polls" type="text" id="pollsSearchInput" placeholder="Search polls..." class="hero-action-input" style="max-width: 300px;" />
       </div>
       <div class="table-actions">
         <button type="button" class="btn btn-sm" id="openImportPollsBtn">Import CSV</button>
@@ -45,10 +45,10 @@
       <input type="hidden" id="pollEditId" name="id" />
       
       <label>Question *</label>
-      <input type="text" id="pollQuestion" name="question" required placeholder="What is your favorite color?" />
+      <input type="text" id="pollQuestion" aria-label="Question" name="question" required placeholder="What is your favorite color?" />
       
       <label>Category</label>
-      <input type="text" id="pollCategory" name="category" placeholder="General" />
+      <input type="text" id="pollCategory" aria-label="Category" name="category" placeholder="General" />
       
       <div style="grid-column: 1 / -1; margin-top: 1rem; border-top: 1px solid var(--border); padding-top: 1rem;">
         <h3 style="margin: 0 0 0.5rem 0; font-size: 1.1rem;">Options</h3>
@@ -78,7 +78,7 @@
     
     <form id="importPollsForm" class="standard-form-grid">
       <label>CSV File *</label>
-      <input type="file" id="pollsCsvFile" accept=".csv" required />
+      <input type="file" id="pollsCsvFile" aria-label="CSV file" accept=".csv" required />
       
       <div id="pollsCsvPreview" style="grid-column: 1/-1; font-size: 0.85rem; background: var(--bg-alt); padding: 1rem; border-radius: 6px; display: none;"></div>
       

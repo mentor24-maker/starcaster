@@ -140,6 +140,7 @@ App.components.DataGrid = function DataGrid(opts) {
         if (col.filterOptions) {
           filterControl = h('select', {
             class: 'c-grid__filter-select',
+            'aria-label': 'Filter by ' + (col.label || col.key),
             onchange: (e) => { filters[col.key] = e.target.value; renderBody(); }
           });
           for (const opt of col.filterOptions) {
@@ -151,6 +152,7 @@ App.components.DataGrid = function DataGrid(opts) {
         } else {
           filterControl = h('input', {
             class:       'c-grid__filter-input',
+            'aria-label': 'Filter by ' + (col.label || col.key),
             placeholder: col.label || col.key,
             value:       filters[col.key] || '',
             oninput:     (e) => { filters[col.key] = e.target.value; renderBody(); }
@@ -168,6 +170,7 @@ App.components.DataGrid = function DataGrid(opts) {
     if (selectable) {
       checkAllCheckbox = h('input', { 
         type: 'checkbox',
+        'aria-label': 'Select all rows',
         onchange: (e) => {
           const isChecked = e.target.checked;
           const currentData = getFilteredSorted();
@@ -254,6 +257,7 @@ App.components.DataGrid = function DataGrid(opts) {
         
         const cb = h('input', {
           type: 'checkbox',
+          'aria-label': 'Select row',
           checked: isSelected,
           onchange: (e) => {
             if (e.target.checked) selectedIds.add(row[rowKey]);

@@ -260,7 +260,7 @@ export default function InvitationsPanel(): JSX.Element {
           for their email address, once, and expires in 7 days.
         </p>
         <form onSubmit={onSend}>
-          <div className="form-row">
+          <div className="form-field-above">
             <label htmlFor="inviteEmail">Email</label>
             <input
               id="inviteEmail"
@@ -271,7 +271,7 @@ export default function InvitationsPanel(): JSX.Element {
               autoComplete="off"
             />
           </div>
-          <div className="form-row">
+          <div className="form-field-above">
             <label htmlFor="inviteProject">Workspace</label>
             <select id="inviteProject" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
               {platformOwner && <option value="">No workspace yet — they'll ask you</option>}
@@ -282,9 +282,9 @@ export default function InvitationsPanel(): JSX.Element {
               ))}
             </select>
           </div>
-          <div className="form-row">
+          <div className="form-field-above">
             <label htmlFor="inviteRole">Role</label>
-            <select id="inviteRole" value={role} onChange={(e) => setRole(e.target.value)}>
+            <select id="inviteRole" className="field-w-long" value={role} onChange={(e) => setRole(e.target.value)}>
               <option value="member">Member</option>
               <option value="owner">Owner — can invite others to this workspace</option>
             </select>
@@ -311,7 +311,7 @@ export default function InvitationsPanel(): JSX.Element {
               This link is shown once and cannot be shown again — copy it now if you need to send it yourself.
             </p>
             <div className="form-row">
-              <input readOnly value={sent.signupUrl} onFocus={(e) => e.currentTarget.select()} />
+              <input aria-label="Sign-up link" readOnly value={sent.signupUrl} onFocus={(e) => e.currentTarget.select()} />
               <button type="button" className="btn" onClick={onCopy}>
                 {copied ? 'Copied' : 'Copy Link'}
               </button>

@@ -79,10 +79,10 @@
         </div>
         <p id="authMessage" class="auth-message"></p>
         <form id="authLoginForm" class="standard-form-grid">
-          <label>Email</label>
-          <input name="email" type="email" required />
-          <label>Password</label>
-          <input name="password" type="password" required />
+          <label for="authLoginEmail">Email</label>
+          <input id="authLoginEmail" name="email" type="email" required />
+          <label for="authLoginPassword">Password</label>
+          <input id="authLoginPassword" name="password" type="password" required />
           <div></div>
           <div style="display: flex; justify-content: space-between; align-items: baseline;">
             <button type="submit" class="btn btn-primary">Login</button>
@@ -92,22 +92,22 @@
           </div>
         </form>
         <form id="authRegisterForm" class="standard-form-grid hidden">
-          <label>Name</label>
-          <input name="name" type="text" required />
-          <label>Email</label>
-          <input name="email" type="email" required />
-          <label>Password</label>
-          <input name="password" type="password" required />
-          <label>Confirm Password</label>
-          <input name="confirm_password" type="password" required />
+          <label for="authRegisterName">Name</label>
+          <input id="authRegisterName" name="name" type="text" required />
+          <label for="authRegisterEmail">Email</label>
+          <input id="authRegisterEmail" name="email" type="email" required />
+          <label for="authRegisterPassword">Password</label>
+          <input id="authRegisterPassword" name="password" type="password" required />
+          <label for="authRegisterConfirmPassword">Confirm Password</label>
+          <input id="authRegisterConfirmPassword" name="confirm_password" type="password" required />
           <div></div>
           <button type="submit" class="btn btn-primary">Register</button>
         </form>
         <form id="authForgotPasswordForm" class="standard-form-grid hidden">
           <p style="grid-column: 1/-1; color: var(--muted); font-size: 0.9rem;">Enter your email to receive a secure
             6-digit password reset code.</p>
-          <label>Email</label>
-          <input name="email" type="email" required />
+          <label for="authForgotEmail">Email</label>
+          <input id="authForgotEmail" name="email" type="email" required />
           <div></div>
           <button type="submit" class="btn btn-primary">Send Reset Code</button>
           <div style="grid-column: 1/-1; text-align: center; margin-top: 1rem;">
@@ -118,11 +118,11 @@
         <form id="authResetPasswordForm" class="standard-form-grid hidden">
           <p style="grid-column: 1/-1; color: var(--muted); font-size: 0.9rem;">Enter the 6-digit code dispatched to
             your email along with your new password.</p>
-          <label>6-Digit Code</label>
-          <input name="code" type="text" pattern="[0-9]{6}" maxlength="6" required placeholder="123456"
+          <label for="authResetCode">6-Digit Code</label>
+          <input id="authResetCode" name="code" type="text" pattern="[0-9]{6}" maxlength="6" required placeholder="123456"
             style="letter-spacing: 4px; text-align: center; font-variant-numeric: tabular-nums;" />
-          <label>New Password</label>
-          <input name="new_password" type="password" minlength="8" required />
+          <label for="authResetNewPassword">New Password</label>
+          <input id="authResetNewPassword" name="new_password" type="password" minlength="8" required />
           <div></div>
           <button type="submit" class="btn btn-primary">Confirm Reset</button>
         </form>
@@ -391,7 +391,7 @@
       </div>
 
       <div style="margin-bottom: 1rem;">
-        <input type="text" id="youtubeMinerTargetSelectorFilter" class="hero-action-input"
+        <input type="text" id="youtubeMinerTargetSelectorFilter" class="hero-action-input" aria-label="Search videos"
           placeholder="Search by video title, URL, or topic..."
           style="width: 100%; padding: 0.6rem; border-radius: 6px; border: 1px solid var(--border);" />
       </div>
@@ -425,7 +425,7 @@
         <div id="trainingCorpusViewerContent"
           style="white-space: pre-wrap; font-family: system-ui, -apple-system, sans-serif; font-size: 0.95rem; padding: 1rem; line-height: 1.5; color: #000000; flex: 1;">
         </div>
-        <textarea id="trainingCorpusViewerTextarea" class="hidden"
+        <textarea id="trainingCorpusViewerTextarea" class="hidden" aria-label="Document text"
           style="width: 100%; flex: 1; min-height: 300px; border: 1px solid #e5e7eb; border-radius: 6px; padding: 1rem; font-family: monospace; font-size: 0.9rem; resize: none; background: #fafafa;"></textarea>
       </div>
     </div>
