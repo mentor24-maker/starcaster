@@ -43,7 +43,7 @@ App.admin = (function () {
       users = App.normalizeApiArray(res, 'users');
       renderTable();
     } catch (err) {
-      App.readFailed(`Admin users load failed: ${err.message}`);
+      App.readFailed('adminPage', `Admin users load failed: ${err.message}`, err);
     }
   }
 

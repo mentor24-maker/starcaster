@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { done, failed } from '../admin-messages';
+import { done, end, failed } from '../admin-messages';
 
 /**
  * "YouTube Video" — paste one URL, get the whole video.
@@ -281,6 +281,7 @@ export function YoutubeVideoAcquirePanel(): React.ReactElement {
     }
 
     stopPolling();
+    end('youtube-acquire:media'); // pressing Acquire again takes back the old media failure
     setBusy(true);
     setError('');
     setSummary(null);

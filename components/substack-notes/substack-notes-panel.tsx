@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { agoText, whenText, MINI_STALE_MS, type BrowserCheck } from '../youtube-outreach/youtube-outreach-panel';
 import DraftChooser, { keptOptions, type DraftOption } from '../outreach-wizard/draft-chooser';
 import ReasonPicker, { decisionNotice, rejectNotice, rejectProblem, type DecisionFeedback, type RejectReason } from '../outreach-wizard/reason-picker';
-import { done as stripDone, end, failed as stripFailed, saved as stripSaved } from '../admin-messages';
+import { done as stripDone, end, endAll, failed as stripFailed, saved as stripSaved } from '../admin-messages';
 
 /**
  * Engage › Substack Notes — where Dane feeds the Substack Notes agent: ideas
@@ -871,6 +871,7 @@ export default function SubstackNotesPanel(): React.ReactElement {
   // A project switch: drop the old client's rows at once and read the new one's.
   useEffect(() => {
     const onSwitch = () => {
+      endAll('substack:'); // the old client's messages do not follow the switch
       requestSeq.current += 1;
       projectEpoch.current += 1;
       setItems(null);

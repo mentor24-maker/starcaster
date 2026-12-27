@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import DraftChooser, { keptOptions, type DraftOption } from '../outreach-wizard/draft-chooser';
 import ReasonPicker, { decisionNotice, rejectNotice, rejectProblem, type DecisionFeedback, type RejectReason } from '../outreach-wizard/reason-picker';
-import { done as stripDone, end, failed as stripFailed, saved as stripSaved } from '../admin-messages';
+import { done as stripDone, end, endAll, failed as stripFailed, saved as stripSaved } from '../admin-messages';
 
 /**
  * Engage › YouTube Outreach — the list of videos the outreach agent should
@@ -987,6 +987,7 @@ export default function YoutubeOutreachPanel(): React.ReactElement {
   // and read the new client's now if the page is on screen.
   useEffect(() => {
     const onSwitch = () => {
+      endAll('youtube-outreach:'); // the old client's messages do not follow the switch
       requestSeq.current += 1;
       projectEpoch.current += 1;
       setTargets(null);

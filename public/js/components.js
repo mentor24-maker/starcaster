@@ -718,6 +718,21 @@ App.components.Toast = (function () {
     return found;
   }
 
+  // Take back every message whose action id starts with `prefix` (a panel that
+  // is switched to another project drops the old client's messages). Ids only.
+  function takePrefix(prefix) {
+    const p = String(prefix || '');
+    if (!p) return false;
+    const ids = new Set();
+    slots.forEach((slot) => { if (slot.current && slot.current.id && slot.current.id.startsWith(p)) ids.add(slot.current.id); });
+    held.forEach((rec) => { if (rec.id && rec.id.startsWith(p)) ids.add(rec.id); });
+    document.querySelectorAll('.c-inline-error[data-msg-id]').forEach((n) => {
+      if (n.dataset.msgId.startsWith(p)) ids.add(n.dataset.msgId);
+    });
+    ids.forEach((id) => take(id));
+    return ids.size > 0;
+  }
+
   // A window just closed: whatever error or progress line it still held moves
   // to the strip; a success or note goes with the window.
   function dialogClosed(backdrop) {
@@ -768,6 +783,7 @@ App.components.Toast = (function () {
   return {
     show,
     take,
+    takePrefix,
     dialogClosed,
     screenChanged,
     settle,
@@ -804,7 +820,8 @@ App.components.ReadError = (function () {
     }
     return el;
   }
-  function show(pageEl, key, text) {
+  function pathOf(path) { return String(path || '').split('?')[0]; }
+  function show(pageEl, key, text, path) {
     const el = box(pageEl, true);
     if (!el) return false;
     const k = String(key);
@@ -814,6 +831,7 @@ App.components.ReadError = (function () {
       h('button', { type: 'button', class: 'c-read-errors__close', 'aria-label': 'Dismiss',
                     onclick: () => item.remove() }, '×'));
     item.dataset.readKey = k;
+    if (path) item.dataset.readPath = pathOf(path);
     el.appendChild(item);
     return true;
   }
@@ -824,18 +842,35 @@ App.components.ReadError = (function () {
   function clearAll() {
     document.querySelectorAll('.c-read-errors__item').forEach((n) => n.remove());
   }
-  return { show, clear, clearAll };
+  // The same read starting again takes back its own old error.
+  function clearPath(path) {
+    const p = pathOf(path);
+    if (!p) return;
+    document.querySelectorAll('.c-read-errors__item').forEach((n) => { if (n.dataset.readPath === p) n.remove(); });
+  }
+  return { show, clear, clearPath, clearAll };
 }());
 
-// A load that fails says so at the top of the screen that is open, naming what
-// it could not read (one line per thing, so several failing together all show).
-// Never on the message strip. Falls back to the strip only if no screen is open.
-App.readFailed = function readFailed(text) {
+// A load that fails says so at the top of the screen it was reading FOR, naming
+// what it could not read (one line per thing, so several failing together all
+// show). Never on the message strip.
+//   owners — the id (or ids) of an element on the owning screen. If that screen
+//            is not the one open any more, nothing is written: the person left,
+//            and opening it again reads again.
+//   err    — the error thrown; its request path lets the same read, tried again,
+//            take this line back (done once, in App.api).
+// Falls back to the strip only if the owning screen cannot be found at all.
+App.readFailed = function readFailed(owners, text, err) {
   const message = String(text);
-  const page = document.querySelector('.app-page:not(.hidden)');
+  const pages = (Array.isArray(owners) ? owners : [owners])
+    .map((id) => document.getElementById(id))
+    .filter(Boolean)
+    .map((node) => node.closest('.app-page') || node);
+  if (!pages.length) { App.components.Toast.show(message, { type: 'error' }); return; }
+  const open = pages.find((page) => !page.classList.contains('hidden'));
+  if (!open) return;
   const key = `load:${message.split(':')[0]}`;
-  if (page && App.components.ReadError.show(page, key, `${message}. Open the screen again to retry.`)) return;
-  App.components.Toast.show(message, { type: 'error' });
+  App.components.ReadError.show(open, key, `${message}. Open the screen again to retry.`, err && err.requestPath);
 };
 
 // ---------------------------------------------------------------------------

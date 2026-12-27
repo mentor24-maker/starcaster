@@ -355,10 +355,17 @@ commit if a script or panel draws its own strip, or if a React panel calls
 
 - **A message names its action with an id**, and is taken back by that id,
   never by its words (two screens can fail with the same words).
-- **An error is never lost.** If another message takes its place, it waits and
-  comes back when that message closes, or, when the caller gave an `anchor`,
-  is written again in red beside it. It leaves only on its ×, when the same
-  action is tried again, or when another screen opens.
+- **An error that names its action is never lost.** If another message takes
+  its place, it waits and comes back when that message closes, or, when the
+  caller gave an `anchor`, is written again in red beside it. It leaves only on
+  its ×, when the same action is tried again, or when another screen opens.
+  **An error with no action id is the exception:** it has nothing to be taken
+  back by, so the next message replaces it for good (holding it would bring a
+  fixed failure back after the retry worked). Give every error an id.
+- **A load that fails** writes at the top of the screen it was reading for
+  (`App.readFailed(owner, text, err)`), never on the strip and never on another
+  screen. The same read starting again takes the line back; that happens once,
+  in `App.api`. A read the person started by a click reports in the strip.
 - **A progress line** (`working`) has no timer: it stays until `end(id)` or a
   result with the same id.
 - **Inside a window,** a message shows in that window; an error still there

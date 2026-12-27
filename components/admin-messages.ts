@@ -22,6 +22,7 @@ type ToastApi = {
   show: (text: string, opts?: Record<string, unknown>) => unknown;
   working: (text: string, opts?: Record<string, unknown>) => unknown;
   take: (id: string) => boolean;
+  takePrefix?: (prefix: string) => boolean;
 };
 type ReadErrorApi = {
   show: (pageEl: Element, key: string, text: string) => boolean;
@@ -76,6 +77,11 @@ export function failed(id: string, text: string, anchor?: Element | null): boole
 
 export function end(id: string): void {
   app()?.components?.Toast?.take(id);
+}
+
+/** Drop every message of one panel (its ids share a prefix): a project switch. */
+export function endAll(prefix: string): void {
+  app()?.components?.Toast?.takePrefix?.(prefix);
 }
 
 export function readFailed(pageEl: Element | null, key: string, text: string): boolean {

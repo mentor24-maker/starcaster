@@ -25,3 +25,15 @@ error; a contact that saved but would not redraw is no longer called "not
 saved"; switching a mailbox on or off no longer jumps the page to the top; and
 about thirty "Could not load …" messages now appear at the top of the page they
 belong to instead of on the strip.
+
+Third round: a "Could not load …" line now appears only on the screen that was
+reading, never on whichever screen is open when the failure arrives, and it goes
+away by itself when that same list is read again (done once, in the shared
+request code, not in thirty places). Refresh Queue on YouTube Comments now says
+so when the read fails and keeps the rows on screen instead of emptying them;
+pressing Acquire again clears an old media failure; switching projects on the
+YouTube Outreach and Substack panels drops the previous client's messages; the
+asset list ignores a slow answer for a list that is no longer open; and things
+a click starts (choosing a project image, the hashtag picker) report in the
+strip, where the click happened. The style guide now says plainly that an error
+with no action name is replaced by the next message.

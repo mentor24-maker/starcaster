@@ -898,6 +898,24 @@ App.api = async function api(path, options = {}) {
   return body;
 };
 
+// A read that is tried again takes back its own old load error, once, here
+// (SC-1178): every list reads through this one door, so no screen has to. A
+// failure also carries the path it was reading, so a load error can be matched
+// to it.
+const rawApi = App.api;
+App.api = async function api(path, options = {}) {
+  const method = String((options && options.method) || 'GET').toUpperCase();
+  if (method === 'GET' && App.components && App.components.ReadError) {
+    App.components.ReadError.clearPath(path);
+  }
+  try {
+    return await rawApi(path, options);
+  } catch (err) {
+    if (err && typeof err === 'object' && !err.requestPath) err.requestPath = String(path);
+    throw err;
+  }
+};
+
 /**
  * Read a list from a standard API envelope ({ contacts }, { data }, or nested data).
  */

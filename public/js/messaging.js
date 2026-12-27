@@ -1100,7 +1100,7 @@ App.messaging = (function () {
     try {
       await loadHashtagPickerOptions({});
     } catch (err) {
-      App.readFailed(`Could not load hashtags: ${err.message}`);
+      App.notify(`Could not load hashtags: ${err.message}`, true);
       return false;
     }
 
@@ -1337,7 +1337,7 @@ App.messaging = (function () {
     try {
       await run;
     } catch (err) {
-      App.readFailed(`Could not load thumbnail images: ${err.message}`);
+      App.notify(`Could not load thumbnail images: ${err.message}`, true);
     } finally {
       if (imageAssetOptionsLoading === run) imageAssetOptionsLoading = null;
     }
@@ -1892,7 +1892,7 @@ App.messaging = (function () {
         state.assets = assocState.assets;
       } catch (err) {
         assocState.assets = Array.isArray(state.assets) ? state.assets : [];
-        App.readFailed(`Could not load assets for associations: ${err.message}`);
+        App.readFailed(config.listElId, `Could not load assets for associations: ${err.message}`, err);
       }
       render();
     }
@@ -2559,7 +2559,7 @@ App.messaging = (function () {
       const res = await api('/api/messaging/articles?limit=200');
       renderArticlesTable(Array.isArray(res.articles) ? res.articles : []);
     } catch (err) {
-      App.readFailed(`Could not load articles: ${err.message}`);
+      App.readFailed('messagingArticlesTable', `Could not load articles: ${err.message}`, err);
     }
   }
 
@@ -2684,7 +2684,7 @@ App.messaging = (function () {
       const res = await api('/api/messaging/reports?limit=200');
       renderReportsTable(Array.isArray(res.reports) ? res.reports : []);
     } catch (err) {
-      App.readFailed(`Could not load reports: ${err.message}`);
+      App.readFailed('messagingReportsTable', `Could not load reports: ${err.message}`, err);
     }
   }
 
@@ -2809,7 +2809,7 @@ App.messaging = (function () {
       const res = await api('/api/messaging/white-papers?limit=200');
       renderWhitePapersTable(Array.isArray(res.whitePapers) ? res.whitePapers : []);
     } catch (err) {
-      App.readFailed(`Could not load white papers: ${err.message}`);
+      App.readFailed('messagingWhitePapersTable', `Could not load white papers: ${err.message}`, err);
     }
   }
 
@@ -2934,7 +2934,7 @@ App.messaging = (function () {
       const res = await api('/api/messaging/ebooks?limit=200');
       renderEbooksTable(Array.isArray(res.ebooks) ? res.ebooks : []);
     } catch (err) {
-      App.readFailed(`Could not load eBooks: ${err.message}`);
+      App.readFailed('messagingEbooksTable', `Could not load eBooks: ${err.message}`, err);
     }
   }
 
@@ -3070,7 +3070,7 @@ App.messaging = (function () {
       const res = await api('/api/messaging/tweets?limit=200');
       renderTweetsTable(tweetsListFromApiResponse(res));
     } catch (err) {
-      App.readFailed(`Could not load tweets: ${err.message}`);
+      App.readFailed('messagingTweetsTable', `Could not load tweets: ${err.message}`, err);
     }
   }
 
@@ -3184,7 +3184,7 @@ App.messaging = (function () {
       const res = await api('/api/messaging/hashtags?limit=5000');
       renderHashtagsTable(Array.isArray(res.hashtags) ? res.hashtags : []);
     } catch (err) {
-      App.readFailed(`Could not load hashtags: ${err.message}`);
+      App.readFailed('messagingHashtagsTable', `Could not load hashtags: ${err.message}`, err);
     }
   }
 
@@ -3386,7 +3386,7 @@ App.messaging = (function () {
       const res = await api('/api/messaging/headlines?limit=5000');
       renderHeadlinesTable(Array.isArray(res.headlines) ? res.headlines : []);
     } catch (err) {
-      App.readFailed(`Could not load headlines: ${err.message}`);
+      App.readFailed('messagingHeadlinesTable', `Could not load headlines: ${err.message}`, err);
     }
   }
 
@@ -3577,7 +3577,7 @@ App.messaging = (function () {
       const res = await api('/api/messaging/subheadings?limit=5000');
       renderSubheadingsTable(Array.isArray(res.subheadings) ? res.subheadings : []);
     } catch (err) {
-      App.readFailed(`Could not load sub-headings: ${err.message}`);
+      App.readFailed('messagingSubheadingsTable', `Could not load sub-headings: ${err.message}`, err);
     }
   }
 
@@ -3767,7 +3767,7 @@ App.messaging = (function () {
       const res = await api('/api/messaging/taglines?limit=5000');
       renderTaglinesTable(Array.isArray(res.taglines) ? res.taglines : []);
     } catch (err) {
-      App.readFailed(`Could not load taglines: ${err.message}`);
+      App.readFailed('messagingTaglinesTable', `Could not load taglines: ${err.message}`, err);
     }
   }
 
@@ -3958,7 +3958,7 @@ App.messaging = (function () {
       const res = await api('/api/messaging/pitches?limit=5000');
       renderPitchesTable(Array.isArray(res.pitches) ? res.pitches : []);
     } catch (err) {
-      App.readFailed(`Could not load pitches: ${err.message}`);
+      App.readFailed('messagingPitchesTable', `Could not load pitches: ${err.message}`, err);
     }
   }
 
@@ -4041,7 +4041,7 @@ App.messaging = (function () {
     App.setActivePage('messagingTopicsPage');
     syncAllMessagingFormatFilters();
     refreshMessagingTopics().catch(function (err) {
-      App.readFailed(`Could not load messaging topics: ${err.message}`);
+      App.readFailed('messagingTopicsPage', `Could not load messaging topics: ${err.message}`, err);
     });
     window.setTimeout(function () {
       refreshMessagingTopics().catch(function () { });
@@ -4247,7 +4247,7 @@ App.messaging = (function () {
     App.setActivePage('messagingTagsPage');
     refreshMessagingTopics().catch(function () { });
     refreshMessagingTags().catch(function (err) {
-      App.readFailed(`Could not load messaging tags: ${err.message}`);
+      App.readFailed('messagingTagsPage', `Could not load messaging tags: ${err.message}`, err);
     });
     return false;
   }
@@ -4271,7 +4271,7 @@ App.messaging = (function () {
     updateMessagingContentFilterBar();
     App.setActivePage('messagingManageContentPage');
     refreshMessagingFormats().catch(function (err) {
-      App.readFailed(`Could not load messaging formats: ${err.message}`);
+      App.readFailed('messagingManageContentPage', `Could not load messaging formats: ${err.message}`, err);
     });
   }
 
@@ -4280,7 +4280,7 @@ App.messaging = (function () {
     updateMessagingContentFilterBar();
     App.setActivePage('messagingManageContentPage');
     refreshMessagingFormats().catch(function (err) {
-      App.readFailed(`Could not load messaging formats: ${err.message}`);
+      App.readFailed('messagingManageContentPage', `Could not load messaging formats: ${err.message}`, err);
     });
   }
 
@@ -6879,7 +6879,7 @@ App.messaging = (function () {
         renderTweetsTable(items);
       }
     } catch (err) {
-      App.readFailed(`Could not load ${config.pluralLower}: ${err.message}`);
+      App.readFailed(ids.tableId, `Could not load ${config.pluralLower}: ${err.message}`, err);
     }
   }
 
@@ -7574,7 +7574,7 @@ App.messaging = (function () {
       document.dispatchEvent(new CustomEvent('messaging:topicsUpdated', { detail: { count: categories.length } }));
     } catch (err) {
       console.error('[DEBUG] Failed to fetch topics:', err);
-      App.readFailed(`Could not load messaging topics: ${err.message}`);
+      App.readFailed('messagingTopicsPage', `Could not load messaging topics: ${err.message}`, err);
     }
   }
 
@@ -8073,7 +8073,7 @@ App.messaging = (function () {
             : [];
       renderMessagingTagsTable(tags);
     } catch (err) {
-      App.readFailed(`Could not load messaging tags: ${err.message}`);
+      App.readFailed('messagingTagsPage', `Could not load messaging tags: ${err.message}`, err);
     }
   }
 

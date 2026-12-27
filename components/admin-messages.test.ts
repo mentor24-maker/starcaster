@@ -224,4 +224,65 @@ describe('review fixes (SC-1178 round 2)', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'public/js/assetAssociations.js'), 'utf8');
     expect(src).toContain('if (loadFailure) setBrowserStatus(loadFailure, true)');
   });
+
+  it('a load error is written only on the screen it was reading for', () => {
+    document.body.insertAdjacentHTML('beforeend', '<section id="pageB" class="app-page hidden"><div id="lineB">b</div></section>');
+    // the person left screen B for A before B's read failed
+    win().App.readFailed('lineB', 'Could not load tags: offline', Object.assign(new Error('offline'), { requestPath: '/api/tags' }));
+    expect(document.querySelector('#pageA .c-read-errors__item')).toBeNull();
+    expect(document.querySelector('.c-read-errors__item')).toBeNull(); // not written anywhere
+    expect(strip().textContent).toBe('');
+    // and on its own screen, when open, it shows there
+    win().App.readFailed('line', 'Could not load rows: offline', Object.assign(new Error('offline'), { requestPath: '/api/rows' }));
+    expect(document.querySelector('#pageA .c-read-errors__item')?.textContent).toContain('Could not load rows');
+    expect(strip().textContent).toBe('');
+  });
+
+  it('the same read starting again takes its own load error back, and only its own', async () => {
+    const core = fs.readFileSync(path.join(__dirname, '..', 'public/js/core.js'), 'utf8');
+    const ok = { ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), text: async () => '{"ok":true,"rows":[]}' };
+    const bad = { ok: false, status: 500, statusText: 'x', headers: new Headers({ 'content-type': 'application/json' }), text: async () => '{"ok":false,"error":{"message":"down"}}' };
+    let next: any = bad;
+    (window as any).fetch = async () => next;
+    (0, eval)(core);
+    const api = win().App.api;
+    let caught: any = null;
+    try { await api('/api/rows?limit=5'); } catch (e) { caught = e; }
+    expect(caught.requestPath).toBe('/api/rows?limit=5');
+    win().App.readFailed('line', 'Could not load rows: down', caught);
+    win().App.readFailed('line', 'Could not load logs: down', Object.assign(new Error('down'), { requestPath: '/api/logs' }));
+    expect(document.querySelectorAll('#pageA .c-read-errors__item').length).toBe(2);
+    next = ok;
+    await api('/api/rows?limit=50'); // the read is tried again (other query, same list)
+    const left = Array.from(document.querySelectorAll('#pageA .c-read-errors__item')).map((n) => n.textContent || '');
+    expect(left.length).toBe(1);
+    expect(left[0]).toContain('Could not load logs');
+  });
+
+  it('Refresh Queue reports a failed read instead of showing success and emptying the queue', async () => {
+    const yc = fs.readFileSync(path.join(__dirname, '..', 'public/js/youtubeComments.js'), 'utf8');
+    win().App.api = async (url: string) => { if (url.includes('youtube-comment-agents')) throw new Error('500'); return { videos: [] }; };
+    win().App.notify = () => {};
+    win().App.state = {};
+    win().App.els = {};
+    win().App.setPreview = () => {};
+    (0, eval)(yc);
+    await expect(win().App.youtubeComments.refresh()).rejects.toThrow('500');
+  });
+
+  it('a project switch drops the old client\'s messages by prefix', () => {
+    failed('youtube-outreach:setStatus:1', 'Could not pause "A": offline');
+    done('other:x', 'Saved something else');
+    win().App.components.Toast.takePrefix('youtube-outreach:');
+    vi.advanceTimersByTime(4100);
+    expect(text()).not.toContain('Could not pause');
+    failed('keep:me', 'Stays');
+    win().App.components.Toast.takePrefix('youtube-outreach:');
+    expect(text()).toContain('Stays');
+  });
+
+  it('a reply for a list that is no longer open is ignored', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'public/js/assetAssociations.js'), 'utf8');
+    expect(src).toContain('if (mine !== targetLoadSeq) return;');
+  });
 });

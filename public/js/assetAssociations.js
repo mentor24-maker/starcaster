@@ -87,6 +87,7 @@ App.assetAssociations = (function assetAssociationsModule() {
   let navStack = [];
   let listLoading = false;
   let loadFailure = '';
+  let targetLoadSeq = 0; // a reply for a list no longer open is ignored
   let cachedItems = [];
   let browserFilterQuery = '';
 
@@ -324,12 +325,14 @@ App.assetAssociations = (function assetAssociationsModule() {
     navStack = [];
     cachedItems = [];
     loadFailure = '';
+    targetLoadSeq += 1; listLoading = false;
     clearBrowserFilter();
     renderBrowser();
   }
 
   function pushNav(entry) {
     loadFailure = '';
+    targetLoadSeq += 1; listLoading = false;
     clearBrowserFilter();
     navStack.push(entry);
     renderBrowser();
@@ -339,6 +342,7 @@ App.assetAssociations = (function assetAssociationsModule() {
     if (!navStack.length) return;
     clearBrowserFilter();
     navStack.pop();
+    targetLoadSeq += 1; listLoading = false;
     cachedItems = [];
     renderBrowser();
   }
@@ -459,21 +463,23 @@ App.assetAssociations = (function assetAssociationsModule() {
   }
 
   async function loadTargetItems(config) {
+    const mine = (targetLoadSeq += 1);
     loadFailure = '';
     listLoading = true;
     cachedItems = [];
     renderBrowser();
     try {
       const res = await api(config.endpoint);
+      if (mine !== targetLoadSeq) return;
       cachedItems = extractItems(res, config.keys);
     } catch (err) {
+      if (mine !== targetLoadSeq) return;
       cachedItems = [];
       // Said once, beside the list it could not fill (Alphire UX 7.7).
       loadFailure = `Could not load ${config.label}: ${err.message}. Go back and open it again to retry.`;
-    } finally {
-      listLoading = false;
-      renderBrowser();
     }
+    listLoading = false;
+    renderBrowser();
   }
 
   async function associateWithTarget(config, item) {
