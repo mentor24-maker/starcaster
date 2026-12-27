@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { done, errorText, failed } from '../admin-messages';
+import { confirmDialog } from '../admin-dialog';
 
 /**
  * Settings › Invitations — send, list, and revoke platform invitations.
@@ -236,7 +237,7 @@ export default function InvitationsPanel(): JSX.Element {
   const onRevoke = async (invitation: Invitation) => {
     const api = getAppApi();
     if (!api) return;
-    if (!window.confirm(`Revoke the invitation for ${invitation.email}? Their link stops working immediately.`)) return;
+    if (!(await confirmDialog({ title: 'Revoke invitation', message: `Revoke the invitation for ${invitation.email}? Their link stops working immediately.`, confirmLabel: 'Revoke invitation' }))) return;
     try {
       await api(`${LIST_PATH}/${encodeURIComponent(invitation.id)}/revoke`, { method: 'POST' });
       notify(`invite:revoke:${invitation.id}`, `Invitation for ${invitation.email} revoked`);

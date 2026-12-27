@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { end, failed } from '../admin-messages';
+import { confirmDialog, promptDialog } from '../admin-dialog';
 
 /**
  * CRM › Pipeline (SC-1141, CRM overhaul 3 of 7). A board of columns ("stages")
@@ -158,18 +159,18 @@ export default function CrmPipelineBoard() {
   };
 
   const renameColumn = async (stage: Stage) => {
-    const name = window.prompt('Rename this column', stage.name);
+    const name = await promptDialog({ title: 'Rename column', label: 'Column name', value: stage.name, confirmLabel: 'Rename column', tone: 'save' });
     if (name === null || !name.trim() || name.trim() === stage.name) return;
     await act(`/api/crm/pipeline/stages/${encodeURIComponent(stage.id)}`, { method: 'PATCH', body: JSON.stringify({ name }) }, 'The column could not be renamed.');
   };
 
   const deleteColumn = async (stage: Stage) => {
-    if (!window.confirm(`Delete the column "${stage.name}"? Cards must be moved out first.`)) return;
+    if (!(await confirmDialog({ title: 'Delete column', message: `Delete the column "${stage.name}"? Cards must be moved out first.`, confirmLabel: 'Delete column' }))) return;
     await act(`/api/crm/pipeline/stages/${encodeURIComponent(stage.id)}`, { method: 'DELETE' }, 'The column could not be deleted.');
   };
 
   const removeCard = async (deal: Deal) => {
-    if (!window.confirm('Take this card off the board? The contact stays in the CRM.')) return;
+    if (!(await confirmDialog({ title: 'Remove card', message: `Take "${deal.title || 'this card'}" off the board? The contact stays in the CRM.`, confirmLabel: 'Remove card' }))) return;
     await act(`/api/crm/pipeline/deals/${encodeURIComponent(deal.id)}`, { method: 'DELETE' }, 'The card could not be removed.');
   };
 

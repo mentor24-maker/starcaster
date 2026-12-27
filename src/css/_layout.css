@@ -151,3 +151,27 @@ main {
 .c-inline-error__close:focus-visible {
   opacity: 1;
 }
+
+/* Dialogs (SC-1180, Alphire UX 9.1 to 9.3): every window drawn by the shared
+   Modal takes the surface colour and a 1px strong border, as wide as what is
+   inside it (set in legacy.css) with prose held to 56ch. Admin screens only:
+   the fence keeps a client's published page, and the page the Builder draws
+   inside the admin, on today's look. */
+body.alphire-admin .c-modal__dialog:not(:where(.builder-public-site *)) {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+}
+.c-ask__text {
+  margin: 0 0 var(--space-4);
+  max-width: 56ch;
+}
+.c-ask__label {
+  display: block;
+  margin: 0 0 var(--space-2);
+  font-weight: 600;
+}
+.c-ask__input {
+  width: 100%;
+  min-width: 20rem;
+  box-sizing: border-box;
+}

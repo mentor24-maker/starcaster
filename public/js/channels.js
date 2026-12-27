@@ -353,7 +353,7 @@ App.channels = (function () {
   async function deleteChannel(item) {
     const id = Number(item?.id || 0) || 0;
     if (!id) return notify('Channel id is missing', true);
-    if (!confirm(`Delete channel "${item.channel}"?`)) return;
+    if (!(await App.components.confirmDialog({ title: 'Delete channel', message: `Delete channel "${item.channel}"?`, confirmLabel: 'Delete channel' }))) return;
 
     try {
       await api(`/api/channels/${id}`, { method: 'DELETE' });

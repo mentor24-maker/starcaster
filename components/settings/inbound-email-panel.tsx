@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { PROJECT_EDITOR_OPENED_EVENT } from './project-share-panel';
 import { done, end, errorText, failed, saved } from '../admin-messages';
+import { confirmDialog } from '../admin-dialog';
 
 /**
  * Settings › Projects › (a project) › Email (SC-928): which addresses on the
@@ -425,8 +426,8 @@ export default function InboundEmailPanel() {
       onToggleEnabled={(r) => {
         void write(`${base}/routes/${encodeURIComponent(r.id)}`, { method: 'PATCH', body: { enabled: !r.enabled } }, r.enabled ? `${r.address} is switched off: its email is no longer forwarded.` : `${r.address} is switched on.`, false);
       }}
-      onDelete={(r) => {
-        if (!window.confirm(`Stop receiving email for ${r.address} and delete it? Email sent there afterwards is not forwarded.`)) return;
+      onDelete={async (r) => {
+        if (!(await confirmDialog({ title: 'Delete address', message: `Stop receiving email for ${r.address} and delete it? Email sent there afterwards is not forwarded.`, confirmLabel: 'Delete address' }))) return;
         void write(`${base}/routes/${encodeURIComponent(r.id)}`, { method: 'DELETE' }, `Deleted ${r.address}.`, false);
       }}
       onToggleLog={(id) => setLogOpenId((cur) => (cur === id ? '' : id))}

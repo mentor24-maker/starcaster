@@ -282,7 +282,7 @@ beforeEach(() => {
   nextDraft = "Slowing the toss down in that clip fixed my serve. Does it work for a kick serve too?";
   activeProject = "proj_doe";
   requests = [];
-  (window as unknown as { App: unknown }).App = { api: vi.fn(fakeApi) };
+  (window as unknown as { App: unknown }).App = { api: vi.fn(fakeApi), components: { confirmDialog: vi.fn(async () => true) } };
 });
 
 afterEach(() => {
@@ -364,7 +364,8 @@ describe("YouTube outreach screen", () => {
   it("deletes a row only after confirming", async () => {
     stores.proj_doe.targets = [target("abc", "First video")];
     await mount();
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const confirm = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    (window as unknown as { App: { components: { confirmDialog: unknown } } }).App.components.confirmDialog = confirm;
     await click(button("Delete", row("abc")));
     expect(stores.proj_doe.targets).toHaveLength(1);
     await click(button("Delete", row("abc")));

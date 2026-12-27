@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { done, end, errorText, failed } from '../admin-messages';
+import { confirmDialog } from '../admin-dialog';
 
 /**
  * CRM › Contact › History (SC-1140, CRM overhaul 2 of 7). One timeline per
@@ -218,7 +219,11 @@ export default function CrmTimelinePanel() {
 
   const removeNote = async (noteId: string) => {
     const api = getApi();
-    if (!api || !contactId || !window.confirm('Delete this entry? This cannot be undone.')) return;
+    if (!api || !contactId) return;
+    const entry = timeline?.events.find((e) => e.noteId === noteId);
+    const entryText = String(entry?.detail || entry?.title || '').trim();
+    const entryName = entryText ? `"${entryText.length > 60 ? `${entryText.slice(0, 60)}…` : entryText}"` : 'this entry';
+    if (!(await confirmDialog({ title: 'Delete entry', message: `Delete ${entryName}? This cannot be undone.`, confirmLabel: 'Delete entry' }))) return;
     end(`crm-timeline:delete:${noteId}`);
     try {
       await api(`/api/crm/contacts/${encodeURIComponent(contactId)}/timeline/notes/${encodeURIComponent(noteId)}`, { method: 'DELETE' });

@@ -6,6 +6,7 @@
  *
  *   App.components.DataGrid(options)   — sortable, filterable table
  *   App.components.Modal(options)      — dialog with header, body, footer
+ *   App.components.confirmDialog(opts) — the shared "are you sure?" (promise); promptDialog for one text answer
  *   App.components.Card(options)       — titled card with optional actions
  *   App.components.Toast               — toast notification manager
  *
@@ -385,6 +386,7 @@ App.components.Modal = function Modal(opts) {
 
   // Trap Escape key
   function onKeydown(e) {
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Escape') close();
   }
 
@@ -422,6 +424,128 @@ App.components.Modal = function Modal(opts) {
 
   return { el: backdrop, open, close, setBody: setBodyContent, destroy };
 };
+
+// ---------------------------------------------------------------------------
+// 2b. Ask (SC-1180, Alphire UX 9) — the one "are you sure?" dialog
+// ---------------------------------------------------------------------------
+
+/**
+ * The shared admin question. It replaces the browser's own confirm() and
+ * prompt() boxes, which no stylesheet can reach. Both answer LATER, so
+ * the caller awaits them; nothing the question guards happens before the
+ * answer, and a second press while one is open does nothing.
+ *
+ *   await App.components.confirmDialog({ title, message, confirmLabel, tone })
+ *       -> true only when the named button is pressed; Cancel, the corner ×,
+ *          and Escape all answer false; a click outside does nothing.
+ *   await App.components.promptDialog({ title, label, value, confirmLabel })
+ *       -> the text typed, or null for every way out.
+ *
+ * tone: 'danger' (red, a delete), 'save' (green), anything else blue.
+ * The keyboard stays inside the box and focus goes back to the button that
+ * opened it. Cancel takes focus first so a stray Enter never deletes.
+ */
+(function () {
+  let openAsk = null;
+
+  function ask(opts, withInput) {
+    // A second question while one is open is refused, not stacked.
+    if (openAsk) return Promise.resolve(withInput ? null : false);
+    const o = opts || {};
+    const opener = document.activeElement;
+    const tone = o.tone || (withInput ? 'primary' : 'danger');
+    const confirmLabel = o.confirmLabel || (withInput ? 'Save' : 'Confirm');
+
+    return new Promise((resolve) => {
+      let settled = false;
+      let modal = null;
+      let input = null;
+
+      const body = h('div', { class: 'c-ask' });
+      const lines = Array.isArray(o.message) ? o.message : String(o.message || '').split(/\n{2,}/);
+      for (const line of lines) {
+        if (line instanceof Node) body.appendChild(line);
+        else if (String(line).trim()) body.appendChild(h('p', { class: 'c-ask__text' }, String(line).trim()));
+      }
+      if (withInput) {
+        input = h('input', { type: 'text', class: 'c-ask__input', 'aria-label': o.label || o.title || 'Value' });
+        input.value = o.value == null ? '' : String(o.value);
+        if (o.label) body.appendChild(h('label', { class: 'c-ask__label' }, String(o.label)));
+        body.appendChild(input);
+      }
+
+      function finish(yes) {
+        if (settled) return;
+        settled = true;
+        const value = withInput ? (yes ? input.value : null) : Boolean(yes);
+        document.removeEventListener('keydown', onKey, true);
+        openAsk = null;
+        if (modal) modal.close();
+        if (opener && opener.isConnected && typeof opener.focus === 'function') opener.focus();
+        resolve(value);
+      }
+
+      function onKey(e) {
+        if (!modal || !modal.el.isConnected) return;
+        // Accepting a word in an input method editor (Japanese, Chinese,
+        // Korean) must not submit or close, as the browser's prompt() did not.
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          finish(false);
+          return;
+        }
+        if (e.key === 'Enter' && input && e.target === input) {
+          e.preventDefault();
+          finish(true);
+          return;
+        }
+        if (e.key === 'Tab') {
+          const items = Array.from(modal.el.querySelectorAll('button, input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+            .filter((el) => !el.disabled);
+          if (!items.length) return;
+          const first = items[0];
+          const last = items[items.length - 1];
+          if (e.shiftKey && (document.activeElement === first || !modal.el.contains(document.activeElement))) {
+            e.preventDefault(); last.focus();
+          } else if (!e.shiftKey && (document.activeElement === last || !modal.el.contains(document.activeElement))) {
+            e.preventDefault(); first.focus();
+          }
+        }
+      }
+
+      modal = App.components.Modal({
+        title: o.title || (withInput ? 'Enter a value' : 'Are you sure?'),
+        body,
+        dialogClass: 'c-ask-dialog',
+        closeOnBackdrop: false,
+        onClose: () => finish(false),
+        actions: [
+          { label: o.cancelLabel || 'Cancel', onClick: () => finish(false) },
+          {
+            label: confirmLabel,
+            danger: tone === 'danger',
+            save: tone === 'save',
+            primary: tone !== 'danger' && tone !== 'save',
+            onClick: () => finish(true),
+          },
+        ],
+      });
+      openAsk = modal;
+      document.addEventListener('keydown', onKey, true);
+      modal.open();
+      if (input) { input.focus(); input.select(); }
+      else {
+        const cancel = modal.el.querySelector('.c-modal__footer .btn');
+        if (cancel) cancel.focus();
+      }
+    });
+  }
+
+  App.components.confirmDialog = (opts) => ask(opts, false);
+  App.components.promptDialog = (opts) => ask(opts, true);
+})();
 
 // ---------------------------------------------------------------------------
 // 3. Card

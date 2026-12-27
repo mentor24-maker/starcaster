@@ -255,10 +255,7 @@ App.settings = (function () {
     if (role !== 'owner') return notify('Only project owners can delete a project', true);
 
     if (!App.components || typeof App.components.Modal !== 'function') {
-      const purgeAssociated = window.confirm(
-        `Delete "${name}" and all associated data?\n\nOK = delete project data too\nCancel = delete project only`
-      );
-      performDeleteProject(id, { purgeAssociated, name });
+      notify('The dialog is not available. Reload the page and try again.', true);
       return;
     }
 
@@ -891,7 +888,7 @@ App.settings = (function () {
         actionsCell.className = 'actions-col';
         if (isOwner && String(member.userId || '') !== String(App.auth?.user?.id || '')) {
           const removeBtn = App.makeIconButton('delete', 'Remove', async () => {
-            if (!confirm(`Remove ${member.email || member.userId} from this project?`)) return;
+            if (!(await App.components.confirmDialog({ title: 'Remove member', message: `Remove ${member.email || member.userId} from this project?`, confirmLabel: 'Remove member' }))) return;
             try {
               const answer = await api(`/api/projects/${encodeURIComponent(projectId)}/members/${encodeURIComponent(member.userId)}`, { method: 'DELETE' });
               const out = (answer && answer.data) || answer || {};
@@ -1096,7 +1093,8 @@ App.settings = (function () {
       btn.addEventListener('click', async () => {
         const uid = String(btn.dataset.id || '').trim();
         if (!uid) return;
-        if (!confirm('Remove this admin user? They will immediately lose access.')) return;
+        const adminEmail = String(btn.getAttribute('aria-label') || '').replace(/^Remove\s+/, '').trim() || 'this admin user';
+        if (!(await App.components.confirmDialog({ title: 'Remove admin user', message: 'Remove ' + adminEmail + '? They will immediately lose access.', confirmLabel: 'Remove admin user' }))) return;
         try {
           const pid = getSettingsDetailProjectId();
           const deleteUrl = `/api/admin/users/${encodeURIComponent(uid)}${pid ? '?projectId=' + encodeURIComponent(pid) : ''}`;
@@ -1820,7 +1818,7 @@ App.settings = (function () {
       actionsTd.appendChild(editBtn);
       if (cfg) {
         const deleteBtn = App.makeIconButton('delete', `Delete ${row.label} API`, async () => {
-          if (!confirm(`Delete API credentials for ${row.label}?`)) return;
+          if (!(await App.components.confirmDialog({ title: 'Delete API credentials', message: `Delete API credentials for ${row.label}?`, confirmLabel: 'Delete credentials' }))) return;
           try {
             await deleteApiConfig(row.provider);
             clearApiSettingsForm();
@@ -1972,7 +1970,9 @@ App.settings = (function () {
   }
 
   async function disconnectFacebookPage() {
-    if (!window.confirm('Disconnect the Facebook Page from this project?')) return;
+    const fbConn = connectionOpsState.facebookConnection || null;
+    const fbPageName = String(fbConn?.pageName || '').trim();
+    if (!(await App.components.confirmDialog({ title: 'Disconnect Facebook Page', message: 'Disconnect ' + (fbPageName ? 'the Facebook Page "' + fbPageName + '"' : 'the Facebook Page') + ' from this project?', confirmLabel: 'Disconnect Page' }))) return;
     await api('/api/promote/social/facebook/connection', { method: 'DELETE' });
     connectionOpsState.facebookConnection = null;
     await refreshConnectionOps('facebook');

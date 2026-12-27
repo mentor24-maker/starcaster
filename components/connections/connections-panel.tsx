@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { done, end, errorText, failed } from '../admin-messages';
+import { confirmDialog } from '../admin-dialog';
 
 /**
  * Settings › Connections — the screen a client uses to let Starcaster post on
@@ -722,7 +723,7 @@ export default function ConnectionsPanel(): JSX.Element {
   const onDisconnect = async (card: ConnectionCard) => {
     const api = getAppApi();
     if (!api) return;
-    if (!window.confirm(disconnectConfirmMessage(card))) return;
+    if (!(await confirmDialog({ title: `Disconnect ${card.displayName}`, message: disconnectConfirmMessage(card), confirmLabel: 'Disconnect' }))) return;
 
     setBusyProvider(card.provider);
     end(`disconnect:${card.provider}`);

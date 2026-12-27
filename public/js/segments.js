@@ -302,7 +302,7 @@ App.segments = (function () {
         }
       }, { marginLeft: '0.4rem' });
       const deleteBtn = App.makeIconButton('delete', 'Delete Segment', async () => {
-        if (!window.confirm(`Delete segment "${segment.name}"?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete segment', message: `Delete segment "${segment.name}"?`, confirmLabel: 'Delete segment' }))) return;
         try {
           await api(`/api/segments/${encodeURIComponent(segment.id)}`, { method: 'DELETE' });
           if (String(activeViewedSegmentId) === String(segment.id)) {
