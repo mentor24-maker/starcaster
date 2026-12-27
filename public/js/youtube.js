@@ -1511,15 +1511,20 @@ App.youtube = (function () {
       editorEl.focus();
       document.execCommand('insertUnorderedList');
     }));
-    toolbar.appendChild(makeBtn('Link', 'Insert link', function() {
+    toolbar.appendChild(makeBtn('Link', 'Insert link', async function() {
       editorEl.focus();
-      var url = window.prompt('Enter URL (https://...)', 'https://');
+      // The dialog takes focus, so remember what was selected and put it back.
+      var sel = window.getSelection();
+      var saved = sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+      var url = await App.components.promptDialog({ title: 'Insert link', label: 'URL (https://...)', value: 'https://', confirmLabel: 'Insert link', tone: 'save' });
       if (!url) return;
       var clean = safeText(url);
       if (!/^https?:\/\//i.test(clean)) {
         notify('URL must start with http:// or https://', true);
         return;
       }
+      editorEl.focus();
+      if (saved) { sel.removeAllRanges(); sel.addRange(saved); }
       document.execCommand('createLink', false, clean);
     }));
     return toolbar;
@@ -1729,8 +1734,8 @@ App.youtube = (function () {
       deleteBtn.type = 'button';
       deleteBtn.className = 'btn btn-sm btn-danger';
       deleteBtn.textContent = 'Delete';
-      deleteBtn.addEventListener('click', function() {
-        if (!window.confirm('Delete ' + bundle.entityLabel + ' "' + (safeText(row && row.name) || rowId) + '"?')) return;
+      deleteBtn.addEventListener('click', async function() {
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: 'Delete ' + bundle.entityLabel + ' "' + (safeText(row && row.name) || rowId) + '"?', confirmLabel: 'Delete' }))) return;
         var nextRows = bundle.getRows().filter(function(item) {
           return safeText(item && item.id) !== rowId;
         });
@@ -1822,13 +1827,13 @@ App.youtube = (function () {
     }
 
     if (deleteCheckedBtn) {
-      deleteCheckedBtn.addEventListener('click', function() {
+      deleteCheckedBtn.addEventListener('click', async function() {
         var selected = bundle.getSelected();
         if (!selected.size) {
           notify('Select at least one ' + bundle.entityLabel + ' row to delete.', true);
           return;
         }
-        if (!window.confirm('Delete ' + selected.size + ' checked ' + bundle.entityLabel + ' row(s)?')) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: 'Delete ' + selected.size + ' checked ' + bundle.entityLabel + ' row(s)?', confirmLabel: 'Delete' }))) return;
         var selectedSet = new Set(Array.from(selected));
         var rows = bundle.getRows().filter(function(row) {
           return !selectedSet.has(safeText(row && row.id));
@@ -2003,8 +2008,8 @@ App.youtube = (function () {
       deleteBtn.type = 'button';
       deleteBtn.className = 'btn btn-sm btn-danger';
       deleteBtn.textContent = 'Delete';
-      deleteBtn.addEventListener('click', function() {
-        if (!window.confirm('Delete this rules/guides row?')) return;
+      deleteBtn.addEventListener('click', async function() {
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: 'Delete this rules/guides row?', confirmLabel: 'Delete' }))) return;
         youtubeMinerRuleGuideRows = youtubeMinerRuleGuideRows.filter(function(item) {
           return safeText(item && item.id) !== rowId;
         });
@@ -2078,12 +2083,12 @@ App.youtube = (function () {
     }
 
     if (deleteBtn) {
-      deleteBtn.addEventListener('click', function() {
+      deleteBtn.addEventListener('click', async function() {
         if (!youtubeMinerRuleGuideSelectedIds.size) {
           notify('Select at least one rules/guides row to delete.', true);
           return;
         }
-        if (!window.confirm('Delete ' + youtubeMinerRuleGuideSelectedIds.size + ' selected rules/guides row(s)?')) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: 'Delete ' + youtubeMinerRuleGuideSelectedIds.size + ' selected rules/guides row(s)?', confirmLabel: 'Delete' }))) return;
         var selected = new Set(Array.from(youtubeMinerRuleGuideSelectedIds));
         youtubeMinerRuleGuideRows = youtubeMinerRuleGuideRows.filter(function(row) {
           return !selected.has(safeText(row && row.id));
@@ -4693,9 +4698,9 @@ App.youtube = (function () {
       if (commentMatch) {
         commentsBtn.classList.add('tiny-btn-blue');
       }
-      var delBtn          = mkBtn('Delete',           function() {
+      var delBtn          = mkBtn('Delete',           async function() {
         if (!commentRunId) return notify('No comment run is available to delete for this video.', true);
-        if (!confirm('Delete analyzed comment run ' + commentRunId + '?')) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: 'Delete analyzed comment run ' + commentRunId + '?', confirmLabel: 'Delete' }))) return;
         deleteCommentRun(commentRunId).catch(function(e) { notify(e.message, true); });
       });
 
@@ -4903,9 +4908,9 @@ App.youtube = (function () {
         form.topic.value = safeText(item && item.topic);
         App.setActivePage('editYoutubeTopicPage');
       }, { marginLeft: '8px' });
-      var deleteBtn = App.makeIconButton('delete', 'Delete Topic', function() {
+      var deleteBtn = App.makeIconButton('delete', 'Delete Topic', async function() {
         if (!item || !item.id) return notify('Topic id is missing', true);
-        if (!confirm('Delete topic "' + safeText(item.topic) + '"?')) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: 'Delete topic "' + safeText(item.topic) + '"?', confirmLabel: 'Delete' }))) return;
         api('/api/acquire/youtube-topics/' + encodeURIComponent(item.id), { method: 'DELETE' })
           .then(function() {
             if (runFilters.topic === safeText(item.topic)) {
@@ -5049,7 +5054,7 @@ App.youtube = (function () {
     notify('Comment run deleted (' + id + ')');
   }
 
-  function bulkDeleteSelectedRepositoryRows() {
+  async function bulkDeleteSelectedRepositoryRows() {
     var selectedRows = getSelectedYoutubeRows();
     var videoRecordIds = [];
     var detailRunIds = [];
@@ -5077,7 +5082,7 @@ App.youtube = (function () {
       notify('No repository rows are available to delete for the checked videos.', true);
       return Promise.resolve();
     }
-    if (!confirm('Delete ' + selectedRows.length + ' selected repository row' + (selectedRows.length === 1 ? '' : 's') + '?')) {
+    if (!(await App.components.confirmDialog({ title: 'Delete', message: 'Delete ' + selectedRows.length + ' selected repository row' + (selectedRows.length === 1 ? '' : 's') + '?', confirmLabel: 'Delete' }))) {
       return Promise.resolve();
     }
     var requests = [];

@@ -1013,7 +1013,7 @@
   }
 
   async function editGenerationName(assetId, currentName) {
-     const newName = prompt('Enter a new name for this video job:', currentName);
+     const newName = await App.components.promptDialog({ title: 'Rename video job', label: 'New name for this video job', value: currentName, confirmLabel: 'Rename', tone: 'save' });
      if (newName === null || newName === currentName) return;
      if (!newName.trim()) return App.notify('Name cannot be completely empty.', true);
      
@@ -1031,7 +1031,7 @@
    }
 
   async function cancelGeneration(assetId) {
-    if (!confirm('Are you sure you want to send a cancellation signal to the Fal AI cloud engine?')) return;
+    if (!(await App.components.confirmDialog({ title: 'Cancel video job', message: 'Send a cancellation signal to the Fal AI cloud engine? A job that has already finished cannot be cancelled.', confirmLabel: 'Cancel job' }))) return;
     try {
       if (galleryPollers[assetId]) {
         clearInterval(galleryPollers[assetId]);
@@ -1049,7 +1049,7 @@
   }
 
   async function deleteGeneration(assetId) {
-    if (!confirm('Are you sure you want to permanently delete this video generation record from the database?')) return;
+    if (!(await App.components.confirmDialog({ title: 'Delete', message: 'Are you sure you want to permanently delete this video generation record from the database?', confirmLabel: 'Delete' }))) return;
     try {
       if (galleryPollers[assetId]) {
         clearInterval(galleryPollers[assetId]);
@@ -1147,7 +1147,7 @@
   async function deleteSelectedGenerations() {
      const checked = Array.from(document.querySelectorAll('input[name="genItem"]:checked'));
      if (checked.length === 0) return;
-     if (!confirm(`Are you sure you want to rigorously delete ${checked.length} generation task(s)?`)) return;
+     if (!(await App.components.confirmDialog({ title: 'Delete', message: `Are you sure you want to rigorously delete ${checked.length} generation task(s)?`, confirmLabel: 'Delete' }))) return;
 
      App.notify('Deleting bulk generations...', true);
      for (const cb of checked) {

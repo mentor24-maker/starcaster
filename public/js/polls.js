@@ -51,7 +51,7 @@ App.polls = (function() {
         div.style.textAlign = 'right';
         const editBtn = makeIconButton('edit', 'Edit Poll', () => openForm(row));
         const delBtn = makeIconButton('delete', 'Delete Poll', async () => {
-          if (!confirm('Are you sure you want to delete this poll?')) return;
+          if (!(await App.components.confirmDialog({ title: 'Delete poll', message: `Delete the poll "${App.components.excerpt(row.question) || row.id}"? This cannot be undone.`, confirmLabel: 'Delete poll' }))) return;
           try {
             await api(`/api/polls/${encodeURIComponent(row.id)}`, { method: 'DELETE' });
             notify('Poll deleted');
@@ -83,7 +83,7 @@ App.polls = (function() {
           label: 'Delete Selected',
           danger: true,
           onClick: async (selectedIds, clearSelection) => {
-            if (!confirm(`Are you sure you want to delete ${selectedIds.length} poll(s)?`)) return;
+            if (!(await App.components.confirmDialog({ title: 'Delete', message: `Are you sure you want to delete ${selectedIds.length} poll(s)?`, confirmLabel: 'Delete' }))) return;
             try {
               await Promise.all(selectedIds.map(id => api(`/api/polls/${encodeURIComponent(id)}`, { method: 'DELETE' })));
               notify(`${selectedIds.length} poll(s) deleted`);
@@ -208,7 +208,7 @@ App.polls = (function() {
           // The server counts the votes a removed answer would take with it
           // and refuses until the person says yes.
           if (err.code !== 'VOTES_AT_RISK') throw err;
-          if (!confirm(err.message.replace(' Nothing was saved.', '') + ' Remove anyway?')) return;
+          if (!(await App.components.confirmDialog({ title: 'Remove answer and its votes', message: err.message.replace(' Nothing was saved.', '') + ' Remove anyway?', confirmLabel: 'Remove anyway' }))) return;
           await patch({ confirmRemoveVotes: true });
         }
         notify('Poll updated');

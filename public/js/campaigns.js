@@ -2083,7 +2083,7 @@ App.campaigns = (function () {
         cloneCampaign(campaign);
       }, { marginLeft: '8px' });
       const deleteBtn = App.makeIconButton('delete', 'Delete Campaign', async () => {
-        if (!confirm(`Delete campaign "${safeText(campaign.name) || campaign.id}"?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete campaign "${safeText(campaign.name) || campaign.id}"?`, confirmLabel: 'Delete' }))) return;
         try {
           await api(`/api/campaigns/${encodeURIComponent(campaign.id)}`, { method: 'DELETE' });
           notify('Campaign deleted');

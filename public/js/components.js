@@ -543,6 +543,12 @@ App.components.Modal = function Modal(opts) {
     });
   }
 
+  // A short, one-line piece of an item's text for a question's wording.
+  App.components.excerpt = (text, max) => {
+    const t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    const n = max || 60;
+    return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t;
+  };
   App.components.confirmDialog = (opts) => ask(opts, false);
   App.components.promptDialog = (opts) => ask(opts, true);
 })();

@@ -1765,6 +1765,38 @@ function checkOneMessageRule(files) {
 }
 
 // ---------------------------------------------------------------------------
+// P1 — no browser pop-up in an admin file (Alphire UX 9, SC-1180, SC-1181).
+//
+// alert(), confirm() and prompt() draw the browser's own box, which no
+// stylesheet reaches. Admin questions go through App.components.confirmDialog /
+// promptDialog (components/admin-dialog.ts in React), and messages through the
+// strip. NOT COVERED: the Builder's own questions (rule 11.1) — builder.js,
+// richtext.js, and everything under components/builder/ or named builder-*.
+// ---------------------------------------------------------------------------
+const P1_NOT_COVERED = /^(public\/js\/(builder|richtext)\.js|components\/builder\/.+|components\/builder-[^/]+|components\/admin-builder-editor\.tsx|components\/.+\.test\.tsx?)$/;
+function p1Problems(file, src) {
+  const out = [];
+  if (P1_NOT_COVERED.test(file)) return out;
+  if (!/^(public\/js\/[^/]+\.js|components\/.+\.tsx?)$/.test(file)) return out;
+  src.split('\n').forEach((l, i) => {
+    if (/^\s*(\/\/|\*|\/\*)/.test(l)) return;
+    const code = l.replace(/\/\/.*$/, '');
+    if (/(^|[^.\w$])(?:window\.)?(alert|confirm|prompt)\s*\(/.test(code)) {
+      out.push({ line: i + 1, why: 'opens a browser pop-up; use App.components.confirmDialog / promptDialog (components/admin-dialog.ts in React) or a message in the strip' });
+    }
+  });
+  return out;
+}
+function checkNoBrowserPopups(files) {
+  for (const f of files) {
+    if (!fs.existsSync(f)) continue;
+    for (const p of p1Problems(f, fs.readFileSync(f, 'utf8'))) {
+      failures.push(`[P1] ${f}:${p.line}  ${p.why}\n      (docs/ALPHIRE_UX.md, "Dialogs")`);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 
 function run({ all = false } = {}) {
   failures.length = 0;
@@ -1806,6 +1838,9 @@ function run({ all = false } = {}) {
     // M1 is gated repo-wide from day one: SC-1178 moved every panel onto the one
     // message script, so anything it catches is new.
     checkOneMessageRule(sh("git ls-files 'public/js/*.js' 'components/**/*.tsx' 'components/**/*.ts'").split('\n').filter(Boolean));
+    // P1 is gated repo-wide from day one: SC-1180 and SC-1181 moved every admin
+    // question onto the one dialog, so anything it catches is new.
+    checkNoBrowserPopups(sh("git ls-files 'public/js/*.js' 'components/**/*.tsx' 'components/**/*.ts'").split('\n').filter(Boolean));
   } else {
     const files = stagedFiles();
     if (!files.length) return { failures, notes };
@@ -1824,6 +1859,7 @@ function run({ all = false } = {}) {
     checkScreenTitles(files);
     checkBoxLabels(files);
     checkOneMessageRule(files);
+    checkNoBrowserPopups(files);
     // The paint check reads the css and the admin files together, so a change to
     // either side re-reads both.
     if (files.some((f) => /^(src\/css\/|src\/pages\/|src\/layout\.html|public\/js\/|components\/)/.test(f))) {
@@ -1847,7 +1883,7 @@ function run({ all = false } = {}) {
 // w8NumberFields is exported for scripts/builder/uiDoctrineSizeStep.test.js —
 // the parser is the part with edge cases, and a checker nobody tests is a
 // checker that can silently stop catching things.
-module.exports = { run, w8NumberFields, b1SaveButtonsMissingClass, b2Problems, b2CreatedProblems, b2IconOnlyProblems, b2KindProblems, b2AllProblems, b2IconClassReplacedProblems, b2PaintProblems, b2ParentPaintProblems, h1Problems, f1Problems, f1ScriptProblems, f1JsxProblems, f1DuplicateBoxIds };
+module.exports = { run, w8NumberFields, b1SaveButtonsMissingClass, b2Problems, b2CreatedProblems, b2IconOnlyProblems, b2KindProblems, b2AllProblems, b2IconClassReplacedProblems, b2PaintProblems, b2ParentPaintProblems, h1Problems, p1Problems, f1Problems, f1ScriptProblems, f1JsxProblems, f1DuplicateBoxIds };
 
 if (require.main === module) {
   if (String(process.env.SKIP_CONVENTIONS || '') === '1') {

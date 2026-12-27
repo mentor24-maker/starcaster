@@ -130,3 +130,42 @@ describe('the CRM delete-contact question names the contact (SC-1180 review)', (
     expect(asked[0]).not.toContain('ann@example.test');
   });
 });
+
+/**
+ * SC-1181: the call sites. The vanilla screens are closures that cannot be
+ * loaded on their own, so this reads their source for the two cases that
+ * matter: a question that PUBLISHES, and a BULK delete. In each, the question
+ * is asked before any request is sent, and a "no" returns first.
+ */
+describe('call sites ask before they act', () => {
+  const read = (f: string) => fs.readFileSync(path.join(__dirname, '..', 'public/js', f), 'utf8');
+  const body = (src: string, start: string, len = 900) => {
+    const i = src.indexOf(start);
+    expect(i).toBeGreaterThan(-1);
+    return src.slice(i, i + len);
+  };
+
+  it('publishing to Facebook asks first and stops on No', () => {
+    const b = body(read('promoteSocial.js'), 'async function approveFacebookPersonalPost');
+    const ask = b.indexOf('confirmDialog');
+    expect(ask).toBeGreaterThan(-1);
+    expect(b.slice(ask)).toMatch(/\)\)\) return;/);
+    expect(b.indexOf('promoteSocialApi(')).toBeGreaterThan(ask);
+  });
+
+  it('deleting selected assets asks first and stops on No', () => {
+    const b = body(read('assets.js'), 'confirmDialog({ title: \'Delete\', message: `Delete ${ids.length} selected', 400);
+    expect(b).toMatch(/\)\)\) return;/);
+    const src = read('assets.js');
+    const at = src.indexOf('Delete ${ids.length} selected asset');
+    expect(src.slice(at, at + 1200)).toContain('DELETE');
+    expect(src.slice(at - 600, at)).not.toContain('method: \'DELETE\'');
+  });
+
+  it('excerpt shortens long text to one line', async () => {
+    const ex = (window as any).App.components.excerpt as (t: string, n?: number) => string;
+    expect(ex('  a\n\n b  ')).toBe('a b');
+    expect(ex('x'.repeat(100), 10)).toBe('xxxxxxxxx…');
+    expect(ex(null)).toBe('');
+  });
+});

@@ -1327,13 +1327,13 @@ App.assets = (function () {
     }
   }
 
-  async function deleteById(assetId) {
+  async function deleteById(assetId, asset) {
     const id = Number(assetId || 0);
     if (!id) {
       notify('This asset cannot be deleted yet. Run the SQL migration to add the id column.', true);
       return;
     }
-    if (!confirm('Delete this asset?')) return;
+    if (!(await App.components.confirmDialog({ title: 'Delete asset', message: `Delete ${asset && (asset.assetName || asset.asset_name) ? '"' + App.components.excerpt(asset.assetName || asset.asset_name) + '"' : 'this asset'}? This cannot be undone.`, confirmLabel: 'Delete asset' }))) return;
 
     try {
       await api(`/api/assets/${id}`, { method: 'DELETE' });
@@ -1534,7 +1534,7 @@ App.assets = (function () {
           if (App.assetAssociations?.openModal) App.assetAssociations.openModal(asset);
         });
         const editBtn = App.makeIconButton('edit', 'Edit Asset', () => beginEdit(asset));
-        const deleteBtn = App.makeIconButton('delete', 'Delete Asset', () => deleteById(assetId), { danger: true });
+        const deleteBtn = App.makeIconButton('delete', 'Delete Asset', () => deleteById(assetId, asset), { danger: true });
         App.finishTableActionsCell(actionsTd, linkBtn, editBtn, deleteBtn);
       } else {
         actionsTd.classList.add('actions-col');
@@ -1971,7 +1971,7 @@ App.assets = (function () {
       notify('Select one or more assets first', true);
       return;
     }
-    if (!confirm(`Delete ${ids.length} selected asset${ids.length === 1 ? '' : 's'}?`)) return;
+    if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete ${ids.length} selected asset${ids.length === 1 ? '' : 's'}?`, confirmLabel: 'Delete' }))) return;
 
     try {
       for (const id of ids) {

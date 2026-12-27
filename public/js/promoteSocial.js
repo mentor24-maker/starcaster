@@ -281,7 +281,7 @@ App.promoteSocial = (function () {
   }
 
   async function approveFacebookPersonalPost(post) {
-    if (!confirm('Approve this Facebook Personal preview and publish the post?')) return;
+    if (!(await App.components.confirmDialog({ title: 'Publish to Facebook', message: 'Approve this Facebook Personal preview and publish the post?', confirmLabel: 'Approve and publish', tone: 'primary' }))) return;
     await promoteSocialApi(
       `/api/promote/social/posts/${encodeURIComponent(post.id)}/facebook-personal/approve`,
       { method: 'POST' }
@@ -605,7 +605,7 @@ App.promoteSocial = (function () {
       }));
 
       actionButtons.push(App.makeIconButton('delete', 'Delete', async function () {
-        if (!confirm('Delete this social post?')) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete social post', message: `Delete the social post "${App.components.excerpt(post.text) || post.id}"? This cannot be undone.`, confirmLabel: 'Delete post' }))) return;
         try {
           await promoteSocialApi(`/api/promote/social/posts/${encodeURIComponent(post.id)}`, { method: 'DELETE' });
           notify('Social post deleted');

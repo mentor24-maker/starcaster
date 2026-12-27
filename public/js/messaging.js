@@ -2535,7 +2535,7 @@ App.messaging = (function () {
       });
 
       const deleteBtn = App.makeIconButton('delete', 'Delete Article', async function () {
-        if (!confirm(`Delete article "${title}"?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete article "${title}"?`, confirmLabel: 'Delete' }))) return;
         try {
           await api(`/api/messaging/articles/${encodeURIComponent(article.id)}`, { method: 'DELETE' });
           notify('Article deleted');
@@ -2660,7 +2660,7 @@ App.messaging = (function () {
       });
 
       const deleteBtn = App.makeIconButton('delete', 'Delete Report', async function () {
-        if (!confirm(`Delete report "${title}"?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete report "${title}"?`, confirmLabel: 'Delete' }))) return;
         try {
           await api(`/api/messaging/reports/${encodeURIComponent(report.id)}`, { method: 'DELETE' });
           notify('Report deleted');
@@ -2785,7 +2785,7 @@ App.messaging = (function () {
       });
 
       const deleteBtn = App.makeIconButton('delete', 'Delete White Paper', async function () {
-        if (!confirm(`Delete white paper "${title}"?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete white paper "${title}"?`, confirmLabel: 'Delete' }))) return;
         try {
           await api(`/api/messaging/white-papers/${encodeURIComponent(whitePaper.id)}`, { method: 'DELETE' });
           notify('White paper deleted');
@@ -2910,7 +2910,7 @@ App.messaging = (function () {
       });
 
       const deleteBtn = App.makeIconButton('delete', 'Delete eBook', async function () {
-        if (!confirm(`Delete eBook "${title}"?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete eBook "${title}"?`, confirmLabel: 'Delete' }))) return;
         try {
           await api(`/api/messaging/ebooks/${encodeURIComponent(ebook.id)}`, { method: 'DELETE' });
           notify('eBook deleted');
@@ -3040,7 +3040,7 @@ App.messaging = (function () {
       });
 
       const deleteBtn = App.makeIconButton('delete', 'Delete Tweet', async function () {
-        if (!confirm('Delete this tweet?')) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete tweet', message: `Delete the tweet "${App.components.excerpt(tweet.content) || tweet.id}"? This cannot be undone.`, confirmLabel: 'Delete tweet' }))) return;
         try {
           await api(`/api/messaging/tweets/${encodeURIComponent(tweet.id)}`, { method: 'DELETE' });
           notify('Tweet deleted');
@@ -3358,7 +3358,7 @@ App.messaging = (function () {
         }
       }, { marginLeft: '8px' });
       const deleteBtn = App.makeIconButton('delete', 'Delete Headline', async function () {
-        if (!confirm(`Delete headline "${item.headline}"?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete headline "${item.headline}"?`, confirmLabel: 'Delete' }))) return;
         try {
           await api(`/api/messaging/headlines/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
           notify('Headline deleted');
@@ -3546,7 +3546,7 @@ App.messaging = (function () {
         }
       }, { marginLeft: '8px' });
       const deleteBtn = App.makeIconButton('delete', 'Delete Sub-heading', async function () {
-        if (!confirm(`Delete sub-heading "${item.subheading}"?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete sub-heading "${item.subheading}"?`, confirmLabel: 'Delete' }))) return;
         try {
           await api(`/api/messaging/subheadings/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
           notify('Sub-heading deleted');
@@ -3733,7 +3733,7 @@ App.messaging = (function () {
         }
       }, { marginLeft: '8px' });
       const deleteBtn = App.makeIconButton('delete', 'Delete Tagline', async function () {
-        if (!confirm(`Delete tagline "${item.tagline}"?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete tagline "${item.tagline}"?`, confirmLabel: 'Delete' }))) return;
         try {
           await api(`/api/messaging/taglines/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
           notify('Tagline deleted');
@@ -3921,7 +3921,7 @@ App.messaging = (function () {
         }
       }, { marginLeft: '8px' });
       const deleteBtn = App.makeIconButton('delete', 'Delete Pitch', async function () {
-        if (!confirm(`Delete pitch "${item.pitch}"?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete pitch "${item.pitch}"?`, confirmLabel: 'Delete' }))) return;
         try {
           await api(`/api/messaging/pitches/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
           notify('Pitch deleted');
@@ -6344,7 +6344,7 @@ App.messaging = (function () {
         }
       });
       const deleteBtn = App.makeIconButton('delete', `Delete ${entry.format}`, async function () {
-        if (!confirm(`Delete this ${String(entry.format || 'content').toLowerCase()} item?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete this ${String(entry.format || 'content').toLowerCase()} item?`, confirmLabel: 'Delete' }))) return;
         try {
           await deleteMessagingContentEntry(entry);
           notify(`${entry.format} deleted`);
@@ -6521,7 +6521,7 @@ App.messaging = (function () {
         if (cancelBtn) cancelBtn.classList.remove('hidden');
       });
       const deleteBtn = App.makeIconButton('trash', `Delete ${entry.format}`, async function () {
-        if (!window.confirm(`Delete format "${entry.format}"?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete format "${entry.format}"?`, confirmLabel: 'Delete' }))) return;
         try {
           await api(`/api/messaging/formats/${encodeURIComponent(entry.id)}`, { method: 'DELETE' });
           notify('Content format deleted');
@@ -6826,7 +6826,7 @@ App.messaging = (function () {
         }
       }, { marginLeft: '8px' });
       const deleteBtn = App.makeIconButton('delete', `Delete ${config.singularLabel}`, async function () {
-        if (!confirm(`Delete ${config.singularLower} "${item[config.field]}"?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete ${config.singularLower} "${item[config.field]}"?`, confirmLabel: 'Delete' }))) return;
         try {
           await api(`${config.endpoint}/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
           notify(`${config.singularLabel} deleted`);
@@ -7520,7 +7520,7 @@ App.messaging = (function () {
         }
       }, { marginLeft: '8px' });
       const deleteBtn = App.makeIconButton('delete', 'Delete Topic', async function () {
-        if (!confirm(`Delete messaging topic "${String(item.topic || item.category || '').trim()}"?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete messaging topic "${String(item.topic || item.category || '').trim()}"?`, confirmLabel: 'Delete' }))) return;
         try {
           await api(`/api/messaging/topics/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
           notify('Messaging topic deleted');
@@ -7724,7 +7724,7 @@ App.messaging = (function () {
       notify('Select at least one tag first', true);
       return false;
     }
-    if (!window.confirm(`Delete ${idsToDelete.length} selected tag${idsToDelete.length === 1 ? '' : 's'}?`)) return false;
+    if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete ${idsToDelete.length} selected tag${idsToDelete.length === 1 ? '' : 's'}?`, confirmLabel: 'Delete' }))) return false;
     try {
       await Promise.all(idsToDelete.map((id) => api(`/api/messaging/tags/${encodeURIComponent(id)}`, { method: 'DELETE' })));
       notify(`${idsToDelete.length} tag${idsToDelete.length === 1 ? '' : 's'} deleted`);
@@ -8026,7 +8026,7 @@ App.messaging = (function () {
         }
       }, { marginLeft: '8px' });
       const deleteBtn = App.makeIconButton('delete', 'Delete Tag', async function () {
-        if (!confirm(`Delete messaging tag "${item.tag}"?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete messaging tag "${item.tag}"?`, confirmLabel: 'Delete' }))) return;
         try {
           await api(`/api/messaging/tags/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
           notify('Messaging tag deleted');
