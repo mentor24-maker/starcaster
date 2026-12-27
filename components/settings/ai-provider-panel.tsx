@@ -278,7 +278,7 @@ export function ProviderTable({ rows, reading, onChange, lists = {}, onList }: {
     <table className="ai-table">
       <thead>
         <tr>
-          <th>Order</th>
+          <th className="ai-col-order">Order</th>
           <th>Provider</th>
           <th>Right now</th>
           <th>Fast Model</th>

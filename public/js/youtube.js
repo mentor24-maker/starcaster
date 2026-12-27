@@ -4139,9 +4139,9 @@ App.youtube = (function () {
     rows.sort(function(left, right) {
       var a = getYoutubeResearchSortValue(left, sortKey);
       var b = getYoutubeResearchSortValue(right, sortKey);
-      var result = (typeof a === 'number' && typeof b === 'number') ? (a - b) : compareTextSort(a, b);
-      if (result === 0) result = compareTextSort(left.title, right.title);
-      return sortDir === 'asc' ? result : -result;
+      var result = App.compareSortValues(a, b, sortDir);
+      if (result === 0) result = App.compareSortValues(left.title, right.title, sortDir);
+      return result;
     });
     return rows;
   }
@@ -4503,9 +4503,9 @@ App.youtube = (function () {
     runs.sort(function(left, right) {
       var a = getYoutubeRepoSortValue(left, sortKey);
       var b = getYoutubeRepoSortValue(right, sortKey);
-      var result = compareTextSort(a, b);
-      if (result === 0) result = compareTextSort(left.created_at, right.created_at);
-      return sortDir === 'asc' ? result : -result;
+      var result = App.compareSortValues(a, b, sortDir);
+      if (result === 0) result = App.compareSortValues(left.created_at, right.created_at, sortDir);
+      return result;
     });
 
     [

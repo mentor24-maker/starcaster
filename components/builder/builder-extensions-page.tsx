@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { appApi, unwrapEnvelope } from "@/lib/adapters/starcaster-app";
+import { compareSortValues } from "@/lib/compare-sort-values";
 
 interface ExtensionRecord {
   id: string;
@@ -222,18 +223,12 @@ export function BuilderExtensionsPage({ onRegisterOpenItem }: Props) {
 
     const { key, dir } = sort;
     rows.sort((a, b) => {
-      let left: string | number;
-      let right: string | number;
       if (key === "updatedAt") {
-        left = new Date(a.updatedAt || 0).getTime();
-        right = new Date(b.updatedAt || 0).getTime();
-      } else {
-        left = ((a[key as keyof typeof a] as string) || "").toLowerCase();
-        right = ((b[key as keyof typeof b] as string) || "").toLowerCase();
+        const left = a.updatedAt ? new Date(a.updatedAt).getTime() : null;
+        const right = b.updatedAt ? new Date(b.updatedAt).getTime() : null;
+        return compareSortValues(left, right, dir);
       }
-      if (left < right) return dir === "asc" ? -1 : 1;
-      if (left > right) return dir === "asc" ? 1 : -1;
-      return 0;
+      return compareSortValues(a[key as keyof typeof a] as string, b[key as keyof typeof b] as string, dir);
     });
     return rows;
   }, [extensions, filters, sort]);

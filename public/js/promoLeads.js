@@ -75,11 +75,7 @@ App.promoLeads = (function () {
     );
     const { key, dir } = state.leadSort;
     rows.sort((a, b) => {
-      const av = String(leadCellValue(a, key)).toLowerCase();
-      const bv = String(leadCellValue(b, key)).toLowerCase();
-      if (av < bv) return dir === 'asc' ? -1 : 1;
-      if (av > bv) return dir === 'asc' ? 1  : -1;
-      return 0;
+      return App.compareSortValues(String(leadCellValue(a, key)), String(leadCellValue(b, key)), dir);
     });
     return rows;
   }
@@ -118,11 +114,7 @@ App.promoLeads = (function () {
 
     const { key, dir } = state.segmentLeadSort;
     rows.sort((a, b) => {
-      const av = String(leadCellValue(a, key)).toLowerCase();
-      const bv = String(leadCellValue(b, key)).toLowerCase();
-      if (av < bv) return dir === 'asc' ? -1 : 1;
-      if (av > bv) return dir === 'asc' ? 1  : -1;
-      return 0;
+      return App.compareSortValues(String(leadCellValue(a, key)), String(leadCellValue(b, key)), dir);
     });
     return rows;
   }

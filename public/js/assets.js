@@ -390,6 +390,9 @@ App.assets = (function () {
   function updateAssetSortButtons() {
     const configs = [
       ['assetsSortNameBtn', 'assetName', 'Asset Name'],
+      ['assetsSortWidthBtn', 'imageWidth', 'Width'],
+      ['assetsSortHeightBtn', 'imageHeight', 'Height'],
+      ['assetsSortUpdatedBtn', 'createdAt', 'Create Date'],
       ['assetsSortCaptionBtn', 'caption', 'Caption'],
       ['assetsSortTypeBtn', 'assetType', 'Asset Type'],
       ['assetsSortCategoryBtn', 'category', 'Category'],
@@ -410,6 +413,16 @@ App.assets = (function () {
 
   function getAssetSortValue(asset, key) {
     if (key === 'size') return Number(asset?.size || 0) || 0;
+    // Width, height and date compare as numbers (989 sorts below 4284); a
+    // missing one is blank, which sorts last both ways.
+    if (key === 'imageWidth' || key === 'imageHeight') {
+      const n = Number(asset?.[key] || 0) || 0;
+      return n > 0 ? n : null;
+    }
+    if (key === 'createdAt') {
+      const t = Date.parse(String(asset?.createdAt || '').trim());
+      return Number.isNaN(t) ? null : t;
+    }
     if (key === 'usage') return getAssetUsageCount(asset);
     // Sort by the widest copy: the images worth looking at are the ones whose
     // copies go highest, and a count would put a 4-rung thumbnail above them.
@@ -633,15 +646,7 @@ App.assets = (function () {
     filtered.sort((a, b) => {
       const left = getAssetSortValue(a, key);
       const right = getAssetSortValue(b, key);
-      let result = 0;
-      if (key === 'size' || key === 'usage') {
-        if (left !== right) result = left < right ? -1 : 1;
-      } else {
-        const leftText = normalizeSortText(left);
-        const rightText = normalizeSortText(right);
-        if (leftText !== rightText) result = leftText < rightText ? -1 : 1;
-      }
-      return dir === 'asc' ? result : -result;
+      return App.compareSortValues(left, right, dir);
     });
 
     return filtered;

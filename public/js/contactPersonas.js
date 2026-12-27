@@ -36,11 +36,7 @@ App.contactPersonas = (function () {
     const items = Array.isArray(state.contactPersonas) ? [...state.contactPersonas] : [];
     const { key, dir } = tableState.sort;
     items.sort((a, b) => {
-      const aValue = safeText(a?.[key]).toLowerCase();
-      const bValue = safeText(b?.[key]).toLowerCase();
-      if (aValue === bValue) return 0;
-      const result = aValue < bValue ? -1 : 1;
-      return dir === 'asc' ? result : -result;
+      return App.compareSortValues(safeText(a?.[key]), safeText(b?.[key]), dir);
     });
     return items;
   }

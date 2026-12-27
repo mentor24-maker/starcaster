@@ -21,6 +21,7 @@ import { BuilderSectionCard } from "./builder-section-card";
 import { BuilderSharedSavedSections } from "./builder-shared-saved-sections";
 import type { BuilderModalAnchor } from "@/lib/builder-anchored-modal";
 import { appendRichTextImageToHtml } from "@/lib/rich-text-image";
+import { compareSortValues } from "@/lib/compare-sort-values";
 import { formatTemplateTimestamp } from "./builder-utils";
 import { layoutOptions, modulePaletteGroups, modulePaletteItems } from "./builder-types";
 import {
@@ -271,16 +272,14 @@ function compareCreatedModuleRecords(
   sortDirection: SortDirection
 ) {
   if (sortKey === "updated") {
-    const result = left.updatedAt.localeCompare(right.updatedAt);
-
-    return sortDirection === "asc" ? result : -result;
+    return compareSortValues(left.updatedAt, right.updatedAt, sortDirection);
   }
 
-  const leftValue = getCreatedModuleRowValues(left)[sortKey];
-  const rightValue = getCreatedModuleRowValues(right)[sortKey];
-  const result = leftValue.localeCompare(rightValue, undefined, { sensitivity: "base" });
-
-  return sortDirection === "asc" ? result : -result;
+  return compareSortValues(
+    getCreatedModuleRowValues(left)[sortKey],
+    getCreatedModuleRowValues(right)[sortKey],
+    sortDirection
+  );
 }
 
 function BuilderCrudSortTh({
@@ -422,10 +421,8 @@ function compareRepositoryRecords(
   sortKey: RepositorySortKey,
   sortDirection: SortDirection
 ) {
-  let result = 0;
-
   if (sortKey === "updated") {
-    result = left.updatedAt.localeCompare(right.updatedAt);
+    return compareSortValues(left.updatedAt, right.updatedAt, sortDirection);
   } else {
     const leftValue =
       sortKey === "name"
@@ -444,10 +441,8 @@ function compareRepositoryRecords(
             ? getModuleSummary(right)
             : right.id;
 
-    result = leftValue.localeCompare(rightValue, undefined, { sensitivity: "base", numeric: true });
+    return compareSortValues(leftValue, rightValue, sortDirection);
   }
-
-  return sortDirection === "asc" ? result : -result;
 }
 
 type SavedSectionFilters = {
@@ -517,22 +512,18 @@ function compareSavedSections(
   sortKey: SavedSectionSortKey,
   sortDirection: SortDirection
 ) {
-  let result = 0;
-
   if (sortKey === "modules") {
-    result = left.section.modules.length - right.section.modules.length;
+    return compareSortValues(left.section.modules.length, right.section.modules.length, sortDirection);
   } else if (sortKey === "updated") {
-    result = left.updatedAt.localeCompare(right.updatedAt);
+    return compareSortValues(left.updatedAt, right.updatedAt, sortDirection);
   } else {
     const leftValue =
       sortKey === "name" ? left.name || "Untitled saved section" : sortKey === "layout" ? left.section.layout : left.id;
     const rightValue =
       sortKey === "name" ? right.name || "Untitled saved section" : sortKey === "layout" ? right.section.layout : right.id;
 
-    result = leftValue.localeCompare(rightValue, undefined, { sensitivity: "base", numeric: true });
+    return compareSortValues(leftValue, rightValue, sortDirection);
   }
-
-  return sortDirection === "asc" ? result : -result;
 }
 
 function CreatedModulesTable({

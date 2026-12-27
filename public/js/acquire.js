@@ -704,14 +704,9 @@ App.acquire = (function () {
       const { key, dir } = peerDiscoverySortState;
       entries.sort((a, b) => {
         if (key === 'similarity_score') {
-          const diff = Number(a.item.similarity_score || 0) - Number(b.item.similarity_score || 0);
-          return dir === 'asc' ? diff : -diff;
+          return App.compareSortValues(Number(a.item.similarity_score || 0), Number(b.item.similarity_score || 0), dir);
         }
-        const av = String(a.item[key] || '').toLowerCase();
-        const bv = String(b.item[key] || '').toLowerCase();
-        if (av < bv) return dir === 'asc' ? -1 : 1;
-        if (av > bv) return dir === 'asc' ? 1 : -1;
-        return 0;
+        return App.compareSortValues(String(a.item[key] || ''), String(b.item[key] || ''), dir);
       });
     }
     return entries;
@@ -2392,8 +2387,7 @@ App.acquire = (function () {
         else if (key === 'title') { left = String(a.title || '').toLowerCase(); right = String(b.title || '').toLowerCase(); }
         else if (key === 'emails') { left = (Array.isArray(a.emails) ? a.emails.join('') : '').toLowerCase(); right = (Array.isArray(b.emails) ? b.emails.join('') : '').toLowerCase(); }
         else if (key === 'snippet') { left = String(a.body_snippet || '').toLowerCase(); right = String(b.body_snippet || '').toLowerCase(); }
-        if (left === right) return 0;
-        return (left < right ? -1 : 1) * (dir === 'asc' ? 1 : -1);
+        return App.compareSortValues(left, right, dir);
       });
     }
     return pages;
@@ -3087,11 +3081,7 @@ App.acquire = (function () {
     if (otherWebsitesSortState.key) {
       const { key, dir } = otherWebsitesSortState;
       peers = peers.slice().sort((a, b) => {
-        const av = String(a[key] || '').toLowerCase();
-        const bv = String(b[key] || '').toLowerCase();
-        if (av < bv) return dir === 'asc' ? -1 : 1;
-        if (av > bv) return dir === 'asc' ? 1 : -1;
-        return 0;
+        return App.compareSortValues(String(a[key] || ''), String(b[key] || ''), dir);
       });
     }
     state.directAcquireWebsitePeers = Array.isArray(directAcquireWebsitePeers) ? directAcquireWebsitePeers.slice() : [];

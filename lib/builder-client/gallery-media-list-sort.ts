@@ -7,6 +7,7 @@
  */
 
 import type { AdminMediaItem } from './admin-media-shared';
+import { compareSortValues } from './compare-sort-values';
 
 export type GalleryMediaListSortKey =
   | 'name'
@@ -28,7 +29,7 @@ export function galleryMediaFileName(path: string): string {
   }
 }
 
-function listSortValue(item: AdminMediaItem, key: GalleryMediaListSortKey): string | number {
+function listSortValue(item: AdminMediaItem, key: GalleryMediaListSortKey): string | number | null {
   switch (key) {
     case 'fileName':
       return galleryMediaFileName(item.path).toLowerCase();
@@ -37,9 +38,9 @@ function listSortValue(item: AdminMediaItem, key: GalleryMediaListSortKey): stri
     case 'type':
       return (item.mediaType || item.kind).toLowerCase();
     case 'dimensions':
-      return (item.imageWidth ?? 0) * (item.imageHeight ?? 0);
+      return item.imageWidth && item.imageHeight ? item.imageWidth * item.imageHeight : null;
     case 'createdAt':
-      return item.createdAt ?? '';
+      return item.createdAt || null;
     default:
       return item.name.toLowerCase();
   }
@@ -50,15 +51,7 @@ export function compareGalleryMediaListItems(
   b: AdminMediaItem,
   sort: GalleryMediaListSort
 ): number {
-  const av = listSortValue(a, sort.key);
-  const bv = listSortValue(b, sort.key);
-  let result: number;
-  if (typeof av === 'number' && typeof bv === 'number') {
-    result = av - bv;
-  } else {
-    result = String(av).localeCompare(String(bv));
-  }
-  return sort.dir === 'asc' ? result : -result;
+  return compareSortValues(listSortValue(a, sort.key), listSortValue(b, sort.key), sort.dir);
 }
 
 export function sortGalleryMediaList(

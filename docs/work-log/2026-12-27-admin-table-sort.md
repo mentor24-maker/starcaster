@@ -13,3 +13,9 @@ Every sortable admin table now sorts from the keyboard and shows which way, not 
 Empty values now sort last in both directions in the older tables too (Messaging, posts editor, asset picker, categories, project websites, YouTube topics).
 
 CRM contacts gained a search box, sortable headings, and edit/delete icons with names; names are no longer cut short at 180 characters. CRM forms use the same icons. Most hand-written `style=""` on admin table cells moved to a few named classes in the table stylesheet; the Builder's published-page table renderer was left alone.
+
+### Review round 2
+
+The Assets Width, Height and Create Date headings are real sort buttons now, and Width and Height sort as numbers (989 sits below 4284). The YouTube saved-runs Topic heading had the wrong id and did nothing; fixed. Empty values now sort last in both directions in the remaining tables (Assets, Acquire, YouTube research and saved runs, personas, promo leads, and the Builder extensions, module and gallery lists), through one shared helper on each side. Campaigns headings sort. The Order column on Settings, APIs, AI provider is narrow again. A new test fails if any sort heading in the admin pages is not named by a script, which would have caught both wrong ids.
+
+Left for a follow-up: hand-written inline styles added from script on a few tables, and worded Edit/Delete buttons in some other admin tables.
