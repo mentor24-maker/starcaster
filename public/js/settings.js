@@ -2648,9 +2648,9 @@ App.settings = (function () {
     const settingsProjectDetailsSaveBtn = byId('settingsProjectDetailsSaveBtn');
     if (settingsProjectDetailsSaveBtn) {
       settingsProjectDetailsSaveBtn.addEventListener('click', async () => {
-        // Errors stay up until dismissed, so clear the last attempt's: otherwise
-        // an old refusal sits beside "Project saved" and reads as "not saved".
-        App.components.Toast.dismiss();
+        // Trying the same save again clears ITS old error and no one else's
+        // (SC-1178: taken back by the action's id, never by wiping the strip).
+        App.components.Toast.take('project:save');
         const activeId = getSettingsDetailProjectId();
         if (!activeId) return notify('Select a project first', true);
         const name = String(els.settingsProjectDetailsName?.value || '').trim();
@@ -2684,7 +2684,7 @@ App.settings = (function () {
           try {
             await flushPendingProjectBrandingUploads();
           } catch (err) {
-            notify(err?.message || 'Could not upload branding image', true);
+            notify(`The project was not saved: ${err?.message || 'the branding image could not be uploaded'}. Your changes are still in the form; press Save again.`, true, { id: 'project:save' });
             return;
           }
           const res = await api(`/api/projects/${encodeURIComponent(activeId)}`, {
@@ -2700,7 +2700,8 @@ App.settings = (function () {
           applyProjectToHeader();
           App.components.SavedNotice.show('Project saved', { page: byId('settingsProjectDetailPage') });
         } catch (err) {
-          notify(err.message, true);
+          // The form is not redrawn on a failure, so what was typed is still there.
+          notify(`The project was not saved: ${err.message}. Your changes are still in the form; press Save again.`, true, { id: 'project:save' });
         }
       });
     }

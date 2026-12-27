@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { PROJECT_EDITOR_OPENED_EVENT } from './project-share-panel';
+import { end, errorText, failed, saved } from '../admin-messages';
 
 /**
  * Settings › Projects › (a project) › Email (SC-928): which addresses on the
@@ -368,22 +369,26 @@ export default function InboundEmailPanel() {
     void load();
   }, [projectId, opened, load]);
 
-  const write = useCallback(async (path: string, init: { method: string; body?: unknown }, done: string) => {
+  const write = useCallback(async (path: string, init: { method: string; body?: unknown }, doneText: string) => {
     const app = getApp();
     if (typeof app?.api !== 'function' || !projectId) return false;
     setBusy(true);
     setError('');
     setMessage('');
+    const actionId = `inbound-email:${init.method} ${path}`;
+    end(actionId); // trying the same thing again clears its old error
     try {
       const body = await app.api(path, {
         method: init.method,
         ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
       });
       setState(readInboundState(body));
-      setMessage(done);
+      // The strip says it; the in-panel line is only the fallback if the strip is not there (SC-1178).
+      if (!saved(actionId, doneText)) setMessage(doneText);
       return true;
     } catch (err) {
-      setError(`Not saved: ${(err as Error)?.message || 'unknown error'}`);
+      const failure = `Not saved: ${errorText(err, 'unknown error')}. Check what you entered and save again.`;
+      if (!failed(actionId, failure)) setError(failure);
       return false;
     } finally {
       setBusy(false);

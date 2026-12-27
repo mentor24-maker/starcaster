@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { agoText, whenText, MINI_STALE_MS, type BrowserCheck } from '../youtube-outreach/youtube-outreach-panel';
 import DraftChooser, { keptOptions, type DraftOption } from '../outreach-wizard/draft-chooser';
 import ReasonPicker, { decisionNotice, rejectNotice, type DecisionFeedback, type RejectReason } from '../outreach-wizard/reason-picker';
+import { done as stripDone, end, failed as stripFailed } from '../admin-messages';
 
 /**
  * Engage › Substack Notes — where Dane feeds the Substack Notes agent: ideas
@@ -754,6 +755,11 @@ export default function SubstackNotesPanel(): React.ReactElement {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  // Action results go to the message strip, whose own script keeps, buries and
+  // takes them back; the in-panel line is only the fallback if the strip is
+  // not there, so a failure never goes silent (SC-1178).
+  const say = (id: string, text: string) => { end(id); if (!stripDone(id, text)) setNotice(text); };
+  const sayFailed = (id: string, text: string) => { if (!stripFailed(id, text)) setError(text); };
   const [tab, setTab] = useState<Tab>('ideas');
   const [ideaText, setIdeaText] = useState('');
   const [noteUrl, setNoteUrl] = useState('');
@@ -901,7 +907,7 @@ export default function SubstackNotesPanel(): React.ReactElement {
       if (epoch !== projectEpoch.current) return false;
       const made = reply?.data as NoteItem;
       setItems((list) => [made, ...(list || [])]);
-      setNotice(done);
+      say('substack:createItem', done);
       void refreshTopicPlan();
       return true;
     } catch (err) {
@@ -961,7 +967,7 @@ export default function SubstackNotesPanel(): React.ReactElement {
       replaceItem(next);
       void refreshTopicPlan();
       const choices = optionsNotice(next);
-      setNotice(choices
+      say('substack:writeDraft', choices
         ? `${choices} — on the Approvals tab, ready to pick.`
         : `A draft ${item.kind === 'reply' ? 'reply' : 'Note'} is waiting on the Approvals tab.`);
     } catch (err) {
@@ -991,7 +997,7 @@ export default function SubstackNotesPanel(): React.ReactElement {
       replaceItem(reply?.data as NoteItem);
       void refreshTopicPlan();
       const feedback = (reply?.data as { feedback?: DecisionFeedback })?.feedback;
-      setNotice(action === 'approve'
+      say('substack:decide', action === 'approve'
         ? decisionNotice('Approved. The Mini does it within its limits; the Posted tab shows when it has.', feedback)
         : rejectNotice('Rejected. It stays on its row, marked rejected.', feedback));
       return true;
@@ -1028,7 +1034,7 @@ export default function SubstackNotesPanel(): React.ReactElement {
       if (epoch !== projectEpoch.current) return;
       replaceItem(reply?.data as NoteItem);
       setEditingId('');
-      setNotice('Saved.');
+      say('substack:saveText', 'Saved.');
     } catch (err) {
       if (epoch !== projectEpoch.current) return;
       setEditError(`Not saved: ${errorText(err, 'unknown error')}`);
@@ -1050,10 +1056,10 @@ export default function SubstackNotesPanel(): React.ReactElement {
       setItems((list) => (list || []).filter((i) => i.id !== item.id));
       void refreshTopicPlan();
       if (editingId === item.id) setEditingId('');
-      setNotice(`Deleted the ${what}.`);
+      say('substack:removeItem', `Deleted the ${what}.`);
     } catch (err) {
       if (epoch !== projectEpoch.current) return;
-      setError(`The ${what} was not deleted: ${errorText(err, 'unknown error')}`);
+      sayFailed('substack:removeItem', `The ${what} was not deleted: ${errorText(err, 'unknown error')}`);
     } finally {
       setRowBusy('');
     }
@@ -1071,7 +1077,7 @@ export default function SubstackNotesPanel(): React.ReactElement {
       // Answered after a switch: these are the OLD project's settings.
       if (epoch !== projectEpoch.current) return;
       setSettings(reply.data as NotesSettings);
-      setNotice('Settings saved.');
+      say('substack:saveSettings', 'Settings saved.');
       void refreshTopicPlan();
     } catch (err) {
       if (epoch !== projectEpoch.current) return;

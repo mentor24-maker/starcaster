@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { done, errorText, failed } from '../admin-messages';
 
 /**
  * Settings › Invitations — send, list, and revoke platform invitations.
@@ -182,9 +183,10 @@ export default function InvitationsPanel(): JSX.Element {
     return () => observer.disconnect();
   }, [load]);
 
-  const notify = (text: string, isError = false) => {
-    const app = getApp();
-    if (typeof app?.notify === 'function') app.notify(text, isError);
+  // One shared rule for showing, keeping and taking back a message: the
+  // strip's own script. A result names its ACTION (SC-1178).
+  const notify = (id: string, text: string, isError = false) => {
+    if (isError) failed(id, text); else done(id, text);
   };
 
   const onSend = async (event: React.FormEvent) => {
@@ -219,10 +221,13 @@ export default function InvitationsPanel(): JSX.Element {
         emailError: String(data?.emailError || ''),
       });
       setEmail('');
-      notify(data?.emailSent ? `Invitation sent to ${address}` : `Invitation created for ${address} — email did not send`, !data?.emailSent);
+      notify('invite:send', data?.emailSent ? `Invitation sent to ${address}` : `Invitation created for ${address} — the email did not send. Copy the link below and send it yourself.`, !data?.emailSent);
       await load();
     } catch (err) {
-      setFormError((err as Error)?.message || 'Could not send the invitation');
+      const text = errorText(err, 'Could not send the invitation. Check the address and press Send again.');
+      // The strip says it and keeps it; the line under the form is only the
+      // fallback if the strip is not there.
+      if (!failed('invite:send', text)) setFormError(text);
     } finally {
       setSending(false);
     }
@@ -234,10 +239,10 @@ export default function InvitationsPanel(): JSX.Element {
     if (!window.confirm(`Revoke the invitation for ${invitation.email}? Their link stops working immediately.`)) return;
     try {
       await api(`${LIST_PATH}/${encodeURIComponent(invitation.id)}/revoke`, { method: 'POST' });
-      notify(`Invitation for ${invitation.email} revoked`);
+      notify(`invite:revoke:${invitation.id}`, `Invitation for ${invitation.email} revoked`);
       await load();
     } catch (err) {
-      notify((err as Error)?.message || 'Could not revoke the invitation', true);
+      notify(`invite:revoke:${invitation.id}`, errorText(err, `Could not revoke the invitation for ${invitation.email}. Try Revoke again.`), true);
     }
   };
 

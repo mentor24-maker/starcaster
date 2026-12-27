@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { end, failed } from '../admin-messages';
 
 /**
  * CRM › Pipeline (SC-1141, CRM overhaul 3 of 7). A board of columns ("stages")
@@ -111,6 +112,8 @@ export default function CrmPipelineBoard() {
     if (!api || !configId) return null;
     setError('');
     setNotice('');
+    const actionId = `crm-pipeline:${String(options.method || 'GET')} ${path}`;
+    end(actionId); // trying the same thing again clears its old error
     try {
       const res = await api(path, options);
       if (current.current === configId) await load(configId);
@@ -119,7 +122,9 @@ export default function CrmPipelineBoard() {
       if (current.current === configId) {
         const message = (err as Error)?.message || failure;
         await load(configId); // put the card back where the server has it
-        if (current.current === configId) setError(message); // the reload clears errors: say it after
+        // The strip says it and keeps it; the in-panel line is only the
+        // fallback if the strip is not there (SC-1178).
+        if (current.current === configId && !failed(actionId, message)) setError(message);
       }
       return null;
     }
@@ -130,7 +135,10 @@ export default function CrmPipelineBoard() {
     if (!deal || deal.stageId === stageId) return;
     const res = await act(`/api/crm/pipeline/deals/${encodeURIComponent(dealId)}`, { method: 'PATCH', body: JSON.stringify({ stageId }) }, 'The card could not be moved.');
     const kept = (res?.data as { historyRecorded?: boolean } | undefined);
-    if (res && kept && kept.historyRecorded === false) setNotice('The card moved, but the move could not be written to the contact\'s History.');
+    if (res && kept && kept.historyRecorded === false) {
+      const text = 'The card moved, but the move could not be written to the contact\'s History.';
+      if (!failed(`crm-pipeline:history:${dealId}`, text)) setNotice(text);
+    }
   };
 
   const addCard = async (e: React.FormEvent) => {

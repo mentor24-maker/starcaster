@@ -522,7 +522,7 @@ const els = App.els;
 // (App.components.Toast). The old #message bar at the bottom of the screen
 // is gone (task 86bcyrqbu) — it covered the last table rows and repeated
 // every message the toast already showed.
-App.notify = function notify(text, isError = false) {
+App.notify = function notify(text, isError = false, opts) {
   if (isError) console.error(text); else console.log(text);
 };
 
@@ -691,6 +691,10 @@ App.setActivePage = function setActivePage(pageId, options = {}) {
     link.classList.toggle('active', link.dataset.page === target);
   });
 
+  // Opening another screen: errors from the one left do not follow (SC-1178).
+  if (App.components && App.components.Toast) App.components.Toast.screenChanged();
+  if (App.components && App.components.ReadError) App.components.ReadError.clearAll();
+
   const manifests = Array.isArray(App.manifests) ? App.manifests : [];
   manifests.forEach((mod) => {
     if (!mod || typeof mod.onPageActivated !== 'function') return;
@@ -703,9 +707,15 @@ App.setActivePage = function setActivePage(pageId, options = {}) {
     Promise.resolve()
       .then(() => mod.onPageActivated(target))
       .catch((err) => {
-        if (typeof App.notify === 'function') {
-          const label = manifest.label || manifest.id || 'Page';
-          App.notify(`${label} load failed: ${err.message}`, true);
+        // A load the app runs by itself never writes on the message strip: it
+        // says so at the top of the page it was reading for (SC-1178).
+        const label = manifest.label || manifest.id || 'Page';
+        const text = `${label} could not be loaded: ${err && err.message ? err.message : 'unknown error'}. Open the page again to retry.`;
+        const pageEl = document.getElementById(target);
+        if (App.components && App.components.ReadError && pageEl) {
+          App.components.ReadError.show(pageEl, `page:${manifest.id || manifest.pageId || target}`, text);
+        } else if (typeof App.notify === 'function') {
+          App.notify(text, true);
         }
       });
   });

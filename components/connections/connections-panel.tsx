@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { done, errorText, failed } from '../admin-messages';
 
 /**
  * Settings › Connections — the screen a client uses to let Starcaster post on
@@ -641,9 +642,10 @@ export default function ConnectionsPanel(): JSX.Element {
     return () => observer.disconnect();
   }, [load]);
 
-  const notify = (text: string, isError = false) => {
-    const app = getApp();
-    if (typeof app?.notify === 'function') app.notify(text, isError);
+  // One shared rule for showing, keeping and taking back a message: the
+  // strip's own script. A result names its ACTION (SC-1178).
+  const notify = (id: string, text: string, isError = false) => {
+    if (isError) failed(id, text); else done(id, text);
   };
 
   const onConnect = async (card: ConnectionCard) => {
@@ -671,7 +673,7 @@ export default function ConnectionsPanel(): JSX.Element {
 
       const authorizeUrl = String(data?.authorizeUrl || '');
       if (!authorizeUrl) {
-        notify(`${card.displayName} did not return a sign-in link`, true);
+        notify(`connect:${card.provider}`, `${card.displayName} did not return a sign-in link. Try Connect again.`, true);
         return;
       }
       // A full navigation rather than a popup: a popup is blocked by default in
@@ -679,7 +681,7 @@ export default function ConnectionsPanel(): JSX.Element {
       // client who sees nothing happen concludes the button is broken.
       window.location.assign(authorizeUrl);
     } catch (err) {
-      notify((err as Error)?.message || `Could not start connecting ${card.displayName}`, true);
+      notify(`connect:${card.provider}`, errorText(err, `Could not start connecting ${card.displayName}. Try Connect again.`), true);
     } finally {
       setBusyProvider('');
     }
@@ -703,9 +705,9 @@ export default function ConnectionsPanel(): JSX.Element {
         body: JSON.stringify(pending.values),
       });
       const data = res?.data || res;
-      notify(`${pending.displayName} connected`);
+      notify(`connect:${pending.provider}`, `${pending.displayName} connected`);
       if (data?.needsAccountChoice) {
-        notify(`${pending.displayName} covers more than one account — choose which one posts.`);
+        notify(`account:${pending.provider}`, `${pending.displayName} covers more than one account — choose which one posts.`);
       }
       setPending(null);
       await load();
@@ -724,10 +726,10 @@ export default function ConnectionsPanel(): JSX.Element {
     setBusyProvider(card.provider);
     try {
       await api(`${LIST_PATH}/${encodeURIComponent(card.provider)}`, { method: 'DELETE' });
-      notify(`${card.displayName} disconnected`);
+      notify(`disconnect:${card.provider}`, `${card.displayName} disconnected`);
       await load();
     } catch (err) {
-      notify((err as Error)?.message || `Could not disconnect ${card.displayName}`, true);
+      notify(`disconnect:${card.provider}`, errorText(err, `Could not disconnect ${card.displayName}. Try Disconnect again.`), true);
     } finally {
       setBusyProvider('');
     }
@@ -744,7 +746,7 @@ export default function ConnectionsPanel(): JSX.Element {
       });
       await load();
     } catch (err) {
-      notify((err as Error)?.message || 'Could not switch accounts', true);
+      notify(`account:${card.provider}`, errorText(err, 'Could not switch accounts. Choose the account again.'), true);
     } finally {
       setBusyProvider('');
     }

@@ -109,3 +109,57 @@ main {
   border-color: var(--primary-color, #0a6baf);
   background: var(--bg-hover);
 }
+
+/* Messages (SC-1178, Alphire UX 7.1): a window's own message line, the
+   errors a self-running read leaves at the top of its page, and an error
+   written again beside the thing it belongs to. Admin screens only. */
+.c-modal__message {
+  margin: 0;
+}
+.c-modal__message .c-message-strip__item {
+  margin: var(--space-3) var(--space-5) 0;
+}
+.c-read-errors:empty {
+  display: none;
+}
+.c-read-errors {
+  margin: 0 0 var(--space-3);
+}
+.c-read-errors__item,
+.c-inline-error {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--c-radius);
+  background: var(--c-error);
+  color: var(--btn-flat-ink);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.4;
+}
+.c-read-errors__text,
+.c-inline-error__text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.c-read-errors__close,
+.c-inline-error__close {
+  flex-shrink: 0;
+  padding: 0 var(--space-1);
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: var(--text-lg);
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.85;
+}
+.c-read-errors__close:hover,
+.c-read-errors__close:focus-visible,
+.c-inline-error__close:hover,
+.c-inline-error__close:focus-visible {
+  opacity: 1;
+}

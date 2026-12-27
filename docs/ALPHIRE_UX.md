@@ -344,3 +344,32 @@ at 1440, 1024, 768 and 375 beside `main`. A section or a form wrapper wearing
 
 Already wide at 375 on `main` and unchanged: the Channels page and the Asset
 Categories page scroll sideways at 375 because of the list beneath the form.
+
+## Messages (Alphire UX 7, SC-1178)
+
+One script owns showing, keeping and taking back a message: the strip's own,
+`App.components.Toast` in `public/js/components.js`. A screen never keeps a
+copy of that. The check `[M1]` in `scripts/check_ui_doctrine.cjs` fails the
+commit if a script or panel draws its own strip, or if a React panel calls
+`App.notify` itself; panels go through `components/admin-messages.ts`.
+
+- **A message names its action with an id**, and is taken back by that id,
+  never by its words (two screens can fail with the same words).
+- **An error is never lost.** If another message takes its place, it waits and
+  comes back when that message closes, or, when the caller gave an `anchor`,
+  is written again in red beside it. It leaves only on its ×, when the same
+  action is tried again, or when another screen opens.
+- **A progress line** (`working`) has no timer: it stays until `end(id)` or a
+  result with the same id.
+- **Inside a window,** a message shows in that window; an error still there
+  when it closes moves to the strip.
+- **A Save** uses the small saved card, which takes the strip's place but never
+  an error's.
+- **A read that runs by itself** (a page load, a timer) never touches the
+  strip. It writes at the top of its own page with
+  `App.components.ReadError.show(pageEl, key, text)`; several failing
+  together all show; a later good refresh does not remove one.
+
+Tests: `components/admin-messages.test.ts` drives the real script.
+Not changed: the Builder's own notices (`UI_NORMALIZATION.md` question 10) and
+messages on published pages.

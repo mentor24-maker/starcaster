@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { done, end, errorText, failed } from '../admin-messages';
 
 /**
  * CRM › Contact › History (SC-1140, CRM overhaul 2 of 7). One timeline per
@@ -153,6 +154,7 @@ export default function CrmTimelinePanel() {
     if (!body.trim()) { setError('Write something first: the entry is empty.'); return; }
     setSaving(true);
     setError('');
+    end(`crm-timeline:note:${contactId}`);
     try {
       await api(`/api/crm/contacts/${encodeURIComponent(contactId)}/timeline/notes`, {
         method: 'POST',
@@ -163,7 +165,9 @@ export default function CrmTimelinePanel() {
         await load(contactId);
       } // show what the server kept, not what was typed
     } catch (err) {
-      if (openId.current === contactId) setError((err as Error)?.message || 'The entry could not be saved.');
+      // What was typed stays in the box: it is only cleared after a save succeeds.
+      const text = errorText(err, 'The entry could not be saved. Your text is still here; press Add again.');
+      if (openId.current === contactId && !failed(`crm-timeline:note:${contactId}`, text)) setError(text);
     } finally {
       setSaving(false);
     }
@@ -183,6 +187,7 @@ export default function CrmTimelinePanel() {
     setMailSending(true);
     setMailError('');
     setMailNote('');
+    end(`crm-timeline:mail:${contactId}`);
     try {
       const res = await api(`/api/crm/contacts/${encodeURIComponent(contactId)}/email`, {
         method: 'POST',
@@ -197,10 +202,15 @@ export default function CrmTimelinePanel() {
         ? `The email was sent, but it could not be written to the history: ${data.logError || 'unknown reason'}.`
         : 'Email sent and added to the history.'];
       if (data.tracked === false) notes.push(`Its delivery record was not kept, so this page will not say whether it arrived: ${data.trackError || 'unknown reason'}.`);
-      setMailNote(notes.join(' '));
+      const mailText = notes.join(' ');
+      const mailId = `crm-timeline:mail:${contactId}`;
+      const complete = data.logged !== false && data.tracked !== false;
+      const shown = complete ? done(mailId, mailText) : failed(mailId, mailText);
+      if (!shown) setMailNote(mailText);
       await load(contactId);
     } catch (err) {
-      if (openId.current === contactId) setMailError((err as Error)?.message || 'The email could not be sent.');
+      const text = errorText(err, 'The email could not be sent. Your message is still here; press Send again.');
+      if (openId.current === contactId && !failed(`crm-timeline:mail:${contactId}`, text)) setMailError(text);
     } finally {
       setMailSending(false);
     }
@@ -209,11 +219,13 @@ export default function CrmTimelinePanel() {
   const removeNote = async (noteId: string) => {
     const api = getApi();
     if (!api || !contactId || !window.confirm('Delete this entry? This cannot be undone.')) return;
+    end(`crm-timeline:delete:${noteId}`);
     try {
       await api(`/api/crm/contacts/${encodeURIComponent(contactId)}/timeline/notes/${encodeURIComponent(noteId)}`, { method: 'DELETE' });
       if (openId.current === contactId) await load(contactId);
     } catch (err) {
-      if (openId.current === contactId) setError((err as Error)?.message || 'The entry could not be deleted.');
+      const text = errorText(err, 'The entry could not be deleted. Press Delete again.');
+      if (openId.current === contactId && !failed(`crm-timeline:delete:${noteId}`, text)) setError(text);
     }
   };
 

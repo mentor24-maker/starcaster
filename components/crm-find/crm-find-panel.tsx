@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { done, end, errorText, failed } from '../admin-messages';
 
 /**
  * CRM › Find (SC-1144, CRM overhaul 6 of 7). Search every contact, narrow with
@@ -226,10 +227,15 @@ export default function CrmFindPanel() {
     const api = getApi();
     if (!api || !configId) return null;
     setError('');
+    const actionId = `crm-find:${String(options.method || 'GET')} ${path}`;
+    end(actionId); // trying the same thing again clears its old error
     try {
       return await api(path, options);
     } catch (err) {
-      setError((err as Error)?.message || failure);
+      // The strip says it and keeps it; the in-panel line is only the
+      // fallback if the strip is not there (SC-1178).
+      const text = errorText(err, failure);
+      if (!failed(actionId, text)) setError(text);
       return null;
     }
   };
@@ -270,7 +276,9 @@ export default function CrmFindPanel() {
     if (!res) return false;
     const out = res.data as BulkResult;
     setBulkOut(out);
-    setBulkNote(`${label}: ${out.succeeded} done${out.failed ? `, ${out.failed} could not be` : ''}.`);
+    const bulkText = `${label}: ${out.succeeded} done${out.failed ? `, ${out.failed} could not be` : ''}.`;
+    const bulkId = `crm-find:bulk:${label}`;
+    if (!(out.failed ? failed(bulkId, bulkText) : done(bulkId, bulkText))) setBulkNote(bulkText);
     await run(configId, filter); // show what the server kept
     return true;
   };

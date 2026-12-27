@@ -401,7 +401,12 @@ App.youtubeComments = (function () {
     queueRefreshTimer = window.setInterval(() => {
       const page = document.getElementById('youtubeCommentsPage');
       if (!page || page.classList.contains('hidden')) return;
-      refreshQueue().catch(() => null);
+      // A read that runs by itself says so beside its own list, and never on the
+      // message strip (SC-1178).
+      refreshQueue().catch((err) => {
+        const RE = App.components && App.components.ReadError;
+        if (RE) RE.show(page, 'youtubeComments:queue', `The comment queue could not be refreshed: ${err && err.message ? err.message : 'unknown error'}. It will try again in a few seconds.`);
+      });
     }, 15000);
   }
 

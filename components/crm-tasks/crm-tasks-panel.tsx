@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { end, errorText, failed } from '../admin-messages';
 
 /**
  * CRM › Follow-ups (SC-1142, CRM overhaul 4 of 7). "What do I owe": every open
@@ -164,6 +165,8 @@ export default function CrmTasksPanel() {
     const api = getApi();
     if (!api || !configId) return false;
     setError('');
+    const actionId = `crm-tasks:${String(options.method || 'GET')} ${path}`;
+    end(actionId); // trying the same thing again clears its old error
     try {
       await api(path, options);
       if (current.current === configId) await load(configId);
@@ -172,7 +175,9 @@ export default function CrmTasksPanel() {
       if (current.current === configId) {
         const message = (err as Error)?.message || failure;
         await load(configId);
-        if (current.current === configId) setError(message); // the reload clears errors: say it after
+        // The strip says it and keeps it; the in-panel line is only the
+        // fallback if the strip is not there (SC-1178).
+        if (current.current === configId && !failed(actionId, message)) setError(message);
       }
       return false;
     }

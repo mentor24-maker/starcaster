@@ -4040,11 +4040,11 @@ App.contacts = (function () {
         const res = await api('/api/contacts', { method: 'POST', body: JSON.stringify(payload) });
         const created = res?.contact || res?.data || null;
         els.contactForm.reset();
-        notify('Contact created');
+        notify('Contact created', false, { id: 'contact:create' });
         await finishContactCreatedFlow(created, savedReturnPage);
       } catch (err) {
         pendingAddContactMeta = addMeta;
-        notify(err.message, true);
+        notify(`The contact was not created: ${err.message}. What you typed is still in the form; press Save again.`, true, { id: 'contact:create' });
       }
     });
 
@@ -4095,6 +4095,9 @@ App.contacts = (function () {
         e.preventDefault();
         const id = String(els.contactEditId?.value || activeContactId || '').trim();
         if (!id) return notify('Missing contact id', true);
+        const saveId = `contact:save:${id}`;
+        // Trying the same save again clears its old error (SC-1178).
+        if (App.components?.Toast) App.components.Toast.take(saveId);
         try {
           const editPayload = toContactEditPayload(els.contactEditForm, id);
           // Blank boxes are left out and emptied ones are null, so what is
@@ -4104,7 +4107,6 @@ App.contacts = (function () {
             method: 'PUT',
             body: JSON.stringify(editPayload),
           });
-          notify('Contact updated');
           await App.refresh();
           if (returnPageOnSave) {
             App.setActivePage(returnPageOnSave);
@@ -4112,8 +4114,11 @@ App.contacts = (function () {
           } else {
             openContactsPage();
           }
+          // A Save says so with the small card at the top of the screen it lands on.
+          App.components.SavedNotice.show('Contact updated');
         } catch (err) {
-          notify(err.message, true);
+          // The form is not touched, so what was typed is still there.
+          notify(`The contact was not saved: ${err.message}. What you typed is still in the form; press Save again.`, true, { id: saveId });
         }
       });
     }

@@ -461,10 +461,8 @@ App.assetAssociations = (function assetAssociationsModule() {
       cachedItems = extractItems(res, config.keys);
     } catch (err) {
       cachedItems = [];
-      setBrowserStatus(`Could not load items: ${err.message}`, true);
-      if (App.components?.Toast) {
-        App.components.Toast.show(`Could not load ${config.label}: ${err.message}`, 'error');
-      }
+      // Said once, beside the list it could not fill (Alphire UX 7.7).
+      setBrowserStatus(`Could not load ${config.label}: ${err.message}`, true);
     } finally {
       listLoading = false;
       renderBrowser();
