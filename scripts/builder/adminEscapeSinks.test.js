@@ -123,6 +123,11 @@ test('Bulk resize list shows a hostile asset name as text', () => {
 test('CRM table heading and contact form show a hostile field label, key and type as text', () => {
   const w = domWithHelpers('<table><thead id="crmContactsTableHead"></thead><tbody id="crmContactsTableBody"></tbody></table><div id="crmContactFormFields"></div>');
   const src = read('crm.js');
+  const core = read('core.js');
+  // The real sort and action-row helpers; the icon itself is a stub.
+  w.eval(core.slice(core.indexOf('App.setSortHeader = function'), core.indexOf('App.compareSortValues = function') + core.slice(core.indexOf('App.compareSortValues = function')).indexOf('\n};') + 3));
+  w.eval(core.slice(core.indexOf('App.appendTableActions = function'), core.indexOf('/** Standard actions <td>')));
+  w.eval("App.makeIconButton = function (k, label, fn) { var b = document.createElement('button'); b.setAttribute('aria-label', label); b.addEventListener('click', fn); return b; };");
   w.eval(`
     var escHtml = App.escHtml;
     function el(id) { return document.getElementById(id); }
@@ -131,7 +136,9 @@ test('CRM table heading and contact form show a hostile field label, key and typ
     var currentConfig = {};
     var currentContacts = [{ id: ${JSON.stringify('1"><img src=x onerror=window.__pwned=1>')}, email: 'a@b.c', data: {}, source: ${JSON.stringify(PAYLOAD)} }];
     var editingContactId = null;
+    var crmContactsSort = { key: null, dir: 'asc' }; var crmContactsSearchBound = false;
     function openAddEditContact() {} function deleteContact() {}
+    ${extractFn(src, 'crmContactCellValue')}
     ${extractFn(src, 'renderContactsTable')}
     renderContactsTable();
   `);

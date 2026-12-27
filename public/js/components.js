@@ -188,7 +188,7 @@ App.components.DataGrid = function DataGrid(opts) {
 
     for (const col of columns) {
       const isSorted = sortKey === col.key;
-      const marker   = isSorted ? (sortDir === 'asc' ? ' ▲' : ' ▼') : '';
+      const isSortable = sortable && col.sortable !== false;
       const th = h('th', {
         class:   'c-grid__th' + (sortable && col.sortable !== false ? ' c-grid__th--sortable' : ''),
         onclick: sortable && col.sortable !== false ? () => {
@@ -196,8 +196,16 @@ App.components.DataGrid = function DataGrid(opts) {
           else { sortKey = col.key; sortDir = 'asc'; }
           renderHeader();
           renderBody();
+          // The heading row was rebuilt, so put keyboard focus back on the
+          // sorted column's button or a second Enter does nothing.
+          const keep = Array.from(thead.querySelectorAll('th[data-sort-col]')).find((c) => c.dataset.sortCol === String(col.key));
+          const keepBtn = keep && keep.querySelector('button.table-sort-btn');
+          if (keepBtn) keepBtn.focus();
         } : null
-      }, (col.label || col.key) + marker);
+      }, isSortable ? '' : (col.label || col.key));
+      // A sortable heading is a real button with aria-sort (Alphire UX 8.7).
+      if (isSortable) th.dataset.sortCol = String(col.key);
+      if (isSortable) App.setSortHeader(th, col.label || col.key, isSorted ? sortDir : null);
       tr.appendChild(th);
     }
     thead.appendChild(tr);
@@ -218,13 +226,8 @@ App.components.DataGrid = function DataGrid(opts) {
 
     // Sort
     if (sortKey) {
-      data.sort((a, b) => {
-        const av = String(a[sortKey] == null ? '' : a[sortKey]).toLowerCase();
-        const bv = String(b[sortKey] == null ? '' : b[sortKey]).toLowerCase();
-        if (av < bv) return sortDir === 'asc' ? -1 : 1;
-        if (av > bv) return sortDir === 'asc' ?  1 : -1;
-        return 0;
-      });
+      // Blanks last in both directions (Alphire UX 8.7).
+      data.sort((a, b) => App.compareSortValues(a[sortKey], b[sortKey], sortDir));
     }
 
     return data;

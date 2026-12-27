@@ -238,7 +238,7 @@ App.observe.loadPageViews = async function() {
     const tbody = document.getElementById('observePageViewsTableBody');
     if (!tbody) return;
     
-    tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; padding: 2rem;"><span class="spinner"></span> Loading history...</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="3" class="cell-message"><span class="spinner"></span> Loading history...</td></tr>`;
     
     try {
         const res = await App.api('/api/observe/page-views');
@@ -246,7 +246,7 @@ App.observe.loadPageViews = async function() {
         App.observe.hydrateFilterDropdown();
         App.observe.renderPageViews();
     } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: #d32f2f; padding: 2rem;">Error: ${App.escHtml(e.message)}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="3" class="cell-error">Error: ${App.escHtml(e.message)}</td></tr>`;
     }
 };
 
@@ -295,7 +295,7 @@ App.observe.renderPageViews = function(filterId = '') {
     }
     
     if (views.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: var(--muted); padding: 2rem;">No page views mapped in this scope.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="3" class="cell-message cell-dim">No page views mapped in this scope.</td></tr>`;
         return;
     }
 
@@ -309,9 +309,9 @@ App.observe.renderPageViews = function(filterId = '') {
         pageDisp = pageDisp.charAt(0).toUpperCase() + pageDisp.slice(1);
         
         html += `<tr>
-            <td style="color: var(--muted); font-size: 0.9em;">${dateStr}</td>
-            <td style="font-family: monospace; font-size: 0.9em;">Session Active</td>
-            <td style="font-weight: 500;">
+            <td class="cell-small cell-dim">${dateStr}</td>
+            <td class="cell-mono">Session Active</td>
+            <td class="cell-label">
                <a href="#" onclick="App.observe.filterByPage('${v.page_id}'); return false;" style="text-decoration: none;">${pageDisp}</a>
             </td>
         </tr>`;

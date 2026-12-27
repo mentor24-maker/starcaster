@@ -728,11 +728,11 @@
               <div class="youtube-miner-stats-table" style="margin-top: -0.5rem; font-size: 0.9rem;">
                 <table>
                   <tbody>
-                    <tr><td style="color:var(--text); font-weight: 500;">Title</td><td id="videoMetaTitle" class="muted">-</td></tr>
-                    <tr><td style="color:var(--text); font-weight: 500;">Channel</td><td id="videoMetaChannel" class="muted">-</td></tr>
-                    <tr><td style="color:var(--text); font-weight: 500;">Subscribers</td><td id="videoMetaSubs" class="muted">-</td></tr>
-                    <tr><td style="color:var(--text); font-weight: 500;">Views</td><td id="videoMetaViews" class="muted">-</td></tr>
-                    <tr><td style="color:var(--text); font-weight: 500;">Comments</td><td id="videoMetaComments" class="muted">-</td></tr>
+                    <tr><td class="cell-label">Title</td><td id="videoMetaTitle" class="muted">-</td></tr>
+                    <tr><td class="cell-label">Channel</td><td id="videoMetaChannel" class="muted">-</td></tr>
+                    <tr><td class="cell-label">Subscribers</td><td id="videoMetaSubs" class="muted">-</td></tr>
+                    <tr><td class="cell-label">Views</td><td id="videoMetaViews" class="muted">-</td></tr>
+                    <tr><td class="cell-label">Comments</td><td id="videoMetaComments" class="muted">-</td></tr>
                   </tbody>
                 </table>
               <div class="form-group full-width" style="margin-top: 1rem; border-top: 1px solid var(--border); padding-top: 1rem;">
@@ -863,7 +863,7 @@
              <table class="standard-table">
                <thead>
                  <tr>
-                   <th style="width: 40px; text-align: center;">✓</th>
+                   <th class="col-check">✓</th>
                    <th>Job Asset Name</th>
                    <th>Status</th>
                    <th>Start Time</th>
@@ -873,7 +873,7 @@
                </thead>
                <tbody id="generationHistoryTableBody">
                  <!-- JavaScript populated -->
-                 <tr><td colspan="4" style="text-align: center; padding: 1rem;" class="muted">Loading generation histories...</td></tr>
+                 <tr><td colspan="4" class="muted cell-message">Loading generation histories...</td></tr>
                </tbody>
              </table>
           </div>

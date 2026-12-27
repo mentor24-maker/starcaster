@@ -72,7 +72,7 @@ App.youtube = (function () {
     if (key === 'title') return safeText(row.video_title).toLowerCase();
     if (key === 'channel_name') return safeText(row.channel_name).toLowerCase();
     if (key === 'topic') return safeText(row.topic).toLowerCase();
-    if (key === 'hashtags') return safeText((row.tags || []).join(' ')).toLowerCase();
+    if (key === 'hashtags') return safeText(Array.isArray(row.tags) ? row.tags.join(' ') : row.tags).toLowerCase();
     if (key === 'transcript') return String(!!(row.transcript || row.video_transcript)).toLowerCase();
     return '';
   }
@@ -4139,9 +4139,9 @@ App.youtube = (function () {
     rows.sort(function(left, right) {
       var a = getYoutubeResearchSortValue(left, sortKey);
       var b = getYoutubeResearchSortValue(right, sortKey);
-      var result = (typeof a === 'number' && typeof b === 'number') ? (a - b) : compareTextSort(a, b);
-      if (result === 0) result = compareTextSort(left.title, right.title);
-      return sortDir === 'asc' ? result : -result;
+      var result = App.compareSortValues(a, b, sortDir);
+      if (result === 0) result = App.compareSortValues(left.title, right.title, sortDir);
+      return result;
     });
     return rows;
   }
@@ -4170,6 +4170,18 @@ App.youtube = (function () {
     var tbody = document.getElementById('youtubeResearchRunsTable');
     if (!tbody) return;
     tbody.innerHTML = '';
+    [
+      ['youtubeResearchSortTitleBtn', 'title', 'Video Title'],
+      ['youtubeResearchSortChannelBtn', 'channel_name', 'Channel'],
+      ['youtubeResearchSortViewsBtn', 'view_count', 'Views'],
+      ['youtubeResearchSortLikesBtn', 'like_count', 'Likes'],
+      ['youtubeResearchSortCommentsBtn', 'comment_count', 'Comments'],
+    ].forEach(function(entry) {
+      var head = document.getElementById(entry[0]);
+      var researchKey = safeText(youtubeResearchTableSort.key) || 'view_count';
+      var researchDir = youtubeResearchTableSort.dir === 'asc' ? 'asc' : 'desc';
+      if (head) App.setSortHeader(head, entry[2], researchKey === entry[1] ? researchDir : null);
+    });
     var rows = getYoutubeResearchCandidateRows();
     if (!rows.length) {
       var emptyTr = document.createElement('tr');
@@ -4491,9 +4503,9 @@ App.youtube = (function () {
     runs.sort(function(left, right) {
       var a = getYoutubeRepoSortValue(left, sortKey);
       var b = getYoutubeRepoSortValue(right, sortKey);
-      var result = compareTextSort(a, b);
-      if (result === 0) result = compareTextSort(left.created_at, right.created_at);
-      return sortDir === 'asc' ? result : -result;
+      var result = App.compareSortValues(a, b, sortDir);
+      if (result === 0) result = App.compareSortValues(left.created_at, right.created_at, sortDir);
+      return result;
     });
 
     [
@@ -4506,14 +4518,7 @@ App.youtube = (function () {
     ].forEach(function(entry) {
       var btn = document.getElementById(entry[0]);
       if (btn) {
-        btn.textContent = '';
-        btn.appendChild(document.createTextNode(entry[2]));
-        if (sortKey === entry[1]) {
-          var span = document.createElement('span');
-          span.style.fontSize = '0.65em';
-          span.textContent = sortDir === 'asc' ? ' ▲' : ' ▼';
-          btn.appendChild(span);
-        }
+        App.setSortHeader(btn, entry[2], sortKey === entry[1] ? sortDir : null);
       }
     });
 
@@ -4862,11 +4867,7 @@ App.youtube = (function () {
   function getSortedYoutubeTopics() {
     var items = getYoutubeTopics().slice();
     items.sort(function(a, b) {
-      var left = safeText(a && a.topic).toLowerCase();
-      var right = safeText(b && b.topic).toLowerCase();
-      if (left === right) return 0;
-      var result = left < right ? -1 : 1;
-      return topicTableState.sort.dir === 'asc' ? result : -result;
+      return App.compareSortValues(safeText(a && a.topic), safeText(b && b.topic), topicTableState.sort.dir === 'desc' ? 'desc' : 'asc');
     });
     return items;
   }
@@ -4877,12 +4878,7 @@ App.youtube = (function () {
     if (!tbody) return;
     tbody.innerHTML = '';
     if (sortBtn) {
-      sortBtn.textContent = '';
-      sortBtn.appendChild(document.createTextNode('Topic'));
-      var span = document.createElement('span');
-      span.style.fontSize = '0.65em';
-      span.textContent = topicTableState.sort.dir === 'asc' ? ' ▲' : ' ▼';
-      sortBtn.appendChild(span);
+      App.setSortHeader(sortBtn, 'Topic', topicTableState.sort.dir === 'desc' ? 'desc' : 'asc');
     }
 
     getSortedYoutubeTopics().forEach(function(item) {
@@ -5672,16 +5668,8 @@ App.youtube = (function () {
         renderYoutubeResearchRunsTable();
       };
       sortBtn.addEventListener('click', toggleSort);
-      // These headers are <th tabindex="0">, not <button>, so Enter/Space do not
-      // fire a click for free the way they would on a real button. Bind them
-      // explicitly or the columns become mouse-only — same pattern as
-      // public/js/assetPicker.js.
-      sortBtn.addEventListener('keydown', function(event) {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          toggleSort();
-        }
-      });
+      // The heading holds a real button (App.setSortHeader), so Enter and Space
+      // make a click that reaches the cell above: no key handler needed.
     });
     [
       ['youtubeRunsSortCreatedBtn', 'created_at'],

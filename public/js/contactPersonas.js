@@ -36,11 +36,7 @@ App.contactPersonas = (function () {
     const items = Array.isArray(state.contactPersonas) ? [...state.contactPersonas] : [];
     const { key, dir } = tableState.sort;
     items.sort((a, b) => {
-      const aValue = safeText(a?.[key]).toLowerCase();
-      const bValue = safeText(b?.[key]).toLowerCase();
-      if (aValue === bValue) return 0;
-      const result = aValue < bValue ? -1 : 1;
-      return dir === 'asc' ? result : -result;
+      return App.compareSortValues(safeText(a?.[key]), safeText(b?.[key]), dir);
     });
     return items;
   }
@@ -48,10 +44,7 @@ App.contactPersonas = (function () {
   function syncSortLabel() {
     const btn = byId('contactPersonasSortPersona');
     if (!btn) return;
-    const marker = tableState.sort.key === 'persona'
-      ? (tableState.sort.dir === 'asc' ? ' ▲' : ' ▼')
-      : '';
-    btn.textContent = `${getActiveTypeDisplay()}${marker}`;
+    App.setSortHeader(btn, getActiveTypeDisplay(), tableState.sort.key === 'persona' ? tableState.sort.dir : null);
   }
 
   function formatTags(tags) {
@@ -354,23 +347,10 @@ App.contactPersonas = (function () {
       });
     }
 
-    const openCreateBtn = byId('openCreateContactPersonaPageBtn');
-    const openCreateFromLandingBtn = byId('openCreateContactPersonaFromLandingBtn');
-    if (openCreateBtn) {
-      openCreateBtn.addEventListener('click', () => openCreatePage());
-    }
-
-    if (openCreateFromLandingBtn) {
-      openCreateFromLandingBtn.addEventListener('click', () => openCreatePage());
-    }
-
-    Promise.resolve()
-      .then(() => refresh())
-      .catch((err) => notify(err.message || 'Unable to load personas', true));
-
-    window.setTimeout(() => {
-      refresh().catch((err) => notify(err.message || 'Unable to load personas', true));
-    }, 400);
+    // The Create Persona buttons carry their own onclick in contacts.html;
+    // binding them here as well would open the page twice.
+    // The list is loaded by openPersonasPage and App.refresh, not here: init()
+    // runs on every admin page, so loading here would fetch it everywhere.
   }
 
   return {

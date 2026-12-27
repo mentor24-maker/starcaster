@@ -21,6 +21,7 @@ import { BuilderSectionCard } from "./builder-section-card";
 import { BuilderSharedSavedSections } from "./builder-shared-saved-sections";
 import type { BuilderModalAnchor } from "@/lib/builder-anchored-modal";
 import { appendRichTextImageToHtml } from "@/lib/rich-text-image";
+import { compareSortValues } from "@/lib/compare-sort-values";
 import { formatTemplateTimestamp } from "./builder-utils";
 import { layoutOptions, modulePaletteGroups, modulePaletteItems } from "./builder-types";
 import {
@@ -271,19 +272,17 @@ function compareCreatedModuleRecords(
   sortDirection: SortDirection
 ) {
   if (sortKey === "updated") {
-    const result = left.updatedAt.localeCompare(right.updatedAt);
-
-    return sortDirection === "asc" ? result : -result;
+    return compareSortValues(left.updatedAt, right.updatedAt, sortDirection);
   }
 
-  const leftValue = getCreatedModuleRowValues(left)[sortKey];
-  const rightValue = getCreatedModuleRowValues(right)[sortKey];
-  const result = leftValue.localeCompare(rightValue, undefined, { sensitivity: "base" });
-
-  return sortDirection === "asc" ? result : -result;
+  return compareSortValues(
+    getCreatedModuleRowValues(left)[sortKey],
+    getCreatedModuleRowValues(right)[sortKey],
+    sortDirection
+  );
 }
 
-function BuilderCrudSortButton({
+function BuilderCrudSortTh({
   activeSortKey,
   label,
   onSort,
@@ -300,17 +299,23 @@ function BuilderCrudSortButton({
   const indicator = isActive ? (sortDirection === "asc" ? "▲" : "▼") : "↕";
 
   return (
-    <button
-      aria-label={`Sort by ${label}`}
-      className={`admin-table-sort-button${isActive ? " is-active" : ""}`}
-      onClick={() => onSort(sortKey)}
-      type="button"
+    <th
+      aria-sort={isActive ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}
+      scope="col"
     >
-      <span>{label}</span>
-      <span aria-hidden="true" className="admin-table-sort-indicator">
-        {indicator}
-      </span>
-    </button>
+      <button
+        aria-label={`Sort by ${label}`}
+        className={`admin-table-sort-button${isActive ? " is-active" : ""}`}
+        data-btn-exception="a column heading that sorts, not an action button"
+        onClick={() => onSort(sortKey)}
+        type="button"
+      >
+        <span>{label}</span>
+        <span aria-hidden="true" className="admin-table-sort-indicator">
+          {indicator}
+        </span>
+      </button>
+    </th>
   );
 }
 
@@ -416,10 +421,8 @@ function compareRepositoryRecords(
   sortKey: RepositorySortKey,
   sortDirection: SortDirection
 ) {
-  let result = 0;
-
   if (sortKey === "updated") {
-    result = left.updatedAt.localeCompare(right.updatedAt);
+    return compareSortValues(left.updatedAt, right.updatedAt, sortDirection);
   } else {
     const leftValue =
       sortKey === "name"
@@ -438,10 +441,8 @@ function compareRepositoryRecords(
             ? getModuleSummary(right)
             : right.id;
 
-    result = leftValue.localeCompare(rightValue, undefined, { sensitivity: "base", numeric: true });
+    return compareSortValues(leftValue, rightValue, sortDirection);
   }
-
-  return sortDirection === "asc" ? result : -result;
 }
 
 type SavedSectionFilters = {
@@ -511,22 +512,18 @@ function compareSavedSections(
   sortKey: SavedSectionSortKey,
   sortDirection: SortDirection
 ) {
-  let result = 0;
-
   if (sortKey === "modules") {
-    result = left.section.modules.length - right.section.modules.length;
+    return compareSortValues(left.section.modules.length, right.section.modules.length, sortDirection);
   } else if (sortKey === "updated") {
-    result = left.updatedAt.localeCompare(right.updatedAt);
+    return compareSortValues(left.updatedAt, right.updatedAt, sortDirection);
   } else {
     const leftValue =
       sortKey === "name" ? left.name || "Untitled saved section" : sortKey === "layout" ? left.section.layout : left.id;
     const rightValue =
       sortKey === "name" ? right.name || "Untitled saved section" : sortKey === "layout" ? right.section.layout : right.id;
 
-    result = leftValue.localeCompare(rightValue, undefined, { sensitivity: "base", numeric: true });
+    return compareSortValues(leftValue, rightValue, sortDirection);
   }
-
-  return sortDirection === "asc" ? result : -result;
 }
 
 function CreatedModulesTable({
@@ -709,51 +706,41 @@ function CreatedModulesTable({
                 <th className="crud-actions-cell" scope="col" />
               </tr>
               <tr>
-                <th scope="col">
-                  <BuilderCrudSortButton
+                <BuilderCrudSortTh
                     activeSortKey={sortKey}
                     label="Module"
                     onSort={handleSort}
                     sortDirection={sortDirection}
                     sortKey="module"
                   />
-                </th>
-                <th scope="col">
-                  <BuilderCrudSortButton
+                <BuilderCrudSortTh
                     activeSortKey={sortKey}
                     label="Type"
                     onSort={handleSort}
                     sortDirection={sortDirection}
                     sortKey="type"
                   />
-                </th>
-                <th scope="col">
-                  <BuilderCrudSortButton
+                <BuilderCrudSortTh
                     activeSortKey={sortKey}
                     label="Section"
                     onSort={handleSort}
                     sortDirection={sortDirection}
                     sortKey="section"
                   />
-                </th>
-                <th scope="col">
-                  <BuilderCrudSortButton
+                <BuilderCrudSortTh
                     activeSortKey={sortKey}
                     label="Class"
                     onSort={handleSort}
                     sortDirection={sortDirection}
                     sortKey="moduleClass"
                   />
-                </th>
-                <th scope="col">
-                  <BuilderCrudSortButton
+                <BuilderCrudSortTh
                     activeSortKey={sortKey}
                     label="Updated"
                     onSort={handleSort}
                     sortDirection={sortDirection}
                     sortKey="updated"
                   />
-                </th>
                 <th className="crud-actions-cell" scope="col">
                   Actions
                 </th>
@@ -1076,51 +1063,41 @@ function RepositoryTable({
                 <th className="crud-actions-cell" scope="col" />
               </tr>
               <tr>
-                <th scope="col">
-                  <BuilderCrudSortButton
+                <BuilderCrudSortTh
                     activeSortKey={sortKey}
                     label="Name"
                     onSort={handleSort}
                     sortDirection={sortDirection}
                     sortKey="name"
                   />
-                </th>
-                <th scope="col">
-                  <BuilderCrudSortButton
+                <BuilderCrudSortTh
                     activeSortKey={sortKey}
                     label="Class"
                     onSort={handleSort}
                     sortDirection={sortDirection}
                     sortKey="moduleClass"
                   />
-                </th>
-                <th scope="col">
-                  <BuilderCrudSortButton
+                <BuilderCrudSortTh
                     activeSortKey={sortKey}
                     label="Contents"
                     onSort={handleSort}
                     sortDirection={sortDirection}
                     sortKey="contents"
                   />
-                </th>
-                <th scope="col">
-                  <BuilderCrudSortButton
+                <BuilderCrudSortTh
                     activeSortKey={sortKey}
                     label="ID"
                     onSort={handleSort}
                     sortDirection={sortDirection}
                     sortKey="id"
                   />
-                </th>
-                <th scope="col">
-                  <BuilderCrudSortButton
+                <BuilderCrudSortTh
                     activeSortKey={sortKey}
                     label="Updated"
                     onSort={handleSort}
                     sortDirection={sortDirection}
                     sortKey="updated"
                   />
-                </th>
                 <th className="crud-actions-cell">Actions</th>
               </tr>
             </thead>
@@ -1463,11 +1440,11 @@ function SavedSectionsTable({
                 <th className="crud-actions-cell" scope="col" />
               </tr>
               <tr>
-                <th scope="col"><BuilderCrudSortButton activeSortKey={sortKey} label="Name" onSort={handleSort} sortDirection={sortDirection} sortKey="name" /></th>
-                <th scope="col"><BuilderCrudSortButton activeSortKey={sortKey} label="Layout" onSort={handleSort} sortDirection={sortDirection} sortKey="layout" /></th>
-                <th scope="col"><BuilderCrudSortButton activeSortKey={sortKey} label="Modules" onSort={handleSort} sortDirection={sortDirection} sortKey="modules" /></th>
-                <th scope="col"><BuilderCrudSortButton activeSortKey={sortKey} label="ID" onSort={handleSort} sortDirection={sortDirection} sortKey="id" /></th>
-                <th scope="col"><BuilderCrudSortButton activeSortKey={sortKey} label="Updated" onSort={handleSort} sortDirection={sortDirection} sortKey="updated" /></th>
+                <BuilderCrudSortTh activeSortKey={sortKey} label="Name" onSort={handleSort} sortDirection={sortDirection} sortKey="name" />
+                <BuilderCrudSortTh activeSortKey={sortKey} label="Layout" onSort={handleSort} sortDirection={sortDirection} sortKey="layout" />
+                <BuilderCrudSortTh activeSortKey={sortKey} label="Modules" onSort={handleSort} sortDirection={sortDirection} sortKey="modules" />
+                <BuilderCrudSortTh activeSortKey={sortKey} label="ID" onSort={handleSort} sortDirection={sortDirection} sortKey="id" />
+                <BuilderCrudSortTh activeSortKey={sortKey} label="Updated" onSort={handleSort} sortDirection={sortDirection} sortKey="updated" />
                 <th scope="col">Used on</th>
                 <th className="crud-actions-cell">Actions</th>
               </tr>

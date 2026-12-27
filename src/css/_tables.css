@@ -112,6 +112,46 @@ table:not(.builder-module-preview-table):not(.builder-preview-table) thead tr:no
   text-align: center;
 }
 
+/* --- Sortable headings (Alphire UX 8.7, 12.15, 12.16; SC-1179) ---
+   Admin screens only: a published page's tables keep today's look. The heading
+   cell has no hover colour; the button inside it shows the focus ring. Every
+   heading is left-aligned, the Actions heading too. */
+body.alphire-admin table:not(.builder-module-preview-table):not(.builder-preview-table) thead tr:not(.table-filter-row) th:hover {
+  background: var(--table-head-bg);
+  color: var(--table-head-ink);
+}
+
+body.alphire-admin table:not(.builder-module-preview-table):not(.builder-preview-table) thead tr:not(.table-filter-row) th:last-child:not(.col-score),
+body.alphire-admin table:not(.builder-module-preview-table):not(.builder-preview-table) thead th.actions-col {
+  text-align: left;
+}
+
+/* A number column's heading sits over its numbers: as strong as the Actions
+   rules above, so the last-child rule cannot pull Score to the left or centre. */
+body.alphire-admin table:not(.builder-module-preview-table):not(.builder-preview-table) thead tr:not(.table-filter-row) th.col-score:last-child {
+  text-align: right;
+}
+
+.table-sort-btn {
+  appearance: none;
+  background: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.table-sort-btn:focus-visible {
+  outline: 2px solid var(--table-head-ink);
+  outline-offset: 2px;
+}
+
 /* --- Filter row ---
    Sits above the header row; light-blue background ties to header hover. */
 .table-filter-row th,
@@ -239,3 +279,29 @@ td.actions-col,
   display: inline-flex;
   vertical-align: middle;
 }
+
+/* Cell and column helpers for the admin screens, in place of style="" on a
+   table or its cells. Scoped to the admin so a published page's tables are
+   untouched. */
+body.alphire-admin table .col-check { width: 44px; text-align: center; }
+body.alphire-admin table .col-date { width: 120px; text-align: center; }
+body.alphire-admin table .col-actions { width: 80px; text-align: right; }
+body.alphire-admin table .col-score { width: 6rem; text-align: right; }
+body.alphire-admin table .col-pct15 { width: 15%; }
+body.alphire-admin table .col-pct25 { width: 25%; }
+body.alphire-admin table .cell-message { text-align: center; padding: 1rem; opacity: 0.8; }
+body.alphire-admin table .cell-center { text-align: center; }
+body.alphire-admin table .cell-nowrap { white-space: nowrap; }
+body.alphire-admin table .cell-small { font-size: var(--text-sm); }
+body.alphire-admin table .cell-dim { color: var(--ink-secondary, #888); }
+body.alphire-admin table .cell-label { font-weight: 500; }
+body.alphire-admin table .cell-error { text-align: center; padding: 1rem; color: var(--ink-error, #d32f2f); }
+body.alphire-admin table .cell-mono { font-family: monospace; font-size: var(--text-base); }
+body.alphire-admin table .cell-none { color: var(--ink-secondary, #999); font-style: italic; }
+body.alphire-admin table.table-centered { margin: 0 auto; }
+body.alphire-admin table .col-actions-wide { width: 140px; }
+body.alphire-admin table.ai-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+body.alphire-admin table.ai-table th,
+body.alphire-admin table.ai-table td { padding: 0.5rem 0.5rem 0.5rem 0; vertical-align: top; overflow-wrap: anywhere; text-align: left; }
+body.alphire-admin table.ai-table .ai-col-order { width: 6.5rem; }
+body.alphire-admin table.ai-table tr.ai-row-off { opacity: 0.6; }

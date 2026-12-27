@@ -220,7 +220,7 @@
                 <table>
                   <thead>
                     <tr>
-                      <th style="width: 44px;"><input aria-label="Select all keywords" id="directAcquireKeywordSelectAll" type="checkbox" /></th>
+                      <th class="col-check"><input aria-label="Select all keywords" id="directAcquireKeywordSelectAll" type="checkbox" /></th>
                       <th>Keyword</th>
                       <th>Score</th>
                       <th>Topics</th>
@@ -250,7 +250,7 @@
                 <table>
                   <thead>
                     <tr>
-                      <th style="width:44px;"></th>
+                      <th class="col-check"></th>
                       <th>Hashtag</th>
                       <th>Score</th>
                       <th>Posts</th>
@@ -385,7 +385,7 @@
               <table>
                 <thead>
                   <tr class="table-filter-row">
-                    <th style="width: 44px;"></th>
+                    <th class="col-check"></th>
                     <th><input aria-label="Filter URL" id="directAcquirePagesFilterUrl" type="search" placeholder="Filter URL" autocomplete="off" /></th>
                     <th><input aria-label="Filter title" id="directAcquirePagesFilterTitle" type="search" placeholder="Filter title" autocomplete="off" /></th>
                     <th><input aria-label="Filter emails" id="directAcquirePagesFilterEmails" type="search" placeholder="Filter emails" autocomplete="off" /></th>
@@ -395,7 +395,7 @@
                     </th>
                   </tr>
                   <tr>
-                    <th style="width: 44px;"><input id="directAcquirePagesSelectAll" type="checkbox" aria-label="Select All" /></th>
+                    <th class="col-check"><input id="directAcquirePagesSelectAll" type="checkbox" aria-label="Select All" /></th>
                     <th id="directAcquirePagesSortUrl">URL</th>
                     <th id="directAcquirePagesSortTitle">Title</th>
                     <th id="directAcquirePagesSortEmails">Emails</th>
@@ -423,7 +423,7 @@
               <table class="direct-acquire-peer-discovery-table">
                 <thead>
                   <tr class="table-filter-row">
-                    <th style="width: 44px;"></th>
+                    <th class="col-check"></th>
                     <th><input aria-label="Filter score" id="directAcquirePeerDiscoveryFilterScore" type="search" placeholder="Filter score" autocomplete="off" /></th>
                     <th class="direct-acquire-peer-discovery-type-col">
                       <select id="directAcquirePeerDiscoveryFilterType" aria-label="Filter type">
@@ -447,7 +447,7 @@
                     </th>
                   </tr>
                   <tr>
-                    <th style="width: 44px;"><input id="directAcquirePeerDiscoverySelectAll" type="checkbox" aria-label="Select All" /></th>
+                    <th class="col-check"><input id="directAcquirePeerDiscoverySelectAll" type="checkbox" aria-label="Select All" /></th>
                     <th id="directAcquirePeerDiscoverySortScore">Score</th>
                     <th class="direct-acquire-peer-discovery-type-col">Type</th>
                     <th class="direct-acquire-peer-discovery-category-col">Category</th>
@@ -861,7 +861,7 @@
             <div id="youtubeResearchBody" class="youtube-miner-collapsible-body">
               <p>Research builds a candidate list of YouTube videos securely from your topics, hashtags, and keywords. Review those candidates here to explicitly save the best ones into the Target section below for processing.</p>
               <div id="youtubeResearchSummary" class="muted" style="margin-top: 1rem; text-align: center;">
-                <table class="youtube-miner-stats-table" style="margin: 0 auto;"><tbody><tr><td>No research run yet.</td></tr></tbody></table>
+                <table class="youtube-miner-stats-table table-centered"><tbody><tr><td>No research run yet.</td></tr></tbody></table>
               </div>
               <div class="youtube-research-bulk-bar" style="margin-top: 2.5rem;">
                 <label class="youtube-research-checkall">
@@ -878,11 +878,11 @@
                   <thead>
                     <tr>
                       <th></th>
-                      <th id="youtubeResearchSortTitleBtn" tabindex="0">Video Title</th>
-                      <th id="youtubeResearchSortChannelBtn" tabindex="0">Channel</th>
-                      <th class="numeric-col" id="youtubeResearchSortViewsBtn" tabindex="0">Views</th>
-                      <th class="numeric-col" id="youtubeResearchSortLikesBtn" tabindex="0">Likes</th>
-                      <th class="numeric-col" id="youtubeResearchSortCommentsBtn" tabindex="0">Comments</th>
+                      <th id="youtubeResearchSortTitleBtn">Video Title</th>
+                      <th id="youtubeResearchSortChannelBtn">Channel</th>
+                      <th class="numeric-col" id="youtubeResearchSortViewsBtn">Views</th>
+                      <th class="numeric-col" id="youtubeResearchSortLikesBtn">Likes</th>
+                      <th class="numeric-col" id="youtubeResearchSortCommentsBtn">Comments</th>
                       <th>Actions</th>
                     </tr>
                   </thead>
@@ -966,7 +966,7 @@
                       <th id="youtubeRunsSortCreatedBtn">Created</th>
                       <th id="youtubeRunsSortTitleBtn">Video Title</th>
                       <th id="youtubeRunsSortChannelBtn">Channel</th>
-                      <th id="youtubeRunsSortCategoryBtn">Topic</th>
+                      <th id="youtubeRunsSortTopicBtn">Topic</th>
                       <th id="youtubeRunsSortHashtagsBtn">Hashtags</th>
                       <th id="youtubeRunsSortTranscriptBtn">Transcript</th>
                       <th>Actions</th>
@@ -1403,7 +1403,7 @@
           <table>
             <thead>
               <tr>
-                <th id="youtubeTopicsSortCategory">Topic</th>
+                <th id="youtubeTopicsSortTopic">Topic</th>
                 <th>Actions</th>
               </tr>
             </thead>

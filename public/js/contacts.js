@@ -2963,15 +2963,12 @@ App.contacts = (function () {
       }
 
       if (state.contactsSortColumn) {
-        filteredContacts.sort((a, b) => {
-          let valA = contactValue(a, state.contactsSortColumn);
-          let valB = contactValue(b, state.contactsSortColumn);
-          valA = valA != null ? String(valA).toLowerCase() : '';
-          valB = valB != null ? String(valB).toLowerCase() : '';
-          if (valA < valB) return state.contactsSortDirection === 'asc' ? -1 : 1;
-          if (valA > valB) return state.contactsSortDirection === 'asc' ? 1 : -1;
-          return 0;
-        });
+        // Blanks sort last in both directions (Alphire UX 8.7).
+        filteredContacts.sort((a, b) => App.compareSortValues(
+          contactValue(a, state.contactsSortColumn),
+          contactValue(b, state.contactsSortColumn),
+          state.contactsSortDirection === 'desc' ? 'desc' : 'asc'
+        ));
       }
 
       if (!filteredContacts.length) {
@@ -3336,7 +3333,15 @@ App.contacts = (function () {
     if (!thead) return;
     const visibleColumns = getVisibleContactsColumns();
     const colsStr = visibleColumns.map(c => c.key).join(',');
-    if (thead.dataset.renderedCols === colsStr) return; // Prevent focus-destroying DOM teardowns
+    if (thead.dataset.renderedCols === colsStr) {
+      // Prevent focus-destroying DOM teardowns, but redraw the sort labels so
+      // aria-sort and the arrow follow the current sort (Alphire UX 8.7).
+      visibleColumns.forEach((column) => {
+        const th = Array.from(thead.querySelectorAll('th')).find((c) => c.dataset.sortKey === column.key);
+        if (th) App.setSortHeader(th, column.label, state.contactsSortColumn === column.key ? state.contactsSortDirection : null);
+      });
+      return;
+    }
     
     thead.dataset.renderedCols = colsStr;
     thead.innerHTML = '';
@@ -3523,14 +3528,10 @@ App.contacts = (function () {
     headerRow.appendChild(document.createElement('th'));
     visibleColumns.forEach((column) => {
       const th = document.createElement('th');
-      th.textContent = column.label;
-      th.style.cursor = 'pointer';
+      th.dataset.sortKey = column.key;
+      App.setSortHeader(th, column.label, state.contactsSortColumn === column.key ? state.contactsSortDirection : null);
       th.title = `Sort by ${column.label}`;
-      
-      if (state.contactsSortColumn === column.key) {
-        th.textContent += state.contactsSortDirection === 'asc' ? ' ↑' : ' ↓';
-      }
-      
+
       th.addEventListener('click', () => {
         if (state.contactsSortColumn === column.key) {
           state.contactsSortDirection = state.contactsSortDirection === 'asc' ? 'desc' : 'asc';

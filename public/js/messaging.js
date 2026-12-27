@@ -2404,11 +2404,13 @@ App.messaging = (function () {
     if (!column) return list;
 
     list.sort((a, b) => {
-      const result = compareSortValues(
-        typeof column.getValue === 'function' ? column.getValue(a) : a?.[key],
-        typeof column.getValue === 'function' ? column.getValue(b) : b?.[key],
-        column.type
-      );
+      const left = typeof column.getValue === 'function' ? column.getValue(a) : a?.[key];
+      const right = typeof column.getValue === 'function' ? column.getValue(b) : b?.[key];
+      // Blanks sort last in both directions (Alphire UX 8.7).
+      const leftBlank = left == null || String(left).trim() === '';
+      const rightBlank = right == null || String(right).trim() === '';
+      if (leftBlank || rightBlank) return leftBlank && rightBlank ? 0 : (leftBlank ? 1 : -1);
+      const result = compareSortValues(left, right, column.type);
       return dir === 'asc' ? result : -result;
     });
 
@@ -2420,10 +2422,7 @@ App.messaging = (function () {
     buttonMap.forEach((entry) => {
       const button = document.getElementById(entry.id);
       if (!button) return;
-      const marker = sortState.sort.key === entry.key
-        ? (sortState.sort.dir === 'asc' ? ' ▲' : ' ▼')
-        : '';
-      button.textContent = `${entry.label}${marker}`;
+      App.setSortHeader(button, entry.label, sortState.sort.key === entry.key ? sortState.sort.dir : null);
     });
   }
 
@@ -3274,10 +3273,7 @@ App.messaging = (function () {
     config.forEach(([id, key, label]) => {
       const btn = document.getElementById(id);
       if (!btn) return;
-      const marker = headlineTableState.sort.key === key
-        ? (headlineTableState.sort.dir === 'asc' ? ' ▲' : ' ▼')
-        : '';
-      btn.textContent = `${label}${marker}`;
+      App.setSortHeader(btn, label, headlineTableState.sort.key === key ? headlineTableState.sort.dir : null);
     });
   }
 
@@ -3466,10 +3462,7 @@ App.messaging = (function () {
     config.forEach(([id, key, label]) => {
       const btn = document.getElementById(id);
       if (!btn) return;
-      const marker = subheadingTableState.sort.key === key
-        ? (subheadingTableState.sort.dir === 'asc' ? ' ▲' : ' ▼')
-        : '';
-      btn.textContent = `${label}${marker}`;
+      App.setSortHeader(btn, label, subheadingTableState.sort.key === key ? subheadingTableState.sort.dir : null);
     });
   }
 
@@ -3656,10 +3649,7 @@ App.messaging = (function () {
     config.forEach(([id, key, label]) => {
       const btn = document.getElementById(id);
       if (!btn) return;
-      const marker = taglineTableState.sort.key === key
-        ? (taglineTableState.sort.dir === 'asc' ? ' ▲' : ' ▼')
-        : '';
-      btn.textContent = `${label}${marker}`;
+      App.setSortHeader(btn, label, taglineTableState.sort.key === key ? taglineTableState.sort.dir : null);
     });
   }
 
@@ -3847,10 +3837,7 @@ App.messaging = (function () {
     config.forEach(([id, key, label]) => {
       const btn = document.getElementById(id);
       if (!btn) return;
-      const marker = pitchTableState.sort.key === key
-        ? (pitchTableState.sort.dir === 'asc' ? ' ▲' : ' ▼')
-        : '';
-      btn.textContent = `${label}${marker}`;
+      App.setSortHeader(btn, label, pitchTableState.sort.key === key ? pitchTableState.sort.dir : null);
     });
   }
 
@@ -6479,16 +6466,16 @@ App.messaging = (function () {
     const tbody = document.getElementById('messagingContentTypesTable');
     if (!tbody) return;
     tbody.innerHTML = '';
-    const rows = currentMessagingFormats.slice().sort((a, b) => {
-      const sortKey = messagingFormatTableState.sort.key;
-      const dir = messagingFormatTableState.sort.dir === 'desc' ? -1 : 1;
-      const left = sortKey === 'updatedAt'
-        ? String(a.updatedAt || '')
-        : String(sortKey === 'family' ? a.family : a.format || '').toLowerCase();
-      const right = sortKey === 'updatedAt'
-        ? String(b.updatedAt || '')
-        : String(sortKey === 'family' ? b.family : b.format || '').toLowerCase();
-      return left.localeCompare(right) * dir;
+    const fmtSort = messagingFormatTableState.sort;
+    const fmtDir = fmtSort.dir === 'desc' ? 'desc' : 'asc';
+    const fmtValue = (row) => (fmtSort.key === 'updatedAt' ? row.updatedAt : (fmtSort.key === 'family' ? row.family : row.format));
+    const rows = currentMessagingFormats.slice().sort((a, b) => App.compareSortValues(fmtValue(a), fmtValue(b), fmtDir));
+    [
+      ['messagingContentTypesSortLabelBtn', 'Name', 'format'],
+      ['messagingContentTypesSortFamilyBtn', 'Family', 'family'],
+      ['messagingContentTypesSortUpdatedBtn', 'Updated', 'updatedAt'],
+    ].forEach(([id, label, key]) => {
+      App.setSortHeader(document.getElementById(id), label, fmtSort.key === key ? fmtDir : null);
     });
     if (!rows.length) {
       const tr = document.createElement('tr');
@@ -6751,10 +6738,7 @@ App.messaging = (function () {
     ].forEach(([id, key, label]) => {
       const btn = document.getElementById(id);
       if (!btn) return;
-      const marker = stateForType.sort.key === key
-        ? (stateForType.sort.dir === 'asc' ? ' ▲' : ' ▼')
-        : '';
-      btn.textContent = `${label}${marker}`;
+      App.setSortHeader(btn, label, stateForType.sort.key === key ? stateForType.sort.dir : null);
     });
   }
 
@@ -7412,7 +7396,7 @@ App.messaging = (function () {
     if (!tbody) return;
     tbody.innerHTML = '';
     if (sortBtn) {
-      sortBtn.textContent = `Topic${messagingTopicTableState.dir === 'asc' ? ' ▲' : ' ▼'}`;
+      App.setSortHeader(sortBtn, 'Topic', messagingTopicTableState.dir === 'desc' ? 'desc' : 'asc');
     }
 
     const rows = getSortedMessagingTopics();
@@ -7702,10 +7686,7 @@ App.messaging = (function () {
     ].forEach(([id, key, label]) => {
       const btn = document.getElementById(id);
       if (!btn) return;
-      const marker = messagingTagTableState.sort.key === key
-        ? (messagingTagTableState.sort.dir === 'asc' ? ' ▲' : ' ▼')
-        : '';
-      btn.textContent = `${label}${marker}`;
+      App.setSortHeader(btn, label, messagingTagTableState.sort.key === key ? messagingTagTableState.sort.dir : null);
     });
   }
 

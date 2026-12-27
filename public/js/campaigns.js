@@ -1937,10 +1937,31 @@ App.campaigns = (function () {
     };
   }
 
+  const campaignSortState = { key: '', dir: 'asc' };
+  const CAMPAIGN_SORT_HEADINGS = [
+    ['campaignSortNameBtn', 'name', 'Campaign Name'],
+    ['campaignSortStatusBtn', 'status', 'Status'],
+    ['campaignSortSegmentBtn', 'segment', 'Segment'],
+    ['campaignSortChannelBtn', 'channel', 'Channel'],
+    ['campaignSortTemplateBtn', 'template', 'Template'],
+    ['campaignSortPageBtn', 'page', 'Page'],
+    ['campaignSortSubjectBtn', 'subject', 'Subject'],
+  ];
+
+  function drawCampaignSortHeadings() {
+    CAMPAIGN_SORT_HEADINGS.forEach(([id, key, label]) => {
+      const th = byId(id);
+      if (th) App.setSortHeader(th, label, campaignSortState.key === key ? campaignSortState.dir : null);
+    });
+  }
+
   function renderCampaigns() {
     const tbody = byId('campaignCards');
     if (!tbody) return;
     tbody.innerHTML = '';
+    // Drawn first so the arrow and aria-sort follow a click even when the
+    // filter matches nothing and the function returns early below.
+    drawCampaignSortHeadings();
 
     const allRows = Array.isArray(state.campaigns) ? state.campaigns : [];
     if (!allRows.length) {
@@ -1998,6 +2019,23 @@ App.campaigns = (function () {
     const emailTemplatesById = new Map(builderEmailTemplates.map((template) => [String(template.id), template]));
     const landingPagesById = new Map(builderPages.map((page) => [String(page.id), page]));
 
+    // Sort by the heading button the operator last pressed; blank cells last.
+    const sortValue = (campaign, key) => {
+      const config = parseCampaignConfig(campaign);
+      if (key === 'name') return safeText(campaign.name);
+      if (key === 'status') return campaignStatusLabel(campaignStatusValue(campaign, config));
+      if (key === 'segment') {
+        const id = config?.segmentId || campaign.segmentId;
+        return safeText((id ? segmentsById.get(String(id))?.name : '') || config?.segmentLabel);
+      }
+      if (key === 'channel') return channelLabel(config?.channelId ? channelsById.get(String(config.channelId)) : null) || '';
+      if (key === 'template') return safeText((config?.emailTemplateId ? emailTemplatesById.get(String(config.emailTemplateId))?.name : '') || config?.emailTemplateLabel);
+      if (key === 'page') return safeText((config?.landingPageId ? landingPagesById.get(String(config.landingPageId))?.name : '') || config?.landingPageLabel);
+      return safeText(config?.subjectLineLabel || campaign.subject || config?.headlineLabel);
+    };
+    if (campaignSortState.key) {
+      rows.sort((a, b) => App.compareSortValues(sortValue(a, campaignSortState.key), sortValue(b, campaignSortState.key), campaignSortState.dir));
+    }
     rows.forEach((campaign) => {
       const config = parseCampaignConfig(campaign);
       const tr = document.createElement('tr');
@@ -2302,6 +2340,19 @@ App.campaigns = (function () {
     // --- Filter bar ---
     const filterBtn = byId('campaignFilterBtn');
     if (filterBtn) filterBtn.addEventListener('click', renderCampaigns);
+    // Sort headings: a real button in each, drawn once, then redrawn in place.
+    CAMPAIGN_SORT_HEADINGS.forEach(([id, key, label]) => {
+      const th = byId(id);
+      if (!th) return;
+      const btn = App.setSortHeader(th, label, null);
+      btn.addEventListener('click', () => {
+        campaignSortState.dir = campaignSortState.key === key && campaignSortState.dir === 'asc' ? 'desc' : 'asc';
+        campaignSortState.key = key;
+        renderCampaigns();
+        const again = byId(id) && byId(id).querySelector('button.table-sort-btn');
+        if (again) again.focus();
+      });
+    });
     // Enter key in text filter inputs triggers filter
     ['campaignFilterName', 'campaignFilterSubject'].forEach(id => {
       const el = byId(id);

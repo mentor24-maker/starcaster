@@ -75,11 +75,7 @@ App.promoLeads = (function () {
     );
     const { key, dir } = state.leadSort;
     rows.sort((a, b) => {
-      const av = String(leadCellValue(a, key)).toLowerCase();
-      const bv = String(leadCellValue(b, key)).toLowerCase();
-      if (av < bv) return dir === 'asc' ? -1 : 1;
-      if (av > bv) return dir === 'asc' ? 1  : -1;
-      return 0;
+      return App.compareSortValues(String(leadCellValue(a, key)), String(leadCellValue(b, key)), dir);
     });
     return rows;
   }
@@ -118,11 +114,7 @@ App.promoLeads = (function () {
 
     const { key, dir } = state.segmentLeadSort;
     rows.sort((a, b) => {
-      const av = String(leadCellValue(a, key)).toLowerCase();
-      const bv = String(leadCellValue(b, key)).toLowerCase();
-      if (av < bv) return dir === 'asc' ? -1 : 1;
-      if (av > bv) return dir === 'asc' ? 1  : -1;
-      return 0;
+      return App.compareSortValues(String(leadCellValue(a, key)), String(leadCellValue(b, key)), dir);
     });
     return rows;
   }
@@ -210,17 +202,19 @@ App.promoLeads = (function () {
     const trHead = document.createElement('tr');
     state.leadColumns.forEach((key) => {
       const th  = document.createElement('th');
-      const btn = document.createElement('button');
-      btn.type = 'button'; btn.className = 'btn tiny-btn';
-      const marker = state.leadSort.key === key ? (state.leadSort.dir === 'asc' ? ' ▲' : ' ▼') : '';
-      btn.textContent = `${key}${marker}`;
+      th.dataset.sortCol = key;
+      const btn = App.setSortHeader(th, key, state.leadSort.key === key ? state.leadSort.dir : null);
       btn.addEventListener('click', () => {
         if (state.leadSort.key === key) {
           state.leadSort.dir = state.leadSort.dir === 'asc' ? 'desc' : 'asc';
         } else { state.leadSort.key = key; state.leadSort.dir = 'asc'; }
         renderLeadGrid();
+        // Headings were rebuilt: put keyboard focus back on the sorted column.
+        const again = Array.from(els.promoLeadsHead.querySelectorAll('th')).find((c) => c.dataset.sortCol === key);
+        const againBtn = again && again.querySelector('button.table-sort-btn');
+        if (againBtn) againBtn.focus();
       });
-      th.appendChild(btn); trHead.appendChild(th);
+      trHead.appendChild(th);
     });
     const actionsTh = document.createElement('th');
     actionsTh.textContent = 'actions';

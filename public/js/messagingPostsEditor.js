@@ -216,15 +216,21 @@
     const col = (columns || []).find((entry) => entry.key === state.sortColumn);
     if (!col) return list;
     const dir = state.sortDirection === 'asc' ? 1 : -1;
-    return list.sort((left, right) => compareSortValues(left[col.key], right[col.key], col.type) * dir);
+    const isBlank = (v) => v == null || String(v).trim() === '';
+    // Blanks sort last in both directions (Alphire UX 8.7).
+    return list.sort((left, right) => {
+      const lb = isBlank(left[col.key]);
+      const rb = isBlank(right[col.key]);
+      if (lb || rb) return lb && rb ? 0 : (lb ? 1 : -1);
+      return compareSortValues(left[col.key], right[col.key], col.type) * dir;
+    });
   }
 
   function updateSortButtonLabels(buttons, state) {
     (buttons || []).forEach((entry) => {
       const btn = document.getElementById(entry.id);
       if (!btn) return;
-      const arrow = state.sortColumn === entry.key ? (state.sortDirection === 'asc' ? ' ▲' : ' ▼') : '';
-      btn.textContent = `${entry.label}${arrow}`;
+      App.setSortHeader(btn, entry.label, state.sortColumn === entry.key ? state.sortDirection : null);
     });
   }
 

@@ -129,7 +129,7 @@ export function BuilderModuleClassesPanel() {
                 <th>Class Name</th>
                 <th>Visibility</th>
                 <th>Created</th>
-                <th style={{ width: 140 }}>Actions</th>
+                <th className="col-actions-wide">Actions</th>
               </tr>
             </thead>
             <tbody>

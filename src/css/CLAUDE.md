@@ -85,8 +85,10 @@ the doctrine wins.**
 - **Page titles:** `<h2>` in `.page-heading-row`, format `Module: Subpage`
   (e.g. `Contacts: Personnel`) — single colon + space.
 - **Tables:** canonical styles in `_tables.css`; no per-module header
-  classes. Plain `<th>` only — never a `<button>`/`<a>` inside `<th>`
-  (sort id goes on the `<th>`, JS appends ▲/▼ to textContent). Actions
+  classes. A sortable heading is a real `<button class="table-sort-btn">`
+  inside the `<th>`, and the `<th>` carries `aria-sort` (Alphire UX 8.7);
+  vanilla code draws both with `App.setSortHeader`, React with `SortHeader`.
+  No hover colour on a heading cell; the Actions heading is left-aligned. Actions
   column last, `.actions-col` on `<th>` and `<td>`, icons in one
   non-wrapping `.table-actions-row`. Filter row `.table-filter-row` with
   light background. Wrap tables in `.table-wrap` — but never inside form

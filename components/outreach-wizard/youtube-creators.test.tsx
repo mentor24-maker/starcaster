@@ -311,17 +311,19 @@ describe("YouTube creators — the table (SC-887)", () => {
     expect(host.querySelector('[aria-label="Approve Small Channel"]')).toBeNull(); // already decided
   });
 
-  it("a sortable heading is a plain <th> — no button or link inside — and sorts from the keyboard too", async () => {
+  it("a sortable heading holds a real button with aria-sort, and sorts from it both ways (Alphire UX 8.7)", async () => {
     act(() => root.render(<YoutubeCreators />));
     await flush();
     choose("Status", "all");
-    const headings = Array.from(host.querySelectorAll("thead th"));
-    for (const th of headings) expect(th.querySelector("button, a")).toBeNull();
     const heading = host.querySelector('th[data-sort-key="subscribers"]') as HTMLElement;
-    expect(heading.tabIndex).toBe(0);
-    act(() => { heading.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+    const button = heading.querySelector("button.table-sort-btn") as HTMLButtonElement;
+    expect(button).not.toBeNull();
+    expect(button.type).toBe("button");
+    expect(heading.hasAttribute("tabindex")).toBe(false);
+    expect(heading.getAttribute("aria-sort")).toBe("none");
+    act(() => button.click());
     expect(heading.getAttribute("aria-sort")).toBe("descending");
-    act(() => { heading.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true })); });
+    act(() => button.click());
     expect(heading.getAttribute("aria-sort")).toBe("ascending");
   });
 

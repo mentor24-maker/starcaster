@@ -14,7 +14,8 @@
  *   1. No build artifacts staged — generated files are gitignored and must
  *      never be committed (Vercel/CI rebuild them from source).
  *   2. public/js/ freeze — no NEW .js files there (see public/js/CLAUDE.md).
- *   3. No <button>/<a> inside <th> (sort id goes on the <th> itself).
+ *   3. (Retired 2026-12-27, SC-1179: a sortable heading now holds a real
+ *      <button>, Alphire UX 8.7. App.setSortHeader in public/js/core.js draws it.)
  *   4. UI doctrine checks — delegated to scripts/check_ui_doctrine.cjs
  *      (docs/MODULE_UI_DOCTRINE.md). Field strips, H/V margin pairing,
  *      breakpoint-only layout CSS, hex literals, the regenerated CSS layer.
@@ -95,56 +96,6 @@ function checkPublicJsFreeze(addedFiles) {
 }
 
 // ---------------------------------------------------------------------------
-// 3. No nested SORT control inside <th>
-// ---------------------------------------------------------------------------
-//
-// House style (see public/js/assetPicker.js, which implements it): the sort id
-// rides on the <th> itself and JS appends the arrow to textContent. A nested
-// <button> gets the click but leaves the header cell itself inert, so keyboard
-// and screen-reader users land on a control the table does not treat as the
-// column header.
-//
-// This rule is about SORT controls only. It used to flag ANY <button>/<a> in a
-// <th>, which made it a false-positive generator: bulk-action rows
-// (.crud-bulk-actions), action-column buttons (.actions-col), header filter
-// controls and go-links are all deliberate, documented patterns, and one match
-// was a code comment describing the correct approach. Seven "violations" were
-// six legitimate ones, which is exactly why this check sat behind
-// continue-on-error in CI and stopped meaning anything.
-//
-// So: match a nested button/anchor only when its own id or class says "sort".
-
-const TH_SORT_RE = /<th\b[^>]*>(?:(?!<\/th>)[\s\S])*?<(?:button|a)\b[^>]*(?:id|class)\s*=\s*["'][^"']*sort[^"']*["']/i;
-
-function checkButtonInTh() {
-  const advice = 'Put the sort id on the <th> itself and let JS append the arrow — see public/js/assetPicker.js.';
-  if (MODE_ALL) {
-    const files = sh("git ls-files 'src/pages/*.html' 'src/pages/**/*.html' 'public/js/*.js' 'components/**/*.tsx'")
-      .split('\n').filter(Boolean);
-    for (const file of files) {
-      let content;
-      try {
-        content = require('fs').readFileSync(file, 'utf8');
-      } catch {
-        continue;
-      }
-      if (TH_SORT_RE.test(content)) {
-        failures.push(`Nested sort control inside <th> in ${file} — ${advice}`);
-      }
-    }
-    return;
-  }
-  // Staged mode: only inspect added lines.
-  const diff = sh('git diff --cached --unified=0 -- src/pages public/js components');
-  const added = diff.split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++'));
-  for (const line of added) {
-    if (TH_SORT_RE.test(line)) {
-      failures.push(`Nested sort control inside <th> in staged change: ${line.trim().slice(0, 110)}\n  ${advice}`);
-    }
-  }
-}
-
-// ---------------------------------------------------------------------------
 
 function main() {
   if (String(process.env.SKIP_CONVENTIONS || '') === '1') {
@@ -154,14 +105,12 @@ function main() {
 
   if (MODE_ALL) {
     checkNoArtifactsTracked();
-    checkButtonInTh();
   } else {
     const files = stagedFiles();
     if (!files.length) return;
     // Deleting an artifact from tracking is allowed — only block add/modify.
     checkNoArtifactsStaged(stagedFiles('ACMR'));
     checkPublicJsFreeze(stagedFiles('A'));
-    checkButtonInTh();
   }
 
   // UI doctrine (docs/MODULE_UI_DOCTRINE.md). Kept in its own module because

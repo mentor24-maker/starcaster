@@ -704,14 +704,9 @@ App.acquire = (function () {
       const { key, dir } = peerDiscoverySortState;
       entries.sort((a, b) => {
         if (key === 'similarity_score') {
-          const diff = Number(a.item.similarity_score || 0) - Number(b.item.similarity_score || 0);
-          return dir === 'asc' ? diff : -diff;
+          return App.compareSortValues(Number(a.item.similarity_score || 0), Number(b.item.similarity_score || 0), dir);
         }
-        const av = String(a.item[key] || '').toLowerCase();
-        const bv = String(b.item[key] || '').toLowerCase();
-        if (av < bv) return dir === 'asc' ? -1 : 1;
-        if (av > bv) return dir === 'asc' ? 1 : -1;
-        return 0;
+        return App.compareSortValues(String(a.item[key] || ''), String(b.item[key] || ''), dir);
       });
     }
     return entries;
@@ -913,9 +908,7 @@ App.acquire = (function () {
     ].forEach(([id, key, label]) => {
       const th = document.getElementById(id);
       if (!th) return;
-      const marker = peerDiscoverySortState.key === key
-        ? (peerDiscoverySortState.dir === 'asc' ? ' ▲' : ' ▼') : '';
-      th.textContent = label + marker;
+      App.setSortHeader(th, label, peerDiscoverySortState.key === key ? peerDiscoverySortState.dir : null);
     });
     const results = Array.isArray(directAcquirePeerDiscoveryResults) ? directAcquirePeerDiscoveryResults : [];
     const filteredEntries = getFilteredPeerDiscoveryEntries();
@@ -2394,8 +2387,7 @@ App.acquire = (function () {
         else if (key === 'title') { left = String(a.title || '').toLowerCase(); right = String(b.title || '').toLowerCase(); }
         else if (key === 'emails') { left = (Array.isArray(a.emails) ? a.emails.join('') : '').toLowerCase(); right = (Array.isArray(b.emails) ? b.emails.join('') : '').toLowerCase(); }
         else if (key === 'snippet') { left = String(a.body_snippet || '').toLowerCase(); right = String(b.body_snippet || '').toLowerCase(); }
-        if (left === right) return 0;
-        return (left < right ? -1 : 1) * (dir === 'asc' ? 1 : -1);
+        return App.compareSortValues(left, right, dir);
       });
     }
     return pages;
@@ -2509,10 +2501,7 @@ App.acquire = (function () {
     sortDefs.forEach(([id, key, label]) => {
       const th = document.getElementById(id);
       if (!th) return;
-      const marker = directAcquirePagesTableState.sort.key === key
-        ? (directAcquirePagesTableState.sort.dir === 'asc' ? ' ▲' : ' ▼')
-        : '';
-      th.textContent = label + marker;
+      App.setSortHeader(th, label, directAcquirePagesTableState.sort.key === key ? directAcquirePagesTableState.sort.dir : null);
     });
 
     const pages = getFilteredSortedAcquirePages();
@@ -2991,19 +2980,13 @@ App.acquire = (function () {
     ].forEach(([id, key, label]) => {
       const th = document.getElementById(id);
       if (!th) return;
-      const marker = projectWebsitesSortState.key === key
-        ? (projectWebsitesSortState.dir === 'asc' ? ' ▲' : ' ▼') : '';
-      th.textContent = label + marker;
+      App.setSortHeader(th, label, projectWebsitesSortState.key === key ? projectWebsitesSortState.dir : null);
     });
     let peers = listProjectWebsitePeers(directAcquireWebsitePeers);
     if (projectWebsitesSortState.key) {
       const { key, dir } = projectWebsitesSortState;
       peers = peers.slice().sort((a, b) => {
-        const av = String(a[key] || '').toLowerCase();
-        const bv = String(b[key] || '').toLowerCase();
-        if (av < bv) return dir === 'asc' ? -1 : 1;
-        if (av > bv) return dir === 'asc' ? 1 : -1;
-        return 0;
+        return App.compareSortValues(String(a[key] || ''), String(b[key] || ''), dir === 'asc' ? 'asc' : 'desc');
       });
     }
     if (countEl) countEl.textContent = `${peers.length} saved`;
@@ -3092,19 +3075,13 @@ App.acquire = (function () {
     ].forEach(([id, key, label]) => {
       const th = document.getElementById(id);
       if (!th) return;
-      const marker = otherWebsitesSortState.key === key
-        ? (otherWebsitesSortState.dir === 'asc' ? ' ▲' : ' ▼') : '';
-      th.textContent = label + marker;
+      App.setSortHeader(th, label, otherWebsitesSortState.key === key ? otherWebsitesSortState.dir : null);
     });
     let peers = listReferenceWebsitePeers(directAcquireWebsitePeers);
     if (otherWebsitesSortState.key) {
       const { key, dir } = otherWebsitesSortState;
       peers = peers.slice().sort((a, b) => {
-        const av = String(a[key] || '').toLowerCase();
-        const bv = String(b[key] || '').toLowerCase();
-        if (av < bv) return dir === 'asc' ? -1 : 1;
-        if (av > bv) return dir === 'asc' ? 1 : -1;
-        return 0;
+        return App.compareSortValues(String(a[key] || ''), String(b[key] || ''), dir);
       });
     }
     state.directAcquireWebsitePeers = Array.isArray(directAcquireWebsitePeers) ? directAcquireWebsitePeers.slice() : [];
@@ -3373,7 +3350,7 @@ App.acquire = (function () {
     table.className = 'data-table';
     table.style.cssText = 'width:100%;margin-bottom:1rem';
     const thead = document.createElement('thead');
-    thead.innerHTML = '<tr><th style="width:2rem"></th><th>Keyword</th><th style="width:6rem;text-align:right">Score</th></tr>';
+    thead.innerHTML = '<tr><th class="col-check"></th><th>Keyword</th><th class="col-score">Score</th></tr>';
     table.appendChild(thead);
     const tbody = document.createElement('tbody');
     keywords.forEach(({ keyword, score }) => {
