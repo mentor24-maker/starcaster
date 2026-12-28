@@ -1428,13 +1428,16 @@ export default function YoutubeOutreachPanel(): React.ReactElement {
                             </button>
                             <button
                               type="button"
-                              className="btn"
+                              className="btn tiny-btn icon-btn"
+                              title="Edit" aria-label="Edit"
                               disabled={busy}
                               onClick={() => { setEditError(''); setEditingId(target.id); }}
                             >
-                              Edit
+                              <span className="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" /><path d="M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5Z" fill="none" stroke="currentColor" strokeWidth="1" strokeLinejoin="round" /></svg></span>
                             </button>
-                            <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void removeTarget(target)}>Delete</button>
+                            <button type="button" className="btn tiny-btn icon-btn icon-btn-danger" title="Delete" aria-label="Delete" disabled={busy} onClick={() => void removeTarget(target)}>
+                              <span className="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" /><path d="M10 11v6M14 11v6" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" /><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12" fill="none" stroke="currentColor" strokeWidth="1" strokeLinejoin="round" /><path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3" fill="none" stroke="currentColor" strokeWidth="1" strokeLinejoin="round" /></svg></span>
+                            </button>
                           </div>
                         </td>
                       </tr>

@@ -389,12 +389,14 @@ test('the shared creator shows a visible label on its Saved Prompt and Set Quali
   assert.ok(!/<select id="\$\{ids\.creator(SavedPrompt|BulkQuality)Id\}"[^>]*aria-label/.test(js));
 });
 
-test('the Topics filter row labels both boxes and keeps the filter box full width', () => {
+test('the Topics filter row labels both boxes and keeps its four controls on one row (Alphire UX 8.10)', () => {
   const html = readSrc('src/pages/messaging.html');
   const css = readSrc('src/css/_forms.css');
   assert.match(html, /<label class="field-labelled messaging-topics-filter-field"><span class="field-labelled-text">Filter by Format<\/span><select id="messagingTopicsFormatFilter"/);
   assert.match(html, /<label class="field-labelled messaging-topics-filter-field"><span class="field-labelled-text">Filter Topic<\/span>/);
-  assert.match(css, /\.messaging-topics-filter-field \{ flex: 1 1 100%/);
+  assert.match(css, /\.messaging-topics-ai-toolbar \{[^}]*flex-wrap: nowrap/);
+  assert.match(css, /\.messaging-topics-filter-field \{ flex: 1 1 0; min-width: 0/);
+  assert.ok(!/messaging-topics-ai-toolbar"[^>]*style=/.test(html));
 });
 
 test('Create Content captions take the same size and weight as its other labels', () => {

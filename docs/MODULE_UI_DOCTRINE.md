@@ -4,7 +4,8 @@ The enforcement layer for UI rules in this repo — both halves of it: the
 **modules** inside the Builder, and the **framework** of admin screens around
 them.
 
-**Read `docs/UI_RULES.md` first** — the Master UI Rules, distilled from the
+**The admin screens' rules are the Alphire UX rulebook** (`docs/ALPHIRE_UX.md`
+says how each is met and checked); this file keeps the Builder's. **Read `docs/UI_RULES.md` first** — the Master UI Rules, distilled from the
 operator's recorded statements (2026-08-09). That list is the *requirements*;
 this document is the *machinery* that enforces the enforceable subset and
 records the incident behind each check. When the two disagree, the master
@@ -584,98 +585,41 @@ Like R3, it stops the bleeding rather than pretending the backlog is clean.
 
 ---
 
-## 2. Framework rules — the admin screens
+## 2. Framework rules — the admin screens (retired)
 
-These were previously the "UI standards (enforced in review)" section of
-`src/css/CLAUDE.md`, which described an enforcement step that did not exist.
-They are reproduced here with honest tags.
+**Retired 2026-12-27 (SC-1182).** StarCaster's admin screens follow the Alphire
+UX rulebook, which replaced this section. What each rule that stood here is now,
+and what checks it in StarCaster, is in the table in `docs/ALPHIRE_UX.md`. The
+old wording is in git history before that date.
 
-- **Buttons `[eye]`** — utility classes only: `btn btn-primary`, `btn btn-ghost`,
-  `btn btn-danger`; table micro-actions `btn tiny-btn icon-btn`. Labels in Title
-  Case, `white-space: nowrap`, `width: fit-content` (not full-width unless the
-  layout demands). Icon-only buttons square (~28×28), `inline-flex` centered,
-  `aria-label` required. **A label must never overflow its button.** Flex/grid
-  rows squeeze children, and a button carrying `min-width: 0` (or a fixed width
-  narrower than its text) renders the label spilling past the pill. A shared
-  button that lands in arbitrary containers declares `flex: 0 0 auto` +
-  `min-width: fit-content`; the row yields, never the label. Incident: the
-  gallery-picker button in Themes → Hero & Treatments, 2026-08-09 — the
-  generated `.builder-gallery-button { min-width: 0 }` let a settings row crush
-  the pill smaller than "Choose From Gallery".
-- **Save buttons `[auto]`** — every Save button on the admin screens is
-  `btn btn-save`: flat green (`--btn-green`, "commit this work"), sized to its
-  label, grey-green when disabled. One class carries colour AND width, in
-  `_buttons.css`, so nothing else sizes or colours a Save. In the vanilla
-  components pass `save: true` to a Modal / Card / DataGrid action instead of
-  `primary: true`. The Builder's own toolbar keeps `.admin-save-button
-  .submit-button` (same tokens). **Never on a module that renders on a client's
-  published site** — those keep the client's theme colours. Choice dialogs
-  ("Overwrite", "Save & Publish") keep their blue on the operator's ruling of
-  2026-11-03. Incident: until 2026-11-04 the admin screens had no green class,
-  so Save was blue, black or green screen by screen, and Project Settings' Save
-  stretched the full width of the form because the one rule sizing it named a
-  class no element carried (task 86bcyjag0). Checked by `check_ui_doctrine.cjs`
-  (B1), repo-wide, `btn`-family buttons only.
-- **Page titles `[eye]`** — `<h2>` in `.page-heading-row`, format
-  `Module: Subpage` (e.g. `Contacts: Personnel`) — single colon plus space.
-- **Tables `[auto]`** — canonical styles in `_tables.css`; no per-module header
-  classes. A sortable heading holds a real `<button class="table-sort-btn">` and its `<th>` carries `aria-sort` (changed 2026-12-27, SC-1179, Alphire UX 8.7)
-  (`App.setSortHeader` in vanilla code, `SortHeader` in React). Actions
-  column last, `.actions-col` on both `<th>` and `<td>`, icons in one
-  non-wrapping `.table-actions-row`. Filter row `.table-filter-row`. Wrap tables
-  in `.table-wrap` — but never inside a form modal.
-- **Forms `[eye]`** — `.standard-form-grid` (140px label column + control
-  column); permanent `<label>`s, never placeholder-as-instruction; checkboxes
-  `.standard-form-checkbox`; radios `.sc-radio-group` / `.sc-radio-option`
-  (input left, label right, stacked). Inputs size to content or a declared width
-  class — don't stretch to fill a wide container.
-- **Modals and popup editors size to their content `[auto]`** — a dialog
-  declares a **floor** (never opens narrower than this), grows to fit whatever
-  is inside it, and stops at **75% of the screen**. In CSS that is
-  `width: max-content; min-width: min(<floor>px, 100%); max-width: min(75vw, 100%)`;
-  a React shell inlines the same three values. What a dialog must never carry
-  is a lone `width`/`max-width` in px — that is a guess about content someone
-  made once, and it is why an editor ends up cropped or scrolling sideways.
-  Prose declares its own reading measure (`.c-modal__body > p` is capped at
-  56ch) so a message dialog stays narrow while a form or table grows.
+| What stood here | Now |
+|---|---|
+| Buttons, Save buttons | Alphire UX 3.1 to 3.11 (check `B1`, `B2`) |
+| Page titles | Alphire UX 4.1 to 4.3 (check `H1`, `check:titles`) |
+| Tables | Alphire UX 8.1 to 8.8 |
+| Forms | Alphire UX 6.1 to 6.10 (check `F1`) |
+| Modals and popup editors size to their content | Alphire UX 9.1 and 9.2 (check `D7`) |
+| Feedback | Alphire UX 7.1 and 7.2 (check `M1`) |
+| Accordions | Alphire UX 10.5 |
+| Pods (hub tiles) | Alphire UX 10.9 |
 
-  *Incident (2026-08-11):* the operator reported, for at least the fourth
-  time, an editor squeezed into too small a box — this round the popped-out
-  module editor, which capped at 680px and stacked its axis columns while
-  two thirds of the screen sat empty. The sweep found the same guess
-  everywhere: `BuilderEditorPopup` at a flat 360, `BuilderCenteredModal` at
-  560 with call sites re-capping at 680 and 1200, and `.c-modal__dialog` —
-  the shell **every** vanilla-admin modal inherits — at 520. Popping the
-  heading editor out now opens at 1189px on a 1900px screen (was 730), three
-  axis columns across, nothing cropped. `checkDialogWidths` in
-  `scripts/check_ui_doctrine.cjs` fails any new dialog selector that caps
-  itself in px, and any `minWidth`/`maxWidth` number handed to a modal
-  component at a call site.
-- **Feedback `[eye]`** — messages → `App.components.Toast` or `App.notify(text, isError)` — both land in the ONE message strip (`.c-message-strip`, UI_RULES S9);
-  never a second floating bar. After a form's Save
-  succeeds → `App.components.SavedNotice.show(text, { page })`: back to the
-  top, focus on the page heading, a confirmation card at the top that fades by
-  itself after 3s — no toast, nothing to close (operator, 2026-11-04). Errors
-  still go through `App.notify`.
-- **Accordions `[eye]`** — toggle `aria-expanded` only; never rewrite a button's
-  `innerHTML` to swap a chevron.
-- **Pods (hub tiles) `[eye]`** — `.pod` with `.pod-icon-col` + `.pod-content`;
-  Lucide-style SVG ~84×84, `stroke-width: 1`, `color: var(--accent)`.
+**What stays, because it is about the Builder.** The incident behind the dialog
+rule (2026-08-11) was the Builder's popped-out module editor, which capped itself
+at 680px with two thirds of the screen empty. `checkDialogWidths` in
+`scripts/check_ui_doctrine.cjs` (check `D7`) still fails any new dialog selector
+that caps itself in px, and any `minWidth`/`maxWidth` number handed to a modal
+component at a call site. The Builder's own dialogs (`BuilderEditorPopup`,
+`BuilderCenteredModal`) keep sizing to their content the way that check enforces.
 
 ---
 
 ## 3. Shared rules
 
-- **Icon house style `[eye]`** — Lucide-style line icons, `stroke-width: 1`,
-  currentColor. One family across modules and framework.
-- **`!important` is a smell `[eye]`** — permitted only for icon-buttons inside
-  grids and third-party overrides. Anywhere else it means the cascade is wrong.
-- **Long strings and overflow `[eye]`** — every text container survives a
-  40-character unbroken string (a URL, a German compound) without pushing the
-  page sideways.
+- **Icon house style, `!important`, long strings and overflow** are retired: now
+  Alphire UX 10.1, 10.2 and 10.3.
 - **`public/styles.css` is a build artifact `[auto]`** — edit `src/css/*`, run
   `npm run build:css`, never commit the artifact. Already enforced by
-  `check_conventions.cjs`.
+  `check_conventions.cjs`. (Not a UI rule, so it stays.)
 
 ---
 
@@ -699,9 +643,7 @@ They are reproduced here with honest tags.
 | R5 1440 / 768 / 390 | `[eye]` | **operator** step, `/builder-preview` |
 | R6 accessibility floor | `[eye]` | state it in the PR |
 | R7 sanitized HTML | `[eye]` | state it in the PR |
-| §2 tables / `<th>` | `[auto]` | `node scripts/check_conventions.cjs` |
-| §2 dialogs size to content | `[auto]` | `node scripts/check_ui_doctrine.cjs` |
-| §2 remainder, §3 | `[eye]` | state it in the PR |
+| Admin screens (old §2, §3) | see `docs/ALPHIRE_UX.md` | Alphire UX rulebook |
 
 Everything `[auto]` runs automatically at **pre-commit** (staged changes) and in
 **CI** (`--all`). Nothing extra to remember.

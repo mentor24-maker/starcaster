@@ -1085,7 +1085,7 @@ App.settings = (function () {
           <span class="admin-user-email">${String(u.email || '').replace(/</g, '&lt;')}</span>
           <span class="admin-user-role">${App.escHtml(String(u.role || 'editor'))}</span>
         </div>
-        <button type="button" class="btn btn-danger btn-sm admin-user-delete-btn" data-id="${String(u.id || '').replace(/"/g, '')}" aria-label="Remove ${String(u.email || '').replace(/"/g, '')}">Remove</button>
+        <button type="button" class="btn tiny-btn icon-btn icon-btn-danger admin-user-delete-btn" data-id="${String(u.id || '').replace(/"/g, '')}" title="Remove" aria-label="Remove ${String(u.email || '').replace(/"/g, '')}"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.delete}</svg></span></button>
       </div>
     `).join('');
 

@@ -107,7 +107,7 @@ const GLYPHS: Record<RowIconGlyph, React.ReactElement> = {
 
 function Glyph({ glyph }: { glyph: RowIconGlyph }): React.ReactElement {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" focusable="false" data-glyph={glyph}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" aria-hidden="true" focusable="false" data-glyph={glyph}>
       {GLYPHS[glyph]}
     </svg>
   );
