@@ -34,8 +34,8 @@ const NO_TARGET = {
 
 function fakeDatabase(world) {
   // Read the flags on every call, so a test can run the SQL "under" a live process.
-  const state = { videos: [], records: [], conflictTargets: [] };
-  const tables = { v: state.videos, d: [], c: [], acquire_youtube_comment_records: state.records };
+  const state = { videos: [], records: [], details: [], runs: [], conflictTargets: [] };
+  const tables = { v: state.videos, d: state.details, c: state.runs, acquire_youtube_comment_records: state.records };
 
   async function sbQuery({ method = 'GET', table, query = '', body }) {
     const q = String(query);
@@ -185,4 +185,42 @@ test('comment records: one per project, and the same comment can sit in two proj
     const listed = await comments.listContactableComments('', A);
     assert.deepEqual(listed.data.map((r) => r.text), ['from A']);
   });
+});
+
+test('research list: a video title saved only by project A is not shown to project B', async () => {
+  await withDatabase({ columns: true, composite: true }, async ({ comments, db }) => {
+    db.state.details.push({ project_id: 'proj_a', video_id: 'abcdefghijk', video_url: 'u', title: 'A secret title', channel_name: 'x' });
+    db.state.runs.push({
+      project_id: 'proj_b', run_id: 'ytresearch_1', created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z',
+      request_json: { distilled_target_items: [{ video_id: 'abcdefghijk' }] }, result_json: {},
+    });
+    const listed = await comments.listResearchRuns(20, B);
+    assert.equal(listed.ok, true);
+    assert.equal(JSON.stringify(listed.data).includes('A secret title'), false);
+    db.state.details[0].project_id = 'proj_b';
+    const own = await comments.listResearchRuns(20, B);
+    assert.equal(JSON.stringify(own.data).includes('A secret title'), true);
+  });
+});
+
+test('a remembered "no project columns" expires, so a running process picks up the SQL by itself', async () => {
+  const world = { columns: false, composite: false };
+  const realNow = Date.now;
+  let offset = 0;
+  Date.now = () => realNow() + offset;
+  try {
+    await withDatabase(world, async ({ videos, comments, db }) => {
+      await videos.listYoutubeVideos(50, A); // remembers: no project columns
+      world.columns = true; world.composite = true; // the SQL runs underneath it
+      offset = 61 * 1000; // a minute later
+      db.state.videos.push({ project_id: 'proj_a', video_record_id: 'a1', title: 'A row' }, { project_id: 'proj_b', video_record_id: 'b1', title: 'B only' });
+      // The list is the first call after the SQL, so nothing else has refreshed the answer.
+      const inA = await videos.listYoutubeVideos(50, A);
+      assert.deepEqual(inA.data.map((v) => v.title), ['A row'], 'lists are filtered again once the answer expired');
+      await videos.upsertYoutubeVideoFromDetailRun(run('Later'), A);
+      assert.equal(db.state.videos.find((v) => v.title === 'Later').project_id, 'proj_a');
+    });
+  } finally {
+    Date.now = realNow;
+  }
 });

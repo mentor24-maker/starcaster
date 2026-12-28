@@ -2157,7 +2157,7 @@ async function handle(req, res, pathname, method) {
     }
     
     const { assignCommentsToCampaign } = require('../lib/acquire/YoutubeCommentsStore');
-    const assignRes = await assignCommentsToCampaign(commentsToAssign, campaignId, requestScope(req));
+    const assignRes = await assignCommentsToCampaign(commentsToAssign, campaignId, requestProjectScope(req));
     if (!assignRes.ok) {
       return sendErr(res, assignRes.status || 500, assignRes.error || 'Failed to assign comments to campaign'), true;
     }
