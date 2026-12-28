@@ -260,7 +260,10 @@ App.youtube = (function () {
       var queryId = safeText(url.searchParams.get('v'));
       if (/^[A-Za-z0-9_-]{11}$/.test(queryId)) return queryId;
       var parts = url.pathname.split('/').filter(Boolean);
-      var embedIndex = parts.indexOf('embed');
+      var embedIndex = -1;
+      ['embed', 'shorts', 'live'].forEach(function(marker) {
+        if (embedIndex < 0) embedIndex = parts.indexOf(marker);
+      });
       if (embedIndex >= 0 && /^[A-Za-z0-9_-]{11}$/.test(safeText(parts[embedIndex + 1]))) {
         return safeText(parts[embedIndex + 1]);
       }
@@ -4833,9 +4836,13 @@ App.youtube = (function () {
 
   async function refreshYoutubeVideos(limit) {
     var safeLimit = Math.max(1, Math.min(Number(limit) || 200, 1000));
+    // The client is noted BEFORE the request: a switch while it is coming must
+    // not label the old client's videos as the new client's.
+    var readProject = typeof App.projectContext?.getSessionProjectId === 'function' ? App.projectContext.getSessionProjectId() : String(state.currentProjectId || '').trim();
     try {
       var res = await api('/api/acquire/youtube-videos?limit=' + safeLimit);
       state.acquireYoutubeVideos = Array.isArray(res.videos) ? res.videos : [];
+      state.acquireYoutubeVideosProject = readProject;
     } catch (_) {
       state.acquireYoutubeVideos = [];
     }

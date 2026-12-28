@@ -15,6 +15,16 @@ App.youtubeComments = (function () {
   let currentAgent = null;
   let allAgents = [];
   let queueRefreshTimer = null;
+  // Which project each list on this screen was last read for, so a failed
+  // read after a project switch never leaves the old client's rows showing.
+  let agentsReadFailed = false;
+  let agentsProject = null;
+
+  function activeProject() {
+    return typeof App.projectContext?.getSessionProjectId === 'function'
+      ? App.projectContext.getSessionProjectId()
+      : String(state.currentProjectId || '').trim();
+  }
 
   const filters = {
     from:    '',
@@ -62,27 +72,113 @@ App.youtubeComments = (function () {
     return Array.isArray(state.acquireYoutubeVideos) ? state.acquireYoutubeVideos.slice(0, 50) : [];
   }
 
-  async function refreshRepositoryVideos() {
-    try {
-      const res = await api('/api/acquire/youtube-videos?limit=50');
-      state.acquireYoutubeVideos = Array.isArray(res.videos)
-        ? res.videos
-        : (Array.isArray(res.data) ? res.data : []);
-    } catch (_) {
-      state.acquireYoutubeVideos = Array.isArray(state.acquireYoutubeVideos) ? state.acquireYoutubeVideos : [];
-    }
-    renderVideoUrlOptions(currentRun && currentRun.video_url);
+  // One line for this screen's failed reads: the video list and the queue are
+  // one failure to the person ("the lists could not be loaded"), so one read
+  // reports both with one id and says it once. Refresh Queue takes it back by
+  // trying again; a read that works takes it back; the 15-second timer never
+  // takes back or repeats one (SC-1183).
+  // The two lists are tracked as two reads (so one working never takes back the
+  // other's failure) that share the screen's one line.
+  const VIDEOS_KEY = 'load:YouTube videos';
+  const QUEUE_KEY = 'load:YouTube comment queue';
+
+  // These return the rows; the caller stores them only once it has checked the
+  // client has not changed while they were coming.
+  async function fetchVideos() {
+    const res = await api('/api/acquire/youtube-videos?limit=50');
+    return Array.isArray(res.videos)
+      ? res.videos
+      : (Array.isArray(res.data) ? res.data : []);
   }
 
-  async function refreshAgents() {
-    try {
-      const res = await api('/api/engage/youtube-comment-agents');
-      allAgents = Array.isArray(res.agents) ? res.agents : (Array.isArray(res.data) ? res.data : []);
-    } catch (_) {
-      allAgents = [];
-    }
-    renderAgentQueue();
+  async function fetchAgents() {
+    const res = await api('/api/engage/youtube-comment-agents');
+    return Array.isArray(res.agents) ? res.agents : (Array.isArray(res.data) ? res.data : []);
   }
+
+  function failText(what, err) {
+    const why = String((err && err.message) || '').trim();
+    return `The ${what} could not be loaded${why ? `: ${why}` : ''}. Press Refresh Queue to try again.`;
+  }
+
+  // Reads the lists asked for. Returns { videos, agents }: true for a list that
+  // was READ, false for one that was not. A list that was not read changes
+  // nothing on screen, except after a project switch, when the other client's
+  // rows must not stay.
+  async function readLists(which, opts) {
+    const reads = {
+      videos: which.videos ? App.ui.loadStart(VIDEOS_KEY, opts) : null,
+      agents: which.agents ? App.ui.loadStart(QUEUE_KEY, opts) : null,
+    };
+    const project = activeProject();
+    const got = { videos: !which.videos, agents: !which.agents };
+    const errors = { videos: null, agents: null };
+    let videoRows = null;
+    let agentRows = null;
+    if (which.videos) {
+      try { videoRows = await fetchVideos(); got.videos = true; } catch (err) { errors.videos = err; }
+    }
+    if (which.agents) {
+      try { agentRows = await fetchAgents(); got.agents = true; } catch (err) { errors.agents = err; }
+    }
+    // The person switched client while these were loading: the answer belongs
+    // to the other client, so it changes nothing here (not even its rows).
+    if (activeProject() !== project) return { videos: false, agents: false };
+    // A read that is no longer the newest of its list (another started while it
+    // was coming) must not put its older rows back over the newer answer, such
+    // as a timer read that began before a save and answers after it.
+    const newest = (read) => read && App.ui.loadReports.newest.get(read.key) === read.seq;
+    if (reads.videos && !newest(reads.videos)) { got.videos = false; errors.videos = null; videoRows = null; }
+    if (reads.agents && !newest(reads.agents)) { got.agents = false; errors.agents = null; agentRows = null; }
+    if (which.videos && got.videos) {
+      state.acquireYoutubeVideos = videoRows;
+      state.acquireYoutubeVideosProject = project;
+    }
+    // Only a read that really failed says so; a superseded read (neither read
+    // nor failed) leaves the flag as it was.
+    if (which.agents) {
+      if (got.agents) agentsReadFailed = false;
+      else if (errors.agents) agentsReadFailed = true;
+    }
+    if (which.agents && got.agents) {
+      // Another client's list was on screen: its agent is not this client's.
+      
+      if (agentsProject !== project) currentAgent = null;
+      allAgents = agentRows;
+      agentsProject = project;
+    }
+    // Whoever last filled the video list (this screen or Acquire > YouTube)
+    // tagged it with its client; a failed read leaves another client's rows
+    // behind only if it is not the one on screen.
+    if (which.videos && !got.videos && state.acquireYoutubeVideosProject !== project) {
+      state.acquireYoutubeVideos = [];
+      state.acquireYoutubeVideosProject = project;
+    }
+    if (which.agents && !got.agents && agentsProject !== project) {
+      allAgents = [];
+      currentAgent = null;
+      agentsProject = project;
+      // The schedule note (next run, posts sent) belonged to the other client.
+      setPostingStatus('', false);
+    }
+    if (which.videos) {
+      // Keep the video the person picked; a re-read must not blank the dropdown.
+      const picked = String(document.getElementById('commentsVideoUrlSelect')?.value || '').trim();
+      renderVideoUrlOptions(picked || (currentRun && currentRun.video_url));
+    }
+    if (which.agents) renderAgentQueue();
+    if (reads.videos) {
+      if (errors.videos) App.ui.loadFailed(reads.videos, failText('YouTube video list', errors.videos));
+      else App.ui.loadOk(reads.videos);
+    }
+    if (reads.agents) {
+      if (errors.agents) App.ui.loadFailed(reads.agents, failText('YouTube comment queue', errors.agents));
+      else App.ui.loadOk(reads.agents);
+    }
+    return got;
+  }
+
+  function refreshAgents(opts) { return readLists({ agents: true }, opts).then((r) => r.agents); }
 
   function matchingAgent(videoUrl) {
     const target = String(videoUrl || '').trim();
@@ -139,7 +235,9 @@ App.youtubeComments = (function () {
     if (!sorted.length) {
       const empty = document.createElement('div');
       empty.className = 'youtube-comments-agent-queue-empty';
-      empty.textContent = 'Save a schedule to see queued YouTube comment agents here.';
+      empty.textContent = agentsReadFailed
+        ? 'The saved agents could not be loaded, so none are shown. Press Refresh Queue to try again.'
+        : 'Save a schedule to see queued YouTube comment agents here.';
       listEl.appendChild(empty);
       return;
     }
@@ -339,8 +437,9 @@ App.youtubeComments = (function () {
       body: JSON.stringify(payload),
     });
     currentAgent = res.agent || null;
-    await refreshAgents();
-    currentAgent = matchingAgent(payload.videoUrl) || currentAgent;
+    // Only a list that was READ may replace the schedule just saved: a failed
+    // read leaves the old list behind, whose entry for this video is the old one.
+    if (await refreshAgents({ implicit: true })) currentAgent = matchingAgent(payload.videoUrl) || currentAgent;
     setPreview(document.getElementById('commentsActionPreview'), res);
     updateScheduleStatusFromAgent();
     notify('YouTube promotion agent saved and scheduling enabled');
@@ -370,8 +469,7 @@ App.youtubeComments = (function () {
       body: JSON.stringify(payload),
     });
     currentAgent = res.agent || currentAgent;
-    await refreshAgents();
-    currentAgent = matchingAgent(payload.videoUrl) || currentAgent;
+    if (await refreshAgents({ implicit: true })) currentAgent = matchingAgent(payload.videoUrl) || currentAgent;
     setPreview(document.getElementById('commentsActionPreview'), res);
     setPostingStatus('Posted YouTube comment on demand successfully.', false);
     notify('Posted YouTube comment on demand');
@@ -381,28 +479,35 @@ App.youtubeComments = (function () {
     const res = await api('/api/engage/youtube-comment-agents/run-due', {
       method: 'POST',
     });
-    await refreshAgents();
+    const readOk = await refreshAgents({ implicit: true });
     const currentVideoUrl = String(document.getElementById('commentsVideoUrlSelect')?.value || currentRun?.video_url || '').trim();
-    currentAgent = matchingAgent(currentVideoUrl) || currentAgent;
+    if (readOk) currentAgent = matchingAgent(currentVideoUrl) || currentAgent;
     setPreview(document.getElementById('commentsActionPreview'), res);
     updateScheduleStatusFromAgent();
     notify(`Processed ${Number(res.totalProcessed || 0)} due YouTube comment agent${Number(res.totalProcessed || 0) === 1 ? '' : 's'}`);
   }
 
-  async function refreshQueue() {
-    await refreshAgents();
+  async function refreshQueue(opts) {
+    // The timer re-reads the queue only; a person pressing Refresh Queue, or
+    // opening the screen, reads the video list with it.
+    const got = await readLists({ agents: true, videos: !(opts && opts.background) }, opts);
+    const ok = got.agents && got.videos;
     const currentVideoUrl = String(document.getElementById('commentsVideoUrlSelect')?.value || currentRun?.video_url || '').trim();
-    currentAgent = matchingAgent(currentVideoUrl) || currentAgent;
+    if (got.agents) currentAgent = matchingAgent(currentVideoUrl) || currentAgent;
     updateScheduleStatusFromAgent();
+    return ok;
+  }
+
+  // One tick of the 15-second timer (a function of its own so a test can run it).
+  function pollQueue() {
+    const page = document.getElementById('youtubeCommentsPage');
+    if (!page || page.classList.contains('hidden')) return Promise.resolve(false);
+    return refreshQueue({ background: true }).catch(() => null);
   }
 
   function startQueuePolling() {
     if (queueRefreshTimer) return;
-    queueRefreshTimer = window.setInterval(() => {
-      const page = document.getElementById('youtubeCommentsPage');
-      if (!page || page.classList.contains('hidden')) return;
-      refreshQueue().catch(() => null);
-    }, 15000);
+    queueRefreshTimer = window.setInterval(pollQueue, 15000);
   }
 
   function resetHeader() {
@@ -437,9 +542,10 @@ App.youtubeComments = (function () {
   async function openPage(options) {
     sourcePageId = String(options?.sourcePage || sourcePageId || 'acquireYoutubePage');
     updateBackButton();
-    await refreshRepositoryVideos();
-    await refreshAgents();
-    currentAgent = matchingAgent(currentRun && currentRun.video_url) || currentAgent;
+    const opened = await readLists({ videos: true, agents: true }, { implicit: true });
+    // Only a list that was READ may choose the agent; after a failed read the
+    // list is older than the schedule just saved.
+    if (opened.agents) currentAgent = matchingAgent(currentRun && currentRun.video_url) || currentAgent;
     updateScheduleStatusFromAgent();
     updateScheduleUi();
     startQueuePolling();
@@ -760,7 +866,7 @@ App.youtubeComments = (function () {
     if (refreshQueueBtn) {
       refreshQueueBtn.addEventListener('click', () => {
         refreshQueue()
-          .then(() => notify('Refreshed scheduled YouTube queue'))
+          .then((ok) => { if (ok) notify('Refreshed scheduled YouTube queue'); })
           .catch((err) => notify(err.message, true));
       });
     }
@@ -780,14 +886,13 @@ App.youtubeComments = (function () {
     manifest: { id: 'youtubeComments', label: 'YouTube Comments', pageId: 'youtubeCommentsPage' },
     init,
     refresh: async function refresh() {
-      await refreshRepositoryVideos();
-      await refreshQueue();
+      await refreshQueue({ implicit: true });
     },
     onPageActivated: async function onPageActivated() {
-      await refreshRepositoryVideos();
-      await refreshQueue();
+      await refreshQueue({ implicit: true });
     },
     openPage,
+    tick: pollQueue,
     openForRun,
   };
 })();

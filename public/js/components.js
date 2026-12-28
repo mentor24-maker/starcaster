@@ -773,6 +773,7 @@ App.components.Toast = (function () {
     slot.current = null;
     if (slot.timer) { clearTimeout(slot.timer); slot.timer = null; }
     if (rec.progress && rec.onDismiss) rec.onDismiss();
+    if (rec.onClose) rec.onClose(); // × pressed, timed out, or another screen opened
     showNext(slot);
   }
 
@@ -802,6 +803,7 @@ App.components.Toast = (function () {
       text: String(message),
       anchor: options.anchor || null,
       progress: options.progress === true,
+      onClose: typeof options.onClose === 'function' ? options.onClose : null,
       duration: options.duration !== undefined
         ? options.duration
         : (type === 'error' || options.progress === true ? 0 : 4000),
@@ -925,9 +927,31 @@ App.components.Toast = (function () {
     if (rec && rec.type !== 'error' && !rec.progress) release(stripSlot, rec);
   }
 
+  // Change the words of a message already on the strip, held or beside a
+  // control, without moving anything: used when one of several listed failures
+  // is fixed while another message is on show.
+  function retext(id, text) {
+    if (id == null) return false;
+    const key = String(id);
+    const words = String(text);
+    let found = false;
+    slots.forEach((slot) => {
+      const rec = slot.current;
+      if (rec && rec.id === key) {
+        rec.text = words;
+        const span = rec.item && rec.item.querySelector('.c-message-strip__text');
+        if (span) span.textContent = words;
+        found = true;
+      }
+    });
+    held.forEach((rec) => { if (rec.id === key) { rec.text = words; found = true; } });
+    return found;
+  }
+
   return {
     show,
     take,
+    retext,
     takePrefix,
     dialogClosed,
     screenChanged,

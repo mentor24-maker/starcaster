@@ -5,11 +5,12 @@
  * flagged profiles a project keeps for outreach, and their tags. A thin layer
  * over lib/activityItemsStore.js.
  *
- *   GET    /api/activity-items?kind&from&to&tag&q&limit&offset   one page, newest first
+ *   GET    /api/activity-items?kind&from&to&tag&q&feed&status&limit&offset   one page, newest first
  *   POST   /api/activity-items          { items: [...] } or one item — add, de-duplicated by URL
  *   PATCH  /api/activity-items/:id      { title?, notes? }
  *   DELETE /api/activity-items/:id
  *   GET    /api/activity-items/flagged-profiles   ids of the people already flagged
+ *   POST   /api/activity-items/feed-status  { itemIds, status } — move videos through the YouTube Feed
  *   POST   /api/activity-items/tags     { itemIds, add: [tag], remove: [tag] } — tag a batch
  *   GET    /api/activity-tags           the tag list
  *   POST   /api/activity-tags           { tag }
@@ -84,7 +85,7 @@ async function handleItems(req, res, pathname, method, scope) {
       const q = queryOf(req);
       const filters = {
         kind: q.get('kind') || '', from: q.get('from') || '', to: q.get('to') || '',
-        tag: q.get('tag') || '', q: q.get('q') || '', offset: q.get('offset') || 0, tz: q.get('tz') || '',
+        tag: q.get('tag') || '', q: q.get('q') || '', feed: q.get('feed') || '', status: q.get('status') || '', offset: q.get('offset') || 0, tz: q.get('tz') || '',
       };
       return reply(res, await store.listItems(q.get('limit') || undefined, scope, filters));
     }
@@ -109,6 +110,14 @@ async function handleItems(req, res, pathname, method, scope) {
     const body = await readBody(req, res);
     if (!body) return true;
     return reply(res, await store.changeTags(body, scope));
+  }
+
+  if (pathname === `${ITEMS}/feed-status`) {
+    if (method !== 'POST') return sendErr(res, 405, 'Method not allowed'), true;
+    if (checkEndpointLimit(req, res, 'activityItems.tag')) return true;
+    const body = await readBody(req, res);
+    if (!body) return true;
+    return reply(res, await store.setFeedStatus(body, scope));
   }
 
   const id = tail(pathname, ITEMS);

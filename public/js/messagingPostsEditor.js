@@ -523,13 +523,15 @@
   async function refreshPosts() {
     const tbody = document.getElementById('messagingPostsTable');
     if (!tbody) return;
+    const read = App.ui.loadStart('load:posts');
     try {
       await ensureTaggingContactsLoaded();
       const res = await api('/api/messaging/posts?limit=200');
       const posts = Array.isArray(res.posts) ? res.posts : (Array.isArray(res.data) ? res.data : []);
       renderPostsTable(posts);
+      App.ui.loadOk(read);
     } catch (err) {
-      notify(`Could not load posts: ${err.message}`, true);
+      App.ui.loadFailed(read, `Could not load posts: ${err.message}`);
     }
   }
 

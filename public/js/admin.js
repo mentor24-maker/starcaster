@@ -38,12 +38,14 @@ App.admin = (function () {
   // ── Data ─────────────────────────────────────────────────────────────────────
 
   async function loadUsers() {
+    const read = App.ui.loadStart('load:admin users');
     try {
       const res = await api('/api/admin/platform-users');
       users = App.normalizeApiArray(res, 'users');
       renderTable();
+      App.ui.loadOk(read);
     } catch (err) {
-      notify(`Admin users load failed: ${err.message}`, true);
+      if (!App.ui.loadFailed(read, `Admin users load failed: ${err.message}`)) notify(`Admin users load failed: ${err.message}`, true);
     }
   }
 

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import ActiveCampaignsList from './components/campaigns/ActiveCampaignsList';
 import AssociationsPanelHost from './components/associations/associations-panel';
 import YoutubeVideoAcquirePanel from './components/acquire/youtube-video-acquire-panel';
+import YoutubeFeedPanel from './components/acquire/youtube-feed-panel';
 import AssetRenditionsPanel from './components/assets/asset-renditions-panel';
 import InvitationsPanel from './components/invitations/invitations-panel';
 import ConnectionsPanel from './components/connections/connections-panel';
@@ -205,5 +206,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (youtubeAcquireHost) {
     createRoot(youtubeAcquireHost).render(<YoutubeVideoAcquirePanel />);
+  }
+
+  const youtubeFeedHost = document.getElementById('youtubeFeedRoot');
+
+  if (youtubeFeedHost) {
+    createRoot(youtubeFeedHost).render(<YoutubeFeedPanel />);
   }
 });

@@ -1840,6 +1840,7 @@ App.campaigns = (function () {
 
   async function loadBuilderSources() {
     await ensureCampaignProjectContext();
+    const tweetsRead = App.ui.loadStart('load:tweets', { implicit: true });
     const [channelsRes, assetsRes, segmentsRes, tweetsRes, hashtagsRes, emailsRes, emailTemplatesRes, topicsRes, headlinesRes, subheadingsRes, taglinesRes, pitchesRes, articlesRes, reportsRes, whitePapersRes, ebooksRes, postsRes, descriptionsRes, transcriptsRes, commentsRes, ctasRes, pagesRes, formsRes] = await Promise.allSettled([
       api('/api/channels'),
       api('/api/assets'),
@@ -1878,11 +1879,12 @@ App.campaigns = (function () {
 
     if (tweetsRes.status === 'fulfilled' && Array.isArray(tweetsRes.value.tweets)) {
       builderTweets = tweetsRes.value.tweets;
+      App.ui.loadOk(tweetsRead);
     } else {
       builderTweets = [];
       const tweetsErr = safeText(tweetsRes.reason?.message);
       if (tweetsErr) {
-        notify(`Could not load tweets: ${tweetsErr}`, true);
+        App.ui.loadFailed(tweetsRead, `Could not load tweets: ${tweetsErr}`);
       }
     }
     builderHashtags = hashtagsRes.status === 'fulfilled' && Array.isArray(hashtagsRes.value.hashtags)
