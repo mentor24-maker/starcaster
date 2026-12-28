@@ -83,10 +83,18 @@ export function isNarrowed(filters: FeedFilters): boolean {
 /** Why the Feed is empty, naming the filter that emptied it (landmine 17). */
 export type HeldCounts = { all: number; bookmarked: number };
 
-export function emptyFeedMessage(filters: FeedFilters, tags: ActivityTag[], serverNotice = '', held: HeldCounts | null = null): string {
+export type HeldStatus = 'pending' | 'failed' | 'known';
+
+export function emptyFeedMessage(
+  filters: FeedFilters, tags: ActivityTag[], serverNotice = '', held: HeldCounts | null = null, heldStatus: HeldStatus = 'known',
+): string {
+  // Until the counts are known, claiming "everything was sent" or "nothing was sent" would be a guess.
+  const unknownHeld = (): string => (heldStatus === 'failed'
+    ? 'Nothing matches this view, but what this project holds could not be read, so it is not known whether anything was sent. Reload the page to try again.'
+    : 'Nothing matches this view. Checking what this project holds…');
   const phoebe = 'No videos have been sent to this project yet. Phoebe fills the Feed once she is sending bookmarks and watched videos.';
-  if (held && held.all === 0) return phoebe;
-  if (held && held.bookmarked === 0 && filters.view === 'bookmarked') {
+  if (heldStatus === 'known' && held && held.all === 0) return phoebe;
+  if (heldStatus === 'known' && held && held.bookmarked === 0 && filters.view === 'bookmarked') {
     return 'None of this project\'s videos are bookmarked yet — only watched videos have been sent. Choose "Watched only" or "All" under Show to see them.';
   }
   if (filters.tag && !tags.some((t) => t.id === filters.tag)) return `This project has no tag '${filters.tag}'.`;
@@ -97,8 +105,9 @@ export function emptyFeedMessage(filters: FeedFilters, tags: ActivityTag[], serv
   if (filters.tag) parts.push(`tagged '${tags.find((t) => t.id === filters.tag)?.tag || filters.tag}'`);
   if (filters.q.trim()) parts.push(`matching "${filters.q.trim()}"`);
   if (filters.from || filters.to) parts.push('in that date range');
-  if (!parts.length) return serverNotice || phoebe;
+  if (!parts.length) return heldStatus !== 'known' ? unknownHeld() : (serverNotice || phoebe);
   if (filters.view === 'bookmarked' && filters.status === 'new' && !isNarrowed(filters)) {
+    if (heldStatus !== 'known') return unknownHeld();
     return 'No new bookmarked videos. Everything bookmarked has been sent, skipped or marked unavailable — pick "Every status" to see them, or "All" to include watched videos.';
   }
   return `No videos ${parts.join(', ')}.`;
@@ -166,6 +175,8 @@ export default function YoutubeFeedPanel() {
   const [notice, setNotice] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [held, setHeld] = useState<HeldCounts | null>(null);
+  const [heldStatus, setHeldStatus] = useState<HeldStatus>('pending');
+  const removals = useRef(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -198,6 +209,7 @@ export default function YoutubeFeedPanel() {
     const api = getApi();
     if (!api) return;
     const mine = ++heldSeq.current;
+    setHeldStatus('pending');
     const count = async (view: FeedView) => {
       const q = new URLSearchParams({ kind: 'video', limit: '1', offset: '0', feed: view });
       const reply = await api(`${ITEMS_PATH}?${q.toString()}`);
@@ -208,9 +220,9 @@ export default function YoutubeFeedPanel() {
     try {
       const all = await count('all');
       const bookmarked = all === 0 ? 0 : await count('bookmarked');
-      if (mine === heldSeq.current) setHeld({ all, bookmarked });
+      if (mine === heldSeq.current) { setHeld({ all, bookmarked }); setHeldStatus('known'); }
     } catch {
-      if (mine === heldSeq.current) setHeld(null);
+      if (mine === heldSeq.current) { setHeld(null); setHeldStatus('failed'); }
     }
   }, []);
 
@@ -224,12 +236,22 @@ export default function YoutubeFeedPanel() {
     const mine = ++seq.current;
     if (offset === 0) setLoaded(false); else setLoadingMore(true);
     busy.current = true;
+    let removed = removals.current;
     try {
-      const reply = await api(`${ITEMS_PATH}?${feedQuery(filters, offset, zone())}`);
+      let at = offset;
+      let reply = await api(`${ITEMS_PATH}?${feedQuery(filters, at, zone())}`);
+      let guard = 0;
+      // Rows left the list while this page was on its way (skip, send), so its start is stale: read again from the corrected place.
+      while (mine === seq.current && removed !== removals.current && guard < 20) {
+        removed = removals.current;
+        at = offset === 0 ? 0 : nextOffset.current;
+        guard += 1;
+        reply = await api(`${ITEMS_PATH}?${feedQuery(filters, at, zone())}`);
+      }
       if (mine !== seq.current) return;
       const data = (reply?.data || {}) as Partial<ListReply>;
       const page = Array.isArray(data.items) ? data.items : [];
-      nextOffset.current = offset + page.length;
+      nextOffset.current = at + page.length;
       setItems((old) => {
         if (offset === 0) return page;
         const seen = new Set(old.map((i) => i.id));
@@ -281,7 +303,7 @@ export default function YoutubeFeedPanel() {
     const onSwitch = () => {
       seq.current += 1; epoch.current += 1; stopRef.current = true; nextOffset.current = 0;
       setItems([]); setTags([]); setTotal(0); setHasMore(false); setNotice(''); setError('');
-      setMessage(''); setNotes({}); setTicked(new Set()); setProgress(''); setSending(false); setHeld(null); heldSeq.current += 1;
+      setMessage(''); setNotes({}); setTicked(new Set()); setProgress(''); setSending(false); setHeld(null); setHeldStatus('pending'); heldSeq.current += 1; removals.current += 1;
       setDraft(DEFAULT_FEED_FILTERS); setApplied(DEFAULT_FEED_FILTERS);
       if (isShown(hostRef.current)) { void loadPage(DEFAULT_FEED_FILTERS, 0); void loadTags(); }
     };
@@ -316,12 +338,19 @@ export default function YoutubeFeedPanel() {
   const writeStatus = useCallback(async (ids: string[], status: FeedStatus): Promise<boolean> => {
     const api = getApi();
     if (!api || !ids.length) return false;
+    const mine = epoch.current;
     const reply = await api(`${ITEMS_PATH}/feed-status`, { method: 'POST', body: JSON.stringify({ itemIds: ids, status }) });
+    // The project changed while this was saving: the new project's list and total are not ours to change.
+    if (mine !== epoch.current) return false;
     const result = (reply?.data || {}) as { items?: Array<{ id: string; feedStatus: FeedStatus }> };
     const back = new Map((result.items || []).map((r) => [r.id, r.feedStatus]));
     const hide = appliedRef.current.status !== 'all' && appliedRef.current.status !== status;
     // Rows leaving the list shift every later row up, so the next page starts that much earlier.
-    if (hide) nextOffset.current = Math.max(0, nextOffset.current - itemsRef.current.filter((i) => back.has(i.id)).length);
+    if (hide) {
+      const leaving = itemsRef.current.filter((i) => back.has(i.id)).length;
+      nextOffset.current = Math.max(0, nextOffset.current - leaving);
+      if (leaving) removals.current += 1;
+    }
     setItems((list) => list
       .map((i) => (back.has(i.id) ? { ...i, feedStatus: back.get(i.id) } : i))
       .filter((i) => !(hide && back.has(i.id))));
@@ -364,6 +393,9 @@ export default function YoutubeFeedPanel() {
         setProgress(progressLine(at + 1, chosen.length, sent, notSent));
         const wait = gap - Date.now();
         if (wait > 0) await sleep(wait);
+        // The wait is long enough for a project switch or a Stop: look again before anything is sent.
+        if (mine !== epoch.current) return;
+        if (stopRef.current) break;
         gap = Date.now() + MIN_GAP_MS;
         let reply: { items?: BackfillItem[] } | null = null;
         let why = '';
@@ -386,6 +418,8 @@ export default function YoutubeFeedPanel() {
             if (!isRateLimit(err) || attempt === RATE_RETRIES) break;
             setProgress(`Waiting for YouTube's limit of 10 sends a minute… ${progressLine(at + 1, chosen.length, sent, notSent)}`);
             await sleep(RATE_WAIT_MS);
+            if (mine !== epoch.current) return;
+            if (stopRef.current) break;
             gap = Date.now() + MIN_GAP_MS;
           }
         }
@@ -520,7 +554,7 @@ export default function YoutubeFeedPanel() {
       ) : items.length === 0 && hasMore && !error ? (
         <p className="activity-list-empty">Loading the next videos…</p>
       ) : items.length === 0 ? (
-        error ? null : <p className="activity-list-empty" data-testid="feed-empty">{emptyFeedMessage(applied, tags, notice, held)}</p>
+        error ? null : <p className="activity-list-empty" data-testid="feed-empty">{emptyFeedMessage(applied, tags, notice, held, heldStatus)}</p>
       ) : (
         <div className="table-wrap">
           <table>

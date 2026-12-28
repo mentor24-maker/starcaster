@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { act } from "react-dom/test-utils";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import YoutubeFeedPanel, {
   DEFAULT_FEED_FILTERS,
   chunk,
+  MIN_GAP_MS,
   emptyFeedMessage,
   feedQuery,
   isRateLimit,
@@ -45,6 +46,8 @@ describe("helpers", () => {
     expect(emptyFeedMessage(DEFAULT_FEED_FILTERS, [], "", { all: 0, bookmarked: 0 })).toMatch(/Phoebe/);
     expect(emptyFeedMessage(DEFAULT_FEED_FILTERS, [], "", { all: 5, bookmarked: 0 })).toMatch(/only watched videos/);
     expect(emptyFeedMessage(DEFAULT_FEED_FILTERS, [], "", { all: 5, bookmarked: 2 })).toMatch(/sent, skipped or marked unavailable/);
+    expect(emptyFeedMessage(DEFAULT_FEED_FILTERS, [], "", null, "pending")).toMatch(/Checking/);
+    expect(emptyFeedMessage(DEFAULT_FEED_FILTERS, [], "", null, "failed")).toMatch(/could not be read/);
   });
 
   it("reads the server's per-video answers: sent only when saved, unavailable only when YouTube says gone", () => {
@@ -79,6 +82,8 @@ describe("screen", () => {
   let failUrls: Set<string>;
   let goneUrls: Set<string>;
   let gate: Promise<void> | null;
+  let rateOnce: boolean;
+  let listGate: Promise<void> | null;
 
   beforeEach(() => {
     rows = [];
@@ -87,6 +92,8 @@ describe("screen", () => {
     failUrls = new Set();
     goneUrls = new Set();
     gate = null;
+    rateOnce = false;
+    listGate = null;
     host = document.createElement("div");
     document.body.appendChild(host);
     root = createRoot(host);
@@ -97,9 +104,11 @@ describe("screen", () => {
         if (url.pathname === "/api/activity-tags") return { data: [] };
         if (url.pathname === "/api/activity-items") {
           const q = url.searchParams;
+          const offset = Number(q.get("offset") || 0);
+          // A page that was already on its way answers from the state it saw when it left.
           let list = rows.filter((r) => !q.get("status") || r.feedStatus === q.get("status"));
           list = list.filter((r) => q.get("feed") !== "bookmarked" || r.savedAt);
-          const offset = Number(q.get("offset") || 0);
+          if (listGate && offset > 0) { const wait = listGate; listGate = null; await wait; }
           const limit = Number(q.get("limit") || 50);
           return { data: { items: list.slice(offset, offset + limit), total: list.length, hasMore: offset + limit < list.length } };
         }
@@ -111,6 +120,7 @@ describe("screen", () => {
         }
         if (url.pathname === "/api/acquire/youtube-videos/backfill-details") {
           const body = JSON.parse(options.body || "{}");
+          if (rateOnce) { rateOnce = false; throw new Error("Too many requests"); }
           if (gate) await gate;
           return {
             data: {
@@ -250,5 +260,116 @@ describe("screen", () => {
     expect(send).not.toBeNull();
     const first = host.querySelector('input[aria-label^="Tick "]') as HTMLInputElement;
     expect(first.disabled).toBe(false);
+  });
+
+  describe("waits between sends", () => {
+    const tick = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
+    const backfills = () => calls.filter((c) => c.includes("backfill-details")).length;
+    const tickFour = async () => { for (const n of [1, 2, 3, 4]) await click(box(`Video ${n}`)); };
+
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it("a project switch during the gap between batches stops the send before the next batch", async () => {
+      await mount();
+      await tickFour();
+      await click(button("Send Selected to Target"));
+      await tick(0);
+      expect(backfills()).toBe(1);
+      await act(async () => { window.dispatchEvent(new Event(PROJECT_SWITCH_EVENT)); });
+      await tick(MIN_GAP_MS + 1000);
+      expect(backfills()).toBe(1);
+    });
+
+    it("a project switch during the rate-limit wait stops the retry", async () => {
+      rateOnce = true;
+      await mount();
+      await tickFour();
+      await click(button("Send Selected to Target"));
+      await tick(0);
+      expect(backfills()).toBe(1);
+      await act(async () => { window.dispatchEvent(new Event(PROJECT_SWITCH_EVENT)); });
+      await tick(30000);
+      expect(backfills()).toBe(1);
+    });
+
+    it("Stop After This Batch pressed during the gap sends no further batch", async () => {
+      await mount();
+      await tickFour();
+      await click(button("Send Selected to Target"));
+      await tick(0);
+      expect(backfills()).toBe(1);
+      await click(button("Stop After This Batch"));
+      await tick(MIN_GAP_MS + 1000);
+      expect(backfills()).toBe(1);
+      expect(rows.filter((r) => r.feedStatus === "sent").length).toBe(3);
+      expect(host.textContent).toContain("Stopped after 3 of 4");
+    });
+
+    it("Stop pressed during the rate-limit wait does not retry", async () => {
+      rateOnce = true;
+      await mount();
+      await tickFour();
+      await click(button("Send Selected to Target"));
+      await tick(0);
+      await click(button("Stop After This Batch"));
+      await tick(30000);
+      expect(backfills()).toBe(1);
+      expect(rows.filter((r) => r.feedStatus === "sent").length).toBe(0);
+    });
+
+    it("skipping while the next page is loading still ends with every remaining video", async () => {
+      rows = [];
+      for (let n = 1; n <= 120; n += 1) rows.push(video(n));
+      await mount();
+      let release = () => {};
+      listGate = new Promise<void>((resolve) => { release = resolve; });
+      await click(button("Load More"));
+      await tick(0);
+      await click(box("Video 1")); await click(box("Video 2")); await click(box("Video 3"));
+      await click(button("Skip Selected"));
+      await tick(0);
+      release();
+      await tick(0);
+      await tick(0);
+      expect(host.querySelectorAll("tbody tr").length).toBe(97);
+      await click(button("Load More"));
+      await tick(0);
+      expect(host.querySelectorAll("tbody tr").length).toBe(117);
+      expect(host.querySelector('[data-testid="feed-count"]')?.textContent).toBe("117 of 117 videos · 0 ticked");
+    });
+  });
+
+  it("while the project's holdings are still unknown, an empty list does not claim anything was sent", async () => {
+    rows = [video(1, { feedStatus: "sent" })];
+    let release = () => {};
+    let held = false;
+    const real = (window as unknown as { App: { api: (p: string, o?: unknown) => Promise<unknown> } }).App.api;
+    (window as unknown as { App: { api: unknown } }).App.api = async (path: string, o?: unknown) => {
+      if (path.includes("limit=1&") && !held) { held = true; await new Promise<void>((r) => { release = r; }); }
+      return real(path, o);
+    };
+    await mount();
+    await settle();
+    const text = host.querySelector('[data-testid="feed-empty"]')?.textContent || "";
+    expect(text).not.toContain("Everything bookmarked has been sent");
+    expect(text).toMatch(/Checking/);
+    release();
+    await settle();
+    expect(host.querySelector('[data-testid="feed-empty"]')?.textContent).toMatch(/sent, skipped or marked unavailable/);
+  });
+
+  it("when the holdings cannot be read, the empty list says so", async () => {
+    rows = [video(1, { feedStatus: "sent" })];
+    const real = (window as unknown as { App: { api: (p: string, o?: unknown) => Promise<unknown> } }).App.api;
+    (window as unknown as { App: { api: unknown } }).App.api = async (path: string, o?: unknown) => {
+      if (path.includes("limit=1&")) throw new Error("down");
+      return real(path, o);
+    };
+    await mount();
+    await settle();
+    const text = host.querySelector('[data-testid="feed-empty"]')?.textContent || "";
+    expect(text).toMatch(/could not be read/);
+    expect(text).not.toContain("Everything bookmarked has been sent");
   });
 });
