@@ -12,6 +12,7 @@ import YoutubeFeedPanel, {
   progressLine,
   type FeedItem,
 } from "./youtube-feed-panel";
+import { PROJECT_SWITCH_EVENT } from "../activity-list/activity-list-panel";
 
 /**
  * SC-1185. The screen runs against a fake /api/activity-items and a fake
@@ -41,6 +42,9 @@ describe("helpers", () => {
     expect(emptyFeedMessage(DEFAULT_FEED_FILTERS, [])).toMatch(/sent, skipped or marked unavailable/);
     expect(emptyFeedMessage({ ...DEFAULT_FEED_FILTERS, q: "tennis" }, [])).toBe('No videos bookmarked, marked new, matching "tennis".');
     expect(emptyFeedMessage({ ...DEFAULT_FEED_FILTERS, tag: "t9" }, [])).toBe("This project has no tag 't9'.");
+    expect(emptyFeedMessage(DEFAULT_FEED_FILTERS, [], "", { all: 0, bookmarked: 0 })).toMatch(/Phoebe/);
+    expect(emptyFeedMessage(DEFAULT_FEED_FILTERS, [], "", { all: 5, bookmarked: 0 })).toMatch(/only watched videos/);
+    expect(emptyFeedMessage(DEFAULT_FEED_FILTERS, [], "", { all: 5, bookmarked: 2 })).toMatch(/sent, skipped or marked unavailable/);
   });
 
   it("reads the server's per-video answers: sent only when saved, unavailable only when YouTube says gone", () => {
@@ -74,6 +78,7 @@ describe("screen", () => {
   let calls: string[];
   let failUrls: Set<string>;
   let goneUrls: Set<string>;
+  let gate: Promise<void> | null;
 
   beforeEach(() => {
     rows = [];
@@ -81,6 +86,7 @@ describe("screen", () => {
     calls = [];
     failUrls = new Set();
     goneUrls = new Set();
+    gate = null;
     host = document.createElement("div");
     document.body.appendChild(host);
     root = createRoot(host);
@@ -105,6 +111,7 @@ describe("screen", () => {
         }
         if (url.pathname === "/api/acquire/youtube-videos/backfill-details") {
           const body = JSON.parse(options.body || "{}");
+          if (gate) await gate;
           return {
             data: {
               items: (body.video_urls as string[]).map((u) => (failUrls.has(u)
@@ -187,5 +194,61 @@ describe("screen", () => {
     await click(button("Undo Skip"));
     await settle();
     expect(rows[3].feedStatus).toBe("new");
+  });
+
+  it("skipping three then scrolling to the end shows every remaining video", async () => {
+    await mount();
+    await click(box("Video 1")); await click(box("Video 2")); await click(box("Video 3"));
+    await click(button("Skip Selected"));
+    await settle();
+    expect(host.querySelectorAll("tbody tr").length).toBe(47);
+    await click(button("Load More"));
+    await settle();
+    // 60 videos, 3 skipped: all 57 are on screen and the count agrees.
+    expect(host.querySelectorAll("tbody tr").length).toBe(57);
+    expect(host.querySelector('[data-testid="feed-count"]')?.textContent).toBe("57 of 57 videos · 0 ticked");
+  });
+
+  it("clearing a whole first page loads the next one instead of saying everything is done", async () => {
+    rows = [];
+    for (let n = 1; n <= 65; n += 1) rows.push(video(n));
+    await mount();
+    await click(host.querySelector('input[aria-label="Tick all videos shown"]'));
+    await click(button("Skip Selected"));
+    await settle();
+    expect(host.querySelector('[data-testid="feed-empty"]')).toBeNull();
+    expect(host.querySelectorAll("tbody tr").length).toBe(15);
+    expect(host.textContent).not.toContain("Everything bookmarked has been sent");
+  });
+
+  it("a project holding no videos says nothing has been sent yet, in the default view", async () => {
+    rows = [];
+    await mount();
+    await settle();
+    expect(host.querySelector('[data-testid="feed-empty"]')?.textContent).toMatch(/Phoebe/);
+  });
+
+  it("a project holding only watched videos does not claim its bookmarks were sent", async () => {
+    rows = [video(1, { savedAt: null }), video(2, { savedAt: null })];
+    await mount();
+    await settle();
+    expect(host.querySelector('[data-testid="feed-empty"]')?.textContent).toMatch(/only watched videos/);
+  });
+
+  it("switching project during a send does not leave the Feed locked", async () => {
+    let release = () => {};
+    gate = new Promise<void>((resolve) => { release = resolve; });
+    await mount();
+    await click(box("Video 1"));
+    await click(button("Send Selected to Target"));
+    expect((box("Video 2") as HTMLInputElement).disabled).toBe(true);
+    await act(async () => { window.dispatchEvent(new Event(PROJECT_SWITCH_EVENT)); });
+    await settle();
+    release();
+    await settle();
+    const send = button("Send Selected to Target") as HTMLButtonElement;
+    expect(send).not.toBeNull();
+    const first = host.querySelector('input[aria-label^="Tick "]') as HTMLInputElement;
+    expect(first.disabled).toBe(false);
   });
 });

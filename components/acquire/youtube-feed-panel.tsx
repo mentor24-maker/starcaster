@@ -81,7 +81,14 @@ export function isNarrowed(filters: FeedFilters): boolean {
 }
 
 /** Why the Feed is empty, naming the filter that emptied it (landmine 17). */
-export function emptyFeedMessage(filters: FeedFilters, tags: ActivityTag[], serverNotice = ''): string {
+export type HeldCounts = { all: number; bookmarked: number };
+
+export function emptyFeedMessage(filters: FeedFilters, tags: ActivityTag[], serverNotice = '', held: HeldCounts | null = null): string {
+  const phoebe = 'No videos have been sent to this project yet. Phoebe fills the Feed once she is sending bookmarks and watched videos.';
+  if (held && held.all === 0) return phoebe;
+  if (held && held.bookmarked === 0 && filters.view === 'bookmarked') {
+    return 'None of this project\'s videos are bookmarked yet — only watched videos have been sent. Choose "Watched only" or "All" under Show to see them.';
+  }
   if (filters.tag && !tags.some((t) => t.id === filters.tag)) return `This project has no tag '${filters.tag}'.`;
   const parts: string[] = [];
   if (filters.view === 'bookmarked') parts.push('bookmarked');
@@ -90,7 +97,7 @@ export function emptyFeedMessage(filters: FeedFilters, tags: ActivityTag[], serv
   if (filters.tag) parts.push(`tagged '${tags.find((t) => t.id === filters.tag)?.tag || filters.tag}'`);
   if (filters.q.trim()) parts.push(`matching "${filters.q.trim()}"`);
   if (filters.from || filters.to) parts.push('in that date range');
-  if (!parts.length) return serverNotice || 'No videos have been sent to this project yet. Phoebe fills the Feed once she is sending bookmarks and watched videos.';
+  if (!parts.length) return serverNotice || phoebe;
   if (filters.view === 'bookmarked' && filters.status === 'new' && !isNarrowed(filters)) {
     return 'No new bookmarked videos. Everything bookmarked has been sent, skipped or marked unavailable — pick "Every status" to see them, or "All" to include watched videos.';
   }
@@ -150,12 +157,15 @@ export default function YoutubeFeedPanel() {
   const epoch = useRef(0);
   const busy = useRef(false);
   const nextOffset = useRef(0);
+  const itemsRef = useRef<FeedItem[]>([]);
+  const heldSeq = useRef(0);
   const stopRef = useRef(false);
   const [items, setItems] = useState<FeedItem[]>([]);
   const [total, setTotal] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [notice, setNotice] = useState('');
   const [loaded, setLoaded] = useState(false);
+  const [held, setHeld] = useState<HeldCounts | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -168,6 +178,7 @@ export default function YoutubeFeedPanel() {
   const [progress, setProgress] = useState('');
   const [bulkTag, setBulkTag] = useState('');
   const [rowTag, setRowTag] = useState<{ id: string; text: string } | null>(null);
+  itemsRef.current = items;
   const appliedRef = useRef(applied);
   appliedRef.current = applied;
 
@@ -179,6 +190,27 @@ export default function YoutubeFeedPanel() {
       setTags(Array.isArray(reply?.data) ? (reply.data as ActivityTag[]) : []);
     } catch (err) {
       setError(`The tag list could not be read, so the Tag filter is empty: ${errorText(err, 'unknown error')}`);
+    }
+  }, []);
+
+  /** Does this project hold any videos at all, and any bookmarked? Asked only when the list comes up empty. */
+  const loadHeld = useCallback(async () => {
+    const api = getApi();
+    if (!api) return;
+    const mine = ++heldSeq.current;
+    const count = async (view: FeedView) => {
+      const q = new URLSearchParams({ kind: 'video', limit: '1', offset: '0', feed: view });
+      const reply = await api(`${ITEMS_PATH}?${q.toString()}`);
+      const n = (reply?.data as { total?: number } | undefined)?.total;
+      if (typeof n !== 'number') throw new Error('no count');
+      return n;
+    };
+    try {
+      const all = await count('all');
+      const bookmarked = all === 0 ? 0 : await count('bookmarked');
+      if (mine === heldSeq.current) setHeld({ all, bookmarked });
+    } catch {
+      if (mine === heldSeq.current) setHeld(null);
     }
   }, []);
 
@@ -249,7 +281,7 @@ export default function YoutubeFeedPanel() {
     const onSwitch = () => {
       seq.current += 1; epoch.current += 1; stopRef.current = true; nextOffset.current = 0;
       setItems([]); setTags([]); setTotal(0); setHasMore(false); setNotice(''); setError('');
-      setMessage(''); setNotes({}); setTicked(new Set()); setProgress('');
+      setMessage(''); setNotes({}); setTicked(new Set()); setProgress(''); setSending(false); setHeld(null); heldSeq.current += 1;
       setDraft(DEFAULT_FEED_FILTERS); setApplied(DEFAULT_FEED_FILTERS);
       if (isShown(hostRef.current)) { void loadPage(DEFAULT_FEED_FILTERS, 0); void loadTags(); }
     };
@@ -270,6 +302,16 @@ export default function YoutubeFeedPanel() {
     return () => observer.disconnect();
   }, [hasMore, items.length, more]);
 
+  // Everything on screen was sent or skipped but more remain on the server: read the next page.
+  useEffect(() => {
+    if (loaded && items.length === 0 && hasMore && !loadingMore && !error && !busy.current) more();
+  }, [loaded, items.length, hasMore, loadingMore, error, more]);
+
+  // An empty list: find out whether the project holds any videos, so the message is true.
+  useEffect(() => {
+    if (loaded && items.length === 0 && !hasMore && !error) void loadHeld();
+  }, [loaded, items.length, hasMore, error, loadHeld]);
+
   /** Write a status for these videos, and show what the server read back. */
   const writeStatus = useCallback(async (ids: string[], status: FeedStatus): Promise<boolean> => {
     const api = getApi();
@@ -278,6 +320,8 @@ export default function YoutubeFeedPanel() {
     const result = (reply?.data || {}) as { items?: Array<{ id: string; feedStatus: FeedStatus }> };
     const back = new Map((result.items || []).map((r) => [r.id, r.feedStatus]));
     const hide = appliedRef.current.status !== 'all' && appliedRef.current.status !== status;
+    // Rows leaving the list shift every later row up, so the next page starts that much earlier.
+    if (hide) nextOffset.current = Math.max(0, nextOffset.current - itemsRef.current.filter((i) => back.has(i.id)).length);
     setItems((list) => list
       .map((i) => (back.has(i.id) ? { ...i, feedStatus: back.get(i.id) } : i))
       .filter((i) => !(hide && back.has(i.id))));
@@ -473,8 +517,10 @@ export default function YoutubeFeedPanel() {
 
       {!loaded ? (
         <p className="activity-list-empty">Loading the Feed…</p>
+      ) : items.length === 0 && hasMore && !error ? (
+        <p className="activity-list-empty">Loading the next videos…</p>
       ) : items.length === 0 ? (
-        error ? null : <p className="activity-list-empty" data-testid="feed-empty">{emptyFeedMessage(applied, tags, notice)}</p>
+        error ? null : <p className="activity-list-empty" data-testid="feed-empty">{emptyFeedMessage(applied, tags, notice, held)}</p>
       ) : (
         <div className="table-wrap">
           <table>
