@@ -144,6 +144,8 @@ App.refresh = async function refresh() {
       try {
         await mod.refresh();
       } catch (err) {
+        // A failed list read already said so on the load line (loadReported).
+        if (err && err.loadReported) continue;
         const label = mod.manifest?.label || mod.manifest?.id || 'module';
         notify(`${label} refresh failed: ${err.message}`, true);
       }

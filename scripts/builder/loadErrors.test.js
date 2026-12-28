@@ -517,3 +517,95 @@ test('R20: retrying one of several failed lists does not push a Post cloned mess
   h.App.ui.loadStart('load:a');                      // the person retries A
   assert.match(h.strip().textContent, /Post cloned/);
 });
+
+// Round 3 -----------------------------------------------------------------
+
+test('R21: one failed formats read is one error, through the real App.refresh module loop in app.js', async () => {
+  const h = boot();
+  h.App.state.activePage = 'messagingTagsPage';
+  const notified = [];
+  const src = fs.readFileSync(path.join(JS, '..', 'app.js'), 'utf8');
+  const start = src.indexOf('  for (const mod of App.manifests) {');
+  const end = src.indexOf('\n  }\n};', start);
+  assert.ok(start > 0 && end > start);
+  const loop = src.slice(start, end + 4);
+  h.App.manifests = [{
+    manifest: { id: 'm', label: 'Messaging', pageId: 'messagingTagsPage' },
+    refresh: async () => {
+      const read = h.App.ui.loadStart('load:messaging formats');
+      h.App.ui.loadFailed(read, 'Could not load messaging formats: x');
+      const err = new Error('x'); err.loadReported = true; throw err;
+    },
+  }];
+  h.w.notify = (m) => notified.push(m);
+  await h.w.eval(`(async () => { const activePageId = 'messagingTagsPage'; ${loop} })()`);
+  assert.deepEqual(notified, []);
+  assert.deepEqual(h.lines(), ['Could not load messaging formats: x']);
+});
+
+test('R22: three callers share one topics read: it fails, then works, and no error stays', async () => {
+  const h = boot();
+  let ok = false;
+  h.routes.set('GET /api/messaging/topics', async () => { await settle(); if (!ok) throw new Error('boom'); return { topics: [{ topic: 'a' }] }; });
+  await Promise.all([1, 2, 3].map(() => h.App.ui.ensureMessagingTopicsLoaded()));
+  assert.equal(h.lines().length, 1);
+  ok = true;
+  h.App.state.cachedTopicsLoaded = false;
+  await Promise.all([1, 2, 3].map(() => h.App.ui.ensureMessagingTopicsLoaded()));
+  assert.deepEqual(h.lines(), []);
+});
+
+test('R23: a fixed list stays fixed after Post cloned closes; only the other failure is named', () => {
+  const h = boot();
+  h.App.ui.loadFailed(h.App.ui.loadStart('load:a', { implicit: true }), 'A failed');
+  h.App.ui.loadFailed(h.App.ui.loadStart('load:b', { implicit: true }), 'B failed');
+  h.App.components.Toast.show('Post cloned', { type: 'success', duration: 0 });
+  const retry = h.App.ui.loadStart('load:a');         // the person retries A
+  h.App.ui.loadOk(retry);                              // and it works
+  assert.match(h.strip().textContent, /Post cloned/);
+  closeFirst(h);                                       // the message closes
+  assert.deepEqual(h.lines(), ['B failed']);
+});
+
+test('R24: a timer read that began before a save and answers after it does not put the old schedule back', async () => {
+  const h = boot({ withYoutube: true });
+  h.App.state.activePage = 'youtubeCommentsPage';
+  h.w.document.getElementById('youtubeCommentsPage').classList.remove('hidden');
+  h.routes.set('GET /api/acquire/youtube-videos', async () => ({ videos: [{ video_url: U, title: 't' }] }));
+  h.routes.set('GET /api/engage/youtube-comment-agents', async () => ({ agents: [agent('old')] }));
+  await h.App.youtubeComments.onPageActivated();
+  h.App.youtubeComments.openForRun({ run_id: 'r', video_url: U });
+  await settle();
+  let answerTick;
+  h.routes.set('GET /api/engage/youtube-comment-agents', () => new Promise((res) => { answerTick = res; }));
+  const tick = h.App.youtubeComments.tick();           // starts before the save
+  await settle();
+  h.routes.set('GET /api/engage/youtube-comment-agents', async () => ({ agents: [agent('new')] }));
+  h.routes.set('POST /api/engage/youtube-comment-agents', async () => ({ agent: agent('new') }));
+  fillSchedule(h.w);
+  click(h.w, 'commentsSaveAgentBtn'); await settle();
+  answerTick({ agents: [agent('old')] });              // answers after the save
+  await tick;
+  fillSchedule(h.w);
+  click(h.w, 'commentsSaveAgentBtn'); await settle();
+  const posts = h.calls.filter((c) => c.key === 'POST /api/engage/youtube-comment-agents');
+  assert.equal(posts[posts.length - 1].body.agentId, 'new');
+});
+
+test('R25: after a client switch a queue with no agent for the video does not keep the old client\'s agent', async () => {
+  const h = boot({ withYoutube: true });
+  h.App.state.activePage = 'youtubeCommentsPage';
+  h.routes.set('GET /api/acquire/youtube-videos', async () => ({ videos: [{ video_url: U, title: 't' }] }));
+  h.routes.set('GET /api/engage/youtube-comment-agents', async () => ({ agents: [agent('a-old')] }));
+  await h.App.youtubeComments.onPageActivated();
+  h.App.youtubeComments.openForRun({ run_id: 'r', video_url: U });
+  click(h.w, 'commentsRefreshQueueBtn'); await settle();   // now holds client A's agent
+  h.setProject('p2');
+  h.routes.set('GET /api/engage/youtube-comment-agents', async () => ({ agents: [] }));
+  await h.App.youtubeComments.onPageActivated();
+  h.routes.set('POST /api/engage/youtube-comment-agents', async () => ({ agent: agent('b-new') }));
+  fillSchedule(h.w);
+  click(h.w, 'commentsSaveAgentBtn'); await settle();
+  const posts = h.calls.filter((c) => c.key === 'POST /api/engage/youtube-comment-agents');
+  assert.equal(posts[0].body.agentId, '');
+});

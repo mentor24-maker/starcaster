@@ -124,12 +124,21 @@ App.youtubeComments = (function () {
     // The person switched client while these were loading: the answer belongs
     // to the other client, so it changes nothing here (not even its rows).
     if (activeProject() !== project) return { videos: false, agents: false };
+    // A read that is no longer the newest of its list (another started while it
+    // was coming) must not put its older rows back over the newer answer, such
+    // as a timer read that began before a save and answers after it.
+    const newest = (read) => read && App.ui.loadReports.newest.get(read.key) === read.seq;
+    if (reads.videos && !newest(reads.videos)) { got.videos = false; errors.videos = null; videoRows = null; }
+    if (reads.agents && !newest(reads.agents)) { got.agents = false; errors.agents = null; agentRows = null; }
     if (which.videos && got.videos) {
       state.acquireYoutubeVideos = videoRows;
       state.acquireYoutubeVideosProject = project;
     }
     if (which.agents) agentsReadFailed = !got.agents;
     if (which.agents && got.agents) {
+      // Another client's list was on screen: its agent is not this client's.
+      
+      if (agentsProject !== project) currentAgent = null;
       allAgents = agentRows;
       agentsProject = project;
     }

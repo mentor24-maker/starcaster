@@ -1193,16 +1193,19 @@ App.ui.resetMessagingTopicsCache = function resetMessagingTopicsCache() {
  */
 App.ui.loadReports = { failed: new Map(), said: new Set(), newest: new Map() }; // key -> { label, text, at }
 App.ui.loadLineId = function loadLineId() { return 'load:screen'; };
+App.ui.loadText = function loadText() {
+  const entries = Array.from(App.ui.loadReports.failed.values());
+  return entries.length === 1
+    ? entries[0].text
+    : `${entries.length} lists could not be loaded: ${entries.map((e) => e.label).join(', ')}. Open the screen again to try once more.`;
+};
 App.ui.loadRender = function loadRender() {
   const Toast = App.components && App.components.Toast;
   if (!Toast) return false;
   const failed = App.ui.loadReports.failed;
   const id = App.ui.loadLineId();
   if (!failed.size) { Toast.take(id); return true; }
-  const entries = Array.from(failed.values());
-  const text = entries.length === 1
-    ? entries[0].text
-    : `${entries.length} lists could not be loaded: ${entries.map((e) => e.label).join(', ')}. Open the screen again to try once more.`;
+  const text = App.ui.loadText();
   App.ui.loadReports.shown = text;
   Toast.show(text, {
     id,
@@ -1211,6 +1214,21 @@ App.ui.loadRender = function loadRender() {
     onClose: () => { App.ui.loadReports.failed.clear(); },
   });
   return true;
+};
+// An entry was taken back. Redraw the line if it is the message on show;
+// otherwise (a "Post cloned" is on show, the line waits) only change the words
+// the line will come back with, so the message on show is not pushed away.
+App.ui.loadRefresh = function loadRefresh() {
+  const reports = App.ui.loadReports;
+  const Toast = App.components && App.components.Toast;
+  if (!Toast) return;
+  const strip = document.getElementById('appMessageStrip');
+  const showing = reports.failed.size === 0
+    || !strip || !reports.shown || strip.textContent.includes(reports.shown);
+  if (showing) { App.ui.loadRender(); return; }
+  const text = App.ui.loadText();
+  reports.shown = text;
+  Toast.retext(App.ui.loadLineId(), text);
 };
 App.ui.loadStart = function loadStart(key, opts) {
   const background = Boolean(opts && opts.background);
@@ -1229,14 +1247,7 @@ App.ui.loadStart = function loadStart(key, opts) {
   // A person trying the same thing again takes its old entry back at once.
   if (!implicit) {
     App.ui.loadReports.said.delete(name);
-    if (App.ui.loadReports.failed.delete(name)) {
-      // Redraw the line only if it is the message on show: drawing it again
-      // over a "Post cloned" would push that message away at once.
-      const strip = document.getElementById('appMessageStrip');
-      const showing = App.ui.loadReports.failed.size === 0
-        || !strip || !App.ui.loadReports.shown || strip.textContent.includes(App.ui.loadReports.shown);
-      if (showing) App.ui.loadRender();
-    }
+    if (App.ui.loadReports.failed.delete(name)) App.ui.loadRefresh();
   }
   return read;
 };
@@ -1245,7 +1256,7 @@ App.ui.loadOk = function loadOk(read) {
   if (App.ui.loadReports.newest.get(read.key) !== read.seq) return false; // an older read answering late
   App.ui.loadReports.said.delete(read.key);
   if (!App.ui.loadReports.failed.delete(read.key)) return false;
-  App.ui.loadRender();
+  App.ui.loadRefresh();
   return true;
 };
 App.ui.loadFailed = function loadFailed(read, text) {
@@ -1291,11 +1302,17 @@ App.ui.ensureMessagingTopicsLoaded = async function() {
   if (App.state.cachedTopicsPromise) {
     // The read was started by another screen, which owns its line. This screen
     // asked for the same list, so it says so itself if that read fails.
-    const joined = App.ui.loadStart('load:topics', { implicit: true });
+    // It shares the read's own number, so when the read works its loadOk and
+    // this caller's both count, and when it fails each screen says so.
+    const owner = App.state.cachedTopicsRead;
+    const joined = owner
+      ? Object.assign({}, owner, { page: App.state.activePage, project: currentProjectId() })
+      : App.ui.loadStart('load:topics', { implicit: true });
     const inFlight = App.state.cachedTopicsPromise;
     inFlight.then(() => {
       const why = App.state.cachedTopicsError;
       if (why !== null && why !== undefined) App.ui.loadFailed(joined, App.ui.topicsFailedText(why));
+      else if (App.state.cachedTopicsLoaded) App.ui.loadOk(joined);
     });
     return inFlight;
   }
@@ -1311,6 +1328,7 @@ App.ui.ensureMessagingTopicsLoaded = async function() {
   const isCurrent = () => (App.state.cachedTopicsEpoch || 0) === epoch;
   // The line belongs to the screen open when this read STARTED (SC-1183).
   const read = App.ui.loadStart('load:topics', { implicit: true });
+  App.state.cachedTopicsRead = read;
   App.state.cachedTopicsError = null;
 
   App.state.cachedTopicsPromise = (async () => {

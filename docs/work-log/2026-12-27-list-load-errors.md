@@ -37,3 +37,14 @@ now report failed loads the same way.
 - Opening another screen redraws the line so it names only the lists still failing.
 
 Also fixed: videos are labelled with the client noted before the request, the old client's schedule note is cleared on a switch, the Posts editor and the simple Posts list no longer share an error key, and retrying one failed list no longer pushes a "Post cloned" message away.
+
+### Rework round 3 (2026-12-28)
+
+Reviewers found the last few ways a "could not load" line could still go wrong, and each is now closed:
+
+- A failed Messaging formats read no longer gives two errors: the module loop in `public/app.js` skips an error the load line already reported.
+- Several screens asking for the same topics list at once now share that read, so when it works the error goes away instead of staying over a good list.
+- Fixing one of several failed lists while a "Post cloned" message is on show now changes the words the waiting line will come back with, so a fixed list is not named again later.
+- On YouTube Comments, a timer read that began before a save and answers after it no longer puts the old schedule back, and switching client no longer keeps the previous client's agent.
+
+Five new tests (R21 to R25) run the real scripts; each was broken once on purpose and failed.
