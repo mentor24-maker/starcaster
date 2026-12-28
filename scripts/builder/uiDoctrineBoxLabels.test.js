@@ -223,3 +223,18 @@ test('script: a variable that splits the tag does not hide a box without a label
   assert.deepEqual(f1ScriptProblems("const html = '<input aria-label=\"Name\" id=\"' + id + '\">';"), []);
   assert.deepEqual(f1ScriptProblems("const html = '<label for=\"' + id + '\">Name</label><input id=\"' + id + '\">';"), []);
 });
+
+test('script: a call with its own string between two pieces still reads as one tag (SC-1182)', () => {
+  assert.equal(f1ScriptProblems("const h = '<input id=\"a\" value=\"' + esc(x || '') + '\">';").length, 1);
+  assert.deepEqual(f1ScriptProblems("const h = '<label for=\"a\">A</label><input id=\"a\" value=\"' + esc(x || '') + '\">';"), []);
+});
+
+test('React: a box inside a label with no words is flagged, one with words or an expression is not (SC-1182)', () => {
+  assert.equal(f1JsxProblems('const a = <label><input type="checkbox" /></label>;').length, 1);
+  assert.deepEqual(f1JsxProblems('const a = <label><input type="checkbox" /> Show</label>;'), []);
+  assert.deepEqual(f1JsxProblems('const a = <label>{t}<input /></label>;'), []);
+});
+
+test('a string with a box in it, passed to a call, is still read (SC-1182)', () => {
+  assert.equal(f1ScriptProblems("const h = '<div>' + wrap('<input id=\"x\">') + '</div>';").length, 1);
+});

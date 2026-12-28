@@ -1556,6 +1556,11 @@ function f1ScriptProblems(source) {
     const last = [...groups].reverse().find((g) => !g.nested);
     if (last && lit.start < last.end) { groups.push({ start: lit.start, end: lit.end, text: lit.text, parts: [lit], nested: true }); continue; }
     const gap = last ? src.slice(last.end, lit.start - 1) : '';
+    // A string inside the call that sits between two pieces (`esc(x || '')` in
+    // `'<input value="' + esc(x || '') + '">'`) belongs to that call, not to the
+    // markup: leave it out so the pieces either side stay one tag (SC-1182). Only a
+    // string with no tag in it: one that holds a box is markup and is still read.
+    if (last && lit.start - 1 >= last.end && !/</.test(lit.text) && /^\s*\+\s*[\w$.]+\([^()\n]*$/.test(gap)) continue;
     // `'<input id="' + id + '">'`: a variable between two pieces is one value inside
     // one tag, so the pieces stay joined and the value is kept by name (a label's
     // `for` and a box's `id` must name the same one), as a template literal does.
@@ -1678,7 +1683,17 @@ function f1JsxProblems(source) {
     if (/\btype=["']hidden["']/.test(attrs) || /(?:^|\s)hidden(?=\s|\/|$)/.test(attrs)) continue;
     if (/\baria-label(ledby)?\s*=\s*(?!(?:""|''|\{\s*(?:""|'')\s*\}))/.test(attrs) || f1HasSpreadAttr(attrs)) continue;
     const before = src.slice(0, m.index);
-    if (before.lastIndexOf('<label') > before.lastIndexOf('</label>')) continue;
+    if (before.lastIndexOf('<label') > before.lastIndexOf('</label>')) {
+      // a wrapping label names the box only if it has words: a box and nothing
+      // else inside it says nothing (SC-1182). `{label}` counts as words.
+      const open = before.lastIndexOf('<label');
+      const close = src.indexOf('</label>', m.index);
+      const inner = src.slice(open, close < 0 ? src.length : close)
+        .replace(/<label\b(?:[^>"'{]|"[^"]*"|'[^']*'|\{[^}]*\})*>/i, ' ')
+        .replace(/<(?:input|select|textarea)(?=[\s/>])(?:[^>"'{]|"[^"]*"|'[^']*'|\{(?:[^{}]|\{[^{}]*\})*\})*>/gi, ' ')
+        .replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+      if (inner || close < 0 || /\baria-label/.test(src.slice(open, m.index))) continue;
+    }
     const idMatch = /\bid=(?:"([^"]+)"|'([^']+)'|\{([^}]+)\})/.exec(attrs);
     if (idMatch) {
       const lit = idMatch[1] || idMatch[2];
@@ -1813,7 +1828,7 @@ function run({ all = false } = {}) {
     // so anything this catches is new.
     checkDialogWidths([
       ...sh("git ls-files 'src/css/*.css'").split('\n').filter(Boolean),
-      ...sh("git ls-files 'components/**/*.tsx'").split('\n').filter(Boolean),
+      ...sh("git ls-files 'components/*.tsx'").split('\n').filter(Boolean),
     ]);
     // E4 gated repo-wide since 2026-08-09: the two original violators are
     // fixed — current-poll's renderer honours both margins and pairs the
@@ -1829,18 +1844,18 @@ function run({ all = false } = {}) {
     checkSaveButtonClass(sh("git ls-files 'src/pages/*.html' 'public/js/*.js' 'components/*.tsx'").split('\n').filter(Boolean));
     // B2 is gated repo-wide from day one: SC-1173 moved every admin button onto
     // the four kinds, so anything it catches is new.
-    checkAdminButtons(sh("git ls-files 'src/pages' src/layout.html 'public/js/*.js' 'components/**/*.tsx'").split('\n').filter(Boolean));
-    checkAdminButtonPaint(sh("git ls-files 'src/pages' src/layout.html 'public/js/*.js' 'components/**/*.tsx' 'src/css/*.css'").split('\n').filter(Boolean));
+    checkAdminButtons(sh("git ls-files 'src/pages' src/layout.html 'public/js/*.js' 'components/*.tsx'").split('\n').filter(Boolean));
+    checkAdminButtonPaint(sh("git ls-files 'src/pages' src/layout.html 'public/js/*.js' 'components/*.tsx' 'src/css/*.css'").split('\n').filter(Boolean));
     // H1 is gated repo-wide from day one: SC-1174 gave every admin screen one
     // plain <h1>, so anything it catches is new.
     checkScreenTitles(sh("git ls-files 'src/pages' src/layout.html 'public/js/*.js'").split('\n').filter(Boolean));
     checkBoxLabels(sh("git ls-files 'src/pages' src/layout.html 'public/js/*.js' 'components/*.tsx'").split('\n').filter(Boolean));
     // M1 is gated repo-wide from day one: SC-1178 moved every panel onto the one
     // message script, so anything it catches is new.
-    checkOneMessageRule(sh("git ls-files 'public/js/*.js' 'components/**/*.tsx' 'components/**/*.ts'").split('\n').filter(Boolean));
+    checkOneMessageRule(sh("git ls-files 'public/js/*.js' 'components/*.tsx' 'components/*.ts'").split('\n').filter(Boolean));
     // P1 is gated repo-wide from day one: SC-1180 and SC-1181 moved every admin
     // question onto the one dialog, so anything it catches is new.
-    checkNoBrowserPopups(sh("git ls-files 'public/js/*.js' 'components/**/*.tsx' 'components/**/*.ts'").split('\n').filter(Boolean));
+    checkNoBrowserPopups(sh("git ls-files 'public/js/*.js' 'components/*.tsx' 'components/*.ts'").split('\n').filter(Boolean));
   } else {
     const files = stagedFiles();
     if (!files.length) return { failures, notes };
@@ -1863,7 +1878,7 @@ function run({ all = false } = {}) {
     // The paint check reads the css and the admin files together, so a change to
     // either side re-reads both.
     if (files.some((f) => /^(src\/css\/|src\/pages\/|src\/layout\.html|public\/js\/|components\/)/.test(f))) {
-      checkAdminButtonPaint(sh("git ls-files 'src/pages' src/layout.html 'public/js/*.js' 'components/**/*.tsx' 'src/css/*.css'").split('\n').filter(Boolean));
+      checkAdminButtonPaint(sh("git ls-files 'src/pages' src/layout.html 'public/js/*.js' 'components/*.tsx' 'src/css/*.css'").split('\n').filter(Boolean));
     }
 
     if (isMerging()) {

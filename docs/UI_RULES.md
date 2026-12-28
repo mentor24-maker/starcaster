@@ -1,5 +1,14 @@
 # The Master UI Rules
 
+> **Since 2026-12-27 (SC-1182) this file holds only what is StarCaster's own:
+> the Builder and its module panels, and clients' published sites.** The rules
+> for StarCaster's admin screens (labels, buttons, titles, tabs, forms,
+> messages, tables, dialogs, colours) are the Alphire UX rulebook. A rule that
+> moved shows as one line, `Retired ... Now Alphire UX x.y`, so an old id such as
+> `L1` or `T11` still leads to the new rule. How each rule is met and checked
+> in StarCaster's admin: `docs/ALPHIRE_UX.md`. New admin rules go to Alphire UX
+> (a ticket in that project), never here.
+
 **What this is.** Every rule the operator has stated about StarCaster's UI —
 settings panels, admin forms, tables, and module output — distilled from his
 recorded statements (`docs/OPERATOR_UI_FEEDBACK.md`, recovered 2026-08-09)
@@ -28,34 +37,11 @@ as a rule first, then gets a checker where one is possible.
 
 *Umbrella: labels are neat, short, aligned, and always fully visible.*
 
-- **L1.** Form labels and fields are **left aligned** by default.
-  *(8/9 example)* — **[TODO-check]**
-- **L2.** Labels **never wrap**. *(8/9 example; doctrine E5)* — **[eye]**
-  (CSS sets `white-space: nowrap`; the writing rule below is what keeps
-  that from cropping)
-- **L3.** Labels carry **no redundant or unnecessary words** — "Border",
-  not "Border thickness in pixels". If a label needs a sentence, the
-  control is wrong. *(8/9 example; doctrine E5)* — **[eye]**
-- **L4.** **Never crop a word** — not in a label, a value, an option, or a
-  column heading. Widen the container instead. *(8/9 example; 6/28 "the
-  labels … are all cut off by the fields")* — **[TODO-check]**
-  **Clarified 8/10 (no carve-out — the rule stands in full):** "never crop
-  a word" means never cut *through* a word. It has never forbidden dropping
-  whole words. So a truncating cell (T7 rung 10) must **break between
-  words** and never mid-word: *"Delray Beach Tennis…"*, never *"Delray
-  Beach Tennis Cen…"*. In the operator's words, *"we want the extra code to
-  gracefully crop cell contents between words."*
-  **"The extra code" is literal — CSS cannot do this** (verified
-  2026-08-10): `text-overflow: ellipsis` cuts at whatever character lands on
-  the edge, and `-webkit-line-clamp` wraps at word boundaries but then
-  shortens the last line to make room for its own ellipsis, landing mid-word
-  too ("Junior Tenni…"). The compliant technique is to drop whole words in
-  JS until the text fits — see `clampCellTextToBoundary()` in
-  `public/js/builder.js`, which also handles hyphen-separated slugs and
-  re-runs on resize. Labels, options and headings still get widened or
-  reworded rather than shortened at all.
-- **L5.** Labels never **overlap** their controls or neighbors. *(6/28
-  "Ensure that none of the labels overlap with the forms")* — **[eye]**
+- **L1.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 6.3**. The old wording is in git history before that date.
+- **L2.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 6.10 and 7.6**. The old wording is in git history before that date.
+- **L3.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 7.6**. The old wording is in git history before that date.
+- **L4.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 7.6 and 6.10**. The old wording is in git history before that date.
+- **L5.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 6.6**. The old wording is in git history before that date.
 - **L6.** Item-grid columns get **header titles** — and this **applies to
   card-style item managers too** (ruled 8/9): a manager that repeats field
   labels on every card converts to a titled-column grid, with fields that
@@ -755,9 +741,7 @@ as a rule first, then gets a checker where one is possible.
   fix. Left as it is, deliberately, and recorded here rather than left to be
   rediscovered (panel sweep 12/15).
 
-- **L7.** Unclear wording is a bug: if the operator has to ask what a
-  label or help text means, reword it. *(7/24 "come up with a clearer
-  description. I'm not quite sure what that even means")* — **[eye]**
+- **L7.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 7.6**. The old wording is in git history before that date.
 - **L8. THE BLOCK EDGE — a form is one rectangle, not a stack of rows.**
   *(8/13: "how the overall form lines up on the right and left, which gives
   the appearance of a coherent whole. Not sure how to describe that kind of
@@ -887,86 +871,9 @@ as a rule first, then gets a checker where one is possible.
   stacked with it, so there is no shared edge to hold it to. The check names
   that skip on every run rather than dropping it in silence.
 
-- **L9.** **A short setting keeps its label BESIDE the control; a text box
-  takes its label ABOVE** — UI normalization screen 7 (task 86bcyrqbp).
-  A **colour, toggle (checkbox or switch), number or dropdown** is one row:
-  label on the left, control on the right. A **text box or text area** puts
-  its label on the line above, because the box wants the full width and a
-  long label beside it squeezes both. Before this, CRM put a label line over
-  even a single dropdown, Training right-aligned labels that wrapped onto
-  three to five lines, and Themes' underline toggles carried a second
-  caption that wrapped beside the box.
+- **L9.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 6.2, 6.3 and 6.10**. The old wording is in git history before that date.
 
-  - **No label wraps onto more than two lines at 1440 wide.** If it would,
-    shorten it (L3) or move the explanation into a `.meta` hint.
-  - **Never a second caption that repeats the row's label** next to a
-    checkbox ("Link underline ☑ Underline links"). The row label is the
-    label; give the input an `aria-label` if it has no `<label for>`.
-  - **Plain admin markup:** add `.form-grid-beside` to a
-    `.standard-form-grid` — labels left-aligned (L1) in a column as wide as
-    the longest label (capped at 16rem), dropdowns and numbers sized to
-    their content rather than stretched across the screen. A text box with
-    its label above uses `.form-field-above`. Both live in `_forms.css`.
-  - **CRM form editor:** `.crm-form-editor-setting-beside` puts a dropdown
-    or slider on one row with an 8.5rem label track, matching the colour
-    rows (`.crm-form-editor-setting-color`) that already worked this way.
-  - **Never crop to get it on one row — L4 outranks this rule.** A dropdown
-    whose choices are phrases ("Show the success message") in a column too
-    narrow to show them whole beside a label keeps its label above, as the
-    CRM form editor's "When a visitor submits" does — and so does Settings ›
-    Projects' "Active Project", whose choices are project names of any
-    length in a 360px card.
-  - **Builder (React):** `BuilderSettingRow` is already label-beside; a
-    checkbox goes in it bare, as Themes' "Cards overlap photo" does.
-
-  *(review ticket 86bcyp009, operator 2026-11-05: "I like all of them")* —
-  **[eye]**
-
-- **L10.** **Title Case for every word that names a thing you click or a
-  part of the screen** — buttons, links drawn as buttons, an icon button's
-  tooltip, headings, toggles, tabs, table column headings and **form field
-  labels**. Sentences (help text, notes, error messages, the text inside an
-  empty box) stay in sentence case, and so do names. Capitalise the first
-  word and every other word except the small ones (a, an, the; and, but, or,
-  nor, for, so, yet; as, at, by, in, of, on, to, up, via, per, vs, with,
-  from, into, onto), unless the small word is part of the verb ("Set Up",
-  "Sign In"). This is the one capital-letters rule for both projects: the
-  full rule, with its examples, is Spirality's
-  [`docs/UI_DOCTRINE.md`](https://github.com/mentor24-maker/spirality/blob/main/docs/UI_DOCTRINE.md)
-  §1, and a change to it is made in both. *(SP-138, 2026-11-05; field labels
-  added by the operator 2026-11-15, SC-811; bringing StarCaster's labels into
-  line is SC-812)* — **[auto]** for form field labels:
-  `scripts/builder/labelCase.test.js` (rule in `lib/labelCase.js`) reads every
-  `label="…"` prop, each string a `label={…}` expression can result in
-  (`label={a ? 'One' : \`Last ${n} Days\`}`), `<label>` text — including a
-  `<span>` caption when the label has no text of its own, but not a hint span
-  (`meta`, `muted`, `hint`, …) — and Builder settings fields declared as data
-  (`{ key, label, control }`, in the React panels and in `public/js/`'s
-  frozen Builder alike; a dropdown option's `{ value, label }` is not a field
-  label) in `components/`, `lib/builder-client/`, `src/pages/`,
-  `src/layout.html` and `public/js/`, and fails `npm run verify` on one that
-  is not Title Case. A label written as a full sentence, ending in a full
-  stop, stays a sentence — **except a checkbox's caption**, which is a label
-  and is refused if it ends in a full stop: never add punctuation to get a
-  label past the check; shorten it to a Title Case caption and put the
-  explanation in help text. Units ("px", "ms") stay lower case. Comments
-  (`//`, `/* */`, `<!-- -->`) are not read, and nor is the `label` prop of a
-  component that uses it for something else (`DriveLink`, `RunResult`,
-  `LessonRow` in `NOT_FIELD_LABEL`). Buttons, headings and tabs are still
-  **[eye]**.
-  **What it cannot see** (check these by eye): a label held in a variable or
-  passed through a differently named prop (`boxLabel`, a component's default
-  parameter), a label built in plain JS by concatenation, a caption shown
-  only under a condition (`{show ? <span>Primary Color</span> : null}`), a checkbox drawn
-  by a component (`<Toggle label=…>`) rather than an `<input type="checkbox">`
-  inside a `<label>` (its caption is checked, but a full stop still passes),
-  a word joined to a fill-in or holding code (`${n}th`, `{name}'s`,
-  `$price`) — that one word is skipped, though the words around it are
-  read — and
-  text that quotes a label elsewhere (an error message saying "Most
-  Actions per Day must be…"), which has to be changed by hand when the label
-  changes. The link names in `lib/pageInboundLinks.js` are the exception: a
-  test reads each module's panel and fails when one stops matching.
+- **L10.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 1.1 to 1.4**. The old wording is in git history before that date.
 
 ## D — Density and layout of panels
 
@@ -993,13 +900,7 @@ layout would avoid.*
   (general, Page Design, Card Design)"; doctrine E3)* — **[eye]**
 - **D6.** Rarely-touched settings collapse into **Advanced**; they never
   crowd the everyday controls. *(doctrine E3)* — **[eye]**
-- **D7.** Windows and modals size to their content — wide when the content
-  is wide *(7/2 "Let that window expand to 80% the width of the screen";
-  8/11 "these editors can take up 75% of the screen … ensure none are
-  unnecessarily constraining the content")* — and form modals **never scroll
-  internally**, especially sideways *(doctrine §2)*. Concretely: a floor it
-  never opens below, content sizing above that, and a 75% ceiling — never a
-  bare px width. Enforced by `checkDialogWidths`. — **[auto]**
+- **D7.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 9.1 and 9.2**. The old wording is in git history before that date.
 
 - **D8.** Panel controls are organized into **logical axes** — up to four
   titled columns, each holding the controls that belong to one aspect of
@@ -1220,62 +1121,18 @@ A rendered module has the same obligation as a panel: on a real tenant page a
   32 schema-driven panels." One row of columns per panel, so there is
   nothing left to line up.
 
-- **W1.** **Never stretch a field to the widest possible width.** *(7/1
-  "I've begged and pleaded with every AI model I've used again and again …
-  not to always force every field to the widest possible width")* —
-  **[type]** (every field declares a width token — doctrine E2)
-- **W2.** Fields of the same kind in the same group get **uniform widths**.
-  *(6/28 "making all the form fields in the 3x3 sections the same width";
-  6/24 "Make the two columns the same width")* — **[TODO-check]**
-- **W3.** ~~Width follows content type: number inputs sized to their digits,
-  percent selects small, text inputs medium, URLs/paths long.~~
-  **SUPERSEDED BY W0 inside settings panels (operator 8/12).** Sizing each
-  control to its own content is exactly what made panels look staggered and
-  sloppy. The width tokens survive as *names* on the markup — they still
-  say what a field is — but inside a panel they no longer set the width.
-  W3 still governs field widths **outside** settings panels (CRUD filter
-  bars, page forms), where there is no lattice to hold. *(doctrine E2)*
-- **W4.** Sliders and other stretchy controls get a **bounded width** —
-  never a full row. *(consequence of W1; violation observed in tractor-nav
-  2026-08-09: Inner Opacity and Transition sliders span the panel)* —
-  **[TODO-check]**
+- **W1.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 6.4**. The old wording is in git history before that date.
+- **W2.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 6.4**. The old wording is in git history before that date.
+- **W3.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 6.4**. The old wording is in git history before that date.
+- **W4.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 6.6**. The old wording is in git history before that date.
 - **W5.** Columns and fields **may expand to avoid wrapping or cropping**
   (L2/L4 outrank W2's uniformity). *(8/9 example "Allow columns to expand
   width to avoid wrapping")* — **[eye]**
   Scope: settings-panel fields and their label columns. It is **not** a
   licence to widen a table past the viewport — inside a CRUD, T0 outranks
   it and the T7 ladder says how to buy the width back.
-- **W6.** A field must never push another field out of view. *(7/1 "Page
-  Title, Slug, and Template fields are so wide that they knock the
-  Background field off the end so it is invisible")* — **[eye]**
-- **W7. Outside a settings panel, a box is sized by what goes in it —
-  three sizes, picked by content.** *(UI normalization 6 of 10, task
-  86bcyrqbh, 2026-11-05: Training › Rules/Guides stretched three
-  percentage boxes holding "50", "40" and "10" across about 1,180px; Themes'
-  Theme name was about 400px; Outreach's Keywords ran the full width.)*
-  This is W3 made concrete, with names you can reuse:
-
-  | Box holds | Class | Token (`src/css/_variables.css`) | Room for |
-  |---|---|---|---|
-  | a number or percentage | `field-w-number` | `--field-w-number` | 6 characters |
-  | a name or title | `field-w-short` | `--field-w-short` | 24 characters |
-  | a list, a sentence, a web address | `field-w-long` | `--field-w-long` | 48 characters |
-
-  The classes live in `src/css/_forms.css` and add the box's own padding,
-  border and number arrows on top of the token, so the token reads as "room
-  for the text". Every size also caps at `max-width: 100%`, so nothing
-  overflows a phone. A component with its own stylesheet that cannot take
-  the class (Themes, Outreach) uses the token in its own rule —
-  `width: calc(var(--field-w-short) + 2rem)` — rather than a new number.
-
-  **Several short boxes share one row.** Wrap each label and its box in
-  `.short-field` and the group in `.short-fields-row`: the label sits beside
-  its box, the pairs run left to right and wrap onto the next line only when
-  the screen is too narrow. A short box never gets a row of its own just
-  because the form grid gave it one.
-
-  Inside a settings panel, W0's lattice still decides widths; W7 does not
-  apply there. — **[eye]**
+- **W6.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 6.6**. The old wording is in git history before that date.
+- **W7.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 6.4**. The old wording is in git history before that date.
 
 ## A — Overriding the theme
 
@@ -1474,103 +1331,13 @@ Advanced — is the follow-on pass the operator sequenced after this.
 
 *Umbrella: the control does the thinking, not the operator.*
 
-- **C1.** When the valid values are knowable, use a **dropdown with
-  presets**, not a free-form text field — include "Other"/"None" where
-  they make sense. *(7/1 width/height presets; 6/30)* — **[eye]**
-- **C2.** **Derived values are computed, not typed.** Picking a
-  destination fills in its URL; the operator never hand-formats what the
-  system already knows. *(6/30 "selecting the destination from a dropdown
-  list, which will automatically format the URL")* — **[eye]**
-- **C3.** Boolean settings read as **on/off** at a glance (checkbox or
-  toggle). *(6/24 "Just an on/off toggle.")* — **[eye]** *(existing
-  Show/Hide selects migrate as panels are touched — flag each in its PR)*
-- **C4.** Every filter offers a **Clear**. *(7/2 "Looks like we need a
-  'Clear' button, as the filter is sticking")* — **[eye]**
-- **C5.** Multi-value inputs grow with an explicit **"+ Add …"**
-  affordance. *(7/30 "Include an 'Add Recipient' link under the last form
-  field")* — **[eye]**
-- **C6.** **No dead controls, no redundant fields.** Every control changes
-  something the renderer honors; duplicates are removed, not kept "just in
-  case". *(7/1 "'content' field that doesn't do anything … remove it";
-  6/28; 7/29; doctrine E7)* — **[eye]**
-- **C9. Buttons: four kinds, two sizes.** The colour says what the button
-  does, on every admin screen (UI normalization 4 of 10, task 86bcyrqb9):
-
-  | Kind | Looks | Admin app (vanilla) | Builder (React) |
-  |---|---|---|---|
-  | Secondary | outlined, white | `btn` (the default) — `btn-ghost` is the same | `secondary-button` |
-  | Main action | blue | `btn btn-primary` | `submit-button` |
-  | Save | green | `btn btn-save` | `submit-button admin-save-button` |
-  | Delete | red | `btn btn-danger` | `danger-button` |
-
-  **One main action per screen**, and it is the "Create …"/"Add …" button
-  in the heading row; Back, Cancel, Refresh, Import, Archives and the like
-  are secondary. Every kind has a **hover colour** and a **disabled colour**
-  — never a fade, on either. (The bare `button:hover { opacity: 0.8 }` in
-  `_buttons.css` is scoped to `button:not(.btn)` for exactly this reason: at
-  0,1,1 it outranked every `.btn` hover rule. The Builder kinds are plain
-  `<button>`s without `.btn`, so that fade still reaches them; the Builder
-  block in `_builder-react-overrides.css` sets `opacity: 1` on their hover,
-  admin-only, so a client's published buttons are untouched. The same trap
-  hides inside the system: a kind written at two classes, like
-  `.btn.btn-ghost`, outranks the shared one-class outlined hover and
-  disabled, so it needs its own — without them the ghost buttons had no
-  hover and no disabled colour at all. And the old `.tiny-btn:disabled`
-  fade now reaches only icon buttons and a `tiny-btn` without `.btn`.)
-  A `<label>` or `<a>` wearing `.btn` is `box-sizing: border-box` like a
-  real button, so it is the same height. **Two sizes:** normal, `--btn-height` (32px), and small,
-  `--btn-height-sm` (24px) — `btn-sm`, for table rows and dense toolbars
-  (`tiny-btn` and `btn-xs` mean the same). Never give a button its own
-  height, padding or colour: a rule like `.page-heading-row button
-  { min-height: 42px }` is how one job ended up 29px on one screen and 50px
-  on another. Tokens in `_variables.css`; rules in `_buttons.css` (default
-  colours, loads first) and `legacy.css` "THE BUTTON SYSTEM" (sizes and
-  kinds, loads last); the Builder's admin-only block is in
-  `_builder-react-overrides.css`. A client's published site keeps its own
-  theme's buttons. *(operator 2026-11-05, approving the UI review: "I like
-  all of them.")* — **[eye]**, sizes and colours are tokens
-
-  **Apply, Remove, and where they sit.** An **Apply** button is the green
-  **Save** kind: it writes the change, and it sits at the **right-hand end of
-  its row**, in a form or a toolbar as much as in a dialog (SC-1129; add
-  `btn-row-end` where the row does not already place it). A **Remove** button ("Remove link") is
-  the red **Delete** kind. A dialog's or pop-up's buttons sit at the **right
-  end of their row**, with the main action last (right-most). *(operator
-  2026-12-20, SC-1128: "I lost three minutes because the Apply button was an
-  obscure black color in an unexpected location. 'Apply' buttons should be
-  green. Place the buttons on the right side of their row. Make the Remove
-  link button red.")* — **[eye]**
-
-  **Deliberately not in the four kinds:** square table icon buttons
-  (`icon-btn` — a glyph, its own 36px square; it was the same height as a
-  normal button until UI normalization 11 took normal to 32px, and it was
-  deliberately left square and unchanged); the Builder and Docs diagram tiles; accordion headers
-  and the Builder's panel-label pills; tab switchers (UI normalization 5
-  owns those); colour swatches, font pickers and image pickers that show a
-  value; and buttons a module renders on a client's site.
-
-  **How tall boxes, buttons and table headings are (UI normalization 11,
-  task 86bcz85k9).** Dane, 2026-11-05: *"reduce vertical padding in each
-  form field, button, and CRUD header bar by 2px."* Each lost 2px at the top
-  and 2px at the bottom, so 4px of height, and each is ONE token in
-  `_variables.css` — change it there, never screen by screen:
-
-  | What | Token | Admin app | Was |
-  |---|---|---|---|
-  | Form box (input, select, textarea) top/bottom padding | `--field-pad-y` | 0.55rem − 2px (6.8px) | 0.55rem (8.8px) |
-  | Normal button height | `--btn-height` | 32px | 36px |
-  | Small button height (`btn-sm`, `tiny-btn`, `btn-xs`) | `--btn-height-sm` | 24px | 28px |
-  | Table heading row and filter/bulk-action row, top/bottom padding | `--table-head-pad-y` | 0.65rem − 2px (8.4px) | 0.65rem (10.4px) |
-
-  A `.btn` has no vertical padding — its label is centred in a fixed height
-  — so for buttons the 2px comes off the height. Table body rows keep
-  0.65rem. **A client's live site keeps the old values:** `.builder-public-site`
-  sets all four back, so published pages and the Builder's device preview
-  are untouched. Screens that set their own box padding in a per-screen rule
-  (Acquire's miner panels, the Campaigns combobox and a few others in
-  `legacy.css`) still carry their own numbers; `_forms.css`'s
-  `0.8rem 1rem` on `input` loses to `legacy.css` everywhere and sets nothing.
-  — **[eye]**, measured with getComputedStyle at 1440
+- **C1.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 6.9**. The old wording is in git history before that date.
+- **C2.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 6.9**. The old wording is in git history before that date.
+- **C3.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 6.7**. The old wording is in git history before that date.
+- **C4.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 6.9**. The old wording is in git history before that date.
+- **C5.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 6.9**. The old wording is in git history before that date.
+- **C6.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 6.9**. The old wording is in git history before that date.
+- **C9.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 3.1 to 3.11**. The old wording is in git history before that date.
 - **C7.** The reverse of C6: **every setting the renderer honors is
   reachable in the editor.** A missing control is a bug, not a gap.
   *(7/24 "I don't see a Horizontal Margin or a Section Width setting …
@@ -1579,59 +1346,18 @@ Advanced — is the follow-on pass the operator sequenced after this.
   background picker, one color field, one margin pair, across all modules.
   *(7/1 "The backgrond selector on this is an older style. Upgrade the
   background selector in this module."; doctrine E1/E6)* — **[auto]**
-- **C9.** **Switching views is a tab, and every tab looks alike.** A row
-  of views (CRM's Contacts / Forms / Field Config, Outreach's channels, the
-  Workspace's Templates / Modules / Pages) is `.tab-bar` holding
-  `.tab-btn`s, from `src/css/_tabs.css`: plain text on one underline, the
-  selected tab in the accent colour with a thick underline. A tab is
-  **never** styled as a button — no `btn`, no `btn-primary`, no
-  `submit-button` — because a filled box reads as an action, and the
-  screen's one primary belongs to an action. In React mark it
-  `role="tablist"` / `role="tab"` with `aria-selected`; the selected look
-  keys off `aria-selected="true"` (or `.active`, which the frozen vanilla
-  CRM screen toggles). Tab reaches each tab, Enter selects it. Tabs sit on
-  their own row under the title, not among the title row's buttons.
-  *(UI normalization 5 of 10, task 86bcyrqbb, 2026-11-05: "Switching views
-  looks like three different controls across the app")* — **[eye]**
+- **C9.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 5.1 to 5.3**. The old wording is in git history before that date.
 
 ## T — Tables, lists, and CRUDs
 
 *Umbrella: any list the operator will ever scroll is navigable — and no CRUD
 is ever wider than the screen.*
 
-- **T-1. A NAME IS NEVER TRUNCATED.** The name column is what the row is
-  *for*; clipping it takes away the only thing the row is read for. Give it
-  `1fr` and let it wrap (`overflow-wrap: anywhere`). An ellipsis on a name is
-  a defect, not a density choice — buy the space from a fixed-width column, or
-  from the container, never from the name. *(9/3, live tenant page, verbatim:
-  "Notice in the Tag manager side that the columns are unnecessarily narrow,
-  cutting off the words. **Don't do that.**" It had rendered "Tennis Cha…",
-  "Delray Te…", "advanced…", "clay court…".)* Applies to any user-authored
-  string that identifies a row — a tag, a title, a slug, a person's name.
+- **T-1.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 8.5**. The old wording is in git history before that date.
 
-- **T-2. When a manager for a sibling concept already exists, the new one
-  takes its SHAPE.** Same table treatment, same header row, same action
-  affordances, same form panel below. Two managers for two taxonomies on one
-  page must not be two idioms; the operator learns the surface once.
-  Deviate only where the data genuinely differs, and **say why in a comment**
-  — the tag table carries three columns rather than the category table's four
-  because a tag has no slug, description or colour, and inventing columns to
-  match a shape is decoration. *(9/3, verbatim: "we already have a Category
-  manager. What we need is the Tag manager that follows the same basic
-  format." The first version had shipped a second, worse category list beside
-  the real one on the same page.)*
+- **T-2.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 8.8**. The old wording is in git history before that date.
 
-- **T0. A CRUD never extends beyond the width of the screen.** The master
-  rule of this section: it outranks every other width preference here, and
-  "the data needs the room" is not an exception. Concretely — the page body
-  never scrolls sideways, and nothing is reachable only by dragging the
-  window. If the data genuinely cannot fit after the whole T7 ladder, the
-  **table's own container** scrolls; the page never does. *(8/10 "The
-  Builder:Pages CRUD currently extends beyond the width of the screen. This
-  should never happen")* — **[browser-check]** `npm run check:screens`
-  (`scripts/ui/check_screens.mjs`) drives the real app and asserts this per
-  CRUD at 1280/1440/1920. Not in CI — CI has no browsers — so it is a
-  command you run before shipping UI work, like `smoke_capture.mjs`.
+- **T0.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 8.4**. The old wording is in git history before that date.
 
 - **T7. The width ladder.** When a CRUD is too wide, reclaim width in this
   order and **stop at the first rung that makes it fit**. The order is by
@@ -1677,95 +1403,16 @@ is ever wider than the screen.*
   12. **Let the table's own container scroll sideways**, with the
       identifier column frozen. The last resort, and never the page body.
 
-- **T10.** **Bulk actions live right-aligned in the filter row, above the
-  Actions column.** One toolbar per CRUD (Publish / Archive / Delete /
-  whatever the entity supports), on the filter row's last `<th>`, spanning
-  whatever trailing columns it needs. Right-aligned so it lands over the
-  Actions column — the same place the eye already goes for per-row actions,
-  which is what makes "acts on the checked rows" read as the bulk twin of
-  "acts on this row". *(8/10 "Bulk actions such as Delete, Publish, Archive,
-  etc. should appear right-aligned in the filter bar, above the Actions
-  column")* — **[browser-check]** `npm run check:screens` asserts
-  `justify-content: flex-end` and that the toolbar stays inside its cell.
-  Canonical markup: `<th class="crud-bulk-actions" colspan="N">` wrapping
-  `<div class="crud-bulk-actions-row">`, styled once in
-  `src/css/_tables.css`. Do **not** hand-roll a per-table variant, and do
-  not name it `*-actions-cell` — that suffix is caught by the actions-column
-  selector and centred, which is exactly how the Builder: Pages toolbar
-  drifted out over the Updated column.
-  Where a CRUD's bulk bar sits *above* its table rather than in a filter row
-  (Acquire's YouTube Research panel, the AI Video Library), the same class
-  applies: check-all on the left, actions right-aligned over the Actions
-  column. The position differs; the alignment does not.
-  *Swept 2026-08-10 — all six toolbars in the app now use this:* Builder
-  Pages, Assets (filter + bulk), Acquire YouTube research / repository /
-  comments, plus BlueSky discovery. Verified in the running app at 1440:
-  every one right-aligned, none overflowing its cell, no page scrolling
-  sideways. Two of those tables (YouTube repository and comments) still sit
-  at T7 rung 12 — they scroll inside their own container — which is legal
-  but means the earlier rungs were skipped; they are the next candidates
-  for the ladder.
+- **T10.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 8.2**. The old wording is in git history before that date.
 
-- **T11. One table look, and the column headings never scroll away.**
-  Every admin table uses the canonical `_tables.css` treatment and nothing
-  else: a black column-heading row with bold white text, a light-blue filter
-  row above it where the table has filters, and data rows padded `0.5rem`
-  top and bottom (the heading row keeps its own padding). Wrap the table in
-  `.table-wrap` — that is what makes the heading row **sticky**: the wrap
-  scrolls in both directions and stops at `max(20rem, 100vh - 10rem)`, and
-  the heading row (not the filter row) sticks to its top, so on a long list
-  the headings stay on screen however far down you go. Never put inline
-  `style=""` padding, colours or sizes on a `<table>`, `<thead>`, `<th>` or
-  `<td>`: an inline style beats the shared rule, and that is exactly how
-  Training's tables ended up with **black headings on the black bar** —
-  invisible — and taller rows than every other table. *(2026-11-05,
-  UI normalization 8 of 10, task 86bcyrqbr: Builder › Pages ran about
-  5,000px tall with its headings long gone off the top; it now caps at the
-  screen with the headings pinned.)* Why the cap leaves 10rem free: the
-  heading sticks to the top of the WRAP, so the wrap must fit on the screen
-  along with whatever sits under it at the end of the page, or the page's
-  last scroll position carries the headings off the top with it. —
-  **[eye]**; measured with `getComputedStyle` and `elementFromPoint` at
-  1280/1440/1920 when it shipped.
-- **T8.** Every flex/grid ancestor of a table sets **`min-width: 0`**. A
-  grid or flex child defaults to `min-content` and will happily push its
-  container past the viewport — this is the most common cause of a CRUD
-  that overflows despite the table itself being `width: 100%`. *(lesson of
-  2026-08-10)* — **[TODO-check]**
-- **T9.** **No hardcoded pixel `min-width` on a table.** It pins the CRUD
-  wider than a laptop and defeats every rung of T7. `.polls-table` carries
-  `min-width: 1180px`; `.builder-templates-table` happens to override it
-  back to `100%`, so only tables that forget that second class are exposed
-  — `builder-bulk-create-preview-table` and
-  `builder-bulk-create-results-table` are exposed today. *(lesson of
-  2026-08-10)* — **[TODO-check]**
-- **T1.** Any list that can grow gets **search, filters, and sort**.
-  Sorting is a **real `<button>` inside the heading cell**, and the `<th>` carries
-  `aria-sort` (Alphire UX 8.7, SC-1179): it works from the keyboard, and the cell
-  has no hover colour. Draw it with `App.setSortHeader` (vanilla) or `SortHeader`
-  (React); blanks sort last both ways (`App.compareSortValues`).
-  *(8/7 "hundreds and eventually thousands of modules. So a clear
-  navigation system is essential … a text search field"; 7/23 the
-  Facebook no-search rant)* — **[eye]**
-- **T2.** Tables **fit the page**; the page body never scrolls sideways.
-  *(8/6 "truncate the slug column so we can fit the whole table on the
-  page"; doctrine R1)* — **[auto]** for the scroll container, **[eye]** for
-  the rest.
-  **Confirmed 8/10:** truncation stands, and it outranks wrapping — it is
-  rung 10 of the T7 ladder, above wrap at 11. The one condition is that the
-  full value stays reachable: *"Truncating is acceptable with the additional
-  hover you suggested."* A truncated cell with no hover or click to the full
-  value is a bug, not a fitted table. This closes the apparent conflict with
-  the 8/10 "don't truncate" step, which the operator resolved in favor of
-  truncate-then-wrap.
-- **T3.** Every CRUD row carries its **full action set** with the standard
-  icons — view, edit, delete; no missing verbs. *(7/22 "the whole Saved
-  Cells CRUD doesn't have an edit icon")* — **[eye]**
-- **T4.** **Identifiers are links** to the thing they name. *(8/6 "link
-  the slug to the same page the eye icon links to")* — **[eye]**
-- **T5.** Row actions use the **standard icon set**, not ad-hoc buttons.
-  *(6/30 "Use the standard delete icon rather than a button"; doctrine §2
-  tables)* — **[auto]** (`check_conventions.cjs`) + **[eye]**
+- **T11.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 8.1, 8.2 and 8.3**. The old wording is in git history before that date.
+- **T8.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 8.4**. The old wording is in git history before that date.
+- **T9.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 8.4**. The old wording is in git history before that date.
+- **T1.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 8.6**. The old wording is in git history before that date.
+- **T2.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 8.4 and 8.5**. The old wording is in git history before that date.
+- **T3.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 8.5**. The old wording is in git history before that date.
+- **T4.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 8.5**. The old wording is in git history before that date.
+- **T5.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 3.10**. The old wording is in git history before that date.
 - **T6.** Picker/palette icons are **large and meaningful** — they depict
   the type they stand for. *(8/7 "double the size of the icons and create
   icons for each one that represents the type of module it is")* — **[eye]**
@@ -1774,17 +1421,10 @@ is ever wider than the screen.*
 
 *Umbrella: everything legible, every state visible.*
 
-- **R1.** Text is always readable against its background — **white-on-white
-  (or near it) is a release-blocking bug.** *(7/24 "you've got the font in
-  white, so I can't see the pages"; 7/20; 7/1 unwanted white hover)* —
-  **[TODO-check]** (contrast lint on token pairs is feasible)
-- **R2.** Color comes from **theme tokens**, never hardcoded hex; type
-  sizes come from the **type scale**. *(doctrine R3/R8)* — **[auto]**
-- **R3.** Focus and selection are **visibly marked**. *(6/28 "there is no
-  3px green border around the Page title field, as request"; doctrine R6)*
-  — **[eye]**
-- **R4.** Hover states are designed, never accidental. *(7/1 "on mouseover
-  we get a white background. I don't want that")* — **[eye]**
+- **R1.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 2.4**. The old wording is in git history before that date.
+- **R2.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 2.1**. The old wording is in git history before that date.
+- **R3.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 3.6 and 10.8**. The old wording is in git history before that date.
+- **R4.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 10.8**. The old wording is in git history before that date.
 
 - **R9.** **High contrast between text and its background, always** —
   and every heading inside an editor is the **same dark blue**
@@ -1796,92 +1436,11 @@ is ever wider than the screen.*
   blue color")* — **[eye]**, tokens are **[type]**-adjacent (named in
   `_variables.css`, so a drift is visible in one place)
 
-- **R10.** **Every editor screen has the same three heading levels, one
-  size each** — the UI normalization epic (tag `ui-normalization`), screen 1
-  being the CRM form editor (task 86bcyny0m). Use the named sizes in
-  `_variables.css`; never pick a size by hand for one of these:
+- **R10.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 4.4**. The old wording is in git history before that date.
 
-  | Level | What it is | Token | Size | Weight |
-  |---|---|---|---|---|
-  | Column title | the heading over a column (Form Actions, Styles, Preview) | `--editor-title-size` | 20px (`--text-xl`) | 800 |
-  | Item | a section inside a column (Border, Button, Team alerts) | `--editor-item-size` | ~17.6px (`--text-lg`) | 700 |
-  | Sub-item | every setting's label under an item (Border Size, Form Name) | `--editor-subitem-size` | ~14.4px (`--text-base`) | 700 |
+- **R11.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 4.1, 4.2 and 4.3**. The old wording is in git history before that date.
 
-  A setting that stands alone with no sub-items of its own (Background
-  Color, a colour box beside it) is an **item**. Every sub-item is the same
-  size — no label is made smaller to fit a narrow row: if one would wrap,
-  shorten its wording (L2, L3; "Field Alignment" became "Field Align").
-  An explanation that made a label wrap ("optional — separate with commas")
-  moves to its own small `.meta` line under the label. *(operator
-  2026-11-04: "the font size of the items need to be a couple points bigger
-  to distinguish them. Then the top-level headings … need to be a few points
-  bigger")* — **[eye]**, sizes are tokens
-
-- **R11.** **Every admin screen starts the same way: one title, its
-  buttons on the same row, and at most one short grey line under it** —
-  UI normalization 2 of 10 (task 86bcyrqaw). Markup, in `src/pages/*.html`:
-
-  ```html
-  <div class="page-heading-row">
-    <h2>Section: Screen</h2>
-    <div class="page-heading-actions">…buttons…</div>   <!-- optional -->
-  </div>
-  <p class="page-heading-desc">One sentence saying what this screen is for.</p>  <!-- optional -->
-  ```
-
-  - **Never two titles.** A React island that draws its own title row (the
-    Builder editor on Builder › Workspace) takes the screen's title as a prop,
-    and the shell prints none above it — it used to stack "Builder: Workspace"
-    over "Page Builder".
-  - The title is `--page-title-size` (24px); the description is
-    `--page-desc-size` (~13px) in `--muted`. No screen sets its own title
-    size — the per-screen overrides on Training and Messaging › Content are
-    gone.
-  - The description is **one sentence that fits one line** at desktop width
-    (aim for 150 characters or fewer). At phone width it may wrap to two and is
-    cut off after that. Anything longer is an explanation, not a description:
-    it goes in an ordinary paragraph below.
-  - Status lines that change (`No pages selected.`) are not descriptions and
-    keep their own element.
-  - **Nothing below the title may be bigger than it.** A card or section
-    heading under the title row is an `h3` at `--editor-item-size` or smaller
-    — Settings › Environment Configuration's 40px "Environment Variables"
-    card heading read as the real title once the page title became 24px.
-  - Shared content that opens with its own `<h1>` (the legal bodies, which are
-    also the standalone `/privacy-policy` page) keeps it for the standalone
-    page and hides it inside the admin app, where the title row is the title.
-
-  *(operator 2026-11-05, on review ticket 86bcyp009: "I like all of them.")*
-  — **[eye]**, sizes are tokens
-
-- **R12.** **A section heading looks like one of R10's three levels, and
-  nothing else** — UI normalization screen 3 (task 86bcyrqaz). Before it,
-  the editors had four heading looks: small spaced capitals (Themes
-  "PALETTE"), outlined pill badges (the Builder's "PAGES", "PAGE DETAILS"),
-  plain bold (the CRM form editor), and big 24px card titles (Settings
-  "Your Projects"). Now:
-
-  - **No spaced capitals and no pill badge as a section heading.** Not
-    `text-transform: uppercase` + `letter-spacing`, not a rounded tinted
-    chip. A heading is the R10 size, its weight, and `--ink-primary`.
-  - **Which level:** the heading of a card, pod or Builder panel is a
-    **column title** (Palette, Page Details, Workspace, Your Projects,
-    Admin Team). A group inside one is an **item** (Fonts, Colors,
-    Project Logo, an Outreach stage name). One setting's label is a
-    **sub-item** (Logo — Wide).
-  - **Plain admin markup** (`src/pages/*.html`) uses the classes
-    `.editor-title`, `.editor-item`, `.editor-subitem` from
-    `_typography.css` instead of a bare `<h3>`, which is 1.5em by default.
-    A component with its own heading class sets the token on that class.
-  - **`.panel-label` is two things.** Inside a Builder admin panel
-    (`.builder-toolbar-shell`) it is a column title; on a CLIENT site
-    (poll and player-card headers) it is still a styled pill, and must stay
-    one — so the heading rule is scoped to the toolbar shell, never to
-    `.panel-label` alone. An open Builder panel keeps its white-on-blue
-    header bar: there the heading is white, for contrast (R9's purpose).
-
-  *(review ticket 86bcyp009, operator 2026-11-05: "I like all of them")* —
-  **[eye]**, sizes are tokens
+- **R12.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 4.4 and 4.5**. The old wording is in git history before that date.
 
 ## S — System and structure
 
@@ -1898,9 +1457,7 @@ is ever wider than the screen.*
   navigable in the Builder. *(7/17 "I am a fan of populating the section
   titles so future users can follow the builder much more easily")* —
   **[eye]**
-- **S4.** **No stale UI**: old screens replaced by new ones are removed,
-  not left reachable. *(7/23 "find any other areas where stale code is
-  being shown instead of new code")* — **[eye]**
+- **S4.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 7.8**. The old wording is in git history before that date.
 - **S5.** A layout the operator has specified for a panel (e.g. the 6/28
   blog-post-list three-column design) is **recorded here with the panel's
   name and never flattened by a later convention pass.** *(lesson of
@@ -1942,47 +1499,9 @@ is ever wider than the screen.*
     new such view adds itself to that rule at the end of `_navigation.css`.
   - The header is not sticky. Anything that sticks to the top of a page
     sticks to the viewport, so nothing hides behind it.
-- **S7. Say each thing once.** A list of records lives on ONE screen; any
-  other screen that wants to mention it links there instead of repeating it.
-  And **no screen carries a button that leads to itself** — a "Back To X"
-  on screen X, or a hub tile pointing at the hub. A button that closes a
-  panel on the same screen says what it does (**Cancel**), not where it goes.
-  *(UI normalization 10 of 10, task 86bcyrqbv: projects were listed three
-  times — the Settings › Projects table, a "Your Projects" card under it, and
-  "My Projects" on Profile — and Settings › Projects had "Back To Projects".
-  The table keeps the list, its Set Active button replaces the card's
-  Active Project picker, and Profile links to it. Docs' "Docs" tile, which
-  opened Docs, went the same way. Dane, 2026-11-05: "I like all of them.")* —
-  **[eye]** · Check: `src/pages/*.html` — no `setActivePage('X')` inside
-  `<section id="X">`.
-- **S8. A landing page of links is compact.** Link tiles sit in a grid that
-  is as tall as its tiles (`.builder-flow-map`: `auto-fill`, 170–210px tiles,
-  `--space-4` gap, title at `--editor-item-size`), never inside a big
-  bordered box with the tiles placed absolutely in it. *(Same ticket: the
-  Builder landing was a 560px-tall card holding five link words.)* —
-  **[eye]**
-- **S9. Messages appear ONCE, in one strip that never covers the work.**
-  Every admin message — `App.notify(text, isError)` and
-  `App.components.Toast.*` — lands in `#appMessageStrip`, the strip between
-  the header and `<main>` in `src/layout.html`. It is in the page's normal
-  flow, so it pushes the page down rather than floating over it: no table row
-  or button can ever sit underneath it. Empty, it takes no space.
-  *(UI normalization 9 of 10, task 86bcyrqbu: every error showed twice, as a
-  floating box AND a pink bar pinned over the bottom 40–60px of the screen,
-  covering the last table rows on Pages, Training and Themes. Dane,
-  2026-11-05: "I like all of them.")* — **[eye]**
-  - One message at a time; a new one replaces the old.
-  - Errors stay until dismissed with ×; success and info close by themselves
-    after 4 seconds and can be dismissed sooner.
-  - If the strip is scrolled out of view when a message arrives, the page
-    scrolls just far enough to show it — a message nobody sees is the same
-    defect as no message.
-  - Never add a second message surface (a fixed-position bar, a corner
-    toast). The one exception is `App.components.SavedNotice`, the
-    confirmation card after a form's Save, which fades on its own and has no
-    close button by design (task 86bcyjag0).
-  - Styles: `.c-message-strip*` in `src/css/legacy.css`; behaviour:
-    `App.components.Toast` in `public/js/components.js`.
+- **S7.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 7.7**. The old wording is in git history before that date.
+- **S8.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 10.9**. The old wording is in git history before that date.
+- **S9.** *Retired 2026-12-27 (SC-1182).* Now **Alphire UX 7.1**. The old wording is in git history before that date.
 
 ## P — Published page (rendered module) rules
 
@@ -2053,6 +1572,9 @@ measuring the same three toolbars four times. Zero failures is an
 invitation to look at the screenshots, not a substitute for it.
 
 ## How this list grows
+
+**Only for the Builder and clients' sites.** A statement about an admin screen
+is an Alphire UX ticket.
 
 New operator statement → lands here as a numbered rule with its quote and
 date → gets a checker where possible (status upgrades from `[TODO-check]`

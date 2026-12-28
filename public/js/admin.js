@@ -65,10 +65,8 @@ App.admin = (function () {
           <td><span class="badge">${esc(u.role || 'user')}</span></td>
           <td class="meta">${esc(created)}</td>
           <td class="cell-nowrap">
-            <button type="button" class="btn btn-sm"
-              onclick="App.admin.openEditUserPage('${esc(u.id)}')">Edit</button>
-            <button type="button" class="btn btn-sm btn-danger"
-              onclick="App.admin.deleteUser('${esc(u.id)}', '${esc(u.email)}')">Delete</button>
+            <button type="button" class="btn tiny-btn icon-btn" onclick="App.admin.openEditUserPage('${esc(u.id)}')" title="Edit" aria-label="Edit"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.edit}</svg></span></button>
+            <button type="button" class="btn tiny-btn icon-btn icon-btn-danger" onclick="App.admin.deleteUser('${esc(u.id)}', '${esc(u.email)}')" title="Delete" aria-label="Delete"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.delete}</svg></span></button>
           </td>
         </tr>
       `;
