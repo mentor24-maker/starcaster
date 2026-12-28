@@ -2009,7 +2009,7 @@ App.youtube = (function () {
       deleteBtn.className = 'btn btn-sm btn-danger';
       deleteBtn.textContent = 'Delete';
       deleteBtn.addEventListener('click', async function() {
-        if (!(await App.components.confirmDialog({ title: 'Delete', message: 'Delete this rules/guides row?', confirmLabel: 'Delete' }))) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: 'Delete the ' + (row && row.type === 'guide' ? 'guide' : 'rule') + ' "' + (App.components.excerpt(safeText(row && row.text), 60) || 'empty') + '"?', confirmLabel: 'Delete' }))) return;
         youtubeMinerRuleGuideRows = youtubeMinerRuleGuideRows.filter(function(item) {
           return safeText(item && item.id) !== rowId;
         });

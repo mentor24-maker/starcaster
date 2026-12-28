@@ -1031,7 +1031,7 @@
    }
 
   async function cancelGeneration(assetId) {
-    if (!(await App.components.confirmDialog({ title: 'Cancel video job', message: 'Send a cancellation signal to the Fal AI cloud engine? A job that has already finished cannot be cancelled.', confirmLabel: 'Cancel job' }))) return;
+    if (!(await App.components.confirmDialog({ title: 'Cancel video job', message: 'Send a cancellation signal to the Fal AI cloud engine? Cancelling also removes the job from the history, even if it has already finished.', confirmLabel: 'Cancel job' }))) return;
     try {
       if (galleryPollers[assetId]) {
         clearInterval(galleryPollers[assetId]);
@@ -1048,8 +1048,15 @@
     }
   }
 
+  // A short name for a video job's question: its asset name, else its id.
+  function videoLabel(assetId) {
+    const a = (window.__genCache || {})[assetId] || {};
+    const name = App.components.excerpt(a.assetName || a.name || '', 60);
+    return `"${name || assetId}"`;
+  }
+
   async function deleteGeneration(assetId) {
-    if (!(await App.components.confirmDialog({ title: 'Delete', message: 'Are you sure you want to permanently delete this video generation record from the database?', confirmLabel: 'Delete' }))) return;
+    if (!(await App.components.confirmDialog({ title: 'Delete', message: `Permanently delete the video record ${videoLabel(assetId)}? This cannot be undone.`, confirmLabel: 'Delete' }))) return;
     try {
       if (galleryPollers[assetId]) {
         clearInterval(galleryPollers[assetId]);

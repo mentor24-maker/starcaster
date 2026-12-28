@@ -11,3 +11,11 @@ you had selected.
 A new check, P1, fails the build if anyone adds a browser pop-up to an admin
 file again. The Builder's own questions are left alone on purpose and listed as
 not covered. Published pages are untouched: only admin scripts changed.
+
+After review: a question asked from inside another open window (the Acquire
+pattern inspector, the old poll editor) used to open hidden behind it. The shared
+question now sits above every admin window and, when a native dialog is open,
+mounts inside it so its buttons can be pressed. The "Cancel job" wording now says
+cancelling also removes the job from the history, and the three questions that
+named nothing now name the item. The Cancel-does-nothing tests now run the
+publish and the bulk delete and check that No sends no request.

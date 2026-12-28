@@ -534,7 +534,13 @@ App.components.Modal = function Modal(opts) {
       });
       openAsk = modal;
       document.addEventListener('keydown', onKey, true);
+      modal.el.classList.add('c-ask-backdrop');
       modal.open();
+      // A native <dialog> opened with showModal() sits in the browser's top
+      // layer, and nothing outside it can be clicked however high its z-index.
+      // Mount the question inside the open one so it can be answered.
+      const nativeOpen = Array.from(document.querySelectorAll('dialog[open]')).pop();
+      if (nativeOpen) nativeOpen.appendChild(modal.el);
       if (input) { input.focus(); input.select(); }
       else {
         const cancel = modal.el.querySelector('.c-modal__footer .btn');

@@ -6344,7 +6344,7 @@ App.messaging = (function () {
         }
       });
       const deleteBtn = App.makeIconButton('delete', `Delete ${entry.format}`, async function () {
-        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete this ${String(entry.format || 'content').toLowerCase()} item?`, confirmLabel: 'Delete' }))) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete the ${String(entry.format || 'content').toLowerCase()} "${App.components.excerpt(entry.content, 60) || 'untitled'}"?`, confirmLabel: 'Delete' }))) return;
         try {
           await deleteMessagingContentEntry(entry);
           notify(`${entry.format} deleted`);
