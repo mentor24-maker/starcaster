@@ -693,6 +693,7 @@ App.setActivePage = function setActivePage(pageId, options = {}) {
 
   // Opening another screen: errors from the one left do not follow (SC-1178).
   if (App.components && App.components.Toast) App.components.Toast.screenChanged();
+  if (App.ui && App.ui.loadScreenChanged) App.ui.loadScreenChanged();
 
   const manifests = Array.isArray(App.manifests) ? App.manifests : [];
   manifests.forEach((mod) => {
@@ -706,6 +707,8 @@ App.setActivePage = function setActivePage(pageId, options = {}) {
     Promise.resolve()
       .then(() => mod.onPageActivated(target))
       .catch((err) => {
+        // A failed list read already said so on the load line (loadReported).
+        if (err && err.loadReported) return;
         if (typeof App.notify === 'function') {
           const label = manifest.label || manifest.id || 'Page';
           App.notify(`${label} load failed: ${err.message}`, true);
@@ -1156,6 +1159,137 @@ App.ui.resetMessagingTopicsCache = function resetMessagingTopicsCache() {
   App.state.cachedTopicsEpoch = (App.state.cachedTopicsEpoch || 0) + 1;
 };
 
+/**
+ * A list that fails to load says so where the person is looking, once, and
+ * keeps saying so until they act (SC-1183, Alphire UX 7). It is a thin layer on
+ * the message strip (App.components.Toast), which keeps an error until its ×,
+ * until the same action is tried again, or until another screen opens.
+ *
+ *   const read = App.ui.loadStart('load:hashtags');      // before the request
+ *   ... await the request ...
+ *   App.ui.loadOk(read);                                 // it worked
+ *   App.ui.loadFailed(read, 'Could not load hashtags: ...');   // it did not
+ *
+ * - The line belongs to the screen open when the read STARTED. If the person
+ *   has left it (or switched project) when the read fails, nothing is written.
+ * - Every failed read on the screen shares ONE line. One failure says its own
+ *   words; several say how many and name each, so a dozen lists failing
+ *   together is one line to close, not a dozen.
+ * - A read is named by what it reads, never by its words, so one read working
+ *   takes back only its own entry, and a second read of the same address does
+ *   not clear the first one's.
+ * - A person trying the same thing again (loadStart without implicit) takes
+ *   its entry back at once; a read that works takes it back; nothing else does.
+ * - { implicit: true } is for a read the screen makes by itself on opening.
+ * - { background: true } is for a read on a timer. It writes a line once and
+ *   never again until something clears it, and a good tick never takes back an
+ *   error nobody has seen.
+ * - Only the NEWEST read of a key counts: an older read that answers late, by
+ *   working or failing, changes nothing.
+ * loadFailed returns false only when there is no strip to write on, so the
+ * caller can keep its own in-screen line. When the person has left, it
+ * returns true: nothing is owed, and the caller must not write a line of its
+ * own on a screen it was not started on.
+ */
+App.ui.loadReports = { failed: new Map(), said: new Set(), newest: new Map() }; // key -> { label, text, at }
+App.ui.loadLineId = function loadLineId() { return 'load:screen'; };
+App.ui.loadText = function loadText() {
+  const entries = Array.from(App.ui.loadReports.failed.values());
+  return entries.length === 1
+    ? entries[0].text
+    : `${entries.length} lists could not be loaded: ${entries.map((e) => e.label).join(', ')}. Open the screen again to try once more.`;
+};
+App.ui.loadRender = function loadRender() {
+  const Toast = App.components && App.components.Toast;
+  if (!Toast) return false;
+  const failed = App.ui.loadReports.failed;
+  const id = App.ui.loadLineId();
+  if (!failed.size) { Toast.take(id); return true; }
+  const text = App.ui.loadText();
+  App.ui.loadReports.shown = text;
+  Toast.show(text, {
+    id,
+    type: 'error',
+    // Its × (or another screen opening) ends every entry with it.
+    onClose: () => { App.ui.loadReports.failed.clear(); },
+  });
+  return true;
+};
+// An entry was taken back. Redraw the line if it is the message on show;
+// otherwise (a "Post cloned" is on show, the line waits) only change the words
+// the line will come back with, so the message on show is not pushed away.
+App.ui.loadRefresh = function loadRefresh() {
+  const reports = App.ui.loadReports;
+  const Toast = App.components && App.components.Toast;
+  if (!Toast) return;
+  const strip = document.getElementById('appMessageStrip');
+  const showing = reports.failed.size === 0
+    || !strip || !reports.shown || strip.textContent.includes(reports.shown);
+  if (showing) { App.ui.loadRender(); return; }
+  const text = App.ui.loadText();
+  reports.shown = text;
+  Toast.retext(App.ui.loadLineId(), text);
+};
+App.ui.loadStart = function loadStart(key, opts) {
+  const background = Boolean(opts && opts.background);
+  const implicit = background || Boolean(opts && opts.implicit);
+  const name = String(key);
+  const read = {
+    key: name,
+    label: (opts && opts.label) || name.replace(/^load:/, ''),
+    page: App.state.activePage,
+    project: currentProjectId(),
+    background,
+    implicit,
+    seq: (App.ui.loadReports.newest.get(name) || 0) + 1,
+  };
+  App.ui.loadReports.newest.set(name, read.seq);
+  // A person trying the same thing again takes its old entry back at once.
+  if (!implicit) {
+    App.ui.loadReports.said.delete(name);
+    if (App.ui.loadReports.failed.delete(name)) App.ui.loadRefresh();
+  }
+  return read;
+};
+App.ui.loadOk = function loadOk(read) {
+  if (!read || read.background) return false; // a timer never takes back an unseen error
+  if (App.ui.loadReports.newest.get(read.key) !== read.seq) return false; // an older read answering late
+  App.ui.loadReports.said.delete(read.key);
+  if (!App.ui.loadReports.failed.delete(read.key)) return false;
+  App.ui.loadRefresh();
+  return true;
+};
+App.ui.loadFailed = function loadFailed(read, text) {
+  if (!read) return false;
+  if (!(App.components && App.components.Toast)) return false;
+  const reports = App.ui.loadReports;
+  // An older read of the same thing answering after a newer one started.
+  if (reports.newest.get(read.key) !== read.seq) return true;
+  // The person left the screen, or the project, while it was loading.
+  if (App.state.activePage !== read.page || currentProjectId() !== read.project) return true;
+  // A background read writes once; the x closing the line does not bring it back.
+  if (read.background && reports.said.has(read.key)) return true;
+  reports.said.add(read.key);
+  reports.failed.set(read.key, { label: read.label, text: String(text), at: Date.now() });
+  return App.ui.loadRender();
+};
+// Opening another screen: the entries of the screen left are gone with it,
+// except an error raised in the moment of opening, which the strip keeps.
+App.ui.loadScreenChanged = function loadScreenChanged() {
+  const reports = App.ui.loadReports;
+  const now = Date.now();
+  reports.said.clear();
+  reports.failed.forEach((entry, key) => { if (now - entry.at >= 2000) reports.failed.delete(key); });
+  if (App.components && App.components.Toast) {
+    if (!reports.failed.size) App.components.Toast.take(App.ui.loadLineId());
+    else App.ui.loadRender(); // fewer entries: the line names only what is left
+  }
+};
+
+App.ui.topicsFailedText = function topicsFailedText(why) {
+  return `The topics could not be loaded${why ? `: ${why}` : ''}. Open this screen again to try once more.`;
+};
+
 App.ui.ensureMessagingTopicsLoaded = async function() {
   // A loaded flag, not a length check: "this project has no topics" is a real
   // answer and must be cached, or every caller refetches forever.
@@ -1166,7 +1300,21 @@ App.ui.ensureMessagingTopicsLoaded = async function() {
   // dropdown per table row), so they all arrive before the first response.
   // Hand every concurrent caller the same in-flight promise.
   if (App.state.cachedTopicsPromise) {
-    return App.state.cachedTopicsPromise;
+    // The read was started by another screen, which owns its line. This screen
+    // asked for the same list, so it says so itself if that read fails.
+    // It shares the read's own number, so when the read works its loadOk and
+    // this caller's both count, and when it fails each screen says so.
+    const owner = App.state.cachedTopicsRead;
+    const joined = owner
+      ? Object.assign({}, owner, { page: App.state.activePage, project: currentProjectId() })
+      : App.ui.loadStart('load:topics', { implicit: true });
+    const inFlight = App.state.cachedTopicsPromise;
+    inFlight.then(() => {
+      const why = App.state.cachedTopicsError;
+      if (why !== null && why !== undefined) App.ui.loadFailed(joined, App.ui.topicsFailedText(why));
+      else if (App.state.cachedTopicsLoaded) App.ui.loadOk(joined);
+    });
+    return inFlight;
   }
   // Modules populate topic dropdowns during boot, before a project is active.
   // /api/messaging/topics is project-scoped and 400s without one, so skip the
@@ -1178,6 +1326,10 @@ App.ui.ensureMessagingTopicsLoaded = async function() {
 
   const epoch = App.state.cachedTopicsEpoch || 0;
   const isCurrent = () => (App.state.cachedTopicsEpoch || 0) === epoch;
+  // The line belongs to the screen open when this read STARTED (SC-1183).
+  const read = App.ui.loadStart('load:topics', { implicit: true });
+  App.state.cachedTopicsRead = read;
+  App.state.cachedTopicsError = null;
 
   App.state.cachedTopicsPromise = (async () => {
     try {
@@ -1194,11 +1346,18 @@ App.ui.ensureMessagingTopicsLoaded = async function() {
       if (isCurrent()) {
         App.state.cachedTopics = flatTopics;
         App.state.cachedTopicsLoaded = true;
+        App.state.cachedTopicsError = null;
+        App.ui.loadOk(read);
       }
       return flatTopics;
     } catch (err) {
       // Deliberately not cached — a failed fetch should retry on next call.
       console.error('Failed to pre-fetch cached topics:', err);
+      if (isCurrent()) {
+        App.state.cachedTopicsError = String((err && err.message) || '').trim();
+        const said = App.ui.loadFailed(read, App.ui.topicsFailedText(App.state.cachedTopicsError));
+        if (!said) console.error('Topics load failed with no strip to say so');
+      }
       return Array.isArray(App.state.cachedTopics) ? App.state.cachedTopics : [];
     } finally {
       if (isCurrent()) {

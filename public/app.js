@@ -79,6 +79,13 @@ App.refresh = async function refresh() {
     return relevantPrefixes.some((prefix) => activePageId.startsWith(prefix));
   })();
 
+  // One line per list, each named by what it reads, so three failures show
+  // three lines and a list that loads takes only its own back (SC-1183).
+  const sharedReads = {
+    contacts: App.ui.loadStart('load:contacts', { implicit: true }),
+    segments: App.ui.loadStart('load:segments', { implicit: true }),
+    campaigns: App.ui.loadStart('load:campaigns', { implicit: true }),
+  };
   const [contactsRes, segmentsRes, campaignsRes] = await Promise.allSettled([
     api('/api/contacts'),
     api('/api/segments'),
@@ -87,28 +94,31 @@ App.refresh = async function refresh() {
 
   if (contactsRes.status === 'fulfilled') {
     state.contacts = App.normalizeApiArray(contactsRes.value, 'contacts');
+    App.ui.loadOk(sharedReads.contacts);
   } else {
     state.contacts = [];
     if (shouldNotifySharedDataErrors) {
-      notify(`Contacts load failed: ${contactsRes.reason?.message || 'unknown error'}`, true);
+      App.ui.loadFailed(sharedReads.contacts, `Contacts load failed: ${contactsRes.reason?.message || 'unknown error'}`);
     }
   }
 
   if (segmentsRes.status === 'fulfilled') {
     state.segments = App.normalizeApiArray(segmentsRes.value, 'segments');
+    App.ui.loadOk(sharedReads.segments);
   } else {
     state.segments = [];
     if (shouldNotifySharedDataErrors) {
-      notify(`Segments load failed: ${segmentsRes.reason?.message || 'unknown error'}`, true);
+      App.ui.loadFailed(sharedReads.segments, `Segments load failed: ${segmentsRes.reason?.message || 'unknown error'}`);
     }
   }
 
   if (campaignsRes.status === 'fulfilled') {
     state.campaigns = App.normalizeApiArray(campaignsRes.value, 'campaigns');
+    App.ui.loadOk(sharedReads.campaigns);
   } else {
     state.campaigns = [];
     if (shouldNotifySharedDataErrors) {
-      notify(`Campaigns load failed: ${campaignsRes.reason?.message || 'unknown error'}`, true);
+      App.ui.loadFailed(sharedReads.campaigns, `Campaigns load failed: ${campaignsRes.reason?.message || 'unknown error'}`);
     }
   }
 
@@ -134,6 +144,8 @@ App.refresh = async function refresh() {
       try {
         await mod.refresh();
       } catch (err) {
+        // A failed list read already said so on the load line (loadReported).
+        if (err && err.loadReported) continue;
         const label = mod.manifest?.label || mod.manifest?.id || 'module';
         notify(`${label} refresh failed: ${err.message}`, true);
       }

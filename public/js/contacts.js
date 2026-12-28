@@ -1651,11 +1651,13 @@ App.contacts = (function () {
   async function loadAddContactFromProjectOptions() {
     const select = resolveFromProjectSelectEl();
     if (!select) return;
+    const read = App.ui.loadStart('load:projects');
     try {
       const { projects, currentId } = await loadAccessibleProjects();
       populateFromProjectSelect(select, projects, currentId);
+      App.ui.loadOk(read);
     } catch (err) {
-      notify(`Could not load projects: ${err.message}`, true);
+      App.ui.loadFailed(read, `Could not load projects: ${err.message}`);
       populateFromProjectSelect(select, [], '');
     }
   }

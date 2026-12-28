@@ -1159,14 +1159,16 @@ App.settings = (function () {
 
   async function refreshProfile() {
     if (!els.settingsProfileForm) return;
+    const read = App.ui.loadStart('load:profile settings');
     try {
       const res = await api('/api/settings/profile');
       const profile = res.profile || res.data || {};
       profile.account = profile.account || getAccountIdentity(profile);
       renderProfileForm(profile);
       applyProfileToHeader(profile);
+      App.ui.loadOk(read);
     } catch (err) {
-      notify(`Could not load profile settings: ${err.message}`, true);
+      App.ui.loadFailed(read, `Could not load profile settings: ${err.message}`);
     }
   }
 
@@ -1197,6 +1199,7 @@ App.settings = (function () {
   async function refreshProjectContext() {
     const ctx = projectCtx();
     if (!ctx?.refreshFromServer) return;
+    const read = App.ui.loadStart('load:projects');
     try {
       const result = await ctx.refreshFromServer({ preserveView: true });
       if (result?.stale) return;
@@ -1205,8 +1208,9 @@ App.settings = (function () {
       renderProjectsTable();
       renderProjectDetails();
       applyProjectToHeader();
+      App.ui.loadOk(read);
     } catch (err) {
-      notify(`Could not load projects: ${err.message}`, true);
+      App.ui.loadFailed(read, `Could not load projects: ${err.message}`);
     }
   }
 
@@ -2431,6 +2435,7 @@ App.settings = (function () {
 
   async function refreshDbConnectionForm() {
     if (!els.dbConnectionForm) return;
+    const read = App.ui.loadStart('load:database connection settings');
     try {
       const cfg = await api('/api/settings/apis/supabase');
       const values = cfg.values || {};
@@ -2441,8 +2446,9 @@ App.settings = (function () {
       if (els.dbPromoLeadFieldsTable)    els.dbPromoLeadFieldsTable.value    = values.promo_lead_fields_table || '';
       if (els.dbAcquireYoutubeDetailsTable)  els.dbAcquireYoutubeDetailsTable.value  = values.acquire_youtube_details_table || '';
       if (els.dbAcquireYoutubeCommentsTable) els.dbAcquireYoutubeCommentsTable.value = values.acquire_youtube_comments_table || '';
+      App.ui.loadOk(read);
     } catch (err) {
-      notify(`Could not load database connection settings: ${err.message}`, true);
+      App.ui.loadFailed(read, `Could not load database connection settings: ${err.message}`);
     }
   }
 
