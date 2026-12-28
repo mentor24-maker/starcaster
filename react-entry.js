@@ -22,7 +22,6 @@ import SubstackNotesPanel from './components/substack-notes/substack-notes-panel
 import SubstackMinerPanel from './components/substack-miner/substack-miner-panel';
 import RedditCommentsPanel from './components/reddit-comments/reddit-comments-panel';
 import DmListPanel from './components/dm-list/dm-list-panel';
-import ActivityListPanel from './components/activity-list/activity-list-panel';
 import CrmTimelinePanel from './components/crm-timeline/crm-timeline-panel';
 import CrmPipelineBoard from './components/crm-pipeline/crm-pipeline-board';
 import CrmTasksPanel from './components/crm-tasks/crm-tasks-panel';
@@ -134,12 +133,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (dmListHost) {
     createRoot(dmListHost).render(<DmListPanel />);
-  }
-
-  const activityListHost = document.getElementById('activityListReactRoot');
-
-  if (activityListHost) {
-    createRoot(activityListHost).render(<ActivityListPanel />);
   }
 
   const crmTimelineHost = document.getElementById('crmTimelineReactRoot');

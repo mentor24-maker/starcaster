@@ -224,7 +224,7 @@ describe("screen", () => {
       expect(host.textContent).toMatch(/Ada Lovelace was not flagged: linkedSocialContactId is not a person/);
     });
 
-    it("when the item is deleted in the Activity list, the next load shows the Flag button again", async () => {
+    it("when the item is deleted elsewhere, the next load shows the Flag button again", async () => {
       host.className = "app-page";
       await mount();
       await act(async () => { flagButton("Ada Lovelace")!.click(); });

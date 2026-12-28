@@ -8,7 +8,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
  *
  * People come in from a platform's own export file (LinkedIn's Connections.csv
  * works as-is): no platform lets an app read a connections list directly.
- * A Flag button puts a person into CRM › Activity list as a "profile" item
+ * A Flag button saves a person as a "profile" activity item
  * linked by id (SC-1137); the list reads back who is flagged so it can say
  * "Flagged". Nothing here sends a message. Ticking saves at once; a failed save puts the
  * box back and says so. Empty is always explained (CLAUDE.md landmine 17).
@@ -268,7 +268,7 @@ export default function DmListPanel() {
         return;
       }
       setFlagged((s) => new Set(s).add(contact.id));
-      setNotice(`Flagged ${contact.name} — they are in CRM › Activity list.`);
+      setNotice(`Flagged ${contact.name} — they are flagged.`);
     } catch (err) {
       if (mine !== epoch.current) return;
       setError(`${contact.name} was not flagged: ${errorText(err, 'unknown error')}`);
@@ -388,7 +388,7 @@ export default function DmListPanel() {
             <div className="table-wrap">
               <table>
                 <thead>
-                  <tr><th>DM</th><th>Name</th><th>Platform</th><th>Headline / company</th><th>Profile</th><th>Activity list</th></tr>
+                  <tr><th>DM</th><th>Name</th><th>Platform</th><th>Headline / company</th><th>Profile</th><th>Flagged</th></tr>
                 </thead>
                 <tbody>
                   {shown.map((c) => (
@@ -410,7 +410,7 @@ export default function DmListPanel() {
                             type="button"
                             className="btn"
                             aria-label={`Flag ${c.name}`}
-                            title={cannotFlagReason(c) || 'Add to CRM › Activity list'}
+                            title={cannotFlagReason(c) || 'Flag this person'}
                             disabled={flagging.has(c.id) || Boolean(cannotFlagReason(c))}
                             onClick={() => void flag(c)}
                           >{flagging.has(c.id) ? 'Flagging…' : 'Flag'}</button>
