@@ -341,8 +341,8 @@ at 1440, 1024, 768 and 375 beside `main`. A section or a form wrapper wearing
   sizes already inside the ladder, so they are left. **Not opened**, because
   nothing shows without data or a click: Outreach wizard, Context library, AI
   keys and provider, AI quota, Connections, AI spend.
-- Admin's user list and forms that only open with data in them (an open contact,
-  a sent invitation): not opened here.
+- Forms that only open with data in them (an open contact, a sent invitation):
+  not opened here. Admin's user rows are covered under "Checks widened here".
 
 Already wide at 375 on `main` and unchanged: the Channels page and the Asset
 Categories page scroll sideways at 375 because of the list beneath the form.
@@ -455,12 +455,12 @@ fixes the base values; **`check:titles`** walks every screen's heading sizes;
 | 3.6 Visible focus | Met by the stylesheet, not measured on each screen | `legacy.css` button focus ring. |
 | 3.7 One main action | Met by eye on the screens seen; no check | Not measured by the sweep. |
 | 3.9 Choice in a dialog | Met | [B2]; `admin-dialog.test.ts`. |
-| 3.10 Row actions are icons | Met | The one icon table `App.ACTION_ICONS` (`public/js/core.js`). |
+| 3.10 Row actions are icons | Met, one exception | The one icon table `App.ACTION_ICONS` (`public/js/core.js`). Edit, Delete and Remove are icons with a name for screen readers on Admin's user list, Settings > Projects admin users, CRM field config and YouTube Outreach (seen in a browser with made-up rows). Exception: YouTube Outreach keeps words for Pause, Resume, Write a Draft and History, which are not edit or delete and have no icon in the table. |
 | 3.11 Not-a-kind list | Met | Named in [B2]. |
 | 4.1 to 4.3 Title row | Met | `check:ui` [H1]; `check:titles`. |
 | 4.4 Three heading levels | Met | `check:titles` reads `h1` to `h6` only; it does NOT read `<label>`s, which is how Acquire > YouTube and Web drew a label at 32px under a 24px title (fixed here, now 18px, found by measuring labels by hand). `adminHeadingFence.test.js` keeps clients' content out. |
 | 4.5 No spaced capitals or pill headings | Met | [H1]. |
-| 4.6 Busy toolbar | Exception | See 8.10: three bars are not one row. |
+| 4.6 Busy toolbar | Exception | See 8.10: two bars are not one row. |
 | 5.1, 5.2 Tab bar and tab | Met by the stylesheet | `_tabs.css`. |
 | 5.3 Tabs reachable | Met | Sweep: 0 `.tab-bar` without `role="tablist"` on 183 screens at both widths. |
 | 6.1 A label on every box | Met | `check:ui` [F1] (pages, scripts, panels); `uiDoctrineBoxLabels.test.js`. |
@@ -470,9 +470,9 @@ fixes the base values; **`check:titles`** walks every screen's heading sizes;
 | 6.10 Label wrapping setting | Met | `data-label-wrap` on checked forms ("Forms" above). |
 | 7.1 One strip | Met | `check:ui` [M1]; `admin-messages.test.ts`. |
 | 7.2 After a Save | Met | `App.components.SavedNotice`; no check. |
-| 7.3, 7.4 Error and empty-state wording | Exception | Wording is by eye; two known leftovers are in "Open after the series". |
+| 7.3, 7.4 Error and empty-state wording | Exception | Wording is by eye; the leftovers are in "Open after the series". |
 | 7.5 Ask when ambiguous | Met | [P1] and the dialogs of SC-1180/1181. |
-| 7.6, 7.7, 7.8 Short words, once, no stale screens | Exception | By eye; the Reddit tab of Acquire still carries a "DEPLOY TEST MARKER" banner (`src/pages/acquire.html`), found in this pass and listed below. |
+| 7.6, 7.7, 7.8 Short words, once, no stale screens | Exception | By eye; the "DEPLOY TEST MARKER" banner on the Reddit tab of Acquire was found in this pass and deleted. |
 | 8.1, 8.3 Table look, wrap | Met | `_tables.css`; `check:screens` (`npm run check:screens`, not run in CI). |
 | 8.2 Filter row | Met | `_tables.css`. |
 | 8.4 No sideways page scroll | Exception | Sweep at 1024: 3 of 183 scroll sideways. Contacts Explore **fixed here** (checked again at 1024 and 1440: none). Docs (`.docs-flow-drop`, a flow diagram 1064px wide) and the Builder extension probe page (a diagnostic) remain. At 1440: none. |
@@ -515,12 +515,7 @@ a status each; this table is the measurement that replaced them.
 - Docs flow diagram wider than the window at 1024 (8.4).
 - 13 clickable `div`s (10.6).
 - CSS rules no screen uses: NOT finished, and this says why. A class is often built inside a JavaScript string (`'ui-' + kind`), and clients' published pages load the same stylesheet, so "named nowhere in the repository" does not prove "used by no screen", and a deletion no one opened a screen after is not safe. Deleted here: `.deploy-test-banner` (a yellow test marker, its one use removed from Acquire > Reddit). A safe sweep needs a browser pass over every screen with each candidate rule removed; that is a ticket of its own.
-- From the reviews of SC-1174 to SC-1178: the label check passing two rare
-  unlabelled boxes; "Check what you entered" wording on a failed email remove
-  in Settings; a CRM pipeline-move error staying in the strip; the `[M1]` whole-repo run
-  skipping files directly inside `components/`; Admin's user list and forms that
-  only open with data not yet opened.
-- "DEPLOY TEST MARKER: REDDIT V3" banner on Acquire > Reddit.
+- Admin's user list when the real login loads rows, and forms that only open with data in them: not opened with real rows here.
 
 ### Rules that stayed in StarCaster
 
@@ -535,4 +530,6 @@ reference) and `docs/MODULE_UI_DOCTRINE.md` sections 1a and 1b.
 
 - The whole-repo [M1] run now reads files directly inside `components/` (it skipped 85 of them).
 - [F1] now reads a script tag split by a call that holds its own string (`esc(x || '')`), and a React box inside a `<label>` with no words.
-- Admin's user list was opened at 1440 and 1024 (made-up data): title, Add User button and table head fit, no sideways scroll. Its rows had not loaded when photographed, so the row layout was not seen.
+- Admin's user list was opened at 1440 and 1024 with two made-up users answered by the test page (the test login is refused, so real rows never load there): the rows draw with Edit and Delete icons.
+- [F1] skips a string passed to a call only when it holds no tag, so a box written inside `wrap('<input …>')` is still read.
+- A failed CRM pipeline move is cleared whenever any other CRM tab is opened.

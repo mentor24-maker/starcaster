@@ -234,3 +234,7 @@ test('React: a box inside a label with no words is flagged, one with words or an
   assert.deepEqual(f1JsxProblems('const a = <label><input type="checkbox" /> Show</label>;'), []);
   assert.deepEqual(f1JsxProblems('const a = <label>{t}<input /></label>;'), []);
 });
+
+test('a string with a box in it, passed to a call, is still read (SC-1182)', () => {
+  assert.equal(f1ScriptProblems("const h = '<div>' + wrap('<input id=\"x\">') + '</div>';").length, 1);
+});

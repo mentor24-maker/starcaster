@@ -1558,8 +1558,9 @@ function f1ScriptProblems(source) {
     const gap = last ? src.slice(last.end, lit.start - 1) : '';
     // A string inside the call that sits between two pieces (`esc(x || '')` in
     // `'<input value="' + esc(x || '') + '">'`) belongs to that call, not to the
-    // markup: leave it out so the pieces either side stay one tag (SC-1182).
-    if (last && lit.start - 1 >= last.end && /^\s*\+\s*[\w$.]+\([^()\n]*$/.test(gap)) continue;
+    // markup: leave it out so the pieces either side stay one tag (SC-1182). Only a
+    // string with no tag in it: one that holds a box is markup and is still read.
+    if (last && lit.start - 1 >= last.end && !/</.test(lit.text) && /^\s*\+\s*[\w$.]+\([^()\n]*$/.test(gap)) continue;
     // `'<input id="' + id + '">'`: a variable between two pieces is one value inside
     // one tag, so the pieces stay joined and the value is kept by name (a label's
     // `for` and a box's `id` must name the same one), as a template literal does.

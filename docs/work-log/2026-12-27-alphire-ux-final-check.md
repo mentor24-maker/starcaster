@@ -9,3 +9,7 @@ Fixes found on the way: the Select Facebook Page window was 854 wide and is now 
 Left for tickets of their own, and listed in the table: inline styles, `!important`, three filter bars that are not one row, a few other leftovers.
 
 After review: the Contacts Explore filter boxes are now 270 to 294 pixels wide (they were 23) and stay inside their cards; the Acquire YouTube and Web labels are normal size; the yellow "deploy test marker" bar on Acquire > Reddit is gone; the Messaging Topics filter bar is one row; a failed remove or switch of an inbound email address no longer tells you to "save again"; a failed CRM pipeline move no longer follows you to other tabs or clients; and the label check now catches two kinds of unlabelled box it used to miss.
+
+### Third round (2026-12-27)
+
+The review found the rule table still listing fixed things as open, and four small gaps. The table now matches the code. The Edit and Delete words on Admin's user list, Settings admin users, CRM field config and YouTube Outreach rows are icons with a name for screen readers. A failed CRM pipeline move now clears when any other CRM tab is opened. The label check again reads a box written inside a call's string. The Email failure message no longer claims nothing changed.

@@ -392,7 +392,7 @@ export default function InboundEmailPanel() {
     } catch (err) {
       const failure = asCard
         ? `Not saved: ${errorText(err, 'unknown error')}. Check what you entered and save again.`
-        : `Did not work: ${errorText(err, 'unknown error')}. Nothing was changed; try again.`;
+        : `Did not work: ${errorText(err, 'unknown error')}. Reload the list to see where it stands, then try again.`;
       if (!failed(actionId, failure)) setError(failure);
       return false;
     } finally {
