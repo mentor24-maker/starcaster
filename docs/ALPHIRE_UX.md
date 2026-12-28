@@ -364,11 +364,32 @@ commit if a script or panel draws its own strip, or if a React panel calls
   **An error with no action id is the exception:** it has nothing to be taken
   back by, so the next message replaces it for good (holding it would bring a
   fixed failure back after the retry worked). Give every error an id.
-- **A list that fails to load is NOT part of this rule yet.** It still says so
-  the way it did before SC-1178, on the strip. Four rounds of review each found
-  another gap in a rule for it (which screen to write on, a timer versus a
-  person, two reads of one address), so it was split into its own ticket with a
-  narrower plan. Do not add a second place for it in the meantime.
+- **A list that fails to load** says so on the same strip, once, until the
+  person acts (SC-1183). The helpers are in `public/js/core.js`:
+  `App.ui.loadStart(key)` before the request, then `loadOk(read)` or
+  `loadFailed(read, words)`. The key names the thing read (`messaging:topics`),
+  never the words. Six rules, each with a test in
+  `scripts/builder/loadErrors.test.js` that runs the real scripts:
+  1. The line belongs to the screen open when the read STARTED; if the person
+     left (or switched project) before it failed, nothing is written. A read
+     the screen makes by itself (`implicit`) never clears or repeats an earlier
+     line for the same key.
+  2. YouTube Comments reads its video list and its queue as one read and says
+     one line; Refresh Queue takes it back by trying again.
+  3. Contacts, segments and campaigns each have their own key, so three
+     failures are three lines.
+  4. A read on a timer (`background`) writes a line once and never clears or
+     replaces one a person's read wrote.
+  5. A list that was not read changes nothing on screen: a failed read after a
+     save does not put the old schedule back over the one just saved.
+  6. After a project switch a failed read empties the lists (the other client's
+     rows never stay) and the empty queue says it could not be loaded.
+  The older `notify("Could not load ...", true)` sites in Messaging, Contacts,
+  Settings, Campaigns, Assets and the posts editor now go through
+  `App.ui.loadFailedNow(words)`, which names the line by the words before the
+  colon. Not yet converted (still plain strip messages): the other `Could not
+  load` lines in Acquire, YouTube, CRM, Promote Social and Settings written
+  other ways, and the React panels' own in-panel load errors.
 - **A progress line** (`working`) has no timer: it stays until `end(id)` or a
   result with the same id.
 - **Inside a window,** a message shows in that window; an error, progress line

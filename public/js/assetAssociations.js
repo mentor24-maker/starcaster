@@ -447,7 +447,7 @@ App.assetAssociations = (function assetAssociationsModule() {
           : [];
     } catch (err) {
       associations = [];
-      notify(`Could not load associations: ${err.message}`, true);
+      App.ui.loadFailedNow(`Could not load associations: ${err.message}`);
     }
     renderLinkedAssociations();
   }

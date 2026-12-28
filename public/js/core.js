@@ -693,6 +693,7 @@ App.setActivePage = function setActivePage(pageId, options = {}) {
 
   // Opening another screen: errors from the one left do not follow (SC-1178).
   if (App.components && App.components.Toast) App.components.Toast.screenChanged();
+  if (App.ui && App.ui.loadScreenChanged) App.ui.loadScreenChanged();
 
   const manifests = Array.isArray(App.manifests) ? App.manifests : [];
   manifests.forEach((mod) => {
@@ -1156,6 +1157,90 @@ App.ui.resetMessagingTopicsCache = function resetMessagingTopicsCache() {
   App.state.cachedTopicsEpoch = (App.state.cachedTopicsEpoch || 0) + 1;
 };
 
+/**
+ * A list that fails to load says so where the person is looking, once, and
+ * keeps saying so until they act (SC-1183, Alphire UX 7). It is a thin layer on
+ * the message strip (App.components.Toast), which already keeps an error until
+ * its ×, until the same action is tried again, or until another screen opens.
+ *
+ *   const read = App.ui.loadStart('messaging:topics', { implicit: true });   // before the request
+ *   ... await the request ...
+ *   App.ui.loadOk(read);                                  // it worked
+ *   App.ui.loadFailed(read, 'The topics could not be loaded: ...');
+ *
+ * - The line belongs to the screen open when the read STARTED. If the person
+ *   has left it (or switched project) when the read fails, nothing is written.
+ * - The key names the thing read, never the words, so two screens failing with
+ *   the same words stay two lines, and one read finishing never clears another.
+ * - Starting the same read again (a retry) takes the old line back; a success
+ *   takes it back; nothing else does.
+ * - { implicit: true } is for a read the screen makes by itself: it never takes
+ *   back or re-writes a line an earlier read of the same thing left.
+ * - { background: true } is for a read on a timer, and is implicit as well. It writes a line once and
+ *   never again until something clears it, and it never clears or replaces a
+ *   line a person-started read wrote, so an error nobody has seen yet survives
+ *   the next tick.
+ * It returns false when there is no strip to write on, so the caller keeps its
+ * own in-screen line and a failure never goes silent.
+ */
+App.ui.loadReports = { shown: new Map() }; // line id -> 'person' | 'background'
+App.ui.loadLineId = function loadLineId(key) { return `load:${String(key)}`; };
+App.ui.loadStart = function loadStart(key, opts) {
+  const background = Boolean(opts && opts.background);
+  // A read the screen makes by itself (not a person pressing retry) must not
+  // take back or re-write a line an earlier read of the same thing left.
+  const implicit = background || Boolean(opts && opts.implicit);
+  const read = {
+    key: String(key),
+    id: App.ui.loadLineId(key),
+    page: App.state.activePage,
+    project: currentProjectId(),
+    background,
+    implicit,
+  };
+  // A person trying the same thing again takes the old line back at once.
+  if (!implicit && App.components && App.components.Toast) {
+    App.components.Toast.take(read.id);
+    App.ui.loadReports.shown.delete(read.id);
+  }
+  return read;
+};
+App.ui.loadOk = function loadOk(read) {
+  if (!read) return false;
+  const shown = App.ui.loadReports.shown;
+  // A timer's good read must not take back an error a person's read raised.
+  if (read.background && shown.get(read.id) === 'person') return false;
+  shown.delete(read.id);
+  return Boolean(App.components && App.components.Toast && App.components.Toast.take(read.id));
+};
+App.ui.loadFailed = function loadFailed(read, text) {
+  if (!read) return false;
+  const Toast = App.components && App.components.Toast;
+  if (!Toast) return false;
+  // The person left the screen, or the project, while it was loading.
+  if (App.state.activePage !== read.page || currentProjectId() !== read.project) return false;
+  const shown = App.ui.loadReports.shown;
+  if (read.implicit && shown.has(read.id)) return true; // once, not every tick or caller
+  shown.set(read.id, read.implicit ? 'background' : 'person');
+  Toast.show(String(text), { id: read.id, type: 'error' });
+  return true;
+};
+// For a load that reports where it fails and has no earlier start to hand: the
+// line is named by the words before the colon ("Could not load hashtags"), so a
+// second failure of the same list replaces the first instead of stacking, and
+// every such failure is kept until its ×, a retry, or another screen.
+App.ui.loadFailedNow = function loadFailedNow(text) {
+  const words = String(text || '');
+  const key = words.split(':')[0].trim() || 'load';
+  const said = App.ui.loadFailed(App.ui.loadStart(key), words);
+  if (!said) App.notify(words, true);
+  return said;
+};
+// Opening another screen: the lines of the screen left are gone with it.
+App.ui.loadScreenChanged = function loadScreenChanged() {
+  App.ui.loadReports.shown.clear();
+};
+
 App.ui.ensureMessagingTopicsLoaded = async function() {
   // A loaded flag, not a length check: "this project has no topics" is a real
   // answer and must be cached, or every caller refetches forever.
@@ -1178,6 +1263,8 @@ App.ui.ensureMessagingTopicsLoaded = async function() {
 
   const epoch = App.state.cachedTopicsEpoch || 0;
   const isCurrent = () => (App.state.cachedTopicsEpoch || 0) === epoch;
+  // The line belongs to the screen open when this read STARTED (SC-1183).
+  const read = App.ui.loadStart('messaging:topics', { implicit: true });
 
   App.state.cachedTopicsPromise = (async () => {
     try {
@@ -1194,11 +1281,17 @@ App.ui.ensureMessagingTopicsLoaded = async function() {
       if (isCurrent()) {
         App.state.cachedTopics = flatTopics;
         App.state.cachedTopicsLoaded = true;
+        App.ui.loadOk(read);
       }
       return flatTopics;
     } catch (err) {
       // Deliberately not cached — a failed fetch should retry on next call.
       console.error('Failed to pre-fetch cached topics:', err);
+      if (isCurrent()) {
+        const why = String((err && err.message) || '').trim();
+        const said = App.ui.loadFailed(read, `The topics could not be loaded${why ? `: ${why}` : ''}. Open this screen again to try once more.`);
+        if (!said) console.error('Topics load failed with no strip to say so');
+      }
       return Array.isArray(App.state.cachedTopics) ? App.state.cachedTopics : [];
     } finally {
       if (isCurrent()) {

@@ -1166,7 +1166,7 @@ App.settings = (function () {
       renderProfileForm(profile);
       applyProfileToHeader(profile);
     } catch (err) {
-      notify(`Could not load profile settings: ${err.message}`, true);
+      App.ui.loadFailedNow(`Could not load profile settings: ${err.message}`);
     }
   }
 
@@ -1206,7 +1206,7 @@ App.settings = (function () {
       renderProjectDetails();
       applyProjectToHeader();
     } catch (err) {
-      notify(`Could not load projects: ${err.message}`, true);
+      App.ui.loadFailedNow(`Could not load projects: ${err.message}`);
     }
   }
 
@@ -2442,7 +2442,7 @@ App.settings = (function () {
       if (els.dbAcquireYoutubeDetailsTable)  els.dbAcquireYoutubeDetailsTable.value  = values.acquire_youtube_details_table || '';
       if (els.dbAcquireYoutubeCommentsTable) els.dbAcquireYoutubeCommentsTable.value = values.acquire_youtube_comments_table || '';
     } catch (err) {
-      notify(`Could not load database connection settings: ${err.message}`, true);
+      App.ui.loadFailedNow(`Could not load database connection settings: ${err.message}`);
     }
   }
 

@@ -15,6 +15,17 @@ App.youtubeComments = (function () {
   let currentAgent = null;
   let allAgents = [];
   let queueRefreshTimer = null;
+  // Which project each list on this screen was last read for, so a failed
+  // read after a project switch never leaves the old client's rows showing.
+  let agentsReadFailed = false;
+  let videosProject = null;
+  let agentsProject = null;
+
+  function activeProject() {
+    return typeof App.projectContext?.getSessionProjectId === 'function'
+      ? App.projectContext.getSessionProjectId()
+      : String(state.currentProjectId || '').trim();
+  }
 
   const filters = {
     from:    '',
@@ -62,27 +73,64 @@ App.youtubeComments = (function () {
     return Array.isArray(state.acquireYoutubeVideos) ? state.acquireYoutubeVideos.slice(0, 50) : [];
   }
 
-  async function refreshRepositoryVideos() {
-    try {
-      const res = await api('/api/acquire/youtube-videos?limit=50');
-      state.acquireYoutubeVideos = Array.isArray(res.videos)
-        ? res.videos
-        : (Array.isArray(res.data) ? res.data : []);
-    } catch (_) {
-      state.acquireYoutubeVideos = Array.isArray(state.acquireYoutubeVideos) ? state.acquireYoutubeVideos : [];
-    }
-    renderVideoUrlOptions(currentRun && currentRun.video_url);
+  // One line for this screen's failed reads: the video list and the queue are
+  // one failure to the person ("the lists could not be loaded"), so one read
+  // reports both with one id and says it once. Refresh Queue takes it back by
+  // trying again; a read that works takes it back; the 15-second timer never
+  // takes back or repeats one (SC-1183).
+  const LOAD_KEY = 'youtube-comments:lists';
+
+  async function fetchVideos() {
+    const res = await api('/api/acquire/youtube-videos?limit=50');
+    state.acquireYoutubeVideos = Array.isArray(res.videos)
+      ? res.videos
+      : (Array.isArray(res.data) ? res.data : []);
   }
 
-  async function refreshAgents() {
-    try {
-      const res = await api('/api/engage/youtube-comment-agents');
-      allAgents = Array.isArray(res.agents) ? res.agents : (Array.isArray(res.data) ? res.data : []);
-    } catch (_) {
-      allAgents = [];
-    }
-    renderAgentQueue();
+  async function fetchAgents() {
+    const res = await api('/api/engage/youtube-comment-agents');
+    allAgents = Array.isArray(res.agents) ? res.agents : (Array.isArray(res.data) ? res.data : []);
   }
+
+  // Reads the lists asked for. Returns { videos, agents }: true for a list that
+  // was READ, false for one that was not. A list that was not read changes
+  // nothing on screen, except after a project switch, when the other client's
+  // rows must not stay.
+  async function readLists(which, opts) {
+    const read = App.ui.loadStart(LOAD_KEY, opts);
+    const project = activeProject();
+    const got = { videos: !which.videos, agents: !which.agents };
+    const errors = [];
+    if (which.videos) {
+      try { await fetchVideos(); got.videos = true; } catch (err) { errors.push(err); }
+    }
+    if (which.agents) {
+      try { await fetchAgents(); got.agents = true; } catch (err) { errors.push(err); }
+    }
+    if (which.videos && got.videos) videosProject = project;
+    if (which.agents) agentsReadFailed = !got.agents;
+    if (which.agents && got.agents) agentsProject = project;
+    if (which.videos && !got.videos && videosProject !== project) {
+      state.acquireYoutubeVideos = [];
+      videosProject = project;
+    }
+    if (which.agents && !got.agents && agentsProject !== project) {
+      allAgents = [];
+      currentAgent = null;
+      agentsProject = project;
+    }
+    if (which.videos) renderVideoUrlOptions(currentRun && currentRun.video_url);
+    if (which.agents) renderAgentQueue();
+    if (errors.length) {
+      const why = String((errors[0] && errors[0].message) || '').trim();
+      App.ui.loadFailed(read, `The YouTube comment lists could not be loaded${why ? `: ${why}` : ''}. Press Refresh Queue to try again.`);
+    } else {
+      App.ui.loadOk(read);
+    }
+    return got;
+  }
+
+  function refreshAgents(opts) { return readLists({ agents: true }, opts).then((r) => r.agents); }
 
   function matchingAgent(videoUrl) {
     const target = String(videoUrl || '').trim();
@@ -139,7 +187,9 @@ App.youtubeComments = (function () {
     if (!sorted.length) {
       const empty = document.createElement('div');
       empty.className = 'youtube-comments-agent-queue-empty';
-      empty.textContent = 'Save a schedule to see queued YouTube comment agents here.';
+      empty.textContent = agentsReadFailed
+        ? 'The saved agents could not be loaded, so none are shown. Press Refresh Queue to try again.'
+        : 'Save a schedule to see queued YouTube comment agents here.';
       listEl.appendChild(empty);
       return;
     }
@@ -339,8 +389,9 @@ App.youtubeComments = (function () {
       body: JSON.stringify(payload),
     });
     currentAgent = res.agent || null;
-    await refreshAgents();
-    currentAgent = matchingAgent(payload.videoUrl) || currentAgent;
+    // Only a list that was READ may replace the schedule just saved: a failed
+    // read leaves the old list behind, whose entry for this video is the old one.
+    if (await refreshAgents({ implicit: true })) currentAgent = matchingAgent(payload.videoUrl) || currentAgent;
     setPreview(document.getElementById('commentsActionPreview'), res);
     updateScheduleStatusFromAgent();
     notify('YouTube promotion agent saved and scheduling enabled');
@@ -370,7 +421,7 @@ App.youtubeComments = (function () {
       body: JSON.stringify(payload),
     });
     currentAgent = res.agent || currentAgent;
-    await refreshAgents();
+    await refreshAgents({ implicit: true });
     currentAgent = matchingAgent(payload.videoUrl) || currentAgent;
     setPreview(document.getElementById('commentsActionPreview'), res);
     setPostingStatus('Posted YouTube comment on demand successfully.', false);
@@ -381,7 +432,7 @@ App.youtubeComments = (function () {
     const res = await api('/api/engage/youtube-comment-agents/run-due', {
       method: 'POST',
     });
-    await refreshAgents();
+    await refreshAgents({ implicit: true });
     const currentVideoUrl = String(document.getElementById('commentsVideoUrlSelect')?.value || currentRun?.video_url || '').trim();
     currentAgent = matchingAgent(currentVideoUrl) || currentAgent;
     setPreview(document.getElementById('commentsActionPreview'), res);
@@ -389,11 +440,15 @@ App.youtubeComments = (function () {
     notify(`Processed ${Number(res.totalProcessed || 0)} due YouTube comment agent${Number(res.totalProcessed || 0) === 1 ? '' : 's'}`);
   }
 
-  async function refreshQueue() {
-    await refreshAgents();
+  async function refreshQueue(opts) {
+    // The timer re-reads the queue only; a person pressing Refresh Queue, or
+    // opening the screen, reads the video list with it.
+    const got = await readLists({ agents: true, videos: !(opts && opts.background) }, opts);
+    const ok = got.agents;
     const currentVideoUrl = String(document.getElementById('commentsVideoUrlSelect')?.value || currentRun?.video_url || '').trim();
-    currentAgent = matchingAgent(currentVideoUrl) || currentAgent;
+    if (ok) currentAgent = matchingAgent(currentVideoUrl) || currentAgent;
     updateScheduleStatusFromAgent();
+    return ok;
   }
 
   function startQueuePolling() {
@@ -401,7 +456,7 @@ App.youtubeComments = (function () {
     queueRefreshTimer = window.setInterval(() => {
       const page = document.getElementById('youtubeCommentsPage');
       if (!page || page.classList.contains('hidden')) return;
-      refreshQueue().catch(() => null);
+      refreshQueue({ background: true }).catch(() => null);
     }, 15000);
   }
 
@@ -437,8 +492,7 @@ App.youtubeComments = (function () {
   async function openPage(options) {
     sourcePageId = String(options?.sourcePage || sourcePageId || 'acquireYoutubePage');
     updateBackButton();
-    await refreshRepositoryVideos();
-    await refreshAgents();
+    await readLists({ videos: true, agents: true }, { implicit: true });
     currentAgent = matchingAgent(currentRun && currentRun.video_url) || currentAgent;
     updateScheduleStatusFromAgent();
     updateScheduleUi();
@@ -760,7 +814,7 @@ App.youtubeComments = (function () {
     if (refreshQueueBtn) {
       refreshQueueBtn.addEventListener('click', () => {
         refreshQueue()
-          .then(() => notify('Refreshed scheduled YouTube queue'))
+          .then((ok) => { if (ok) notify('Refreshed scheduled YouTube queue'); })
           .catch((err) => notify(err.message, true));
       });
     }
@@ -780,12 +834,10 @@ App.youtubeComments = (function () {
     manifest: { id: 'youtubeComments', label: 'YouTube Comments', pageId: 'youtubeCommentsPage' },
     init,
     refresh: async function refresh() {
-      await refreshRepositoryVideos();
-      await refreshQueue();
+      await refreshQueue({ implicit: true });
     },
     onPageActivated: async function onPageActivated() {
-      await refreshRepositoryVideos();
-      await refreshQueue();
+      await refreshQueue({ implicit: true });
     },
     openPage,
     openForRun,

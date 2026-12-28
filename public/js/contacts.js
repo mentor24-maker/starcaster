@@ -1655,7 +1655,7 @@ App.contacts = (function () {
       const { projects, currentId } = await loadAccessibleProjects();
       populateFromProjectSelect(select, projects, currentId);
     } catch (err) {
-      notify(`Could not load projects: ${err.message}`, true);
+      App.ui.loadFailedNow(`Could not load projects: ${err.message}`);
       populateFromProjectSelect(select, [], '');
     }
   }
