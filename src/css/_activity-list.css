@@ -1,5 +1,5 @@
-/* CRM › Activity list — the React island at #activityListReactRoot
-   (components/activity-list/activity-list-panel.tsx). SC-1136. */
+/* Activity-item screen styles, now used by Acquire › YouTube › Feed
+   (components/acquire/youtube-feed-panel.tsx). SC-1136. */
 .activity-list-filters,
 .activity-list-bulk {
   display: flex;

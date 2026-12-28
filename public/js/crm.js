@@ -880,7 +880,7 @@ App.crm = (function () {
   function el(id) { return document.getElementById(id); }
 
   function showPanel(panelId) {
-    ['crmContactsPanel', 'crmFormsPanel', 'crmFieldsPanel', 'crmActivityPanel', 'crmPipelinePanel', 'crmTasksPanel', 'crmFindPanel', 'crmImportPanel'].forEach((id) => {
+    ['crmContactsPanel', 'crmFormsPanel', 'crmFieldsPanel', 'crmPipelinePanel', 'crmTasksPanel', 'crmFindPanel', 'crmImportPanel'].forEach((id) => {
       const p = el(id);
       if (p) p.classList.toggle('hidden', id !== panelId);
     });
@@ -891,7 +891,6 @@ App.crm = (function () {
         (tab === 'contacts' && panelId === 'crmContactsPanel') ||
         (tab === 'forms'    && panelId === 'crmFormsPanel')    ||
         (tab === 'fields'   && panelId === 'crmFieldsPanel')   ||
-        (tab === 'activity' && panelId === 'crmActivityPanel') ||
         (tab === 'pipeline' && panelId === 'crmPipelinePanel') ||
         (tab === 'tasks'    && panelId === 'crmTasksPanel') ||
         (tab === 'find'     && panelId === 'crmFindPanel') ||
@@ -1115,7 +1114,6 @@ App.crm = (function () {
   function openActiveCrmTab() {
     if (activeCrmTab === 'forms') openFormsView();
     else if (activeCrmTab === 'fields') openFieldsView();
-    else if (activeCrmTab === 'activity') openActivityView();
     else if (activeCrmTab === 'pipeline') openPipelineView();
     else if (activeCrmTab === 'tasks') openTasksView();
     else if (activeCrmTab === 'find') openFindView();
@@ -1161,9 +1159,6 @@ App.crm = (function () {
         } else if (tab === 'fields') {
           activeCrmTab = 'fields';
           openFieldsView();
-        } else if (tab === 'activity') {
-          activeCrmTab = 'activity';
-          openActivityView();
         } else if (tab === 'pipeline') {
           activeCrmTab = 'pipeline';
           openPipelineView();
@@ -2300,12 +2295,6 @@ ${fieldHtml}
     } catch (err) {
       notify(err.message || 'Failed to delete form.', true);
     }
-  }
-
-  // ── Activity view (React island; the panel only needs to be shown) ─────────
-  function openActivityView() {
-    activeCrmTab = 'activity';
-    showPanel('crmActivityPanel');
   }
 
   // ── Pipeline view (React island; tell it which CRM list is open) ──────────

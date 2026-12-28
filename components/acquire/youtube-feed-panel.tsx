@@ -20,7 +20,7 @@ import {
  *
  * A React island on the frozen vanilla Acquire page, mounted into
  * #youtubeFeedRoot by react-entry.js. It reads the project's `video` activity
- * items from /api/activity-items (the same store the CRM Activity tab reads),
+ * items from /api/activity-items (the store Phoebe's project.activity.add writes),
  * lets Dane tick some, and sends only the ticked ones into the processing that
  * already exists: POST /api/acquire/youtube-videos/backfill-details, the call
  * Research's "Send Selected To Target" makes. Nothing is processed on its own —
