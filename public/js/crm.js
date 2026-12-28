@@ -944,7 +944,7 @@ App.crm = (function () {
       `);
     }
     if (row.isCustom) {
-      parts.push(`<button type="button" class="btn tiny-btn icon-btn icon-btn-danger crm-field-remove-btn" data-field-remove="${index}" title="Remove field" aria-label="Remove field"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.delete}</svg></span></button>`);
+      parts.push(`<button type="button" class="btn tiny-btn icon-btn icon-btn-danger crm-field-remove-btn" data-field-remove="${index}" title="Remove Field" aria-label="Remove Field"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.delete}</svg></span></button>`);
     }
     return `<div class="crm-field-config-details">${parts.join('')}</div>`;
   }

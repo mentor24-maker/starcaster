@@ -13,3 +13,5 @@ After review: the Contacts Explore filter boxes are now 270 to 294 pixels wide (
 ### Third round (2026-12-27)
 
 The review found the rule table still listing fixed things as open, and four small gaps. The table now matches the code. The Edit and Delete words on Admin's user list, Settings admin users, CRM field config and YouTube Outreach rows are icons with a name for screen readers. A failed CRM pipeline move now clears when any other CRM tab is opened. The label check again reads a box written inside a call's string. The Email failure message no longer claims nothing changed.
+
+Third review round: the rule table said "Met" for four rules that some admin screens break. It now says "Exception" for button wording in the "are you sure?" dialogs (1.1 to 1.4), row actions that are still words (3.10), emoji used as icons (10.1) and the Training folder that opens without being a button (10.5), naming each screen. The CRM field tooltip now reads "Remove Field".
