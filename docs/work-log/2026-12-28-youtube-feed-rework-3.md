@@ -1,0 +1,5 @@
+## 2026-12-28 — Add a Feed of saved videos to Acquire YouTube (third round of review fixes)
+
+The Feed used to mark good videos as Sent or Unavailable when YouTube was only slowing or blocking our server. Now only a definite reason (private, removed, account closed) marks a video gone; "try again later", "in your country" and the "sign in, you're not a bot" wall leave the video New with the reason shown.
+
+Other fixes: an old error message can no longer stop the next page of videos loading; Skip Selected only touches New videos and says how many it left alone; From and To dates in the Bookmarked view now use the date you saved the video; a link first stored as a bookmark becomes a video when it is sent as one; old rows saved under youtu.be, &t= or /shorts/ addresses are recognised instead of being duplicated, and an old Shorts row can be sent; more than 500 ticked videos are tagged or skipped in batches; a skip that is still saving while the next page arrives no longer loses videos; a slow tag list from the old project can no longer land in the new one.

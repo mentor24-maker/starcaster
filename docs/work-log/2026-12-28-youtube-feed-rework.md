@@ -1,0 +1,3 @@
+## 2026-12-28 — Add a Feed of saved videos to Acquire YouTube (review fixes)
+
+Review found four ways the Feed could mislead. After skipping or sending videos, scrolling skipped some videos and could end early, so some new videos were never shown. Clearing a whole page of videos told Dane "everything has been sent" while thousands were still waiting; the Feed now loads the next page instead. A project with no videos now says "nothing sent yet" in the default view, and a project with only watched videos no longer claims its bookmarks were sent. Switching project in the middle of a send no longer leaves the tick boxes and Send button locked. Each fix has a test that fails without it.
