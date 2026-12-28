@@ -592,10 +592,16 @@ async function handleContacts(req, res, pathname, method) {
         // Match YouTube handle cleanly
         const ytHandle = String(c.youtube || '').split('/').pop().replace(/^@/, '').toLowerCase().trim();
         if (ytHandle) {
+             // Only this project's own harvested transcripts, never another project's.
+             const transcriptQuery = await require('../lib/projectScope').scopedListQuery(
+               tableConfig().acquireYoutubeDetails,
+               `channel_name=ilike.*${encodeURIComponent(ytHandle)}*&select=title,result_json&limit=5`,
+               requestScope(req)
+             );
              const res = await sbQuery({ 
                method: 'GET', 
                table: tableConfig().acquireYoutubeDetails, 
-               query: `channel_name=ilike.*${encodeURIComponent(ytHandle)}*&select=title,result_json&limit=5` 
+               query: transcriptQuery 
              });
              
              if (res.ok && Array.isArray(res.data)) {
@@ -1202,7 +1208,7 @@ async function handleSegments(req, res, pathname, method) {
       }
       
       const commentsStore = require('../lib/acquire/YoutubeCommentsStore');
-      const audienceRes = await commentsStore.listContactableComments(queryStr);
+      const audienceRes = await commentsStore.listContactableComments(queryStr, requestScope(req));
       if (!audienceRes.ok) return sendErr(res, audienceRes.status || 500, audienceRes.error), true;
       const audience = Array.isArray(audienceRes.data) ? audienceRes.data : [];
       return sendOk(res, 200, audience, { audience }, { total: audience.length }), true;
