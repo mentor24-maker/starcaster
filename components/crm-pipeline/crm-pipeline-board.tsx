@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { end, failed } from '../admin-messages';
+import { end, endAll, failed } from '../admin-messages';
 import { confirmDialog, promptDialog } from '../admin-dialog';
 
 /**
@@ -76,6 +76,7 @@ export default function CrmPipelineBoard() {
   useEffect(() => {
     const onOpen = (e: Event) => {
       const id = (e as CustomEvent<{ configId?: string | null }>).detail?.configId || null;
+      endAll('crm-pipeline:');
       current.current = id;
       setBoard(null);
       setError('');
@@ -83,8 +84,17 @@ export default function CrmPipelineBoard() {
       setConfigId(id);
       setOpenCount((n) => n + 1);
     };
+    // Leaving the board, or switching client, takes back its messages: a failed
+    // move must not follow the person onto the Find tab (SC-1182).
+    const clear = () => endAll('crm-pipeline:');
+    const LEAVING = ['crm:find-opened', 'crm:tasks-opened', 'crm:import-opened', 'crm:contact-opened'];
     window.addEventListener(PIPELINE_OPENED_EVENT, onOpen);
-    return () => window.removeEventListener(PIPELINE_OPENED_EVENT, onOpen);
+    LEAVING.forEach((n) => window.addEventListener(n, clear));
+    return () => {
+      window.removeEventListener(PIPELINE_OPENED_EVENT, onOpen);
+      LEAVING.forEach((n) => window.removeEventListener(n, clear));
+      clear();
+    };
   }, []);
 
   const load = useCallback(async (id: string) => {

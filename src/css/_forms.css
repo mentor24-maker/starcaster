@@ -532,9 +532,11 @@ body.alphire-admin .page-heading-actions > .field-labelled > .field-labelled-tex
 body.alphire-admin .page-heading-row:has(> .page-heading-actions > .field-labelled) { flex-wrap: wrap; }
 body.alphire-admin .page-heading-actions:has(> .field-labelled) { flex-wrap: wrap; min-width: 0; }
 
-/* Topics filter: the box keeps the full-row width it had before it got a
-   label, so the Go and Generate buttons stay on the row beneath it */
-body.alphire-admin .messaging-topics-filter-field { flex: 1 1 100%; min-width: 0; margin: 0; }
+/* One row (Alphire UX 8.10): the picker takes a set width, Search takes what is left. */
+body.alphire-admin .messaging-topics-ai-toolbar { display: flex; flex-wrap: nowrap; gap: 0.5rem; align-items: flex-end; }
+body.alphire-admin .messaging-topics-ai-toolbar .btn { flex: 0 0 auto; width: auto; min-width: 0; white-space: nowrap; }
+body.alphire-admin .messaging-topics-filter-field { flex: 1 1 0; min-width: 0; margin: 0; }
+body.alphire-admin .messaging-topics-filter-field:has(select) { flex: 0 0 14rem; }
 body.alphire-admin .messaging-topics-ai-toolbar > .field-labelled { margin: 0; }
 
 /* Create Content: its other labels are plain labels at the page's own size and

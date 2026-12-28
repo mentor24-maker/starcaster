@@ -458,7 +458,7 @@ fixes the base values; **`check:titles`** walks every screen's heading sizes;
 | 3.10 Row actions are icons | Met | The one icon table `App.ACTION_ICONS` (`public/js/core.js`). |
 | 3.11 Not-a-kind list | Met | Named in [B2]. |
 | 4.1 to 4.3 Title row | Met | `check:ui` [H1]; `check:titles`. |
-| 4.4 Three heading levels | Met | `check:titles`; `adminHeadingFence.test.js` keeps clients' content out. |
+| 4.4 Three heading levels | Met | `check:titles` reads `h1` to `h6` only; it does NOT read `<label>`s, which is how Acquire > YouTube and Web drew a label at 32px under a 24px title (fixed here, now 18px, found by measuring labels by hand). `adminHeadingFence.test.js` keeps clients' content out. |
 | 4.5 No spaced capitals or pill headings | Met | [H1]. |
 | 4.6 Busy toolbar | Exception | See 8.10: three bars are not one row. |
 | 5.1, 5.2 Tab bar and tab | Met by the stylesheet | `_tabs.css`. |
@@ -466,7 +466,7 @@ fixes the base values; **`check:titles`** walks every screen's heading sizes;
 | 6.1 A label on every box | Met | `check:ui` [F1] (pages, scripts, panels); `uiDoctrineBoxLabels.test.js`. |
 | 6.2, 6.3, 6.4 Label place, alignment, box size | Exception | Only forms listed under "Forms" above are moved; the rest keep their widths. See "Left alone, with the reason". |
 | 6.5, 6.7, 6.8, 6.9 Box style, radios, label wrap, control choice | Met by the stylesheet, not measured everywhere | `_forms.css`; no check. |
-| 6.6 Nothing overlaps or is pushed out of view | Exception | Sweep: the Contacts Explore filters pushed past the window at 1024 (**fixed here**: `public/js/contacts.js`); the YouTube miner filter checkboxes (Acquire, YouTube) spill out of a 67px column (215px of content), same at both widths. |
+| 6.6 Nothing overlaps or is pushed out of view | Exception | Contacts Explore **fixed here** (`public/js/contacts.js`, `legacy.css`): each filter's picker and value box now sit under the label, 270 to 294px wide and inside their card at 1024 and 1440 (they were 23px). Still open: the YouTube miner filter checkboxes (Acquire, YouTube) spill out of a 67px column (215px of content). |
 | 6.10 Label wrapping setting | Met | `data-label-wrap` on checked forms ("Forms" above). |
 | 7.1 One strip | Met | `check:ui` [M1]; `admin-messages.test.ts`. |
 | 7.2 After a Save | Met | `App.components.SavedNotice`; no check. |
@@ -475,13 +475,13 @@ fixes the base values; **`check:titles`** walks every screen's heading sizes;
 | 7.6, 7.7, 7.8 Short words, once, no stale screens | Exception | By eye; the Reddit tab of Acquire still carries a "DEPLOY TEST MARKER" banner (`src/pages/acquire.html`), found in this pass and listed below. |
 | 8.1, 8.3 Table look, wrap | Met | `_tables.css`; `check:screens` (`npm run check:screens`, not run in CI). |
 | 8.2 Filter row | Met | `_tables.css`. |
-| 8.4 No sideways page scroll | Exception | Sweep at 1024: 3 of 183 scroll sideways. Contacts Explore **fixed here**. Docs (`.docs-flow-drop`, a flow diagram 1064px wide) and the Builder extension probe page (a diagnostic) remain. At 1440: none. |
+| 8.4 No sideways page scroll | Exception | Sweep at 1024: 3 of 183 scroll sideways. Contacts Explore **fixed here** (checked again at 1024 and 1440: none). Docs (`.docs-flow-drop`, a flow diagram 1064px wide) and the Builder extension probe page (a diagnostic) remain. At 1440: none. |
 | 8.5 A name is never cut short | Met by eye, no check | |
 | 8.6 Lists that grow have search, filters, sort | Met by eye | |
 | 8.7 Sort is a button with `aria-sort` | Met | Sweep: 0 `.table-sort-btn` without `aria-sort` on 183 screens at both widths. |
 | 8.8 New list takes the shape of its neighbour | Met by eye | |
 | 8.9 No `style=""` | **Exception** | Sweep at 1440: **1167 inline styles on 52 screens** (not counting `display:none`). Source count: acquire.html 126, messaging.html 70, assets.html 55, contacts.html 43, observe.html 37, layout.html 25, campaigns.html 20 and smaller; `public/js`: builder.js 42, observe.js 25, acquire.js 22, assetsVideo.js 20, crm.js 14. Each is a one-off layout choice; moving one means opening that screen at four widths, so it is done screen by screen, not here. |
-| 8.10 One-row filter bars | **Exception** | Sweep (overlap test, 1440 and 1024): 14 screens held a bar that was not one row; after checking each, 3 are real. **Two date boxes stacked in a table's filter cell** (Acquire > YouTube comments, `.youtube-date-filter-wrap`); **the YouTube miner filter checkboxes** (cut off); **the Topics AI toolbar** (Messaging, 3 rows). The other eleven (Substack miner, Context, Visual Editor, Reddit comments, YouTube outreach, Substack Notes, DM list, Activity log toolbars, Video curation, and the YouTube and Substack runs filter) read as wrapped by position only: their items sit in one band. |
+| 8.10 One-row filter bars | **Exception** | Sweep (overlap test, 1440 and 1024): 14 screens held a bar that was not one row; after checking each, 3 were real. **The Topics AI toolbar** (Messaging) is **fixed here**: one row at 1440 and 1024, the picker 224px, Search takes the rest. Still open, each needs more than a small fix: **two date boxes stacked in a table's filter cell** (Acquire > YouTube comments, `.youtube-date-filter-wrap`) and **the YouTube miner filter checkboxes** (cut off). The other eleven (Substack miner, Context, Visual Editor, Reddit comments, YouTube outreach, Substack Notes, DM list, Activity log toolbars, Video curation, and the YouTube and Substack runs filter) read as wrapped by position only: their items sit in one band. |
 | 9.1, 9.2 Dialog width, no scrolling | Met | `check:ui` [D7]; this pass narrowed Settings > APIs > Select Facebook Page from 854px to 386px (the width of what it holds). |
 | 9.3 Dialog background and border | Met | `_layout.css` (SC-1180). |
 | 10.1 One icon family, stroke 1 | Met | Sweep: 0 icons thicker than 1 on 183 screens after this pass (it moved the row-action table in `core.js`, Observe, Assets video, Outreach and Fonts from 1.8 or 2 to 1). No standing check. |
@@ -510,14 +510,11 @@ a status each; this table is the measurement that replaced them.
 - `style=""` on admin screens (8.9): 1167 on 52 screens, above.
 - `!important` (10.2) and the Alphire `--border` and `--muted` values still
   overridden by `legacy.css`.
-- Filter bars that are not one row (8.10): the two stacked date boxes, the
-  YouTube miner filter checkboxes, the Messaging Topics AI toolbar.
+- Filter bars that are not one row (8.10): the two stacked date boxes and the
+  YouTube miner filter checkboxes (the Messaging Topics AI toolbar is fixed).
 - Docs flow diagram wider than the window at 1024 (8.4).
 - 13 clickable `div`s (10.6).
-- CSS rules no screen uses (the ticket asked for their deletion; a scan for
-  classes named nowhere in the repository was started and not finished, and a
-  deletion nobody opened a screen after is not safe in a stylesheet that clients'
-  pages also load).
+- CSS rules no screen uses: NOT finished, and this says why. A class is often built inside a JavaScript string (`'ui-' + kind`), and clients' published pages load the same stylesheet, so "named nowhere in the repository" does not prove "used by no screen", and a deletion no one opened a screen after is not safe. Deleted here: `.deploy-test-banner` (a yellow test marker, its one use removed from Acquire > Reddit). A safe sweep needs a browser pass over every screen with each candidate rule removed; that is a ticket of its own.
 - From the reviews of SC-1174 to SC-1178: the label check passing two rare
   unlabelled boxes; "Check what you entered" wording on a failed email remove
   in Settings; a CRM pipeline-move error staying in the strip; the `[M1]` whole-repo run
@@ -533,3 +530,9 @@ D6, D8, D9, W0, W5, W7 four-sided spacing, W8, W9, A0 to A7, C7, C8, T6, R9's
 dark blue, S1, S2, S3, S5, S6, P1 to P3, and the T7 width ladder kept for
 reference) and `docs/MODULE_UI_DOCTRINE.md` sections 1a and 1b.
 
+
+### Checks widened here (SC-1182)
+
+- The whole-repo [M1] run now reads files directly inside `components/` (it skipped 85 of them).
+- [F1] now reads a script tag split by a call that holds its own string (`esc(x || '')`), and a React box inside a `<label>` with no words.
+- Admin's user list was opened at 1440 and 1024 (made-up data): title, Add User button and table head fit, no sideways scroll. Its rows had not loaded when photographed, so the row layout was not seen.

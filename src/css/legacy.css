@@ -8474,11 +8474,12 @@ button.builder-inline-asset-status-btn:focus-visible {
 
 .explore-filters-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 1rem;
 }
 
 .explore-filter-column {
+  min-width: 0;
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 1rem;
@@ -9997,18 +9998,6 @@ body.alphire-admin .icon-btn:where(:not(.builder-public-site *)):focus-visible {
   background: #fafafa;
 }
 
-/* Temporary, high-visibility deploy verification marker */
-.deploy-test-banner {
-  margin: 8px 0 12px;
-  padding: 10px 12px;
-  border: 2px solid #7c2d12;
-  border-radius: 8px;
-  background: #fef08a;
-  color: #7c2d12;
-  font-weight: 800;
-  letter-spacing: 0.2px;
-}
-
 .youtube-miner-panel {
   padding-left: 24px;
   margin: 14px 0 20px;
@@ -10535,7 +10524,7 @@ body.alphire-admin .icon-btn:where(:not(.builder-public-site *)):focus-visible {
 
 #acquireYoutubePage .acquire-youtube-hero-row label {
   margin: 0;
-  font-size: 2rem;
+  font-size: var(--text-lg);
   font-weight: 700;
   text-align: center;
 }
@@ -10557,7 +10546,7 @@ body.alphire-admin .icon-btn:where(:not(.builder-public-site *)):focus-visible {
 
 #acquireWebPage .acquire-youtube-hero-row > label {
   margin: 0;
-  font-size: 2rem;
+  font-size: var(--text-lg);
   font-weight: 700;
   text-align: center;
 }
