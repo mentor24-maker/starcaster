@@ -77,18 +77,28 @@ App.youtubeComments = (function () {
   // reports both with one id and says it once. Refresh Queue takes it back by
   // trying again; a read that works takes it back; the 15-second timer never
   // takes back or repeats one (SC-1183).
-  const LOAD_KEY = 'youtube-comments:lists';
+  // The two lists are tracked as two reads (so one working never takes back the
+  // other's failure) that share the screen's one line.
+  const VIDEOS_KEY = 'load:YouTube videos';
+  const QUEUE_KEY = 'load:YouTube comment queue';
 
+  // These return the rows; the caller stores them only once it has checked the
+  // client has not changed while they were coming.
   async function fetchVideos() {
     const res = await api('/api/acquire/youtube-videos?limit=50');
-    state.acquireYoutubeVideos = Array.isArray(res.videos)
+    return Array.isArray(res.videos)
       ? res.videos
       : (Array.isArray(res.data) ? res.data : []);
   }
 
   async function fetchAgents() {
     const res = await api('/api/engage/youtube-comment-agents');
-    allAgents = Array.isArray(res.agents) ? res.agents : (Array.isArray(res.data) ? res.data : []);
+    return Array.isArray(res.agents) ? res.agents : (Array.isArray(res.data) ? res.data : []);
+  }
+
+  function failText(what, err) {
+    const why = String((err && err.message) || '').trim();
+    return `The ${what} could not be loaded${why ? `: ${why}` : ''}. Press Refresh Queue to try again.`;
   }
 
   // Reads the lists asked for. Returns { videos, agents }: true for a list that
@@ -96,22 +106,33 @@ App.youtubeComments = (function () {
   // nothing on screen, except after a project switch, when the other client's
   // rows must not stay.
   async function readLists(which, opts) {
-    const read = App.ui.loadStart(LOAD_KEY, opts);
+    const reads = {
+      videos: which.videos ? App.ui.loadStart(VIDEOS_KEY, opts) : null,
+      agents: which.agents ? App.ui.loadStart(QUEUE_KEY, opts) : null,
+    };
     const project = activeProject();
     const got = { videos: !which.videos, agents: !which.agents };
-    const errors = [];
+    const errors = { videos: null, agents: null };
+    let videoRows = null;
+    let agentRows = null;
     if (which.videos) {
-      try { await fetchVideos(); got.videos = true; } catch (err) { errors.push(err); }
+      try { videoRows = await fetchVideos(); got.videos = true; } catch (err) { errors.videos = err; }
     }
     if (which.agents) {
-      try { await fetchAgents(); got.agents = true; } catch (err) { errors.push(err); }
+      try { agentRows = await fetchAgents(); got.agents = true; } catch (err) { errors.agents = err; }
     }
     // The person switched client while these were loading: the answer belongs
-    // to the other client, so it changes nothing here.
+    // to the other client, so it changes nothing here (not even its rows).
     if (activeProject() !== project) return { videos: false, agents: false };
-    if (which.videos && got.videos) state.acquireYoutubeVideosProject = project;
+    if (which.videos && got.videos) {
+      state.acquireYoutubeVideos = videoRows;
+      state.acquireYoutubeVideosProject = project;
+    }
     if (which.agents) agentsReadFailed = !got.agents;
-    if (which.agents && got.agents) agentsProject = project;
+    if (which.agents && got.agents) {
+      allAgents = agentRows;
+      agentsProject = project;
+    }
     // Whoever last filled the video list (this screen or Acquire > YouTube)
     // tagged it with its client; a failed read leaves another client's rows
     // behind only if it is not the one on screen.
@@ -123,6 +144,8 @@ App.youtubeComments = (function () {
       allAgents = [];
       currentAgent = null;
       agentsProject = project;
+      // The schedule note (next run, posts sent) belonged to the other client.
+      setPostingStatus('', false);
     }
     if (which.videos) {
       // Keep the video the person picked; a re-read must not blank the dropdown.
@@ -130,11 +153,13 @@ App.youtubeComments = (function () {
       renderVideoUrlOptions(picked || (currentRun && currentRun.video_url));
     }
     if (which.agents) renderAgentQueue();
-    if (errors.length) {
-      const why = String((errors[0] && errors[0].message) || '').trim();
-      App.ui.loadFailed(read, `The YouTube comment lists could not be loaded${why ? `: ${why}` : ''}. Press Refresh Queue to try again.`);
-    } else {
-      App.ui.loadOk(read);
+    if (reads.videos) {
+      if (errors.videos) App.ui.loadFailed(reads.videos, failText('YouTube video list', errors.videos));
+      else App.ui.loadOk(reads.videos);
+    }
+    if (reads.agents) {
+      if (errors.agents) App.ui.loadFailed(reads.agents, failText('YouTube comment queue', errors.agents));
+      else App.ui.loadOk(reads.agents);
     }
     return got;
   }

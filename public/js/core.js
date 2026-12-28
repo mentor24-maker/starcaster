@@ -707,6 +707,8 @@ App.setActivePage = function setActivePage(pageId, options = {}) {
     Promise.resolve()
       .then(() => mod.onPageActivated(target))
       .catch((err) => {
+        // A failed list read already said so on the load line (loadReported).
+        if (err && err.loadReported) return;
         if (typeof App.notify === 'function') {
           const label = manifest.label || manifest.id || 'Page';
           App.notify(`${label} load failed: ${err.message}`, true);
@@ -1182,10 +1184,14 @@ App.ui.resetMessagingTopicsCache = function resetMessagingTopicsCache() {
  * - { background: true } is for a read on a timer. It writes a line once and
  *   never again until something clears it, and a good tick never takes back an
  *   error nobody has seen.
- * loadFailed returns false when the person has left or there is no strip, so
- * the caller can keep its own in-screen line.
+ * - Only the NEWEST read of a key counts: an older read that answers late, by
+ *   working or failing, changes nothing.
+ * loadFailed returns false only when there is no strip to write on, so the
+ * caller can keep its own in-screen line. When the person has left, it
+ * returns true: nothing is owed, and the caller must not write a line of its
+ * own on a screen it was not started on.
  */
-App.ui.loadReports = { failed: new Map(), said: new Set() }; // key -> { label, text, at }
+App.ui.loadReports = { failed: new Map(), said: new Set(), newest: new Map() }; // key -> { label, text, at }
 App.ui.loadLineId = function loadLineId() { return 'load:screen'; };
 App.ui.loadRender = function loadRender() {
   const Toast = App.components && App.components.Toast;
@@ -1197,6 +1203,7 @@ App.ui.loadRender = function loadRender() {
   const text = entries.length === 1
     ? entries[0].text
     : `${entries.length} lists could not be loaded: ${entries.map((e) => e.label).join(', ')}. Open the screen again to try once more.`;
+  App.ui.loadReports.shown = text;
   Toast.show(text, {
     id,
     type: 'error',
@@ -1211,21 +1218,31 @@ App.ui.loadStart = function loadStart(key, opts) {
   const name = String(key);
   const read = {
     key: name,
-    label: name.replace(/^load:/, ''),
+    label: (opts && opts.label) || name.replace(/^load:/, ''),
     page: App.state.activePage,
     project: currentProjectId(),
     background,
     implicit,
+    seq: (App.ui.loadReports.newest.get(name) || 0) + 1,
   };
+  App.ui.loadReports.newest.set(name, read.seq);
   // A person trying the same thing again takes its old entry back at once.
   if (!implicit) {
     App.ui.loadReports.said.delete(name);
-    if (App.ui.loadReports.failed.delete(name)) App.ui.loadRender();
+    if (App.ui.loadReports.failed.delete(name)) {
+      // Redraw the line only if it is the message on show: drawing it again
+      // over a "Post cloned" would push that message away at once.
+      const strip = document.getElementById('appMessageStrip');
+      const showing = App.ui.loadReports.failed.size === 0
+        || !strip || !App.ui.loadReports.shown || strip.textContent.includes(App.ui.loadReports.shown);
+      if (showing) App.ui.loadRender();
+    }
   }
   return read;
 };
 App.ui.loadOk = function loadOk(read) {
   if (!read || read.background) return false; // a timer never takes back an unseen error
+  if (App.ui.loadReports.newest.get(read.key) !== read.seq) return false; // an older read answering late
   App.ui.loadReports.said.delete(read.key);
   if (!App.ui.loadReports.failed.delete(read.key)) return false;
   App.ui.loadRender();
@@ -1234,13 +1251,14 @@ App.ui.loadOk = function loadOk(read) {
 App.ui.loadFailed = function loadFailed(read, text) {
   if (!read) return false;
   if (!(App.components && App.components.Toast)) return false;
-  // The person left the screen, or the project, while it was loading.
-  if (App.state.activePage !== read.page || currentProjectId() !== read.project) return false;
   const reports = App.ui.loadReports;
-  if (read.background) {
-    if (reports.said.has(read.key)) return true; // once, not every tick
-    reports.said.add(read.key);
-  }
+  // An older read of the same thing answering after a newer one started.
+  if (reports.newest.get(read.key) !== read.seq) return true;
+  // The person left the screen, or the project, while it was loading.
+  if (App.state.activePage !== read.page || currentProjectId() !== read.project) return true;
+  // A background read writes once; the x closing the line does not bring it back.
+  if (read.background && reports.said.has(read.key)) return true;
+  reports.said.add(read.key);
   reports.failed.set(read.key, { label: read.label, text: String(text), at: Date.now() });
   return App.ui.loadRender();
 };
@@ -1251,7 +1269,10 @@ App.ui.loadScreenChanged = function loadScreenChanged() {
   const now = Date.now();
   reports.said.clear();
   reports.failed.forEach((entry, key) => { if (now - entry.at >= 2000) reports.failed.delete(key); });
-  if (!reports.failed.size && App.components && App.components.Toast) App.components.Toast.take(App.ui.loadLineId());
+  if (App.components && App.components.Toast) {
+    if (!reports.failed.size) App.components.Toast.take(App.ui.loadLineId());
+    else App.ui.loadRender(); // fewer entries: the line names only what is left
+  }
 };
 
 App.ui.topicsFailedText = function topicsFailedText(why) {

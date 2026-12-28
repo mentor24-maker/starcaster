@@ -1335,16 +1335,21 @@ App.messaging = (function () {
       imageAssetOptionsLoaded = true;
       imageAssetOptionsProjectId = projectId;
     })();
-    imageAssetOptionsLoading = run;
     const read = App.ui.loadStart('load:thumbnail images');
-    try {
-      await run;
-      App.ui.loadOk(read);
-    } catch (err) {
-      App.ui.loadFailed(read, `Could not load thumbnail images: ${err.message}`);
-    } finally {
-      if (imageAssetOptionsLoading === run) imageAssetOptionsLoading = null;
-    }
+    // A second caller joins THIS promise, which reports the failure once and
+    // never rejects, so one failure is one error.
+    const reported = (async function () {
+      try {
+        await run;
+        App.ui.loadOk(read);
+      } catch (err) {
+        App.ui.loadFailed(read, `Could not load thumbnail images: ${err.message}`);
+      } finally {
+        if (imageAssetOptionsLoading === reported) imageAssetOptionsLoading = null;
+      }
+    })();
+    imageAssetOptionsLoading = reported;
+    return reported;
   }
 
   function formatDateForInput(isoValue) {
@@ -6585,7 +6590,10 @@ App.messaging = (function () {
     try {
       res = await api('/api/messaging/formats?limit=5000');
     } catch (err) {
+      // Reported once, here. The error still goes to the caller, marked so a
+      // caller that shows its own message for a failed refresh stays silent.
       App.ui.loadFailed(read, `Could not load messaging formats: ${err.message}`);
+      err.loadReported = true;
       throw err;
     }
     App.ui.loadOk(read);
@@ -6871,7 +6879,10 @@ App.messaging = (function () {
 
   async function refreshSimpleContent(config) {
     const ids = getSimpleContentIds(config);
-    const read = App.ui.loadStart(`load:${config.pluralLower}`);
+    // The Posts editor reads its own posts under 'load:posts'; this is a different read.
+    const read = config.key === 'posts'
+      ? App.ui.loadStart('load:simple posts', { label: 'posts' })
+      : App.ui.loadStart(`load:${config.pluralLower}`);
     try {
       const res = await api(`${config.endpoint}?limit=5000`);
       const key = config.responseKey;

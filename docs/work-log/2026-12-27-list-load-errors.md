@@ -25,3 +25,15 @@ the screen where the read started, not where it failed; the YouTube timer no
 longer takes back an error nobody has seen; Refresh Queue keeps the video you
 picked and only says "Refreshed" when both lists loaded; and Admin Users and CRM
 now report failed loads the same way.
+
+**Second send-back (Dec 28):** The review found seven more places where a load error could show on the wrong screen, come back after being closed, or vanish. These are fixed:
+
+- A slow answer for the previous client can no longer put that client's YouTube queue on screen.
+- Opening Admin Users or CRM and leaving before the read fails no longer writes an error on the screen you moved to.
+- Closing the YouTube Comments error no longer lets the next timer tick write it again.
+- The YouTube video list and the comment queue are now tracked as two reads, so a good queue read cannot hide a failed video list.
+- An older read of the same list answering late can no longer leave an error over a list that loaded.
+- A failed content-formats read gives one error, not two. A failed thumbnail read also gives one.
+- Opening another screen redraws the line so it names only the lists still failing.
+
+Also fixed: videos are labelled with the client noted before the request, the old client's schedule note is cleared on a switch, the Posts editor and the simple Posts list no longer share an error key, and retrying one failed list no longer pushes a "Post cloned" message away.

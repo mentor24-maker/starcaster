@@ -385,3 +385,135 @@ test('R5: closing the line forgets its entries, so the next failure is not joine
   h.App.ui.loadFailed(h.App.ui.loadStart('load:b', { implicit: true }), 'B failed');
   assert.deepEqual(h.lines(), ['B failed']);
 });
+
+// Rework round 2 ---------------------------------------------------------
+
+test('R12: a late SUCCESS from the previous client does not put its queue on the new client\'s screen', async () => {
+  const h = boot({ withYoutube: true });
+  h.App.state.activePage = 'youtubeCommentsPage';
+  h.w.document.getElementById('youtubeCommentsPage').classList.remove('hidden');
+  h.routes.set('GET /api/acquire/youtube-videos', async () => ({ videos: [] }));
+  let answerA;
+  h.routes.set('GET /api/engage/youtube-comment-agents', () => new Promise((res) => { answerA = res; }));
+  const first = h.App.youtubeComments.onPageActivated();           // client A: slow
+  await settle();
+  h.setProject('p2');
+  h.routes.set('GET /api/engage/youtube-comment-agents', async () => ({ agents: [agent('b1')] }));
+  await h.App.youtubeComments.onPageActivated();                   // client B: 1 entry
+  answerA({ agents: [agent('a1'), agent('a2'), agent('a3')] });    // A answers late, working
+  await first;
+  h.routes.set('GET /api/engage/youtube-comment-agents', async () => { throw new Error('down'); });
+  await h.App.youtubeComments.tick();                              // a failed tick
+  assert.match(h.w.document.getElementById('commentsAgentQueueSummary').textContent, /1 saved agent\b/);
+  assert.doesNotMatch(h.w.document.getElementById('commentsAgentQueueSummary').textContent, /3 saved/);
+});
+
+test('R13: Admin Users failing after the person left says nothing on the new screen (real admin.js)', async () => {
+  const h = boot();
+  h.App.state.activePage = 'adminPage';
+  h.App.notify = () => { h.w.App.ui.loadFailed.notified = true; h.App.components.Toast.show('NOTIFY ' + 'x', { type: 'error' }); };
+  h.w.eval(read('admin.js'));
+  let fail;
+  h.routes.set('GET /api/admin/platform-users', () => new Promise((_, rej) => { fail = rej; }));
+  const pending = h.App.admin.refresh();
+  h.page('messagingTagsPage');
+  fail(new Error('late'));
+  await pending;
+  assert.deepEqual(h.lines(), []);
+});
+
+test('R14: CRM failing after the person left says nothing on the new screen (real crm.js)', async () => {
+  const h = boot();
+  h.App.state.activePage = 'crmPage';
+  h.App.notify = () => { h.App.components.Toast.show('NOTIFY x', { type: 'error' }); };
+  h.w.eval(read('crm.js'));
+  let fail;
+  h.routes.set('GET /api/crm/configs', () => new Promise((_, rej) => { fail = rej; }));
+  const pending = Promise.resolve(h.App.crm.onPageActivated('crmPage')).catch(() => {});
+  h.page('messagingTagsPage');
+  fail(new Error('late'));
+  await settle();
+  assert.deepEqual(h.lines(), []);
+});
+
+test('R15: closing the line with its x does not let the next failing tick write it again', () => {
+  const h = boot();
+  const failTick = () => h.App.ui.loadFailed(h.App.ui.loadStart('q', { background: true }), 'tick failed');
+  // the person's own read failed first (not a background one)
+  h.App.ui.loadFailed(h.App.ui.loadStart('q', { implicit: true }), 'opened and failed');
+  closeFirst(h);
+  failTick();
+  assert.deepEqual(h.lines(), []);
+});
+
+test('R16: videos failing, queue loading, a save re-reading the queue: the videos failure stays', async () => {
+  const h = boot({ withYoutube: true });
+  h.App.state.activePage = 'youtubeCommentsPage';
+  h.routes.set('GET /api/acquire/youtube-videos', async () => { throw new Error('v down'); });
+  h.routes.set('GET /api/engage/youtube-comment-agents', async () => ({ agents: [] }));
+  await h.App.youtubeComments.onPageActivated();
+  assert.equal(h.lines().length, 1);
+  h.routes.set('POST /api/engage/youtube-comment-agents', async () => ({ agent: agent('new') }));
+  h.App.youtubeComments.openForRun({ run_id: 'r', video_url: U });
+  fillSchedule(h.w);
+  click(h.w, 'commentsSaveAgentBtn'); await settle();
+  closeFirst(h);   // the Saved card closes; the held error comes back, as in R1
+  assert.ok(h.lines().some((l) => /video list could not be loaded/.test(l)), JSON.stringify(h.lines()));
+});
+
+test('R17: an older read of a key answering late, working or failing, changes nothing', () => {
+  const h = boot();
+  const older = h.App.ui.loadStart('load:topics', { implicit: true });
+  const newer = h.App.ui.loadStart('load:topics', { implicit: true });
+  h.App.ui.loadOk(newer);
+  h.App.ui.loadFailed(older, 'old read failed');
+  assert.deepEqual(h.lines(), []);
+  // and an older success does not take back the newer one's failure
+  const o2 = h.App.ui.loadStart('load:tags', { implicit: true });
+  const n2 = h.App.ui.loadStart('load:tags', { implicit: true });
+  h.App.ui.loadFailed(n2, 'new read failed');
+  h.App.ui.loadOk(o2);
+  assert.deepEqual(h.lines(), ['new read failed']);
+});
+
+test('R18: one failure is not also reported by the page-activation catch (loadReported)', async () => {
+  const h = boot();
+  h.App.state.activePage = 'dashboardPage';
+  h.App.notify = (msg) => h.App.components.Toast.show(`NOTIFY ${msg}`, { type: 'error' });
+  h.App.manifests = [{ manifest: { id: 'm', label: 'Messaging', pageId: 'targetPage' }, onPageActivated: async () => {
+    const read = h.App.ui.loadStart('load:messaging formats');
+    h.App.ui.loadFailed(read, 'Could not load messaging formats: x');
+    const err = new Error('x'); err.loadReported = true; throw err;
+  } }];
+  const el = h.w.document.createElement('section'); el.id = 'targetPage'; el.className = 'app-page hidden';
+  h.w.document.body.appendChild(el);
+  h.App.setActivePage('targetPage');
+  await settle();
+  assert.deepEqual(h.lines(), ['Could not load messaging formats: x']);
+  closeFirst(h);
+  assert.deepEqual(h.lines(), []);
+});
+
+test('R19: an old failure and a fresh one share the line; opening another screen redraws it', () => {
+  const h = boot();
+  const origNow = Date.now;
+  let t = 1_000_000;
+  h.w.Date.now = () => t;
+  h.App.ui.loadFailed(h.App.ui.loadStart('load:old', { implicit: true }), 'old failed');
+  t += 5000;
+  h.App.ui.loadFailed(h.App.ui.loadStart('load:fresh', { implicit: true }), 'fresh failed');
+  assert.match(h.lines()[0], /2 lists could not be loaded/);
+  t += 500;
+  h.page('settingsPage');
+  assert.deepEqual(h.lines(), ['fresh failed']);
+  h.w.Date.now = origNow;
+});
+
+test('R20: retrying one of several failed lists does not push a Post cloned message away', () => {
+  const h = boot();
+  h.App.ui.loadFailed(h.App.ui.loadStart('load:a', { implicit: true }), 'A failed');
+  h.App.ui.loadFailed(h.App.ui.loadStart('load:b', { implicit: true }), 'B failed');
+  h.App.components.Toast.show('Post cloned', { type: 'success', duration: 0 });
+  h.App.ui.loadStart('load:a');                      // the person retries A
+  assert.match(h.strip().textContent, /Post cloned/);
+});
