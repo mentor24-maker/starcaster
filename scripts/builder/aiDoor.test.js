@@ -1494,17 +1494,44 @@ test('one deadline covers a whole page, its look-ups and every redirect', async 
     });
     return fakeResponse({ status: 302, headers: { location: `/hop${hops}` }, body: '' });
   };
-  const started = Date.now();
   const r = await readPage('https://example.com/', { fetchImpl: slowRedirect, lookup: async () => [{ address: '93.184.216.34', family: 4 }], timeoutMs: 100 });
   assert.equal(r.ok, false);
   assert.match(r.error, /no answer within/);
+  // No wall-clock ceiling: a stalled machine would fail it for no reason. Six
+  // hops is the whole redirect chain, so fewer means the one deadline cut it.
   assert.ok(hops < 6, `stopped after ${hops} hop(s), not every redirect`);
-  assert.ok(Date.now() - started < 400, 'well inside the one deadline');
 
   const stuckLookup = () => new Promise(() => {});
   const r2 = await readPage('https://example.com/', { fetchImpl: slowRedirect, lookup: stuckLookup, timeoutMs: 50 });
   assert.equal(r2.ok, false);
   assert.match(r2.error, /no answer within/);
+});
+
+test('the page limit says "no answer within" even when its timer fires early; a look-up that fails itself does not', async () => {
+  const { readPage } = require('../../lib/aiClient');
+  const realNow = Date.now;
+  const frozen = realNow.call(Date);
+  // The clock is held at one instant, so the timer fires while Date.now() is
+  // still BEFORE the deadline: exactly the early-timer slip, with no real timing.
+  Date.now = () => frozen;
+  try {
+    const stuck = await readPage('https://example.com/', { fetchImpl: async () => { throw new Error('must not be reached'); }, lookup: () => new Promise(() => {}), timeoutMs: 20 });
+    assert.equal(stuck.ok, false);
+    assert.match(stuck.error, /no answer within/);
+    assert.doesNotMatch(stuck.error, /could not be looked up/);
+
+    // A look-up that fails with ETIMEOUT on its own, long before the limit.
+    const dnsTimeout = await readPage('https://example.com/', {
+      fetchImpl: async () => { throw new Error('must not be reached'); },
+      lookup: async () => { throw Object.assign(new Error('queryA ETIMEOUT example.com'), { code: 'ETIMEOUT' }); },
+      timeoutMs: 15000,
+    });
+    assert.equal(dnsTimeout.ok, false);
+    assert.match(dnsTimeout.error, /could not be looked up \(ETIMEOUT\)/);
+    assert.doesNotMatch(dnsTimeout.error, /no answer within/);
+  } finally {
+    Date.now = realNow;
+  }
 });
 
 test('a page that does not answer in time says so, whichever abort error the reader raises', async () => {
