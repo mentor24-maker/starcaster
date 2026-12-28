@@ -438,6 +438,7 @@ App.assetAssociations = (function assetAssociationsModule() {
       renderLinkedAssociations();
       return;
     }
+    const read = App.ui.loadStart('load:associations');
     try {
       const res = await api(`/api/assets/${encodeURIComponent(activeAsset.id)}/associations`);
       associations = Array.isArray(res?.associations)
@@ -445,9 +446,10 @@ App.assetAssociations = (function assetAssociationsModule() {
         : Array.isArray(res?.data)
           ? res.data
           : [];
+      App.ui.loadOk(read);
     } catch (err) {
       associations = [];
-      notify(`Could not load associations: ${err.message}`, true);
+      App.ui.loadFailed(read, `Could not load associations: ${err.message}`);
     }
     renderLinkedAssociations();
   }
