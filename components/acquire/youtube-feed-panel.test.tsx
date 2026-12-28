@@ -372,4 +372,86 @@ describe("screen", () => {
     expect(text).toMatch(/could not be read/);
     expect(text).not.toContain("Everything bookmarked has been sent");
   });
+
+  const wrapApi = (fn: (real: (p: string, o?: { method?: string; body?: string }) => Promise<unknown>, path: string, o?: { method?: string; body?: string }) => Promise<unknown>) => {
+    const app = (window as unknown as { App: { api: (p: string, o?: { method?: string; body?: string }) => Promise<unknown> } }).App;
+    const real = app.api;
+    app.api = (path, o) => fn(real, path, o);
+  };
+  const setStatus = async (value: string) => {
+    const select = host.querySelector('select[aria-label="Status"]') as HTMLSelectElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, value);
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await settle();
+  };
+
+  it("an old tag error does not stop the next page loading after the first page is cleared", async () => {
+    wrapApi(async (real, path, o) => {
+      if (path === "/api/activity-items/tags") throw new Error("tag service down");
+      return real(path, o);
+    });
+    await mount();
+    await click(box("Video 1"));
+    // Type a tag name so the tag call is actually made.
+    const tagInput = host.querySelector('input[aria-label="Tag for ticked videos"]') as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(tagInput, "tennis");
+      tagInput.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click(button("Tag Ticked"));
+    await settle();
+    expect(host.textContent).toContain("tag service down");
+    await click(host.querySelector('input[aria-label="Tick all videos shown"]'));
+    await click(button("Skip Selected"));
+    await settle();
+    // 10 videos were still New behind the first page: they must show, not a blank list.
+    expect(host.querySelectorAll("tbody tr").length).toBe(10);
+    expect(rows.filter((r) => r.feedStatus === "new").length).toBe(10);
+  });
+
+  it("Skip Selected leaves a Sent video alone and says how many it left", async () => {
+    rows[0].feedStatus = "sent";
+    await mount();
+    await setStatus("all");
+    await click(host.querySelector('input[aria-label="Tick all videos shown"]'));
+    await click(button("Skip Selected"));
+    await settle();
+    expect(rows[0].feedStatus).toBe("sent");
+    expect(rows[1].feedStatus).toBe("skipped");
+    expect(host.textContent).toMatch(/1 not New was left alone/);
+  });
+
+  it("skipping while the next page is on its way still ends with every video shown", async () => {
+    rows = rows.slice(0, 55).concat(Array.from({ length: 65 }, (_, i) => video(100 + i)));
+    let release!: () => void;
+    wrapApi(async (real, path, o) => {
+      const answer = await real(path, o);
+      if (path === "/api/activity-items/feed-status") await new Promise<void>((r) => { release = r; });
+      return answer;
+    });
+    await mount();
+    await click(box("Video 1")); await click(box("Video 2")); await click(box("Video 3"));
+    await click(button("Skip Selected"));
+    await click(button("Load More"));
+    await settle();
+    release();
+    await settle();
+    // 120 videos, 3 skipped: all 117 must be reachable.
+    while (button("Load More")) { await click(button("Load More")); await settle(); }
+    expect(host.querySelectorAll("tbody tr").length).toBe(117);
+    expect(host.querySelector('[data-testid="feed-count"]')?.textContent).toBe("117 of 117 videos · 0 ticked");
+  });
+
+  it("more than 500 ticked are skipped in batches, none refused", async () => {
+    rows = Array.from({ length: 520 }, (_, i) => video(i + 1));
+    await mount();
+    while (button("Load More")) { await click(button("Load More")); await settle(); }
+    await click(host.querySelector('input[aria-label="Tick all videos shown"]'));
+    await click(button("Skip Selected"));
+    await settle();
+    expect(rows.filter((r) => r.feedStatus === "skipped").length).toBe(520);
+    expect(calls.filter((c) => c.includes("feed-status")).length).toBe(2);
+  });
 });

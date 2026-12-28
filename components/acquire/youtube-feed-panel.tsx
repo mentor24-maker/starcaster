@@ -178,7 +178,12 @@ export default function YoutubeFeedPanel() {
   const [heldStatus, setHeldStatus] = useState<HeldStatus>('pending');
   const removals = useRef(0);
   const [loadingMore, setLoadingMore] = useState(false);
+  // `error` is why the LIST could not be read; `actionError` is why a tag, skip or send failed.
+  // They are kept apart so an old action error can never stop the next page loading.
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const writing = useRef(0);
+  const deferred = useRef<{ filters: FeedFilters; offset: number } | null>(null);
   const [message, setMessage] = useState('');
   const [tags, setTags] = useState<ActivityTag[]>([]);
   const [draft, setDraft] = useState<FeedFilters>(DEFAULT_FEED_FILTERS);
@@ -196,11 +201,14 @@ export default function YoutubeFeedPanel() {
   const loadTags = useCallback(async () => {
     const api = getApi();
     if (!api) return;
+    const mine = epoch.current;
     try {
       const reply = await api('/api/activity-tags');
+      if (mine !== epoch.current) return;
       setTags(Array.isArray(reply?.data) ? (reply.data as ActivityTag[]) : []);
     } catch (err) {
-      setError(`The tag list could not be read, so the Tag filter is empty: ${errorText(err, 'unknown error')}`);
+      if (mine !== epoch.current) return;
+      setActionError(`The tag list could not be read, so the Tag filter is empty: ${errorText(err, 'unknown error')}`);
     }
   }, []);
 
@@ -249,6 +257,9 @@ export default function YoutubeFeedPanel() {
         reply = await api(`${ITEMS_PATH}?${feedQuery(filters, at, zone())}`);
       }
       if (mine !== seq.current) return;
+      // A skip or send is still saving: this page may have been read before or after it, so it
+      // is not trusted. Read again from the corrected place once the write has landed.
+      if (writing.current > 0) { deferred.current = { filters, offset }; return; }
       const data = (reply?.data || {}) as Partial<ListReply>;
       const page = Array.isArray(data.items) ? data.items : [];
       nextOffset.current = at + page.length;
@@ -303,7 +314,7 @@ export default function YoutubeFeedPanel() {
     const onSwitch = () => {
       seq.current += 1; epoch.current += 1; stopRef.current = true; nextOffset.current = 0;
       setItems([]); setTags([]); setTotal(0); setHasMore(false); setNotice(''); setError('');
-      setMessage(''); setNotes({}); setTicked(new Set()); setProgress(''); setSending(false); setHeld(null); setHeldStatus('pending'); heldSeq.current += 1; removals.current += 1;
+      setMessage(''); setActionError(''); deferred.current = null; setNotes({}); setTicked(new Set()); setProgress(''); setSending(false); setHeld(null); setHeldStatus('pending'); heldSeq.current += 1; removals.current += 1;
       setDraft(DEFAULT_FEED_FILTERS); setApplied(DEFAULT_FEED_FILTERS);
       if (isShown(hostRef.current)) { void loadPage(DEFAULT_FEED_FILTERS, 0); void loadTags(); }
     };
@@ -339,48 +350,79 @@ export default function YoutubeFeedPanel() {
     const api = getApi();
     if (!api || !ids.length) return false;
     const mine = epoch.current;
-    const reply = await api(`${ITEMS_PATH}/feed-status`, { method: 'POST', body: JSON.stringify({ itemIds: ids, status }) });
-    // The project changed while this was saving: the new project's list and total are not ours to change.
-    if (mine !== epoch.current) return false;
-    const result = (reply?.data || {}) as { items?: Array<{ id: string; feedStatus: FeedStatus }> };
-    const back = new Map((result.items || []).map((r) => [r.id, r.feedStatus]));
-    const hide = appliedRef.current.status !== 'all' && appliedRef.current.status !== status;
-    // Rows leaving the list shift every later row up, so the next page starts that much earlier.
-    if (hide) {
-      const leaving = itemsRef.current.filter((i) => back.has(i.id)).length;
-      nextOffset.current = Math.max(0, nextOffset.current - leaving);
-      if (leaving) removals.current += 1;
+    // Under way from the moment it is sent, so a page that comes back meanwhile is not trusted.
+    writing.current += 1;
+    try {
+      const reply = await api(`${ITEMS_PATH}/feed-status`, { method: 'POST', body: JSON.stringify({ itemIds: ids, status }) });
+      // The project changed while this was saving: the new project's list and total are not ours to change.
+      if (mine !== epoch.current) return false;
+      const result = (reply?.data || {}) as { items?: Array<{ id: string; feedStatus: FeedStatus }> };
+      const back = new Map((result.items || []).map((r) => [r.id, r.feedStatus]));
+      const hide = appliedRef.current.status !== 'all' && appliedRef.current.status !== status;
+      // Rows leaving the list shift every later row up, so the next page starts that much earlier.
+      if (hide) {
+        const leaving = itemsRef.current.filter((i) => back.has(i.id)).length;
+        nextOffset.current = Math.max(0, nextOffset.current - leaving);
+        if (leaving) removals.current += 1;
+      }
+      setItems((list) => list
+        .map((i) => (back.has(i.id) ? { ...i, feedStatus: back.get(i.id) } : i))
+        .filter((i) => !(hide && back.has(i.id))));
+      if (hide) setTotal((n) => Math.max(0, n - back.size));
+      setTicked((old) => { const next = new Set(old); ids.forEach((id) => next.delete(id)); return next; });
+      return back.size === ids.length;
+    } finally {
+      writing.current -= 1;
+      if (writing.current === 0 && deferred.current) {
+        const again = deferred.current;
+        deferred.current = null;
+        void loadPage(again.filters, again.offset === 0 ? 0 : nextOffset.current);
+      }
     }
-    setItems((list) => list
-      .map((i) => (back.has(i.id) ? { ...i, feedStatus: back.get(i.id) } : i))
-      .filter((i) => !(hide && back.has(i.id))));
-    if (hide) setTotal((n) => Math.max(0, n - back.size));
-    setTicked((old) => { const next = new Set(old); ids.forEach((id) => next.delete(id)); return next; });
-    return back.size === ids.length;
-  }, []);
+  }, [loadPage]);
 
   const skip = async (ids: string[], status: 'skipped' | 'new') => {
     const mine = epoch.current;
+    setActionError('');
+    // Skipping only touches videos that are New: a Sent video must not become Skipped.
+    let todo = ids;
+    let left = 0;
+    if (status === 'skipped') {
+      const isNew = new Set(itemsRef.current.filter((i) => (i.feedStatus || 'new') === 'new').map((i) => i.id));
+      todo = ids.filter((id) => isNew.has(id));
+      left = ids.length - todo.length;
+    }
+    if (!todo.length) {
+      setMessage(left ? `Nothing skipped: ${left === 1 ? 'that video is' : `those ${left} videos are`} not New, so ${left === 1 ? 'it was' : 'they were'} left alone.` : '');
+      return;
+    }
     try {
-      const ok = await writeStatus(ids, status);
-      if (mine !== epoch.current) return;
-      const n = ids.length;
+      let all = true;
+      // The server takes up to TAG_BATCH videos a call.
+      for (const part of chunk(todo, TAG_BATCH)) {
+        const ok = await writeStatus(part, status);
+        if (mine !== epoch.current) return;
+        all = all && ok;
+      }
+      const n = todo.length;
       const noun = n === 1 ? 'video' : 'videos';
-      if (ok) setMessage(status === 'skipped' ? `Skipped ${n} ${noun}. Choose "Skipped" under Status to find ${n === 1 ? 'it' : 'them'} and undo.` : `Put ${n} ${noun} back in New.`);
-      else setError('Some of those videos could not be found, so they were left as they were.');
+      const leftNote = left ? ` ${left} not New ${left === 1 ? 'was' : 'were'} left alone.` : '';
+      if (all) setMessage((status === 'skipped' ? `Skipped ${n} ${noun}. Choose "Skipped" under Status to find ${n === 1 ? 'it' : 'them'} and undo.` : `Put ${n} ${noun} back in New.`) + leftNote);
+      else setActionError('Some of those videos could not be found, so they were left as they were.');
     } catch (err) {
-      setError(`The change did not save, so nothing was changed: ${errorText(err, 'unknown error')}`);
+      if (mine !== epoch.current) return;
+      setActionError(`The change did not save, so nothing was changed: ${errorText(err, 'unknown error')}`);
     }
   };
 
   const sendTicked = async () => {
     const api = getApi();
     const chosen = items.filter((i) => ticked.has(i.id));
-    if (!api) { setError('The admin app is still loading — try again in a moment.'); return; }
+    if (!api) { setActionError('The admin app is still loading — try again in a moment.'); return; }
     if (!chosen.length) { setMessage('Tick at least one video first.'); return; }
     const mine = epoch.current;
     stopRef.current = false;
-    setSending(true); setError(''); setMessage(''); setNotes({});
+    setSending(true); setActionError(''); setMessage(''); setNotes({});
     let sent = 0;
     let notSent = 0;
     let gone = 0;
@@ -462,17 +504,26 @@ export default function YoutubeFeedPanel() {
     const api = getApi();
     if (!api || !ids.length) return;
     const mine = epoch.current;
-    setError(''); setMessage('');
+    setActionError(''); setMessage('');
     try {
-      const reply = await api(`${ITEMS_PATH}/tags`, { method: 'POST', body: JSON.stringify({ itemIds: ids.slice(0, TAG_BATCH), add, remove }) });
-      if (mine !== epoch.current) return;
-      const result = (reply?.data || {}) as { items?: Array<{ id: string; tags: ActivityTag[] }> };
-      const byId = new Map((result.items || []).map((r) => [r.id, r.tags]));
+      const byId = new Map<string, ActivityTag[]>();
+      const total: Parameters<typeof tagResultMessage>[0] = {};
+      for (const part of chunk(ids, TAG_BATCH)) {
+        const reply = await api(`${ITEMS_PATH}/tags`, { method: 'POST', body: JSON.stringify({ itemIds: part, add, remove }) });
+        if (mine !== epoch.current) return;
+        const result = (reply?.data || {}) as typeof total & { items?: Array<{ id: string; tags: ActivityTag[] }> };
+        (result.items || []).forEach((r) => byId.set(r.id, r.tags));
+        total.tagged = (total.tagged || 0) + (result.tagged || 0);
+        total.alreadyTagged = (total.alreadyTagged || 0) + (result.alreadyTagged || 0);
+        total.untagged = (total.untagged || 0) + (result.untagged || 0);
+        total.notFound = [...(total.notFound || []), ...(result.notFound || [])];
+        total.unknownTags = Array.from(new Set([...(total.unknownTags || []), ...(result.unknownTags || [])]));
+      }
       setItems((list) => list.map((i) => (byId.has(i.id) ? { ...i, tags: byId.get(i.id) || [] } : i)));
-      setMessage(tagResultMessage(reply?.data as never, { add, remove: remove.map((r) => tags.find((t) => t.id === r)?.tag || r) }));
+      setMessage(tagResultMessage(total, { add, remove: remove.map((r) => tags.find((t) => t.id === r)?.tag || r) }));
       void loadTags();
     } catch (err) {
-      if (mine === epoch.current) setError(`The tag change did not save, so nothing was changed: ${errorText(err, 'unknown error')}`);
+      if (mine === epoch.current) setActionError(`The tag change did not save, so nothing was changed: ${errorText(err, 'unknown error')}`);
     }
   };
 
@@ -546,6 +597,7 @@ export default function YoutubeFeedPanel() {
           <button type="button" className="btn btn-sm" onClick={() => { stopRef.current = true; }}>Stop After This Batch</button>
         </p>
       ) : null}
+      {actionError ? <p className="activity-list-error" role="alert">{actionError}</p> : null}
       {error ? <p className="activity-list-error" role="alert">{error}</p> : null}
       {message ? <p className="activity-list-notice" role="status">{message}</p> : null}
 
@@ -553,8 +605,10 @@ export default function YoutubeFeedPanel() {
         <p className="activity-list-empty">Loading the Feed…</p>
       ) : items.length === 0 && hasMore && !error ? (
         <p className="activity-list-empty">Loading the next videos…</p>
+      ) : items.length === 0 && hasMore ? (
+        <p className="activity-list-empty"><button type="button" className="btn" onClick={() => void loadPage(appliedRef.current, nextOffset.current)}>Try Again</button></p>
       ) : items.length === 0 ? (
-        error ? null : <p className="activity-list-empty" data-testid="feed-empty">{emptyFeedMessage(applied, tags, notice, held, heldStatus)}</p>
+        error ? <p className="activity-list-empty"><button type="button" className="btn" onClick={() => void loadPage(appliedRef.current, 0)}>Try Again</button></p> : <p className="activity-list-empty" data-testid="feed-empty">{emptyFeedMessage(applied, tags, notice, held, heldStatus)}</p>
       ) : (
         <div className="table-wrap">
           <table>
