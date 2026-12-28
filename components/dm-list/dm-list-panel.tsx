@@ -268,7 +268,7 @@ export default function DmListPanel() {
         return;
       }
       setFlagged((s) => new Set(s).add(contact.id));
-      setNotice(`Flagged ${contact.name} — they are flagged.`);
+      setNotice(`Flagged ${contact.name}.`);
     } catch (err) {
       if (mine !== epoch.current) return;
       setError(`${contact.name} was not flagged: ${errorText(err, 'unknown error')}`);
