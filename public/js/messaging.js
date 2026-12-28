@@ -1304,8 +1304,12 @@ App.messaging = (function () {
     const pickerInputs = Object.keys(ASSET_PICKER_CONFIGS)
       .map((id) => document.getElementById(id))
       .filter(Boolean);
+    let read = null;
     const run = (async function () {
       await ensureMessagingProjectContext();
+      // Started only now: the project is known, so the read is not taken for
+      // a project switch and its failure is shown.
+      read = App.ui.loadStart('load:thumbnail images');
       const projectId = cleanText(state.currentProjectId);
       if (imageAssetOptionsLoaded && imageAssetOptionsProjectId === projectId && !force) {
         pickerInputs.forEach((input) => {
@@ -1335,7 +1339,6 @@ App.messaging = (function () {
       imageAssetOptionsLoaded = true;
       imageAssetOptionsProjectId = projectId;
     })();
-    const read = App.ui.loadStart('load:thumbnail images');
     // A second caller joins THIS promise, which reports the failure once and
     // never rejects, so one failure is one error.
     const reported = (async function () {
@@ -6550,6 +6553,8 @@ App.messaging = (function () {
           notify('Content format deleted');
           await refreshMessagingFormats();
         } catch (err) {
+          // A failed re-read already said so on the load line: one failure, one error.
+          if (err && err.loadReported) return;
           notify(err.message, true);
         }
       }, { danger: true });
@@ -9927,6 +9932,8 @@ App.messaging = (function () {
           resetMessagingFormatForm();
           await refreshMessagingFormats();
         } catch (err) {
+          // A failed re-read already said so on the load line: one failure, one error.
+          if (err && err.loadReported) return;
           notify(err.message, true);
         }
       });

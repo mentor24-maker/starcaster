@@ -48,3 +48,14 @@ Reviewers found the last few ways a "could not load" line could still go wrong, 
 - On YouTube Comments, a timer read that began before a save and answers after it no longer puts the old schedule back, and switching client no longer keeps the previous client's agent.
 
 Five new tests (R21 to R25) run the real scripts; each was broken once on purpose and failed.
+
+### Rework round 4 (2026-12-28)
+
+Dane chose one more round limited to four fixes found in review:
+
+- YouTube Comments: opening the screen again after a save whose re-read failed keeps the schedule just saved, instead of putting the old one back.
+- Messaging thumbnail images: the read now starts once the project is known, so a failure is shown instead of silently dropped.
+- Messaging formats: a failed re-read after saving or deleting a format gives one error, not two.
+- YouTube Comments: an older queue read that answers last no longer makes an empty queue say it could not be loaded.
+
+Four new tests (R26 to R29) run the real code; each was broken once on purpose and failed.

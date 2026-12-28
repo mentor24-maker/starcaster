@@ -609,3 +609,90 @@ test('R25: after a client switch a queue with no agent for the video does not ke
   const posts = h.calls.filter((c) => c.key === 'POST /api/engage/youtube-comment-agents');
   assert.equal(posts[0].body.agentId, '');
 });
+
+test('R26: after a save whose re-read failed, opening the screen again keeps the schedule just saved', async () => {
+  const h = boot({ withYoutube: true });
+  h.App.state.activePage = 'youtubeCommentsPage';
+  h.routes.set('GET /api/acquire/youtube-videos', async () => ({ videos: [{ video_url: U, title: 't' }] }));
+  h.routes.set('GET /api/engage/youtube-comment-agents', async () => ({ agents: [agent('old')] }));
+  await h.App.youtubeComments.onPageActivated();
+  h.App.youtubeComments.openForRun({ run_id: 'r', video_url: U });
+  await settle();
+  h.routes.set('POST /api/engage/youtube-comment-agents', async () => ({ agent: agent('new') }));
+  h.routes.set('GET /api/engage/youtube-comment-agents', async () => { throw new Error('outage'); });
+  fillSchedule(h.w);
+  click(h.w, 'commentsSaveAgentBtn'); await settle();
+  await h.App.youtubeComments.openPage();            // opened again, reads still fail
+  fillSchedule(h.w);
+  click(h.w, 'commentsSaveAgentBtn'); await settle();
+  const posts = h.calls.filter((c) => c.key === 'POST /api/engage/youtube-comment-agents');
+  assert.equal(posts[posts.length - 1].body.agentId, 'new');
+});
+
+// The thumbnail loader and the format catch blocks live inside messaging.js's
+// closure, so the REAL source of each is cut out and run (as R21 does for app.js).
+function messagingSlice(startMarker, endMarker) {
+  const src = read('messaging.js');
+  const a = src.indexOf(startMarker);
+  const b = src.indexOf(endMarker, a);
+  assert.ok(a > 0 && b > a, `markers found: ${startMarker}`);
+  return src.slice(a, b);
+}
+
+test('R27: the thumbnail read is started after the project is known, so its failure is shown', async () => {
+  const h = boot();
+  const code = messagingSlice('  async function loadThumbnailOptions', '  function formatDateForInput');
+  h.App.state.currentProjectId = '';
+  let proj = '';                                       // no project known to the page yet
+  h.App.projectContext = { getSessionProjectId: () => proj };
+  h.routes.set('GET /api/projects/current', async () => { proj = 'p1'; return { project: { id: 'p1' } }; });
+  h.routes.set('GET /api/assets', async () => { throw new Error('assets down'); });
+  const ctx = `(async () => {
+    const state = App.state; const api = App.api; const cleanText = (v) => String(v || '').trim();
+    const ASSET_PICKER_CONFIGS = {};
+    let imageAssetOptionsLoading = null, imageAssetOptionsLoaded = false, imageAssetOptionsProjectId = '';
+    let allImageAssets = [], articleBannerAssets = [], tweetImageAssets = [];
+    ${messagingSlice('  async function ensureMessagingProjectContext', '  async function loadThumbnailOptions')}
+    ${code}
+    await loadThumbnailOptions({ force: true });
+  })()`;
+  await h.w.eval(ctx);
+  assert.deepEqual(h.lines(), ['Could not load thumbnail images: assets down']);
+});
+
+test('R28: a failed formats re-read after a save or delete is one error, not two', async () => {
+  const h = boot();
+  const src = read('messaging.js');
+  const re = /await refreshMessagingFormats\(\);\s*\} catch \(err\) \{([\s\S]*?)\n        \}/g;
+  const bodies = [...src.matchAll(re)].map((m) => m[1]);
+  assert.equal(bodies.length, 2, 'the delete and the save both re-read formats');
+  const notified = [];
+  h.w.notify = (m) => notified.push(m);
+  for (const body of bodies) {
+    await h.w.eval(`(function () { const notify = window.notify; const err = new Error('x'); err.loadReported = true; ${body.replace(/\breturn;?/g, 'return;')} })()`);
+  }
+  assert.deepEqual(notified, []);
+  // and a failure that is the save's own is still shown
+  await h.w.eval(`(function () { const notify = window.notify; const err = new Error('save failed'); ${bodies[0]} })()`);
+  assert.deepEqual(notified, ['save failed']);
+});
+
+test('R29: an older queue read that answers last does not make an empty queue say it failed', async () => {
+  const h = boot({ withYoutube: true });
+  h.App.state.activePage = 'youtubeCommentsPage';
+  h.w.document.getElementById('youtubeCommentsPage').classList.remove('hidden');
+  h.routes.set('GET /api/acquire/youtube-videos', async () => ({ videos: [{ video_url: U, title: 't' }] }));
+  h.routes.set('GET /api/engage/youtube-comment-agents', async () => ({ agents: [] }));
+  await h.App.youtubeComments.onPageActivated();
+  let answerOld;
+  h.routes.set('GET /api/engage/youtube-comment-agents', () => new Promise((res) => { answerOld = res; }));
+  const tick = h.App.youtubeComments.tick();           // the older read, still waiting
+  await settle();
+  h.routes.set('GET /api/engage/youtube-comment-agents', async () => ({ agents: [] }));
+  click(h.w, 'commentsRefreshQueueBtn'); await settle();   // the newer read works
+  answerOld({ agents: [] });                           // the older one answers last
+  await tick;
+  const text = h.w.document.getElementById('commentsAgentQueueList').textContent;
+  assert.doesNotMatch(text, /could not be loaded/);
+  assert.deepEqual(h.lines(), []);
+});

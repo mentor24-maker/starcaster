@@ -134,7 +134,12 @@ App.youtubeComments = (function () {
       state.acquireYoutubeVideos = videoRows;
       state.acquireYoutubeVideosProject = project;
     }
-    if (which.agents) agentsReadFailed = !got.agents;
+    // Only a read that really failed says so; a superseded read (neither read
+    // nor failed) leaves the flag as it was.
+    if (which.agents) {
+      if (got.agents) agentsReadFailed = false;
+      else if (errors.agents) agentsReadFailed = true;
+    }
     if (which.agents && got.agents) {
       // Another client's list was on screen: its agent is not this client's.
       
@@ -537,8 +542,10 @@ App.youtubeComments = (function () {
   async function openPage(options) {
     sourcePageId = String(options?.sourcePage || sourcePageId || 'acquireYoutubePage');
     updateBackButton();
-    await readLists({ videos: true, agents: true }, { implicit: true });
-    currentAgent = matchingAgent(currentRun && currentRun.video_url) || currentAgent;
+    const opened = await readLists({ videos: true, agents: true }, { implicit: true });
+    // Only a list that was READ may choose the agent; after a failed read the
+    // list is older than the schedule just saved.
+    if (opened.agents) currentAgent = matchingAgent(currentRun && currentRun.video_url) || currentAgent;
     updateScheduleStatusFromAgent();
     updateScheduleUi();
     startQueuePolling();
