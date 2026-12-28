@@ -2350,7 +2350,7 @@ App.contacts = (function () {
           const row = document.createElement('div');
           row.className = 'form-row';
           row.style.display = 'grid';
-          row.style.gridTemplateColumns = '160px minmax(0, 1fr)';
+          row.style.gridTemplateColumns = 'minmax(0, 160px) minmax(0, 1fr)';
           row.style.alignItems = 'center';
           row.style.columnGap = '0.75rem';
 
@@ -2362,7 +2362,7 @@ App.contacts = (function () {
 
           const controls = document.createElement('div');
           controls.className = 'grid-form';
-          controls.style.gridTemplateColumns = 'minmax(180px, 220px) minmax(0, 1fr)';
+          controls.style.gridTemplateColumns = 'minmax(0, 220px) minmax(0, 1fr)';
 
           if (isEngagementField(key)) {
             const fieldConfig = ENGAGEMENT_FILTER_FIELDS.find((field) => field.key === key) || { options: [] };

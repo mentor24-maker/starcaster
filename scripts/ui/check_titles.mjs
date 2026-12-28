@@ -71,6 +71,10 @@ try {
   // ~180 screens can pass it. A refused screen draws half its data, so it is
   // never judged: wait out the minute and open it again, and only when it is
   // refused three times in a row say the instrument was blind.
+  // A misspelled --screen id would match nothing and print "0 screens judged"
+  // like a clean run. Say so instead, naming the id.
+  if (ONLY && !ids.includes(ONLY)) blind.push(`--screen ${ONLY}: no such screen id, so nothing was checked`);
+
   for (const id of ids) {
     if (ONLY && id !== ONLY) continue;
     let m = null;

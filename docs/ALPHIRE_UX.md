@@ -154,6 +154,8 @@ one `<h1>` is the card's heading at 20px.
 
 ## Settled later, not here
 
+(Superseded by the table at the end of this file, SC-1182: the series is finished and what is left is listed there.)
+
 - `legacy.css` loads last and has a `:root` that sets `--border` (`#0f4f8f`) and
   `--muted` (`#445465`). Alphire UX says those two values go (Appendix B). They
   are kept for now because removing them repaints most admin borders and
@@ -424,3 +426,110 @@ Substack notes and YouTube outreach.
   `public/js/builder.js`, `public/js/richtext.js`, `components/builder/**`,
   `components/builder-*` and `components/admin-builder-editor.tsx`.
 - Tests: `components/admin-dialog.test.ts`, `scripts/builder/uiDoctrinePopups.test.js`.
+
+## Is the switch finished? Every rule, met or exception (SC-1182)
+
+**Measured 2026-12-27** on this branch, with the fixture project (made-up data,
+nobody's real records). A browser walked all 183 admin screens at **1440 and 1024
+pixels wide** and recorded, per screen: sideways page scroll, filter bars that
+wrap or are cut off, tab bars without `role`, sort headings without `aria-sort`,
+icons thicker than stroke 1, button words not in Title Case, images without alt
+text, clickable `div`s and inline `style=""`. Its numbers are quoted below.
+Phones (10.10) are not decided by the rulebook and were not measured.
+
+"Check" names what reads it: **`check:ui`** is `npm run check:ui`
+(`scripts/check_ui_doctrine.cjs`, rule id in brackets); **`check:alphire-ux`**
+fixes the base values; **`check:titles`** walks every screen's heading sizes;
+**sweep** is the 2026-12-27 walk above, not a standing check.
+
+| Rule | Status | Checked by, or the reason |
+|---|---|---|
+| 1.1 to 1.4 Title Case | Met, 4 exceptions | Sweep: 183 screens, buttons and tabs in code and markup are Title Case except Builder extension pages (Populate Titles, SEO Alt Text: "Select all", "Preview (all pages)" etc.; Builder, 11.1), Engage Comment Responses "To write" and the product word "eBook". No standing check on admin text. |
+| 2.1 No literal colour or size | Exception | `check:ui` [R3], [R8] stop new literals only. Old literals remain in `legacy.css` (the base file for published pages too), so they cannot be swept without touching client sites. |
+| 2.2, 2.3, 0.x Base values | Met | `check:alphire-ux`: 91 values match the lock; none is readable by a published page. |
+| 2.4 Readable text | Met | The values are the rulebook's (`check:alphire-ux`). Individual screens' own colours were not measured. |
+| 2.5, 2.6 Font, own tokens | Met | `check:alphire-ux`. |
+| 2.7 No light grey borders | Exception | Base value is dark (`check:alphire-ux`); `legacy.css` still carries `--border` `#0f4f8f` and `--muted` (see "Settled later"). |
+| 3.1, 3.2, 3.4, 3.5 Button kinds, shape, disabled | Met | `check:ui` [B1], [B2] (all admin files and panels; named exceptions listed in the script). |
+| 3.3 Two heights, 3.8 icon buttons | Met | [B2], plus the rules at the end of the button system in `legacy.css`. |
+| 3.6 Visible focus | Met by the stylesheet, not measured on each screen | `legacy.css` button focus ring. |
+| 3.7 One main action | Met by eye on the screens seen; no check | Not measured by the sweep. |
+| 3.9 Choice in a dialog | Met | [B2]; `admin-dialog.test.ts`. |
+| 3.10 Row actions are icons | Met | The one icon table `App.ACTION_ICONS` (`public/js/core.js`). |
+| 3.11 Not-a-kind list | Met | Named in [B2]. |
+| 4.1 to 4.3 Title row | Met | `check:ui` [H1]; `check:titles`. |
+| 4.4 Three heading levels | Met | `check:titles`; `adminHeadingFence.test.js` keeps clients' content out. |
+| 4.5 No spaced capitals or pill headings | Met | [H1]. |
+| 4.6 Busy toolbar | Exception | See 8.10: three bars are not one row. |
+| 5.1, 5.2 Tab bar and tab | Met by the stylesheet | `_tabs.css`. |
+| 5.3 Tabs reachable | Met | Sweep: 0 `.tab-bar` without `role="tablist"` on 183 screens at both widths. |
+| 6.1 A label on every box | Met | `check:ui` [F1] (pages, scripts, panels); `uiDoctrineBoxLabels.test.js`. |
+| 6.2, 6.3, 6.4 Label place, alignment, box size | Exception | Only forms listed under "Forms" above are moved; the rest keep their widths. See "Left alone, with the reason". |
+| 6.5, 6.7, 6.8, 6.9 Box style, radios, label wrap, control choice | Met by the stylesheet, not measured everywhere | `_forms.css`; no check. |
+| 6.6 Nothing overlaps or is pushed out of view | Exception | Sweep: the Contacts Explore filters pushed past the window at 1024 (**fixed here**: `public/js/contacts.js`); the YouTube miner filter checkboxes (Acquire, YouTube) spill out of a 67px column (215px of content), same at both widths. |
+| 6.10 Label wrapping setting | Met | `data-label-wrap` on checked forms ("Forms" above). |
+| 7.1 One strip | Met | `check:ui` [M1]; `admin-messages.test.ts`. |
+| 7.2 After a Save | Met | `App.components.SavedNotice`; no check. |
+| 7.3, 7.4 Error and empty-state wording | Exception | Wording is by eye; two known leftovers are in "Open after the series". |
+| 7.5 Ask when ambiguous | Met | [P1] and the dialogs of SC-1180/1181. |
+| 7.6, 7.7, 7.8 Short words, once, no stale screens | Exception | By eye; the Reddit tab of Acquire still carries a "DEPLOY TEST MARKER" banner (`src/pages/acquire.html`), found in this pass and listed below. |
+| 8.1, 8.3 Table look, wrap | Met | `_tables.css`; `check:screens` (`npm run check:screens`, not run in CI). |
+| 8.2 Filter row | Met | `_tables.css`. |
+| 8.4 No sideways page scroll | Exception | Sweep at 1024: 3 of 183 scroll sideways. Contacts Explore **fixed here**. Docs (`.docs-flow-drop`, a flow diagram 1064px wide) and the Builder extension probe page (a diagnostic) remain. At 1440: none. |
+| 8.5 A name is never cut short | Met by eye, no check | |
+| 8.6 Lists that grow have search, filters, sort | Met by eye | |
+| 8.7 Sort is a button with `aria-sort` | Met | Sweep: 0 `.table-sort-btn` without `aria-sort` on 183 screens at both widths. |
+| 8.8 New list takes the shape of its neighbour | Met by eye | |
+| 8.9 No `style=""` | **Exception** | Sweep at 1440: **1167 inline styles on 52 screens** (not counting `display:none`). Source count: acquire.html 126, messaging.html 70, assets.html 55, contacts.html 43, observe.html 37, layout.html 25, campaigns.html 20 and smaller; `public/js`: builder.js 42, observe.js 25, acquire.js 22, assetsVideo.js 20, crm.js 14. Each is a one-off layout choice; moving one means opening that screen at four widths, so it is done screen by screen, not here. |
+| 8.10 One-row filter bars | **Exception** | Sweep (overlap test, 1440 and 1024): 14 screens held a bar that was not one row; after checking each, 3 are real. **Two date boxes stacked in a table's filter cell** (Acquire > YouTube comments, `.youtube-date-filter-wrap`); **the YouTube miner filter checkboxes** (cut off); **the Topics AI toolbar** (Messaging, 3 rows). The other eleven (Substack miner, Context, Visual Editor, Reddit comments, YouTube outreach, Substack Notes, DM list, Activity log toolbars, Video curation, and the YouTube and Substack runs filter) read as wrapped by position only: their items sit in one band. |
+| 9.1, 9.2 Dialog width, no scrolling | Met | `check:ui` [D7]; this pass narrowed Settings > APIs > Select Facebook Page from 854px to 386px (the width of what it holds). |
+| 9.3 Dialog background and border | Met | `_layout.css` (SC-1180). |
+| 10.1 One icon family, stroke 1 | Met | Sweep: 0 icons thicker than 1 on 183 screens after this pass (it moved the row-action table in `core.js`, Observe, Assets video, Outreach and Fonts from 1.8 or 2 to 1). No standing check. |
+| 10.2 `!important` | **Exception** | `legacy.css` 53, `_builder-react-overrides.css` 121 (Builder), `_builder-react.css` 65 (generated, Builder), `_tables.css` 3, `_crm.css` 3, `_forms.css` 1. Most hide a state (`display: none`) or beat a style a component writes inline; the rest need the rule that loses fixed and a look at the screen. |
+| 10.3 40-character word | Met on the checked forms | The fixture holds one (YouTube, Reddit rows); no standing check. |
+| 10.4 No breakpoint-only layout | Met | `check:ui` [R1]. |
+| 10.5 Open and close | Met by eye | |
+| 10.6 Real buttons and links, alt text | Exception | Sweep: 0 images without `alt`; **13 clickable `div` or `span` on 2 screens** (Acquire 10, Assets > Create Video tool 3). |
+| 10.7 Container styles must not reach user text | Met by eye | |
+| 10.8 Focus, selection and hover | Met by the stylesheet | |
+| 10.9 Tiles | Met by eye | |
+| 10.10 Phones | Not decided by the rulebook | Nothing new added. |
+
+### Where the limits of that sweep are
+
+It reads screens as they open with the fixture's made-up data. It does not open
+a dialog, a form that only appears with a record in it, or a React panel behind
+a button. A "met by eye" row is a claim nothing but a person looking would
+catch, and a row marked "Met" on a check is only as good as that check (the
+checks read markup and code, `check:titles` reads real sizes). The old
+`UI_NORMALIZATION.md` rows, which were measured on 2026-11-06, are closed with
+a status each; this table is the measurement that replaced them.
+
+### Open after the series (each is a ticket of its own)
+
+- `style=""` on admin screens (8.9): 1167 on 52 screens, above.
+- `!important` (10.2) and the Alphire `--border` and `--muted` values still
+  overridden by `legacy.css`.
+- Filter bars that are not one row (8.10): the two stacked date boxes, the
+  YouTube miner filter checkboxes, the Messaging Topics AI toolbar.
+- Docs flow diagram wider than the window at 1024 (8.4).
+- 13 clickable `div`s (10.6).
+- CSS rules no screen uses (the ticket asked for their deletion; a scan for
+  classes named nowhere in the repository was started and not finished, and a
+  deletion nobody opened a screen after is not safe in a stylesheet that clients'
+  pages also load).
+- From the reviews of SC-1174 to SC-1178: the label check passing two rare
+  unlabelled boxes; "Check what you entered" wording on a failed email remove
+  in Settings; a CRM pipeline-move error staying in the strip; the `[M1]` whole-repo run
+  skipping files directly inside `components/`; Admin's user list and forms that
+  only open with data not yet opened.
+- "DEPLOY TEST MARKER: REDDIT V3" banner on Acquire > Reddit.
+
+### Rules that stayed in StarCaster
+
+The Builder and its module panels (11.1), clients' published sites (11.2) and
+StarCaster's own header (11.3) keep `docs/UI_RULES.md` (L6, L6a, L8, L8a, D1 to
+D6, D8, D9, W0, W5, W7 four-sided spacing, W8, W9, A0 to A7, C7, C8, T6, R9's
+dark blue, S1, S2, S3, S5, S6, P1 to P3, and the T7 width ladder kept for
+reference) and `docs/MODULE_UI_DOCTRINE.md` sections 1a and 1b.
+

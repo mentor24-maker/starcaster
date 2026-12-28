@@ -737,7 +737,7 @@
       remBtn.type = 'button';
       remBtn.className = 'btn tiny-btn icon-btn icon-btn-danger';
       remBtn.title = 'Detach Asset';
-      remBtn.innerHTML = `<span class="icon-btn-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12h.01M16 12h2M6 12h2M15 7h2a5 5 0 0 1 0 10h-2M9 7H7a5 5 0 0 0 0 10h2"/></svg></span>`;
+      remBtn.innerHTML = `<span class="icon-btn-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12h.01M16 12h2M6 12h2M15 7h2a5 5 0 0 1 0 10h-2M9 7H7a5 5 0 0 0 0 10h2"/></svg></span>`;
       remBtn.onclick = () => App.assetsVideo.removeCreationReference(ref.id);
       
       header.appendChild(leftHeaderWrap);
@@ -860,7 +860,7 @@
                  <span class="loader-spinner" style="border: 2px solid var(--border); border-top: 2px solid var(--primary-color); border-radius: 50%; width: 12px; height: 12px; animation: spin 1s linear infinite;"></span>
                  <span>${renderingLabel}</span>
                </span>
-               <button type="button" class="btn tiny-btn icon-btn" title="Cancel Job" aria-label="Cancel Job" onclick="App.assetsVideo.cancelGeneration('${App.safeId(asset.id)}')"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg></span></button>
+               <button type="button" class="btn tiny-btn icon-btn" title="Cancel Job" aria-label="Cancel Job" onclick="App.assetsVideo.cancelGeneration('${App.safeId(asset.id)}')"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg></span></button>
                <button type="button" class="btn tiny-btn icon-btn icon-btn-danger" title="Delete" aria-label="Delete" onclick="App.assetsVideo.deleteGeneration('${App.safeId(asset.id)}')"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.trash}</svg></span></button>
              `;
              

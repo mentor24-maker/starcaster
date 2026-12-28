@@ -424,6 +424,8 @@ body.alphire-admin .alphire-forms .campaign-combobox.add-contact-from-project-co
 
 /* Blocks that used to carry inline widths */
 body.alphire-admin .alphire-forms .form-block-short { max-width: calc(var(--field-label-max) + var(--field-w-long) + 1rem); margin: 1.25rem 0; }
+/* A small pop-up window is as wide as what is in it (Alphire UX 9.1), not as wide as the form block it also is */
+body.alphire-admin .alphire-forms .modal-content.form-block-short { width: fit-content; min-width: min(20rem, 90%); max-width: min(90%, 600px); }
 body.alphire-admin .alphire-forms .form-block-wide { max-width: 800px; margin-top: 1rem; }
 body.alphire-admin .alphire-forms .form-block-divided { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-light); }
 body.alphire-admin .alphire-forms .form-block-stacked { display: block; }

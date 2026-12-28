@@ -60,51 +60,21 @@ together. Worked example: `docs/IMAGE_EFFECTS.md`.
 - `_builder-react.css` — React builder editor + public-site module styles.
   **Read-only in practice** — regenerated wholesale, see the warning above
 - `_builder-react-overrides.css` — where every hand-written builder rule goes
-- Avoid `!important` except icon-buttons inside grids and third-party
-  overrides
+- Avoid `!important` (Alphire UX 10.2)
 
-## UI standards → canonical copy: `docs/MODULE_UI_DOCTRINE.md` §2
+## UI standards: the Alphire UX rulebook
 
-These were headed "enforced in review" for months. There was no review
-step; nothing enforced them. They now live in the doctrine doc with an
-honest enforcement tag on each one, and the mechanical ones run in
-`scripts/check_ui_doctrine.cjs`. The list below is kept here as a quick
-reference for anyone editing CSS — **if it disagrees with the doctrine,
-the doctrine wins.**
+The admin screens' rules (buttons, titles, tabs, forms, messages, tables,
+dialogs, colours) are the Alphire UX rulebook, not a list kept here. Cite a rule
+as "Alphire UX 3.2". `docs/ALPHIRE_UX.md` says how each rule is met in StarCaster
+and which check catches a slip (`npm run check:ui`, `npm run check:alphire-ux`).
+The Builder's and clients' sites' own rules stay in `docs/UI_RULES.md` and
+`docs/MODULE_UI_DOCTRINE.md`. The short copy that stood here was retired on
+2026-12-27 (SC-1182) because a second wording of a rule drifts from the first.
 
-- **Buttons:** four kinds, two sizes — `docs/UI_RULES.md` C9. Plain `btn`
-  is outlined (secondary), `btn btn-primary` blue (the screen's one main
-  action), `btn btn-save` green, `btn btn-danger` red; `btn-sm` is the
-  small size. Never give a button its own height or colour. Table
-  micro-actions `btn tiny-btn icon-btn`. **Every Save
-  is `btn btn-save`** (green, sized to its label; `save: true` on a Modal/Card
-  action) — never on a module that renders on a client's site. B1 enforces it. Labels in
-  Title Case, `white-space: nowrap`, `width: fit-content` (not full-width
-  unless layout requires). Icon-only buttons: square (~28×28), `inline-flex`
-  centered, `aria-label` required.
-- **Page titles:** `<h2>` in `.page-heading-row`, format `Module: Subpage`
-  (e.g. `Contacts: Personnel`) — single colon + space.
-- **Tables:** canonical styles in `_tables.css`; no per-module header
-  classes. A sortable heading is a real `<button class="table-sort-btn">`
-  inside the `<th>`, and the `<th>` carries `aria-sort` (Alphire UX 8.7);
-  vanilla code draws both with `App.setSortHeader`, React with `SortHeader`.
-  No hover colour on a heading cell; the Actions heading is left-aligned. Actions
-  column last, `.actions-col` on `<th>` and `<td>`, icons in one
-  non-wrapping `.table-actions-row`. Filter row `.table-filter-row` with
-  light background. Wrap tables in `.table-wrap` — but never inside form
-  modals.
-- **Forms:** `.standard-form-grid` (140px label column + control column);
-  permanent `<label>`s, no placeholder-as-instruction; checkboxes with
-  `.standard-form-checkbox`; radios use `.sc-radio-group` /
-  `.sc-radio-option` (input left, label right, stacked vertically). Inputs
-  size to content or a declared width class — don't stretch to fill wide
-  containers.
-- **Modals:** no scrollbars in form modals, especially horizontal — widen
-  the modal instead.
-- **Feedback:** `App.components.Toast` or `App.notify(text, isError)` — one
-  message strip (`.c-message-strip`, UI_RULES S9); a form's successful Save →
-  `App.components.SavedNotice` (top of page, fades after 3s, no toast).
-- **Accordions:** toggle `aria-expanded` only — never rewrite button
-  `innerHTML` for chevrons.
-- **Pods (hub tiles):** `.pod` with `.pod-icon-col` + `.pod-content`;
-  Lucide-style SVG ~84×84, `stroke-width: 1`, `color: var(--accent)`.
+Three things that are about CSS itself, not look, and so stay:
+
+- Never give a button its own height or colour; take a kind (check `B2`).
+- Admin values live under `body.alphire-admin`; clients' pages share this
+  stylesheet and must not change.
+- Say a new rule once, in the rulebook.
