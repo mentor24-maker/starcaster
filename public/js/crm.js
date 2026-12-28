@@ -884,6 +884,7 @@ App.crm = (function () {
       const p = el(id);
       if (p) p.classList.toggle('hidden', id !== panelId);
     });
+    window.dispatchEvent(new CustomEvent('crm:panel-shown', { detail: { panelId } }));
     document.querySelectorAll('.crm-tab-btn').forEach((btn) => {
       const tab = btn.dataset.crmTab;
       const isActive = (
@@ -943,7 +944,7 @@ App.crm = (function () {
       `);
     }
     if (row.isCustom) {
-      parts.push(`<button type="button" class="btn btn-danger crm-field-remove-btn" data-field-remove="${index}">Remove</button>`);
+      parts.push(`<button type="button" class="btn tiny-btn icon-btn icon-btn-danger crm-field-remove-btn" data-field-remove="${index}" title="Remove Field" aria-label="Remove Field"><span class="icon-btn-glyph"><svg viewBox="0 0 24 24" aria-hidden="true">${App.ACTION_ICONS.delete}</svg></span></button>`);
     }
     return `<div class="crm-field-config-details">${parts.join('')}</div>`;
   }

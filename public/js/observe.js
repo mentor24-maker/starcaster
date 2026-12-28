@@ -39,6 +39,12 @@ App.PricingMatrix = {
   vertex_veo: { metric: 'video_generation_job', rate: 0.50 }  // ~$0.50 per standard clip
 };
 
+// The name a provider is shown by. An id not listed falls back to itself.
+App.providerLabel = function(id) {
+  const names = { vercel: 'Vercel', openai: 'OpenAI', anthropic: 'Anthropic', gemini: 'Gemini', vertex_veo: 'Vertex Veo' };
+  return names[id] || String(id).replace(/_/g, ' ');
+};
+
 App.loadUsageReports = async function() {
   const container = document.getElementById('usageAnalyticsContainer');
   if (!container) return;
@@ -71,7 +77,7 @@ App.loadUsageReports = async function() {
 
       html += `
         <div class="card">
-          <h3 style="margin-top:0;">${p}</h3>
+          <h3 style="margin-top:0;">${App.escHtml(App.providerLabel(p))}</h3>
           <div style="font-size: 0.85rem; margin-bottom: 0.5rem; color: var(--muted);">
              <strong>${data.totalQueries}</strong> recent telemetry logs
           </div>
@@ -118,7 +124,7 @@ App.loadObserveReports = async function() {
         providerCardsHtml += `
           <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
             <div>
-              <h3 style="margin-top:0; border-bottom:1px solid var(--border); padding-bottom: 0.5rem;">${p}</h3>
+              <h3 style="margin-top:0; border-bottom:1px solid var(--border); padding-bottom: 0.5rem;">${App.escHtml(App.providerLabel(p))}</h3>
               <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
                 <span style="color: var(--muted); text-transform: capitalize;">${config.metric.replace(/_/g, ' ')}</span>
                 <strong>${usageCount.toLocaleString()}</strong>

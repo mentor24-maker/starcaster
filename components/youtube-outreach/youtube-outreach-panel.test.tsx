@@ -240,7 +240,7 @@ function text(): string {
 }
 
 function button(label: string, scope: ParentNode = container!): HTMLButtonElement {
-  const found = [...scope.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === label);
+  const found = [...scope.querySelectorAll("button")].find((b) => (b.textContent || "").trim() === label || b.getAttribute("aria-label") === label);
   if (!found) throw new Error(`no button "${label}" in: ${text()}`);
   return found as HTMLButtonElement;
 }
