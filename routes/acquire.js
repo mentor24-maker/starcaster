@@ -2559,10 +2559,17 @@ async function handle(req, res, pathname, method) {
     const existingVideosRes = await listYoutubeVideos(1000, scope);
     const existingVideos = existingVideosRes.ok ? toArray(existingVideosRes.data) : [];
     const byUrl = new Map(existingVideos.map((video) => [safeText(video.video_url), video]));
+    // A row kept under an older address (youtu.be, &t=, /shorts/) is the same video:
+    // find it by its id too, or it is read again and its tags are overwritten blank.
+    const byVideoId = new Map();
+    existingVideos.forEach((video) => {
+      const id = safeText(video.video_id) || extractYoutubeVideoId(video.video_url);
+      if (id && !byVideoId.has(id)) byVideoId.set(id, video);
+    });
     const items = [];
 
     for (const videoUrl of targets) {
-      const existing = byUrl.get(videoUrl) || null;
+      const existing = byUrl.get(videoUrl) || byVideoId.get(extractYoutubeVideoId(videoUrl)) || null;
       if (!force && hasYoutubeVideoDetails(existing)) {
         items.push({
           video_url: videoUrl,

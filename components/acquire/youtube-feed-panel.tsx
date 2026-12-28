@@ -477,7 +477,8 @@ export default function YoutubeFeedPanel() {
         } catch (err) {
           // The videos ARE in Target; only the Feed's mark failed. Say so rather than showing them as unsent.
           outcomes.forEach((o) => {
-            if (o.status !== 'new') o.reason = `In Target, but the Feed could not mark it: ${errorText(err, 'unknown error')}`;
+            if (o.status === 'sent') o.reason = `In Target, but the Feed could not mark it: ${errorText(err, 'unknown error')}`;
+            else if (o.status === 'unavailable') o.reason = `YouTube says this video is gone, but the Feed could not mark it: ${errorText(err, 'unknown error')}`;
           });
         }
         const bad = outcomes.filter((o) => o.status === 'new' || o.reason);
@@ -505,12 +506,14 @@ export default function YoutubeFeedPanel() {
     if (!api || !ids.length) return;
     const mine = epoch.current;
     setActionError(''); setMessage('');
+    let doneSome = false;
     try {
       const byId = new Map<string, ActivityTag[]>();
       const total: Parameters<typeof tagResultMessage>[0] = {};
       for (const part of chunk(ids, TAG_BATCH)) {
         const reply = await api(`${ITEMS_PATH}/tags`, { method: 'POST', body: JSON.stringify({ itemIds: part, add, remove }) });
         if (mine !== epoch.current) return;
+        doneSome = true;
         const result = (reply?.data || {}) as typeof total & { items?: Array<{ id: string; tags: ActivityTag[] }> };
         (result.items || []).forEach((r) => byId.set(r.id, r.tags));
         total.tagged = (total.tagged || 0) + (result.tagged || 0);
@@ -519,11 +522,31 @@ export default function YoutubeFeedPanel() {
         total.notFound = [...(total.notFound || []), ...(result.notFound || [])];
         total.unknownTags = Array.from(new Set([...(total.unknownTags || []), ...(result.unknownTags || [])]));
       }
-      setItems((list) => list.map((i) => (byId.has(i.id) ? { ...i, tags: byId.get(i.id) || [] } : i)));
+      // Untagging the tag this list is filtered by takes those videos out of the list, so every
+      // later row moves up: the next page starts that much earlier, or it would skip videos.
+      const filterTag = appliedRef.current.tag;
+      const dropped = new Set<string>();
+      if (filterTag && remove.includes(filterTag)) {
+        byId.forEach((list, id) => { if (!list.some((t) => t.id === filterTag)) dropped.add(id); });
+      }
+      const leaving = itemsRef.current.filter((i) => dropped.has(i.id)).length;
+      if (leaving) {
+        nextOffset.current = Math.max(0, nextOffset.current - leaving);
+        removals.current += 1;
+        setTotal((n) => Math.max(0, n - leaving));
+      }
+      setItems((list) => list
+        .map((i) => (byId.has(i.id) ? { ...i, tags: byId.get(i.id) || [] } : i))
+        .filter((i) => !dropped.has(i.id)));
       setMessage(tagResultMessage(total, { add, remove: remove.map((r) => tags.find((t) => t.id === r)?.tag || r) }));
       void loadTags();
     } catch (err) {
-      if (mine === epoch.current) setActionError(`The tag change did not save, so nothing was changed: ${errorText(err, 'unknown error')}`);
+      if (mine === epoch.current) {
+        setActionError(doneSome
+          ? `Some of the tag change saved and then it stopped, so only some videos were changed: ${errorText(err, 'unknown error')}. Reload the list to see which.`
+          : `The tag change did not save, so nothing was changed: ${errorText(err, 'unknown error')}`);
+        if (doneSome) void loadPage(appliedRef.current, 0);
+      }
     }
   };
 

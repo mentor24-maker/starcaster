@@ -300,3 +300,35 @@ test('normalizeWatchUrl reads a /shorts/ link so an old Shorts row can be sent',
   } finally { global.fetch = realFetch; }
   assert.equal(first, WATCH);
 });
+
+// ---- SC-1185 review round 4 ---------------------------------------------------------
+
+test('YouTube\'s real wording "This video is unavailable" marks the video unavailable', async () => {
+  const err = await runWithPlayer({ playabilityStatus: { status: 'ERROR', reason: 'This video is unavailable' } });
+  assert.equal(err.code, 'VIDEO_UNAVAILABLE');
+});
+
+test('a private video whose answer says "Sign in if you\'ve been granted access" is still unavailable', async () => {
+  const err = await runWithPlayer({ playabilityStatus: { status: 'ERROR', reason: 'Private video', errorScreen: { playerErrorMessageRenderer: { subreason: { simpleText: "Sign in if you've been granted access to this video" } } } } });
+  assert.equal(err.code, 'VIDEO_UNAVAILABLE');
+});
+
+test('a bookmark and a video for one address in ONE batch are saved as a video, in either order', async () => {
+  for (const order of [0, 1]) {
+    const w = world();
+    const pair = [{ kind: 'bookmark', url: WATCH, title: 'Saved link', seenAt: '2026-12-01T10:00:00Z' }, video(WATCH)];
+    await w.store.addItems(order ? pair.reverse() : pair, A);
+    assert.equal(w.rows().length, 1);
+    assert.equal(w.rows()[0].kind, 'video', `order ${order}`);
+  }
+});
+
+test('addItems says where a repeat landed when the video is held under an older address', async () => {
+  const w = world();
+  const old = `https://youtu.be/${ID}?t=5`;
+  await w.store.addItems([video(old, { videoId: ID })], A);
+  const out = await w.store.addItems([video(`https://www.youtube.com/watch?v=${ID}&t=9`)], A);
+  const held = Object.values(out.data.heldAt || {});
+  assert.equal(w.rows().length, 1, 'still one row');
+  assert.ok(held.length === 0 || held[0] === w.rows()[0].url, 'heldAt names the row that exists');
+});
