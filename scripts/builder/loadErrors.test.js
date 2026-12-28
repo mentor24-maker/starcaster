@@ -108,7 +108,7 @@ test('1: the line goes when the read succeeds', async () => {
   await h.App.ui.ensureMessagingTopicsLoaded();
   assert.equal(h.lines().length, 1);
   ok = true;
-  h.App.ui.loadStart('messaging:topics'); // a person trying again
+  h.App.ui.loadStart('load:topics'); // a person trying again
   await h.App.ui.ensureMessagingTopicsLoaded();
   assert.deepEqual(h.lines(), []);
 });
@@ -117,25 +117,35 @@ test('1: the line goes when the read succeeds', async () => {
 
 test('3: contacts, segments and campaigns failing together are all visible; all loading leaves none', () => {
   const h = boot();
-  const reads = ['contacts', 'segments', 'campaigns'].map((k) => h.App.ui.loadStart(`shared:${k}`, { implicit: true }));
+  const reads = ['contacts', 'segments', 'campaigns'].map((k) => h.App.ui.loadStart(`load:${k}`, { implicit: true }));
   reads.forEach((r, i) => h.App.ui.loadFailed(r, `${['Contacts', 'Segments', 'Campaigns'][i]} load failed`));
-  const seen = [];
-  for (let i = 0; i < 3; i += 1) { seen.push(...h.lines()); closeFirst(h); }
-  assert.deepEqual(seen.sort(), ['Campaigns load failed', 'Contacts load failed', 'Segments load failed']);
-  // a retry that works clears only its own
-  const again = ['contacts', 'segments', 'campaigns'].map((k) => h.App.ui.loadStart(`shared:${k}`, { implicit: true }));
-  again.forEach((r) => h.App.ui.loadFailed(r, 'x'));
-  again.forEach((r) => h.App.ui.loadOk(r));
+  assert.equal(h.lines().length, 1);                                   // one line to close...
+  assert.match(h.lines()[0], /3 lists could not be loaded: contacts, segments, campaigns/);   // ...naming all three
+  // one that loads takes back only its own name
+  h.App.ui.loadOk(reads[0]);
+  assert.match(h.lines()[0], /2 lists could not be loaded: segments, campaigns/);
+  reads.slice(1).forEach((r) => h.App.ui.loadOk(r));
   assert.deepEqual(h.lines(), []);
 });
 
-test('3: app.js starts three separately named reads and reports each one by its own', () => {
+test('3: app.js runs its three reads through the real helpers (run, not just read)', async () => {
+  const h = boot();
+  h.App.state.activePage = 'dashboardPage';
+  const sandbox = h.w;
+  sandbox.eval(`var state = App.state; var notify = App.notify = function(){}; var api = function(u){ return App.api(u); };`);
+  h.routes.set('GET /api/contacts', async () => { throw new Error('c'); });
+  h.routes.set('GET /api/segments', async () => { throw new Error('s'); });
+  h.routes.set('GET /api/campaigns', async () => { throw new Error('k'); });
   const src = fs.readFileSync(path.join(JS, '..', 'app.js'), 'utf8');
-  for (const k of ['contacts', 'segments', 'campaigns']) {
-    assert.match(src, new RegExp(`loadStart\\('shared:${k}'`));
-    assert.match(src, new RegExp(`loadFailed\\(sharedReads\\.${k}`));
-    assert.match(src, new RegExp(`loadOk\\(sharedReads\\.${k}`));
-  }
+  // the three-read block, run as written
+  const start = src.indexOf('const sharedReads = {');
+  const end = src.indexOf('state.campaigns = App.normalizeApiArray(campaignsRes.value');
+  assert.ok(start > 0 && end > start);
+  const block = src.slice(start, src.indexOf('\n  }\n', end) + 5);
+  h.App.normalizeApiArray = (v) => v;
+  await sandbox.eval(`(async () => { const shouldNotifySharedDataErrors = true; ${block} })()`);
+  assert.equal(h.lines().length, 1);
+  assert.match(h.lines()[0], /3 lists could not be loaded: contacts, segments, campaigns/);
 });
 
 // Finding 4 ---------------------------------------------------------------
@@ -241,4 +251,137 @@ test('a failed read on the same project leaves what was on screen', async () => 
   click(h.w, 'commentsRefreshQueueBtn'); await settle();
   assert.match(h.w.document.getElementById('commentsAgentQueueSummary').textContent, /1 saved agent/);
   assert.equal(h.lines().length, 1);
+});
+
+// Rework round 1 ---------------------------------------------------------
+
+test('R1: a fixed failure does not come back after a Saved message', async () => {
+  const h = boot();
+  let ok = false;
+  h.routes.set('GET /api/messaging/tags', async () => { if (!ok) throw new Error('boom'); return { tags: [] }; });
+  const load = async () => {
+    const read = h.App.ui.loadStart('load:messaging tags');
+    try { await h.App.api('/api/messaging/tags'); h.App.ui.loadOk(read); } catch (e) { h.App.ui.loadFailed(read, `Could not load messaging tags: ${e.message}`); }
+  };
+  await load();
+  assert.equal(h.lines().length, 1);
+  ok = true;
+  await load();
+  assert.deepEqual(h.lines(), []);
+  h.App.components.Toast.show('Saved', { type: 'success', id: 'save' });   // the message that used to bring it back
+  assert.deepEqual(h.lines(), []);
+});
+
+test('R2: the person leaves the screen BEFORE a converted read fails: nothing on the new screen', async () => {
+  const h = boot();
+  let fail;
+  h.routes.set('GET /api/messaging/tags', () => new Promise((_, rej) => { fail = rej; }));
+  const read = h.App.ui.loadStart('load:messaging tags');
+  const p = h.App.api('/api/messaging/tags').catch((e) => h.App.ui.loadFailed(read, `Could not load messaging tags: ${e.message}`));
+  h.page('settingsPage');
+  fail(new Error('late'));
+  await p;
+  assert.deepEqual(h.lines(), []);
+});
+
+test('R3: one timer tick with the queue working and videos still failing keeps the line', async () => {
+  const h = boot({ withYoutube: true });
+  h.App.state.activePage = 'youtubeCommentsPage';
+  h.routes.set('GET /api/acquire/youtube-videos', async () => { throw new Error('nope'); });
+  h.routes.set('GET /api/engage/youtube-comment-agents', async () => { throw new Error('nope'); });
+  await h.App.youtubeComments.onPageActivated();
+  assert.equal(h.lines().length, 1);
+  h.routes.set('GET /api/engage/youtube-comment-agents', async () => ({ agents: [] }));   // the timer's read works
+  h.w.document.getElementById('youtubeCommentsPage').classList.remove('hidden');
+  await h.App.youtubeComments.tick();
+  assert.equal(h.lines().length, 1);
+});
+
+test('R4: Refresh Queue keeps the video picked in the dropdown', async () => {
+  const h = boot({ withYoutube: true });
+  h.App.state.activePage = 'youtubeCommentsPage';
+  h.routes.set('GET /api/acquire/youtube-videos', async () => ({ videos: [{ video_url: 'A', title: 'a' }, { video_url: 'B', title: 'b' }] }));
+  await h.App.youtubeComments.onPageActivated();
+  const sel = h.w.document.getElementById('commentsVideoUrlSelect');
+  sel.value = 'B';
+  click(h.w, 'commentsRefreshQueueBtn'); await settle();
+  assert.equal(sel.value, 'B');
+});
+
+test('R5: a list that fails AGAIN after its x says so again', async () => {
+  const h = boot();
+  h.App.ui.loadFailed(h.App.ui.loadStart('load:x', { implicit: true }), 'first');
+  closeFirst(h);
+  assert.deepEqual(h.lines(), []);
+  h.App.ui.loadFailed(h.App.ui.loadStart('load:x', { implicit: true }), 'second');
+  assert.deepEqual(h.lines(), ['second']);
+});
+
+test('R6: Refresh Queue with the videos read failing does not say Refreshed', async () => {
+  const h = boot({ withYoutube: true });
+  h.App.state.activePage = 'youtubeCommentsPage';
+  h.routes.set('GET /api/acquire/youtube-videos', async () => { throw new Error('nope'); });
+  h.routes.set('GET /api/engage/youtube-comment-agents', async () => ({ agents: [] }));
+  click(h.w, 'commentsRefreshQueueBtn'); await settle();
+  assert.equal(h.lines().length, 1);
+  assert.doesNotMatch(h.w.document.getElementById('appMessageStrip').textContent, /Refreshed scheduled/);
+});
+
+test('R8: a late failure from the previous client does not empty the new client\'s queue', async () => {
+  const h = boot({ withYoutube: true });
+  h.App.state.activePage = 'youtubeCommentsPage';
+  h.routes.set('GET /api/acquire/youtube-videos', async () => ({ videos: [] }));
+  h.routes.set('GET /api/engage/youtube-comment-agents', async () => ({ agents: [agent('a1')] }));
+  await h.App.youtubeComments.onPageActivated();
+  let fail;
+  h.routes.set('GET /api/engage/youtube-comment-agents', () => new Promise((_, rej) => { fail = rej; }));
+  click(h.w, 'commentsRefreshQueueBtn'); await settle();
+  h.setProject('p2');
+  h.routes.set('GET /api/engage/youtube-comment-agents', async () => ({ agents: [agent('b1'), agent('b2'), agent('b3')] }));
+  await h.App.youtubeComments.onPageActivated();
+  fail(new Error('late'));
+  await settle();
+  assert.match(h.w.document.getElementById('commentsAgentQueueSummary').textContent, /3 saved agents/);
+});
+
+test('R9: a failed read does not wipe a video list Acquire already loaded for this client', async () => {
+  const h = boot({ withYoutube: true });
+  h.App.state.activePage = 'youtubeCommentsPage';
+  h.App.state.acquireYoutubeVideos = [{ video_url: 'A', title: 'a' }];
+  h.App.state.acquireYoutubeVideosProject = 'p1';
+  h.routes.set('GET /api/acquire/youtube-videos', async () => { throw new Error('nope'); });
+  await h.App.youtubeComments.onPageActivated();
+  assert.equal(h.App.state.acquireYoutubeVideos.length, 1);
+});
+
+test('R10: Create Content joining a topics read another screen started still says so', async () => {
+  const h = boot();
+  let fail;
+  h.routes.set('GET /api/messaging/topics', () => new Promise((_, rej) => { fail = rej; }));
+  h.App.state.activePage = 'messagingTopicsPage';
+  const first = h.App.ui.ensureMessagingTopicsLoaded();
+  h.page('messagingCreatePage');                       // the first screen is left; Create Content joins
+  const second = h.App.ui.ensureMessagingTopicsLoaded();
+  fail(new Error('boom'));
+  await Promise.all([first, second]);
+  await settle();
+  assert.equal(h.lines().length, 1);
+  assert.match(h.lines()[0], /topics could not be loaded: boom/);
+});
+
+test('R11: a dozen lists failing together are one line', () => {
+  const h = boot();
+  for (let i = 0; i < 12; i += 1) h.App.ui.loadFailed(h.App.ui.loadStart(`load:list ${i}`, { implicit: true }), `Could not load list ${i}`);
+  assert.equal(h.lines().length, 1);
+  assert.match(h.lines()[0], /^12 lists could not be loaded/);
+  closeFirst(h);
+  assert.deepEqual(h.lines(), []);
+});
+
+test('R5: closing the line forgets its entries, so the next failure is not joined to old ones', () => {
+  const h = boot();
+  h.App.ui.loadFailed(h.App.ui.loadStart('load:a', { implicit: true }), 'A failed');
+  closeFirst(h);
+  h.App.ui.loadFailed(h.App.ui.loadStart('load:b', { implicit: true }), 'B failed');
+  assert.deepEqual(h.lines(), ['B failed']);
 });

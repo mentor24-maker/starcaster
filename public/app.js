@@ -82,9 +82,9 @@ App.refresh = async function refresh() {
   // One line per list, each named by what it reads, so three failures show
   // three lines and a list that loads takes only its own back (SC-1183).
   const sharedReads = {
-    contacts: App.ui.loadStart('shared:contacts', { implicit: true }),
-    segments: App.ui.loadStart('shared:segments', { implicit: true }),
-    campaigns: App.ui.loadStart('shared:campaigns', { implicit: true }),
+    contacts: App.ui.loadStart('load:contacts', { implicit: true }),
+    segments: App.ui.loadStart('load:segments', { implicit: true }),
+    campaigns: App.ui.loadStart('load:campaigns', { implicit: true }),
   };
   const [contactsRes, segmentsRes, campaignsRes] = await Promise.allSettled([
     api('/api/contacts'),

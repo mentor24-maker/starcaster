@@ -367,29 +367,33 @@ commit if a script or panel draws its own strip, or if a React panel calls
 - **A list that fails to load** says so on the same strip, once, until the
   person acts (SC-1183). The helpers are in `public/js/core.js`:
   `App.ui.loadStart(key)` before the request, then `loadOk(read)` or
-  `loadFailed(read, words)`. The key names the thing read (`messaging:topics`),
-  never the words. Six rules, each with a test in
-  `scripts/builder/loadErrors.test.js` that runs the real scripts:
+  `loadFailed(read, words)`. The key names the thing read (`load:topics`),
+  never the words. Every failed read on a screen shares ONE line: one failure
+  says its own words, several say how many and name each. Rules, each with a
+  test in `scripts/builder/loadErrors.test.js` that runs the real scripts:
   1. The line belongs to the screen open when the read STARTED; if the person
-     left (or switched project) before it failed, nothing is written. A read
-     the screen makes by itself (`implicit`) never clears or repeats an earlier
-     line for the same key.
+     left (or switched project) before it failed, nothing is written. Start
+     the read BEFORE the request, never in the catch. A read the screen makes
+     by itself (`implicit`) never takes back an earlier entry; a read that
+     works takes back only its own; a person trying again takes back theirs.
   2. YouTube Comments reads its video list and its queue as one read and says
-     one line; Refresh Queue takes it back by trying again.
-  3. Contacts, segments and campaigns each have their own key, so three
-     failures are three lines.
+     one line; Refresh Queue takes it back by trying again, and says
+     "Refreshed" only when both lists were read.
+  3. Contacts, segments and campaigns each have their own key, all named on
+     one line when they fail together.
   4. A read on a timer (`background`) writes a line once and never clears or
-     replaces one a person's read wrote.
+     repeats one; only a person's read, a retry, or leaving the screen does.
   5. A list that was not read changes nothing on screen: a failed read after a
      save does not put the old schedule back over the one just saved.
   6. After a project switch a failed read empties the lists (the other client's
-     rows never stay) and the empty queue says it could not be loaded.
-  The older `notify("Could not load ...", true)` sites in Messaging, Contacts,
-  Settings, Campaigns, Assets and the posts editor now go through
-  `App.ui.loadFailedNow(words)`, which names the line by the words before the
-  colon. Not yet converted (still plain strip messages): the other `Could not
-  load` lines in Acquire, YouTube, CRM, Promote Social and Settings written
-  other ways, and the React panels' own in-panel load errors.
+     rows never stay), a late answer for the old client changes nothing, and
+     the empty queue says it could not be loaded.
+  A screen that joins a read another screen started (the topics list) says so
+  itself if that read fails. The old `notify("Could not load ...", true)` sites
+  in Messaging, Contacts, Settings, Campaigns, Assets, the posts editor, Admin
+  Users and CRM now use these helpers. Not yet converted: Promote Social's
+  in-screen status lines, the Acquire and YouTube screens, and the React
+  panels' own in-panel load errors (each already says so in its own screen).
 - **A progress line** (`working`) has no timer: it stays until `end(id)` or a
   result with the same id.
 - **Inside a window,** a message shows in that window; an error, progress line

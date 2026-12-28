@@ -1098,12 +1098,14 @@ App.crm = (function () {
   // ── Load / render ────────────────────────────────────────────────────────────
   async function loadPage() {
     const generation = ++loadPageGeneration;
+    const read = App.ui.loadStart('load:CRM settings');
     try {
       const res = await api('/api/crm/configs');
       const configs = App.normalizeApiArray(res, 'configs');
       currentConfig = configs.length ? configs[0] : null;
+      App.ui.loadOk(read);
     } catch (err) {
-      notify(`CRM load failed: ${err.message}`, true);
+      if (!App.ui.loadFailed(read, `CRM load failed: ${err.message}`)) notify(`CRM load failed: ${err.message}`, true);
       currentConfig = null;
     }
     if (generation !== loadPageGeneration) return;

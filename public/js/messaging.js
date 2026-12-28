@@ -1097,10 +1097,12 @@ App.messaging = (function () {
     if (!input) return false;
     if (!App.components || typeof App.components.Modal !== 'function') return false;
 
+    const read = App.ui.loadStart('load:hashtags');
     try {
       await loadHashtagPickerOptions({});
+      App.ui.loadOk(read);
     } catch (err) {
-      App.ui.loadFailedNow(`Could not load hashtags: ${err.message}`);
+      App.ui.loadFailed(read, `Could not load hashtags: ${err.message}`);
       return false;
     }
 
@@ -1334,10 +1336,12 @@ App.messaging = (function () {
       imageAssetOptionsProjectId = projectId;
     })();
     imageAssetOptionsLoading = run;
+    const read = App.ui.loadStart('load:thumbnail images');
     try {
       await run;
+      App.ui.loadOk(read);
     } catch (err) {
-      App.ui.loadFailedNow(`Could not load thumbnail images: ${err.message}`);
+      App.ui.loadFailed(read, `Could not load thumbnail images: ${err.message}`);
     } finally {
       if (imageAssetOptionsLoading === run) imageAssetOptionsLoading = null;
     }
@@ -1886,13 +1890,15 @@ App.messaging = (function () {
         listEl.classList.add('is-empty-hint');
         listEl.textContent = 'Loading assets…';
       }
+      const read = App.ui.loadStart('load:assets for associations');
       try {
         const res = await api('/api/assets');
         assocState.assets = Array.isArray(res.assets) ? res.assets : [];
         state.assets = assocState.assets;
+        App.ui.loadOk(read);
       } catch (err) {
         assocState.assets = Array.isArray(state.assets) ? state.assets : [];
-        App.ui.loadFailedNow(`Could not load assets for associations: ${err.message}`);
+        App.ui.loadFailed(read, `Could not load assets for associations: ${err.message}`);
       }
       render();
     }
@@ -2554,11 +2560,13 @@ App.messaging = (function () {
   async function refreshArticles() {
     const tbody = document.getElementById('messagingArticlesTable');
     if (!tbody) return;
+    const read = App.ui.loadStart('load:articles');
     try {
       const res = await api('/api/messaging/articles?limit=200');
       renderArticlesTable(Array.isArray(res.articles) ? res.articles : []);
+      App.ui.loadOk(read);
     } catch (err) {
-      App.ui.loadFailedNow(`Could not load articles: ${err.message}`);
+      App.ui.loadFailed(read, `Could not load articles: ${err.message}`);
     }
   }
 
@@ -2679,11 +2687,13 @@ App.messaging = (function () {
   async function refreshReports() {
     const tbody = document.getElementById('messagingReportsTable');
     if (!tbody) return;
+    const read = App.ui.loadStart('load:reports');
     try {
       const res = await api('/api/messaging/reports?limit=200');
       renderReportsTable(Array.isArray(res.reports) ? res.reports : []);
+      App.ui.loadOk(read);
     } catch (err) {
-      App.ui.loadFailedNow(`Could not load reports: ${err.message}`);
+      App.ui.loadFailed(read, `Could not load reports: ${err.message}`);
     }
   }
 
@@ -2804,11 +2814,13 @@ App.messaging = (function () {
   async function refreshWhitePapers() {
     const tbody = document.getElementById('messagingWhitePapersTable');
     if (!tbody) return;
+    const read = App.ui.loadStart('load:white papers');
     try {
       const res = await api('/api/messaging/white-papers?limit=200');
       renderWhitePapersTable(Array.isArray(res.whitePapers) ? res.whitePapers : []);
+      App.ui.loadOk(read);
     } catch (err) {
-      App.ui.loadFailedNow(`Could not load white papers: ${err.message}`);
+      App.ui.loadFailed(read, `Could not load white papers: ${err.message}`);
     }
   }
 
@@ -2929,11 +2941,13 @@ App.messaging = (function () {
   async function refreshEbooks() {
     const tbody = document.getElementById('messagingEbooksTable');
     if (!tbody) return;
+    const read = App.ui.loadStart('load:eBooks');
     try {
       const res = await api('/api/messaging/ebooks?limit=200');
       renderEbooksTable(Array.isArray(res.ebooks) ? res.ebooks : []);
+      App.ui.loadOk(read);
     } catch (err) {
-      App.ui.loadFailedNow(`Could not load eBooks: ${err.message}`);
+      App.ui.loadFailed(read, `Could not load eBooks: ${err.message}`);
     }
   }
 
@@ -3065,11 +3079,13 @@ App.messaging = (function () {
   async function refreshTweets() {
     const tbody = document.getElementById('messagingTweetsTable');
     if (!tbody) return;
+    const read = App.ui.loadStart('load:tweets');
     try {
       const res = await api('/api/messaging/tweets?limit=200');
       renderTweetsTable(tweetsListFromApiResponse(res));
+      App.ui.loadOk(read);
     } catch (err) {
-      App.ui.loadFailedNow(`Could not load tweets: ${err.message}`);
+      App.ui.loadFailed(read, `Could not load tweets: ${err.message}`);
     }
   }
 
@@ -3179,11 +3195,13 @@ App.messaging = (function () {
     renderHashtagCampaignOptions();
     const tbody = document.getElementById('messagingHashtagsTable');
     if (!tbody) return;
+    const read = App.ui.loadStart('load:hashtags');
     try {
       const res = await api('/api/messaging/hashtags?limit=5000');
       renderHashtagsTable(Array.isArray(res.hashtags) ? res.hashtags : []);
+      App.ui.loadOk(read);
     } catch (err) {
-      App.ui.loadFailedNow(`Could not load hashtags: ${err.message}`);
+      App.ui.loadFailed(read, `Could not load hashtags: ${err.message}`);
     }
   }
 
@@ -3378,11 +3396,13 @@ App.messaging = (function () {
   async function refreshHeadlines() {
     const tbody = document.getElementById('messagingHeadlinesTable');
     if (!tbody) return;
+    const read = App.ui.loadStart('load:headlines');
     try {
       const res = await api('/api/messaging/headlines?limit=5000');
       renderHeadlinesTable(Array.isArray(res.headlines) ? res.headlines : []);
+      App.ui.loadOk(read);
     } catch (err) {
-      App.ui.loadFailedNow(`Could not load headlines: ${err.message}`);
+      App.ui.loadFailed(read, `Could not load headlines: ${err.message}`);
     }
   }
 
@@ -3566,11 +3586,13 @@ App.messaging = (function () {
   async function refreshSubheadings() {
     const tbody = document.getElementById('messagingSubheadingsTable');
     if (!tbody) return;
+    const read = App.ui.loadStart('load:sub-headings');
     try {
       const res = await api('/api/messaging/subheadings?limit=5000');
       renderSubheadingsTable(Array.isArray(res.subheadings) ? res.subheadings : []);
+      App.ui.loadOk(read);
     } catch (err) {
-      App.ui.loadFailedNow(`Could not load sub-headings: ${err.message}`);
+      App.ui.loadFailed(read, `Could not load sub-headings: ${err.message}`);
     }
   }
 
@@ -3753,11 +3775,13 @@ App.messaging = (function () {
   async function refreshTaglines() {
     const tbody = document.getElementById('messagingTaglinesTable');
     if (!tbody) return;
+    const read = App.ui.loadStart('load:taglines');
     try {
       const res = await api('/api/messaging/taglines?limit=5000');
       renderTaglinesTable(Array.isArray(res.taglines) ? res.taglines : []);
+      App.ui.loadOk(read);
     } catch (err) {
-      App.ui.loadFailedNow(`Could not load taglines: ${err.message}`);
+      App.ui.loadFailed(read, `Could not load taglines: ${err.message}`);
     }
   }
 
@@ -3941,11 +3965,13 @@ App.messaging = (function () {
   async function refreshPitches() {
     const tbody = document.getElementById('messagingPitchesTable');
     if (!tbody) return;
+    const read = App.ui.loadStart('load:pitches');
     try {
       const res = await api('/api/messaging/pitches?limit=5000');
       renderPitchesTable(Array.isArray(res.pitches) ? res.pitches : []);
+      App.ui.loadOk(read);
     } catch (err) {
-      App.ui.loadFailedNow(`Could not load pitches: ${err.message}`);
+      App.ui.loadFailed(read, `Could not load pitches: ${err.message}`);
     }
   }
 
@@ -4027,9 +4053,7 @@ App.messaging = (function () {
     clearMessagingTopicSuggestions();
     App.setActivePage('messagingTopicsPage');
     syncAllMessagingFormatFilters();
-    refreshMessagingTopics().catch(function (err) {
-      App.ui.loadFailedNow(`Could not load messaging topics: ${err.message}`);
-    });
+    refreshMessagingTopics().catch(function () { });
     window.setTimeout(function () {
       refreshMessagingTopics().catch(function () { });
     }, 250);
@@ -4233,9 +4257,7 @@ App.messaging = (function () {
     setTagsCreateVisible(false);
     App.setActivePage('messagingTagsPage');
     refreshMessagingTopics().catch(function () { });
-    refreshMessagingTags().catch(function (err) {
-      App.ui.loadFailedNow(`Could not load messaging tags: ${err.message}`);
-    });
+    refreshMessagingTags().catch(function () { });
     return false;
   }
 
@@ -4257,18 +4279,14 @@ App.messaging = (function () {
     activeMessagingContentCategory = '';
     updateMessagingContentFilterBar();
     App.setActivePage('messagingManageContentPage');
-    refreshMessagingFormats().catch(function (err) {
-      App.ui.loadFailedNow(`Could not load messaging formats: ${err.message}`);
-    });
+    refreshMessagingFormats().catch(function () { });
   }
 
   function openManageContentCategory(category) {
     activeMessagingContentCategory = String(category || '').trim();
     updateMessagingContentFilterBar();
     App.setActivePage('messagingManageContentPage');
-    refreshMessagingFormats().catch(function (err) {
-      App.ui.loadFailedNow(`Could not load messaging formats: ${err.message}`);
-    });
+    refreshMessagingFormats().catch(function () { });
   }
 
   function openContentTarget(targetPageId) {
@@ -6562,7 +6580,15 @@ App.messaging = (function () {
   }
 
   async function refreshMessagingFormats() {
-    const res = await api('/api/messaging/formats?limit=5000');
+    const read = App.ui.loadStart('load:messaging formats');
+    let res;
+    try {
+      res = await api('/api/messaging/formats?limit=5000');
+    } catch (err) {
+      App.ui.loadFailed(read, `Could not load messaging formats: ${err.message}`);
+      throw err;
+    }
+    App.ui.loadOk(read);
     const formats = Array.isArray(res?.formats)
       ? res.formats
       : Array.isArray(res?.data)
@@ -6845,6 +6871,7 @@ App.messaging = (function () {
 
   async function refreshSimpleContent(config) {
     const ids = getSimpleContentIds(config);
+    const read = App.ui.loadStart(`load:${config.pluralLower}`);
     try {
       const res = await api(`${config.endpoint}?limit=5000`);
       const key = config.responseKey;
@@ -6862,8 +6889,9 @@ App.messaging = (function () {
       if (config.key === 'tweets' && document.getElementById('messagingTweetsTable')) {
         renderTweetsTable(items);
       }
+      App.ui.loadOk(read);
     } catch (err) {
-      App.ui.loadFailedNow(`Could not load ${config.pluralLower}: ${err.message}`);
+      App.ui.loadFailed(read, `Could not load ${config.pluralLower}: ${err.message}`);
     }
   }
 
@@ -7537,6 +7565,7 @@ App.messaging = (function () {
   }
 
   async function refreshMessagingTopics() {
+    const read = App.ui.loadStart('load:messaging topics');
     try {
       const hashtagsConfig = simpleContentConfigs.find((config) => config.key === 'hashtags');
       const [res] = await Promise.all([
@@ -7556,9 +7585,10 @@ App.messaging = (function () {
       renderMessagingTopicsTable(categories);
       console.log('[DEBUG] Dispatching messaging:topicsUpdated event');
       document.dispatchEvent(new CustomEvent('messaging:topicsUpdated', { detail: { count: categories.length } }));
+      App.ui.loadOk(read);
     } catch (err) {
       console.error('[DEBUG] Failed to fetch topics:', err);
-      App.ui.loadFailedNow(`Could not load messaging topics: ${err.message}`);
+      App.ui.loadFailed(read, `Could not load messaging topics: ${err.message}`);
     }
   }
 
@@ -8043,6 +8073,7 @@ App.messaging = (function () {
   }
 
   async function refreshMessagingTags() {
+    const read = App.ui.loadStart('load:messaging tags');
     try {
       const res = await api('/api/messaging/tags?limit=5000');
       const tags = Array.isArray(res?.tags)
@@ -8053,8 +8084,9 @@ App.messaging = (function () {
             ? res
             : [];
       renderMessagingTagsTable(tags);
+      App.ui.loadOk(read);
     } catch (err) {
-      App.ui.loadFailedNow(`Could not load messaging tags: ${err.message}`);
+      App.ui.loadFailed(read, `Could not load messaging tags: ${err.message}`);
     }
   }
 

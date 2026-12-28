@@ -4836,6 +4836,7 @@ App.youtube = (function () {
     try {
       var res = await api('/api/acquire/youtube-videos?limit=' + safeLimit);
       state.acquireYoutubeVideos = Array.isArray(res.videos) ? res.videos : [];
+      state.acquireYoutubeVideosProject = typeof App.projectContext?.getSessionProjectId === 'function' ? App.projectContext.getSessionProjectId() : String(state.currentProjectId || '').trim();
     } catch (_) {
       state.acquireYoutubeVideos = [];
     }

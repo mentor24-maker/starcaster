@@ -17,3 +17,11 @@ background refresh there no longer wipes out or repeats an error; a failed
 re-read after saving a schedule no longer puts the old schedule back; and after
 switching client, a failed read no longer leaves the previous client's queue on
 screen. Published sites are untouched.
+
+Review sent this back once, so it now works like this: every failed list on a
+screen shares one line (a dozen failing together is one message to close, not a
+dozen); a message that was fixed by a retry stays gone; a message is written on
+the screen where the read started, not where it failed; the YouTube timer no
+longer takes back an error nobody has seen; Refresh Queue keeps the video you
+picked and only says "Refreshed" when both lists loaded; and Admin Users and CRM
+now report failed loads the same way.

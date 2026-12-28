@@ -773,6 +773,7 @@ App.components.Toast = (function () {
     slot.current = null;
     if (slot.timer) { clearTimeout(slot.timer); slot.timer = null; }
     if (rec.progress && rec.onDismiss) rec.onDismiss();
+    if (rec.onClose) rec.onClose(); // × pressed, timed out, or another screen opened
     showNext(slot);
   }
 
@@ -802,6 +803,7 @@ App.components.Toast = (function () {
       text: String(message),
       anchor: options.anchor || null,
       progress: options.progress === true,
+      onClose: typeof options.onClose === 'function' ? options.onClose : null,
       duration: options.duration !== undefined
         ? options.duration
         : (type === 'error' || options.progress === true ? 0 : 4000),

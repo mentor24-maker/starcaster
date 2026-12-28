@@ -18,7 +18,6 @@ App.youtubeComments = (function () {
   // Which project each list on this screen was last read for, so a failed
   // read after a project switch never leaves the old client's rows showing.
   let agentsReadFailed = false;
-  let videosProject = null;
   let agentsProject = null;
 
   function activeProject() {
@@ -107,19 +106,29 @@ App.youtubeComments = (function () {
     if (which.agents) {
       try { await fetchAgents(); got.agents = true; } catch (err) { errors.push(err); }
     }
-    if (which.videos && got.videos) videosProject = project;
+    // The person switched client while these were loading: the answer belongs
+    // to the other client, so it changes nothing here.
+    if (activeProject() !== project) return { videos: false, agents: false };
+    if (which.videos && got.videos) state.acquireYoutubeVideosProject = project;
     if (which.agents) agentsReadFailed = !got.agents;
     if (which.agents && got.agents) agentsProject = project;
-    if (which.videos && !got.videos && videosProject !== project) {
+    // Whoever last filled the video list (this screen or Acquire > YouTube)
+    // tagged it with its client; a failed read leaves another client's rows
+    // behind only if it is not the one on screen.
+    if (which.videos && !got.videos && state.acquireYoutubeVideosProject !== project) {
       state.acquireYoutubeVideos = [];
-      videosProject = project;
+      state.acquireYoutubeVideosProject = project;
     }
     if (which.agents && !got.agents && agentsProject !== project) {
       allAgents = [];
       currentAgent = null;
       agentsProject = project;
     }
-    if (which.videos) renderVideoUrlOptions(currentRun && currentRun.video_url);
+    if (which.videos) {
+      // Keep the video the person picked; a re-read must not blank the dropdown.
+      const picked = String(document.getElementById('commentsVideoUrlSelect')?.value || '').trim();
+      renderVideoUrlOptions(picked || (currentRun && currentRun.video_url));
+    }
     if (which.agents) renderAgentQueue();
     if (errors.length) {
       const why = String((errors[0] && errors[0].message) || '').trim();
@@ -421,8 +430,7 @@ App.youtubeComments = (function () {
       body: JSON.stringify(payload),
     });
     currentAgent = res.agent || currentAgent;
-    await refreshAgents({ implicit: true });
-    currentAgent = matchingAgent(payload.videoUrl) || currentAgent;
+    if (await refreshAgents({ implicit: true })) currentAgent = matchingAgent(payload.videoUrl) || currentAgent;
     setPreview(document.getElementById('commentsActionPreview'), res);
     setPostingStatus('Posted YouTube comment on demand successfully.', false);
     notify('Posted YouTube comment on demand');
@@ -432,9 +440,9 @@ App.youtubeComments = (function () {
     const res = await api('/api/engage/youtube-comment-agents/run-due', {
       method: 'POST',
     });
-    await refreshAgents({ implicit: true });
+    const readOk = await refreshAgents({ implicit: true });
     const currentVideoUrl = String(document.getElementById('commentsVideoUrlSelect')?.value || currentRun?.video_url || '').trim();
-    currentAgent = matchingAgent(currentVideoUrl) || currentAgent;
+    if (readOk) currentAgent = matchingAgent(currentVideoUrl) || currentAgent;
     setPreview(document.getElementById('commentsActionPreview'), res);
     updateScheduleStatusFromAgent();
     notify(`Processed ${Number(res.totalProcessed || 0)} due YouTube comment agent${Number(res.totalProcessed || 0) === 1 ? '' : 's'}`);
@@ -444,20 +452,23 @@ App.youtubeComments = (function () {
     // The timer re-reads the queue only; a person pressing Refresh Queue, or
     // opening the screen, reads the video list with it.
     const got = await readLists({ agents: true, videos: !(opts && opts.background) }, opts);
-    const ok = got.agents;
+    const ok = got.agents && got.videos;
     const currentVideoUrl = String(document.getElementById('commentsVideoUrlSelect')?.value || currentRun?.video_url || '').trim();
-    if (ok) currentAgent = matchingAgent(currentVideoUrl) || currentAgent;
+    if (got.agents) currentAgent = matchingAgent(currentVideoUrl) || currentAgent;
     updateScheduleStatusFromAgent();
     return ok;
   }
 
+  // One tick of the 15-second timer (a function of its own so a test can run it).
+  function pollQueue() {
+    const page = document.getElementById('youtubeCommentsPage');
+    if (!page || page.classList.contains('hidden')) return Promise.resolve(false);
+    return refreshQueue({ background: true }).catch(() => null);
+  }
+
   function startQueuePolling() {
     if (queueRefreshTimer) return;
-    queueRefreshTimer = window.setInterval(() => {
-      const page = document.getElementById('youtubeCommentsPage');
-      if (!page || page.classList.contains('hidden')) return;
-      refreshQueue({ background: true }).catch(() => null);
-    }, 15000);
+    queueRefreshTimer = window.setInterval(pollQueue, 15000);
   }
 
   function resetHeader() {
@@ -840,6 +851,7 @@ App.youtubeComments = (function () {
       await refreshQueue({ implicit: true });
     },
     openPage,
+    tick: pollQueue,
     openForRun,
   };
 })();
