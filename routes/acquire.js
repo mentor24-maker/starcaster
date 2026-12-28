@@ -21,6 +21,7 @@ const { analyzeRunPages } = require('../lib/patternAnalysis');
 const { listHandlers: listContentHandlers, createHandler: createContentHandler, deleteHandler: deleteContentHandler, toggleHandler: toggleContentHandler } = require('../lib/contentHandlersStore');
 const { runPeerDiscovery } = require('../lib/peerDiscovery');
 const { requestProjectScope } = require('../lib/requestProjectScope');
+const { extractYoutubeVideoId } = require('../lib/youtubeVideoId');
 const { recordOpenClawCall } = require('../lib/openclawResponsesClient');
 const { isPlatformAdmin } = require('../lib/platformRole');
 const { checkRedditInput, replyOfferInput, dataBlock } = require('../lib/acquire/agentInputRules');
@@ -239,25 +240,6 @@ function uniqueYoutubeUrls(values) {
       seen.add(key);
         return true;
     });
-}
-
-function extractYoutubeVideoId(value) {
-  const raw = safeText(value);
-  if (!raw) return '';
-  if (/^[A-Za-z0-9_-]{11}$/.test(raw)) return raw;
-  try {
-    const url = new URL(raw);
-    const host = safeText(url.hostname).toLowerCase();
-    if (host.includes('youtu.be')) {
-      const shortId = safeText(url.pathname.split('/').filter(Boolean)[0]);
-      return /^[A-Za-z0-9_-]{11}$/.test(shortId) ? shortId : '';
-    }
-    const queryId = safeText(url.searchParams.get('v'));
-    if (/^[A-Za-z0-9_-]{11}$/.test(queryId)) return queryId;
-  } catch (_) {
-    return '';
-  }
-  return '';
 }
 
 async function listYoutubeDiagnosticsForUrl(videoUrl, scope = null) {
@@ -2601,6 +2583,8 @@ async function handle(req, res, pathname, method) {
           channel_name: safeText(providedMetadata.channel_name || existing?.channel_name),
           category: safeText(existing?.category),
           tags: safeText(existing?.tags),
+          // The YouTube Feed asks to hear when YouTube says a video is gone (SC-1185).
+          report_unavailable: body?.report_unavailable === true,
         };
         const result = await runYoutubeAcquire(acquireInput);
         const createRes = await createYoutubeAcquireRun(acquireInput, result, scope);
@@ -2626,6 +2610,7 @@ async function handle(req, res, pathname, method) {
           video_url: videoUrl,
           status: 'failed',
           error: safeText(err?.message) || 'YouTube detail acquire failed',
+          ...(err?.code === 'VIDEO_UNAVAILABLE' ? { unavailable: true } : {}),
         });
       }
 

@@ -13,7 +13,7 @@
  *   POST /api/phoebe/projects/<id>/campaigns  project.campaign.create  { name, description? } (SC-1010: a DRAFT, no segment)
  *   POST /api/phoebe/projects/<id>/campaigns/<campaignId>/posts  project.campaign.posts.add  { postIds: [...] }
  *   POST /api/phoebe/projects/<id>/campaigns/<campaignId>/schedule  project.campaign.schedule  { posts: [{ id, at }] } (SC-1012: at = "2026-12-21 09:00" in the project's timezone, or null to unschedule)
- *   POST /api/phoebe/projects/<id>/activity  project.activity.add  { items: [{ kind, url, title?, source?, seenAt?, channelName?, channelUrl?, tags?: [name] }] } (SC-1135: de-duplicated by URL by the store)
+ *   POST /api/phoebe/projects/<id>/activity  project.activity.add  { items: [{ kind, url, title?, source?, seenAt?, savedAt? (bookmarked), channelName?, channelUrl?, tags?: [name] }] } (SC-1135: de-duplicated by URL by the store)
  *
  * PUBLIC by necessity (Phoebe has no StarCaster login), so routes/index.js
  * exempts the /api/phoebe/ prefix. That grants nothing by itself. In order:

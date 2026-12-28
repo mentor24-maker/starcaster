@@ -52,9 +52,9 @@ export const NO_FILTERS: Filters = { kind: '', from: '', to: '', tag: '', q: '' 
 
 type ListReply = { items: ActivityItem[]; total: number; hasMore: boolean; notice?: string };
 
-type ApiFn = (path: string, options?: Record<string, unknown>) => Promise<{ data?: unknown }>;
+export type ApiFn = (path: string, options?: Record<string, unknown>) => Promise<{ data?: unknown }>;
 
-function getApi(): ApiFn | null {
+export function getApi(): ApiFn | null {
   const app = (window as unknown as { App?: { api?: ApiFn } }).App;
   return typeof app?.api === 'function' ? app.api : null;
 }
@@ -126,7 +126,7 @@ export function tagResultMessage(r: TagReply, names: { add: string[]; remove: st
 }
 
 /** Shown only when it and every ancestor up to the page are un-hidden (the CRM Activity tab is one of them). */
-function isShown(host: HTMLElement | null): boolean {
+export function isShown(host: HTMLElement | null): boolean {
   for (let n: HTMLElement | null = host; n; n = n.parentElement) {
     if (n.classList.contains('hidden')) return false;
     if (n.classList.contains('app-page')) break;
@@ -134,7 +134,7 @@ function isShown(host: HTMLElement | null): boolean {
   return true;
 }
 
-function ancestorsToPage(host: HTMLElement | null): HTMLElement[] {
+export function ancestorsToPage(host: HTMLElement | null): HTMLElement[] {
   const out: HTMLElement[] = [];
   for (let n: HTMLElement | null = host?.parentElement || null; n; n = n.parentElement) {
     out.push(n);
@@ -143,13 +143,13 @@ function ancestorsToPage(host: HTMLElement | null): HTMLElement[] {
   return out;
 }
 
-function whenText(iso: string | null): string {
+export function whenText(iso: string | null): string {
   if (!iso) return '';
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString();
 }
 
-function zone(): string {
+export function zone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
   } catch {

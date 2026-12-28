@@ -851,6 +851,20 @@
         </div>
 
         <section class="youtube-miner-panel">
+          <!-- Feed (SC-1185): the saved and watched videos, before Research. A React island,
+               mounted from react-entry.js (components/acquire/youtube-feed-panel.tsx). -->
+          <section class="youtube-miner-collapsible is-open">
+            <button type="button" class="btn accordion-header" data-target-id="youtubeFeedBody" aria-expanded="true" aria-controls="youtubeFeedBody">
+              <span class="accordion-title">Feed</span>
+              <span class="accordion-toggle" aria-hidden="true">
+                <span class="accordion-arrow" aria-hidden="true">▾</span>
+              </span>
+            </button>
+            <div id="youtubeFeedBody" class="youtube-miner-collapsible-body">
+              <div id="youtubeFeedRoot"></div>
+            </div>
+          </section>
+
           <section class="youtube-miner-collapsible">
             <button type="button" class="btn accordion-header" data-target-id="youtubeResearchBody" aria-expanded="false" aria-controls="youtubeResearchBody">
               <span class="accordion-title">Research</span>

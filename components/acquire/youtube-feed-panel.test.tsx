@@ -1,0 +1,191 @@
+// @vitest-environment jsdom
+import { act } from "react-dom/test-utils";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import YoutubeFeedPanel, {
+  DEFAULT_FEED_FILTERS,
+  chunk,
+  emptyFeedMessage,
+  feedQuery,
+  isRateLimit,
+  outcomesFor,
+  progressLine,
+  type FeedItem,
+} from "./youtube-feed-panel";
+
+/**
+ * SC-1185. The screen runs against a fake /api/activity-items and a fake
+ * backfill-details that keep their own state, so "sent" is read back from the
+ * fake's rows, never from what the screen says.
+ */
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const video = (n: number, extra: Partial<FeedItem> = {}): FeedItem => ({
+  id: `v${String(n).padStart(2, "0")}`, kind: "video", url: `https://www.youtube.com/watch?v=abcdefghi${String(n).padStart(2, "0")}`,
+  title: `Video ${n}`, source: "chrome", lastSeenAt: "2026-12-20T00:00:00Z",
+  savedAt: `2026-12-${String(30 - (n % 28)).padStart(2, "0")}T00:00:00Z`, feedStatus: "new", tags: [], ...extra,
+});
+
+describe("helpers", () => {
+  it("opens on bookmarked, new videos, and asks the server for exactly that", () => {
+    const q = new URLSearchParams(feedQuery(DEFAULT_FEED_FILTERS, 0, "America/Denver"));
+    expect(q.get("kind")).toBe("video");
+    expect(q.get("feed")).toBe("bookmarked");
+    expect(q.get("status")).toBe("new");
+    expect(new URLSearchParams(feedQuery({ ...DEFAULT_FEED_FILTERS, status: "all", view: "all" }, 50)).has("status")).toBe(false);
+  });
+
+  it("an empty Feed says why", () => {
+    expect(emptyFeedMessage({ ...DEFAULT_FEED_FILTERS, view: "all", status: "all" }, [])).toMatch(/Phoebe/);
+    expect(emptyFeedMessage(DEFAULT_FEED_FILTERS, [])).toMatch(/sent, skipped or marked unavailable/);
+    expect(emptyFeedMessage({ ...DEFAULT_FEED_FILTERS, q: "tennis" }, [])).toBe('No videos bookmarked, marked new, matching "tennis".');
+    expect(emptyFeedMessage({ ...DEFAULT_FEED_FILTERS, tag: "t9" }, [])).toBe("This project has no tag 't9'.");
+  });
+
+  it("reads the server's per-video answers: sent only when saved, unavailable only when YouTube says gone", () => {
+    const [a, b, c, d] = [video(1), video(2), video(3), video(4)];
+    const out = outcomesFor([a, b, c, d], {
+      items: [
+        { video_url: a.url, status: "updated" },
+        { video_url: b.url, status: "skipped", reason: "already_has_details" },
+        { video_url: c.url, status: "failed", error: "YouTube says this video is unavailable: Video unavailable", unavailable: true },
+        // d is missing from the answer
+      ],
+    });
+    expect(out.map((o) => o.status)).toEqual(["sent", "sent", "unavailable", "new"]);
+    expect(out[3].reason).toMatch(/did not say/);
+    expect(outcomesFor([a], { items: [{ video_url: a.url, status: "failed", error: "HTTP 503" }] })[0]).toEqual({ id: a.id, status: "new", reason: "HTTP 503" });
+    expect(outcomesFor([a], null)[0].status).toBe("new");
+  });
+
+  it("batches, spots the rate limit, and words the progress", () => {
+    expect(chunk([1, 2, 3, 4, 5, 6, 7], 3)).toEqual([[1, 2, 3], [4, 5, 6], [7]]);
+    expect(isRateLimit(new Error("Too many requests"))).toBe(true);
+    expect(isRateLimit(new Error("HTTP 500"))).toBe(false);
+    expect(progressLine(4, 9, 3, 1)).toBe("Sending 4 of 9 — 3 sent, 1 not sent");
+  });
+});
+
+describe("screen", () => {
+  let host: HTMLDivElement;
+  let root: Root;
+  let rows: FeedItem[];
+  let calls: string[];
+  let failUrls: Set<string>;
+  let goneUrls: Set<string>;
+
+  beforeEach(() => {
+    rows = [];
+    for (let n = 1; n <= 60; n += 1) rows.push(video(n));
+    calls = [];
+    failUrls = new Set();
+    goneUrls = new Set();
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    (window as unknown as { App: unknown }).App = {
+      api: async (path: string, options: { method?: string; body?: string } = {}) => {
+        calls.push(`${options.method || "GET"} ${path}`);
+        const url = new URL(path, "http://local");
+        if (url.pathname === "/api/activity-tags") return { data: [] };
+        if (url.pathname === "/api/activity-items") {
+          const q = url.searchParams;
+          let list = rows.filter((r) => !q.get("status") || r.feedStatus === q.get("status"));
+          list = list.filter((r) => q.get("feed") !== "bookmarked" || r.savedAt);
+          const offset = Number(q.get("offset") || 0);
+          const limit = Number(q.get("limit") || 50);
+          return { data: { items: list.slice(offset, offset + limit), total: list.length, hasMore: offset + limit < list.length } };
+        }
+        if (url.pathname === "/api/activity-items/feed-status") {
+          const body = JSON.parse(options.body || "{}");
+          const changed = rows.filter((r) => body.itemIds.includes(r.id));
+          changed.forEach((r) => { r.feedStatus = body.status; });
+          return { data: { changed: changed.length, notFound: [], items: changed.map((r) => ({ id: r.id, feedStatus: r.feedStatus })) } };
+        }
+        if (url.pathname === "/api/acquire/youtube-videos/backfill-details") {
+          const body = JSON.parse(options.body || "{}");
+          return {
+            data: {
+              items: (body.video_urls as string[]).map((u) => (failUrls.has(u)
+                ? { video_url: u, status: "failed", error: "Could not parse YouTube player data" }
+                : goneUrls.has(u)
+                  ? { video_url: u, status: "failed", error: "YouTube says this video is unavailable", unavailable: true }
+                  : { video_url: u, status: "updated" })),
+            },
+          };
+        }
+        throw new Error(`unexpected call ${path}`);
+      },
+    };
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    host.remove();
+    delete (window as unknown as { App?: unknown }).App;
+  });
+
+  async function mount() {
+    await act(async () => { root.render(<YoutubeFeedPanel />); });
+    await act(async () => { await Promise.resolve(); });
+  }
+  const click = async (el: Element | null) => { await act(async () => { (el as HTMLElement).click(); await Promise.resolve(); }); };
+  const box = (title: string) => host.querySelector(`input[aria-label="Tick ${title}"]`) as HTMLInputElement;
+  const button = (text: string) => Array.from(host.querySelectorAll("button")).find((b) => b.textContent === text) || null;
+  const status = (id: string) => host.querySelector(`[data-testid="feed-status-${id}"]`)?.textContent;
+  const settle = async () => { for (let i = 0; i < 6; i += 1) await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };
+
+  it("pages past the first 50 videos", async () => {
+    await mount();
+    expect(host.querySelectorAll("tbody tr").length).toBe(50);
+    expect(host.querySelector('[data-testid="feed-count"]')?.textContent).toBe("50 of 60 videos · 0 ticked");
+    await click(button("Load More"));
+    await settle();
+    expect(host.querySelectorAll("tbody tr").length).toBe(60);
+  });
+
+  it("sends three ticked videos, marks those three sent, and a failed one stays new with its reason", async () => {
+    failUrls.add(rows[1].url);
+    await mount();
+    await click(box("Video 1"));
+    await click(box("Video 2"));
+    await click(box("Video 3"));
+    await click(button("Send Selected to Target"));
+    await settle();
+    // The fake's own rows are the evidence.
+    expect(rows.filter((r) => r.feedStatus === "sent").map((r) => r.id)).toEqual(["v01", "v03"]);
+    expect(rows[1].feedStatus).toBe("new");
+    expect(calls.filter((c) => c.includes("backfill-details")).length).toBe(1);
+    expect(host.textContent).toContain("Could not parse YouTube player data");
+    expect(host.textContent).toContain("2 sent to Target, 1 not sent");
+    // Sent videos leave the default (New) view; the failed one is still there.
+    expect(host.querySelector('[data-testid="feed-status-v02"]')?.textContent).toBe("New");
+    expect(host.querySelector('[data-testid="feed-status-v01"]')).toBeNull();
+  });
+
+  it("marks a video YouTube says is gone as unavailable, and Skip can be undone", async () => {
+    goneUrls.add(rows[0].url);
+    await mount();
+    await click(box("Video 1"));
+    await click(button("Send Selected to Target"));
+    await settle();
+    expect(rows[0].feedStatus).toBe("unavailable");
+    expect(host.textContent).toContain("0 sent to Target, 1 marked unavailable because YouTube says it is gone");
+
+    await click(host.querySelector('button[aria-label="Skip Video 4"]'));
+    await settle();
+    expect(rows[3].feedStatus).toBe("skipped");
+    expect(host.querySelector('[data-testid="feed-status-v04"]')).toBeNull();
+    // Choose Skipped under Status, then undo.
+    const select = host.querySelector('select[aria-label="Status"]') as HTMLSelectElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, "skipped");
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await settle();
+    await click(button("Undo Skip"));
+    await settle();
+    expect(rows[3].feedStatus).toBe("new");
+  });
+});
