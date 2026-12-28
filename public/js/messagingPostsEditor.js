@@ -505,7 +505,7 @@
         }
       });
       const deleteBtn = App.makeIconButton('delete', 'Delete Post', async function () {
-        if (!confirm('Delete this post?')) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete post', message: `Delete the post "${App.components.excerpt(post.post) || post.id}"? This cannot be undone.`, confirmLabel: 'Delete post' }))) return;
         try {
           await api(`/api/messaging/posts/${encodeURIComponent(post.id)}`, { method: 'DELETE' });
           notify('Post deleted');

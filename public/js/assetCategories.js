@@ -246,7 +246,7 @@ App.assetCategories = (function () {
 
   async function deleteCategory(item) {
     if (!item || !item.id) return notify('Category id is missing', true);
-    if (!confirm(`Delete category "${item.category}"?`)) return;
+    if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete category "${item.category}"?`, confirmLabel: 'Delete' }))) return;
     try {
       await api(`/api/asset-categories/${item.id}`, { method: 'DELETE' });
       notify('Category deleted');

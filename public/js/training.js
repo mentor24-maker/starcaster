@@ -45,7 +45,7 @@ App.training = {
             this.elements.viewerSaveBtn.style.display = 'none';
             this.elements.viewerEditBtn.style.display = 'block';
           } catch(e) {
-            alert('Save failed: ' + e.message);
+            App.notify('Could not save: ' + e.message, true);
           } finally {
             this.elements.viewerSaveBtn.textContent = originalText;
           }
@@ -91,10 +91,10 @@ App.training = {
             const err = await res.json();
             throw new Error(err.error || 'Failed to start acquire');
           }
-          alert("Knowledge acquire started in the background. Check logs for progress. You can refresh knowledge manually after a few moments.");
+          App.notify("Knowledge acquire started in the background. Check logs for progress. You can refresh knowledge manually after a few moments.");
         } catch (e) {
           console.error(e);
-          alert("Error starting acquire: " + e.message);
+          App.notify("Could not start acquire: " + e.message, true);
         } finally {
           btn.disabled = false;
           btn.textContent = originalText;
@@ -365,7 +365,7 @@ App.training = {
         const delBtn = tr.querySelector('.delete-btn');
         if (delBtn) {
           delBtn.addEventListener('click', async (e) => {
-            if (confirm(`Remove abstract chunk: '${item.title}' from the Agent RAG Memory?`)) {
+            if (await App.components.confirmDialog({ title: 'Remove memory chunk', message: `Remove abstract chunk: '${item.title}' from the Agent RAG Memory?`, confirmLabel: 'Remove' })) {
               await this.deleteCorpusItem(item.id);
             }
           });
@@ -399,7 +399,7 @@ App.training = {
       // Refresh UI natively
       this.loadCorpus();
     } catch (e) {
-      alert("Error deleting record: " + e.message);
+      App.notify("Could not delete the record: " + e.message, true);
     }
   },
 

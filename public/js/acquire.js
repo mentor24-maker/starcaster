@@ -1053,7 +1053,7 @@ App.acquire = (function () {
           renderDirectAcquirePeerDiscoveryResults();
           return;
         }
-        if (!confirm(`Delete ${String(item?.domain || item?.url || 'this candidate').trim()}?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete ${String(item?.domain || item?.url || 'this candidate').trim()}?`, confirmLabel: 'Delete' }))) return;
         try {
           await api(`/api/acquire/website-peers/${encodeURIComponent(peerId)}`, { method: 'DELETE' });
           directAcquirePeerDiscoveryResults = directAcquirePeerDiscoveryResults.filter((row) => Number(row?.id || 0) !== peerId);
@@ -2340,7 +2340,7 @@ App.acquire = (function () {
       actionsTd.appendChild(mkBtn('Approve', () => runAcquireRowAction('approve_job', job), !isBusy && isActionAllowed(stageValue, 'approve_job')));
       actionsTd.appendChild(mkBtn('Execute', () => runAcquireRowAction('execute_job', job), !isBusy && isActionAllowed(stageValue, 'execute_job')));
       actionsTd.appendChild(mkBtn('Delete', async () => {
-        if (!confirm(`Delete ${job.id} from jobs list?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete ${job.id} from jobs list?`, confirmLabel: 'Delete' }))) return;
         try {
           await api(`/api/acquire/jobs/${encodeURIComponent(job.id)}`, { method: 'DELETE' });
           state.acquireJobs = state.acquireJobs.filter((j) => String(j.id) !== String(job.id));
@@ -2407,7 +2407,7 @@ App.acquire = (function () {
     if (!urls.length) { notify('Select one or more pages first', true); return; }
     const runId = String(state.directAcquireCurrentRun?.run_id || '');
     if (!runId) return;
-    if (!confirm(`Delete ${urls.length} selected page${urls.length === 1 ? '' : 's'}?`)) return;
+    if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete ${urls.length} selected page${urls.length === 1 ? '' : 's'}?`, confirmLabel: 'Delete' }))) return;
     try {
       const res = await api(`/api/acquire/direct-runs/${encodeURIComponent(runId)}/pages`, {
         method: 'PATCH',
@@ -2539,7 +2539,7 @@ App.acquire = (function () {
           App.makeIconButton('edit', 'Edit Page', () => openEditAcquirePageModal(page)),
           App.makeIconButton('delete', 'Delete Page', async () => {
             const label = String(page.title || page.url || 'this page').trim();
-            if (!confirm(`Delete "${label}"?`)) return;
+            if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete "${label}"?`, confirmLabel: 'Delete' }))) return;
             const runId = String(state.directAcquireCurrentRun?.run_id || '');
             if (!runId) return;
             try {
@@ -3040,7 +3040,7 @@ App.acquire = (function () {
         openDirectAcquireProjectWebsiteEditor(peer).catch((err) => notify(err.message || 'Could not open project website', true));
       });
       const deleteBtn = App.makeIconButton('trash', 'Delete', async () => {
-        if (!confirm(`Delete ${String(peer?.domain || peer?.site_url || 'this website').trim()}?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete ${String(peer?.domain || peer?.site_url || 'this website').trim()}?`, confirmLabel: 'Delete' }))) return;
         try {
           await api(`/api/acquire/website-peers/${encodeURIComponent(peer.id)}`, { method: 'DELETE' });
           directAcquireWebsitePeers = directAcquireWebsitePeers.filter((item) => String(item?.id || '') !== String(peer.id));
@@ -3190,7 +3190,7 @@ App.acquire = (function () {
       }
 
       const deleteBtn = App.makeIconButton('trash', 'Delete', async () => {
-        if (!confirm(`Delete ${String(peer?.domain || peer?.site_url || 'this website').trim()}?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete ${String(peer?.domain || peer?.site_url || 'this website').trim()}?`, confirmLabel: 'Delete' }))) return;
         try {
           await api(`/api/acquire/website-peers/${encodeURIComponent(peer.id)}`, { method: 'DELETE' });
           directAcquireWebsitePeers = directAcquireWebsitePeers.filter((item) => String(item?.id || '') !== String(peer.id));
@@ -4581,7 +4581,7 @@ App.acquire = (function () {
         loadXAcquireRun(run.run_id).catch((err) => notify(err.message, true));
       }, { marginRight: '8px' });
       const deleteBtn = App.makeIconButton('delete', 'Delete', async () => {
-        if (!confirm(`Delete X run ${run.run_id}?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete X run ${run.run_id}?`, confirmLabel: 'Delete' }))) return;
         try {
           await api(`/api/acquire/x-runs/${encodeURIComponent(run.run_id)}`, { method: 'DELETE' });
           state.xAcquireRuns = state.xAcquireRuns.filter((item) => String(item.run_id) !== String(run.run_id));
@@ -4637,7 +4637,7 @@ App.acquire = (function () {
         loadRedditAcquireRun(run.run_id).catch((err) => notify(err.message, true));
       }, { marginRight: '8px' });
       const deleteBtn = App.makeIconButton('delete', 'Delete', async () => {
-        if (!confirm(`Delete Reddit run ${run.run_id}?`)) return;
+        if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete Reddit run ${run.run_id}?`, confirmLabel: 'Delete' }))) return;
         try {
           await api(`/api/acquire/reddit-runs/${encodeURIComponent(run.run_id)}`, { method: 'DELETE' });
           state.redditAcquireRuns = state.redditAcquireRuns.filter((item) => String(item.run_id) !== String(run.run_id));
@@ -4843,7 +4843,7 @@ App.acquire = (function () {
       if (action === 'approve_job') request.decision = 'APPROVE';
       if (action === 'execute_job') {
         let token = String(els.acquireApprovalTokenInput?.value || '').trim();
-        if (!token) token = String(prompt('Enter approval token for execute_job') || '').trim();
+        if (!token) token = String(await App.components.promptDialog({ title: 'Approval token', label: 'Approval token for execute_job', confirmLabel: 'Run job', tone: 'save' }) || '').trim();
         if (!token) throw new Error('approval_token is required for execute_job');
         request.approval_token = token;
         if (els.acquireApprovalTokenInput) els.acquireApprovalTokenInput.value = token;
@@ -6767,7 +6767,7 @@ App.acquire = (function () {
             const row = btn.closest('[data-id]');
             const id = row.dataset.id;
             const name = row.querySelector('.pi-handler-row-name')?.textContent || 'this handler';
-            if (!confirm(`Delete handler "${name}"?`)) return;
+            if (!(await App.components.confirmDialog({ title: 'Delete', message: `Delete handler "${name}"?`, confirmLabel: 'Delete' }))) return;
             try {
               await api(`/api/acquire/content-handlers/${encodeURIComponent(id)}`, { method: 'DELETE' });
               row.remove();

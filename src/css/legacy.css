@@ -8981,6 +8981,13 @@ table {
   padding: 16px;
 }
 
+/* A question (confirmDialog / promptDialog) opens above every other admin
+   window, some of which sit at 10050. Class is added only by public/js, never
+   present on a published page. */
+.c-modal__backdrop.c-ask-backdrop {
+  z-index: 10200;
+}
+
 /*
  * D7 (UI_RULES.md): a window sizes to its CONTENT — wide when the content is
  * wide. It opens no narrower than it used to, grows to fit the editor inside,

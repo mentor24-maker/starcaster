@@ -130,3 +130,89 @@ describe('the CRM delete-contact question names the contact (SC-1180 review)', (
     expect(asked[0]).not.toContain('ann@example.test');
   });
 });
+
+/**
+ * SC-1181: the call sites. The vanilla screens are closures that cannot be
+ * loaded on their own, so this reads their source for the two cases that
+ * matter: a question that PUBLISHES, and a BULK delete. In each, the question
+ * is asked before any request is sent, and a "no" returns first.
+ */
+describe('call sites ask before they act', () => {
+  const read = (f: string) => fs.readFileSync(path.join(__dirname, '..', 'public/js', f), 'utf8');
+  // Pull one named function out of a frozen screen's source and run it for
+  // real, with stand-ins for everything it reaches, so "No" is exercised
+  // rather than read.
+  const load = (file: string, name: string, stubs: Record<string, unknown>) => {
+    const src = read(file);
+    const start = src.indexOf(`async function ${name}(`);
+    expect(start).toBeGreaterThan(-1);
+    const end = src.indexOf('\n  }\n', start);
+    const fn = src.slice(start, end + 4);
+    const keys = Object.keys(stubs);
+    return new Function(...keys, `${fn}\n return ${name};`)(...keys.map((k) => stubs[k]));
+  };
+  const answering = (yes: boolean) => ({ components: { confirmDialog: async () => yes } });
+
+  it('publishing to Facebook: answering No sends no request; Yes sends one', async () => {
+    for (const yes of [false, true]) {
+      const sent: string[] = [];
+      const run = load('promoteSocial.js', 'approveFacebookPersonalPost', {
+        App: answering(yes),
+        promoteSocialApi: async (u: string) => { sent.push(u); },
+        notify: () => {},
+        refresh: async () => {},
+      });
+      await run({ id: 'p1' });
+      expect(sent.length).toBe(yes ? 1 : 0);
+    }
+  });
+
+  it('deleting selected assets: answering No sends no request and keeps the selection', async () => {
+    for (const yes of [false, true]) {
+      const sent: string[] = [];
+      const selected = new Set(['1', '2']);
+      let exited = false;
+      const run = load('assets.js', 'deleteSelectedAssets', {
+        App: answering(yes),
+        selectedAssetIds: selected,
+        api: async (u: string) => { sent.push(u); },
+        notify: () => {},
+        exitBulkMode: () => { exited = true; },
+        refresh: async () => {},
+      });
+      await run();
+      expect(sent.length).toBe(yes ? 2 : 0);
+      expect(exited).toBe(yes);
+      expect(selected.size).toBe(2);
+    }
+  });
+
+  it('a question asked from inside a window that is already open is mounted above it', async () => {
+    document.body.insertAdjacentHTML('beforeend', '<dialog open id="native"><button>inside</button></dialog>');
+    const p = confirmDialog({ title: 't', message: 'Delete it?', confirmLabel: 'Delete' });
+    const backdrop = document.querySelector('.c-ask-backdrop') as HTMLElement;
+    expect(backdrop).not.toBeNull();
+    // inside the open native <dialog>, whose top layer nothing outside can reach
+    expect(document.getElementById('native')!.contains(backdrop)).toBe(true);
+    footerBtn('Cancel').click();
+    expect(await p).toBe(false);
+  });
+
+  it('the question layer is above every other admin window', () => {
+    const css = ['legacy.css', '_builder-react-overrides.css', '_builder-react.css', '_layout.css']
+      .map((f) => fs.readFileSync(path.join(__dirname, '..', 'src/css', f), 'utf8')).join('\n');
+    const rule = css.match(/\.c-modal__backdrop\.c-ask-backdrop\s*\{[^}]*z-index:\s*(\d+)/);
+    expect(rule).not.toBeNull();
+    const all = Array.from(css.matchAll(/z-index:\s*(\d+)/g)).map((m) => Number(m[1])).filter((n) => n < 900000);
+    const others = [...all];
+    others.splice(others.indexOf(Number(rule![1])), 1); // the rule itself, once
+    expect(Number(rule![1])).toBeGreaterThan(Math.max(...others));
+  });
+
+  it('excerpt shortens long text to one line', async () => {
+    const ex = (window as any).App.components.excerpt as (t: string, n?: number) => string;
+    expect(ex('  a\n\n b  ')).toBe('a b');
+    expect(ex('x'.repeat(100), 10)).toBe('xxxxxxxxx…');
+    expect(ex(null)).toBe('');
+  });
+});

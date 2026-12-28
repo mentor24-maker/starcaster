@@ -412,6 +412,15 @@ Substack notes and YouTube outreach.
 - Every window the shared Modal draws takes `--bg-surface` and a 1px
   `--border-strong` border on admin screens (`src/css/_layout.css`, fenced to
   `body.alphire-admin` and kept off `.builder-public-site`).
-- Still to move, in the next ticket: Messaging, Acquire, YouTube, Assets,
-  Training and the rest. The Builder's own questions stay (rule 11.1).
-- Test: `components/admin-dialog.test.ts`.
+- SC-1181 moved the rest: Messaging, the posts editor, Acquire, YouTube,
+  Training, Assets, Video, Asset Categories, Polls, Promote Social and
+  Campaigns. Every `alert(` there became a message in the strip. A video-link
+  prompt keeps the text selection it was opened on.
+  `App.components.excerpt(text, max)` shortens an item's text so a question can
+  name it ("Delete the tweet "…"?").
+- **Check P1** (`scripts/check_ui_doctrine.cjs`, in `npm run check:ui`) fails
+  on `alert(`, `confirm(` or `prompt(` in any `public/js/*.js` or React panel.
+  **Not covered**, because the Builder keeps its own questions (rule 11.1):
+  `public/js/builder.js`, `public/js/richtext.js`, `components/builder/**`,
+  `components/builder-*` and `components/admin-builder-editor.tsx`.
+- Tests: `components/admin-dialog.test.ts`, `scripts/builder/uiDoctrinePopups.test.js`.
