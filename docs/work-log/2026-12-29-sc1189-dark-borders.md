@@ -18,3 +18,8 @@ drawing of a page, the admin's previews of client pages and the CRM form
 editor's preview keep exactly the colours they had. A new test fails if the
 admin border ever drops below the readable contrast level, or if
 `--border-light` comes back.
+
+Review round 2 found more form fields and dialogs in the Builder and Acquire that
+drew a pale see-through outline. They now draw dark slate in the admin only, a test
+guards each, and the rulebook row says plainly that the Builder editor's cards and
+tiles still have pale outlines.

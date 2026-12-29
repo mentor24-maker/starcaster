@@ -14386,3 +14386,34 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
 .builder-react-root .builder-word-cloud-discovery__keywords input[type="checkbox"] { flex: 0 0 auto; width: auto; min-width: 0; margin: 0; padding: 0; align-self: center; }
 .builder-react-root .builder-word-cloud-discovery__keyword { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .builder-react-root .builder-word-cloud-discovery__keywords label > .builder-word-cloud-settings__hint { flex: 0 0 auto; white-space: nowrap; }
+
+/* SC-1189 review 2: fields and dialogs the admin draws with a pale, see-through
+   outline (rgba(9,16,24,.12) and the like, which a search for the old grey hexes
+   never found). Dark slate under the admin shell only, so none of them can reach
+   a published page. The Builder's drawing of a client's page and the admin's
+   previews of one keep their own values (see _alphire-admin.css). */
+body.alphire-admin .builder-react-root .builder-crud-filter-input,
+body.alphire-admin .builder-react-root .builder-crud-filter-select,
+body.alphire-admin .builder-react-root .builder-section-title-input,
+body.alphire-admin .builder-react-root .builder-gallery-modal,
+body.alphire-admin .builder-react-root .builder-button-background-popup {
+  border-color: var(--border-strong);
+}
+body.alphire-admin .builder-react-root .builder-editor-popup {
+  border-color: var(--border-strong) !important;
+}
+body.alphire-admin .builder-module-editor-modal__dialog {
+  border-color: var(--border-strong);
+}
+body.alphire-admin .builder-module-editor-modal__footer {
+  border-top-color: var(--border-strong);
+}
+/* :not(:focus) keeps each box's own focus colour. */
+body.alphire-admin .builder-richtext-tool,
+body.alphire-admin .builder-richtext-tool:hover,
+body.alphire-admin .builder-richtext-editor.ProseMirror:not(:focus) {
+  border-color: var(--border-strong);
+}
+body.alphire-admin .pi-field:not(:focus) {
+  border-color: var(--border-strong);
+}

@@ -119,3 +119,29 @@ test('shared rules read --border-line, so no rule that reaches a client page pic
   const tables = read('_tables.css');
   assert.doesNotMatch(tables, /border-bottom: 1px solid var\(--border-strong\)/);
 });
+
+// SC-1189 review 2: fields and dialogs drawn with a pale see-through outline
+// (rgba(9,16,24,.12) and the like) were missed by a search for the old grey hexes.
+// Each must read the dark border under the admin shell, and only there.
+test('Builder and Acquire fields, dialogs and pop-ups draw the dark border in the admin only', () => {
+  const css = read('_builder-react-overrides.css');
+  const wanted = [
+    'pi-field', 'builder-crud-filter-input', 'builder-crud-filter-select', 'builder-section-title-input',
+    'builder-module-editor-modal__dialog', 'builder-module-editor-modal__footer', 'builder-gallery-modal',
+    'builder-editor-popup', 'builder-button-background-popup', 'builder-richtext-tool',
+    'builder-richtext-editor.ProseMirror',
+  ];
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const cls of wanted) {
+    const hit = [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(([, sel, body]) =>
+      sel.split(',').some((s) => /^\s*body\.alphire-admin\s/.test(s) && new RegExp(`\\.${cls.replace(/\./g, '\\.')}(?![\\w-])`).test(s) && !/:focus(?!\))/.test(s))
+      && /border(-top)?-color:\s*var\(--border-strong\)/.test(body));
+    assert.ok(hit, `.${cls} must be given var(--border-strong) under body.alphire-admin in _builder-react-overrides.css`);
+  }
+  // The block must not reach a published page: nothing outside the admin class.
+  const start = css.indexOf('SC-1189 review 2');
+  const block = css.slice(css.indexOf('*/', start) + 2);
+  for (const [, sel] of block.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)) {
+    for (const s of sel.split(',')) assert.match(s.trim(), /^body\.alphire-admin\s/, `unfenced selector: ${s.trim()}`);
+  }
+});
