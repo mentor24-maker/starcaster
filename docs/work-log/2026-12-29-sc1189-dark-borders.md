@@ -23,3 +23,5 @@ Review round 2 found more form fields and dialogs in the Builder and Acquire tha
 drew a pale see-through outline. They now draw dark slate in the admin only, a test
 guards each, and the rulebook row says plainly that the Builder editor's cards and
 tiles still have pale outlines.
+
+**Third review round.** Two things the dark border had wrongly repainted are put back. The platform logo tiles on Connections, the YouTube outreach thumbnail placeholder and the see-through checkerboard behind CRM colour swatches use a pale colour as a *background*, not as a line, so they had gone dark slate and the black logos were hard to see. They now read a new pale fill name that the admin never darkens. And the Builder's centred dialogs (the popped-out module editor, page delete, save conflict and similar) lost their bright blue frame to the new dark rule; that rule now skips them. Two tests cover both, and each was broken by hand once to see it fail.

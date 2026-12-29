@@ -14395,7 +14395,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
 body.alphire-admin .builder-react-root .builder-crud-filter-input,
 body.alphire-admin .builder-react-root .builder-crud-filter-select,
 body.alphire-admin .builder-react-root .builder-section-title-input,
-body.alphire-admin .builder-react-root .builder-gallery-modal,
+body.alphire-admin .builder-react-root .builder-gallery-modal:not(.builder-centered-modal),
 body.alphire-admin .builder-react-root .builder-button-background-popup {
   border-color: var(--border-strong);
 }

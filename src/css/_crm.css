@@ -383,7 +383,7 @@
 .crm-form-color-control .crm-form-standard-color[style*="--crm-swatch-fill"] .builder-button-background-swatch {
   background:
     linear-gradient(var(--crm-swatch-fill), var(--crm-swatch-fill)),
-    repeating-conic-gradient(var(--border-strong) 0 25%, var(--bg-surface) 0 50%) 50% / 12px 12px !important;
+    repeating-conic-gradient(var(--fill-pale) 0 25%, var(--bg-surface) 0 50%) 50% / 12px 12px !important;
 }
 
 .crm-form-color-opacity {

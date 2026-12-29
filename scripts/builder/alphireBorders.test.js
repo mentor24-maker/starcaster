@@ -145,3 +145,40 @@ test('Builder and Acquire fields, dialogs and pop-ups draw the dark border in th
     for (const s of sel.split(',')) assert.match(s.trim(), /^body\.alphire-admin\s/, `unfenced selector: ${s.trim()}`);
   }
 });
+
+// SC-1189 review 3: a FILL is not a border. Logo tiles, thumbnail placeholders and
+// the swatch checkerboard read a pale name as a background; reading --border-line
+// or --border-strong there painted them dark slate in the admin. Only the event
+// calendar grid (its background IS the dividing lines) and the chat thread
+// connector lines may fill with a border name.
+test('no plain background reads a border name, except the calendar grid and the chat connectors', () => {
+  const ALLOWED = ['.builder-react-root .builder-event-calendar-grid', '.dev-chat-thread-block', '.dev-chat-children'];
+  const files = fs.readdirSync(CSS).filter((f) => f.endsWith('.css') && f !== 'styles.css');
+  const offenders = [];
+  for (const f of files) {
+    const text = read(f).replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const [, sel, body] of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (!/background[a-z-]*\s*:[^;]*var\(--border-(line|strong)\)/.test(body)) continue;
+      if (ALLOWED.some((a) => sel.includes(a))) continue;
+      offenders.push(`${f}: ${sel.trim().replace(/\s+/g, ' ')}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+  assert.equal(tokenIn(read('_variables.css'), ':root', '--fill-pale'), '#e2e8f0');
+  assert.equal(tokenIn(read('_alphire-admin.css'), 'body.alphire-admin', '--fill-pale'), null, '--fill-pale must never be redefined for the admin');
+});
+
+test('the Builder\'s centred dialogs keep their blue frame in the admin', () => {
+  const css = read('_builder-react-overrides.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+  // Any admin rule that gives .builder-gallery-modal a border colour must exclude the centred one.
+  for (const [, sel, body] of rules) {
+    if (!/border(-top)?-color/.test(body)) continue;
+    for (const s of sel.split(',')) {
+      if (/^\s*body\.alphire-admin\s/.test(s) && /\.builder-gallery-modal(?![\w-])/.test(s)) {
+        assert.match(s, /:not\(\.builder-centered-modal\)/, `${s.trim()} would repaint the centred dialog frame`);
+      }
+    }
+  }
+  assert.match(css, /\.builder-react-root \.builder-gallery-modal\.builder-centered-modal\s*\{[^}]*border[^}]*\}/);
+});

@@ -56,7 +56,7 @@
   height: 36px;
   border-radius: var(--radius-input);
   flex-shrink: 0;
-  background: var(--border-line);
+  background: var(--fill-pale);
   object-fit: cover;
   display: inline-block;
 }

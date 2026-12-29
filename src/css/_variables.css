@@ -11,6 +11,7 @@
   --ink-warning: #b45309; /* advisory flags — amber; --error stays for actual failures */
   
   --border-strong: #cbd5e1;
+  --fill-pale: #e2e8f0; /* a pale FILL (logo tiles, thumbnail placeholders, the swatch checkerboard). Never redefined, so it stays pale on the admin screens where --border-line turns dark (SC-1189) */
   --border-line: #e2e8f0; /* the old pale line name. Pale here, for published pages and the Builder's previews of them; the admin screens redraw it dark in _alphire-admin.css (SC-1189) */
   --border-black: #000000;
   

@@ -213,7 +213,7 @@
   height: 68px;
   object-fit: cover;
   border-radius: 6px;
-  background: var(--border-line);
+  background: var(--fill-pale);
 }
 
 .yt-outreach-video-text {
