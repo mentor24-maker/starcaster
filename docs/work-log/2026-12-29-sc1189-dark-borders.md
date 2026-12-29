@@ -7,11 +7,14 @@ ordinary border and dividing line in dark slate (`#475569`) instead of the pale
 included, and a hovered one still shows by going black.
 
 The old pale name, `--border-light`, no longer exists. Every place that used it
-now uses the dark one, in the same change, because a leftover use would have
-drawn no border at all. A few stray pale greys written straight into admin
+now reads `--border-line`, which is dark in the admin and keeps the same pale
+`#e2e8f0` everywhere else, because a leftover use would have drawn no border at
+all, and a straight swap to the dark colour would have repainted tables, the
+event calendar, cards and carousels on clients' live pages. A few stray pale greys written straight into admin
 styles were changed too.
 
-Clients' published pages, About, Explore, the legal pages and the Builder's
-drawing of a page keep exactly the colours they had. A new test fails if the
+Clients' published pages, About, Explore, the legal pages, the Builder's
+drawing of a page, the admin's previews of client pages and the CRM form
+editor's preview keep exactly the colours they had. A new test fails if the
 admin border ever drops below the readable contrast level, or if
 `--border-light` comes back.

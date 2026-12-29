@@ -54,7 +54,7 @@
   gap: var(--space-2);
   min-width: 0;
   padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   border-radius: 10px;
 }
 
@@ -140,7 +140,7 @@
   width: 2em;
   height: 2em;
   border-radius: 50%;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   font-weight: 600;
 }
 
@@ -283,7 +283,7 @@
   flex-direction: column;
   min-width: 0;
   max-width: 100%;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   border-radius: 10px;
   overflow: hidden;
 }
@@ -296,7 +296,7 @@
   justify-content: space-between;
   min-width: 0;
   padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-line);
 }
 
 .sign-in-window-countdown {
@@ -348,7 +348,7 @@
   gap: var(--space-2);
   min-width: 0;
   padding: var(--space-3);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   border-radius: var(--radius-md);
 }
 
@@ -498,7 +498,7 @@
   justify-content: space-between;
   min-width: 0;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   border-radius: 8px;
 }
 
@@ -879,7 +879,7 @@ p.reddit-sub-rule {
   list-style: none;
   margin: 0;
   padding: 0 0 0 var(--space-3);
-  border-left: 2px solid var(--border-strong);
+  border-left: 2px solid var(--border-line);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -955,7 +955,7 @@ p.reddit-sub-rule {
 /* A post's comments sit indented beneath it, marked by a rule down the left. */
 .reddit-comment-row .reddit-comment-text {
   padding-left: var(--space-5);
-  border-left: 2px solid var(--border-strong);
+  border-left: 2px solid var(--border-line);
 }
 
 /* The rule, the post's text, a "no comments" sentence, or a row's own
@@ -986,7 +986,7 @@ p.reddit-sub-rule {
   min-width: 0;
   margin-bottom: var(--space-5);
   padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   border-radius: 10px;
 }
 
@@ -1059,7 +1059,7 @@ p.reddit-sub-rule {
   min-width: 0;
   margin-bottom: var(--space-5);
   padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   border-radius: 10px;
 }
 
@@ -1166,7 +1166,7 @@ p.reddit-sub-rule {
 }
 
 .outreach-wizard-reply-item {
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   border-radius: 6px;
   padding: var(--space-2) var(--space-3);
   min-width: 0;

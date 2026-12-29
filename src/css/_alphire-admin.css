@@ -37,6 +37,7 @@ body.alphire-admin {
      is declared (:root), not where it is used, so changing --border-strong
      here alone would leave them pale. */
   --border-strong: #475569;
+  --border-line: #475569;
   --btn-secondary-border: var(--border-strong);
   --btn-secondary-hover-border: var(--ink-primary);
   --btn-secondary-disabled-border: var(--border-strong);
@@ -82,9 +83,10 @@ body.alphire-admin {
  */
 .builder-public-site {
   --border-strong: #cbd5e1;
+  --border-line: #e2e8f0;
   --btn-secondary-border: var(--border-strong);
   --btn-secondary-hover-border: var(--ink-secondary);
-  --btn-secondary-disabled-border: var(--border-public);
+  --btn-secondary-disabled-border: var(--border-line);
   --ink-muted: #94a3b8;
   --btn-secondary-disabled-ink: #94a3b8;
   --font-sans: initial;
@@ -113,4 +115,21 @@ body.alphire-admin {
   --field-label-max: initial;
   --table-row-pad-y: initial;
   --table-cell-pad-x: initial;
+}
+
+/*
+ * The admin's previews of what a client's page, form or email will look like
+ * (the Theme Wizard, the form, landing-page, thank-you and email-template
+ * previews, module cards, and the CRM form editor's preview) show the pale
+ * lines a visitor will see, not the admin's dark ones (SC-1189). Only the
+ * border names are put back here; the rest of what these previews read is
+ * untouched by this ticket.
+ */
+body.alphire-admin .client-page-preview,
+body.alphire-admin .crm-form-preview-form {
+  --border-strong: #cbd5e1;
+  --border-line: #e2e8f0;
+  --btn-secondary-border: var(--border-strong);
+  --btn-secondary-hover-border: var(--ink-secondary);
+  --btn-secondary-disabled-border: var(--border-line);
 }

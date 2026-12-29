@@ -61,7 +61,7 @@
 
 .reddit-comments-empty {
   padding: var(--space-5);
-  border: 1px dashed var(--border-strong);
+  border: 1px dashed var(--border-line);
   border-radius: 10px;
 }
 
@@ -145,7 +145,7 @@
   min-width: 0;
   margin: 0;
   padding: var(--space-5);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   border-radius: 10px;
 }
 
@@ -195,7 +195,7 @@
   align-items: flex-start;
   min-width: 0;
   padding: var(--space-5);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   border-radius: 10px;
 }
 

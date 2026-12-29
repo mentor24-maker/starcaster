@@ -63,7 +63,59 @@ test('admin buttons read the dark border, hover still shows, published pages kee
   assert.equal(tokenIn(admin, 'body.alphire-admin', '--btn-secondary-border'), 'var(--border-strong)');
   // Published pages and the Builder's preview of one.
   assert.equal(tokenIn(read('_variables.css'), ':root', '--border-strong'), '#cbd5e1');
-  assert.equal(tokenIn(read('_variables.css'), ':root', '--btn-secondary-disabled-border'), 'var(--border-public)');
+  assert.equal(tokenIn(read('_variables.css'), ':root', '--btn-secondary-disabled-border'), 'var(--border-line)');
   assert.equal(tokenIn(admin, '.builder-public-site', '--border-strong'), '#cbd5e1');
-  assert.equal(tokenIn(admin, '.builder-public-site', '--btn-secondary-disabled-border'), 'var(--border-public)');
+  assert.equal(tokenIn(admin, '.builder-public-site', '--btn-secondary-disabled-border'), 'var(--border-line)');
+});
+
+// SC-1189 review: a name the admin shell paints dark must still resolve pale on
+// everything a client's visitor sees, and on the admin's previews of it. The
+// first version moved every old --border-light rule to --border-strong, so
+// tables, the event calendar, cards and carousels on published pages went from
+// #e2e8f0 to #cbd5e1, and the admin's previews of client pages went dark.
+const ruleFor = (css, selector) => {
+  const re = /([^{}]+)\{([^{}]*)\}/g;
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  let m;
+  while ((m = re.exec(text))) {
+    if (m[1].split(',').map((s) => s.trim().replace(/\s+/g, ' ')).includes(selector)) return m[2];
+  }
+  return null;
+};
+const declared = (body, name) => {
+  const m = body && body.match(new RegExp(`${name}\\s*:\\s*([^;]+);`));
+  return m && m[1].trim();
+};
+
+test('--border-line is dark in the admin and pale on a published page', () => {
+  const admin = read('_alphire-admin.css');
+  assert.equal(tokenIn(read('_variables.css'), ':root', '--border-line'), '#e2e8f0');
+  const dark = tokenIn(admin, 'body.alphire-admin', '--border-line');
+  for (const [name, bg] of Object.entries(BACKGROUNDS)) {
+    assert.ok(ratio(dark, bg) >= 4.5, `${dark} on ${name} ${bg} is under 4.5 to 1`);
+  }
+  assert.equal(declared(ruleFor(admin, '.builder-public-site'), '--border-line'), '#e2e8f0');
+});
+
+test('the admin previews of client pages put the pale borders back', () => {
+  const admin = read('_alphire-admin.css');
+  for (const sel of ['body.alphire-admin .client-page-preview', 'body.alphire-admin .crm-form-preview-form']) {
+    const body = ruleFor(admin, sel);
+    assert.ok(body, `${sel} must be fenced in _alphire-admin.css`);
+    assert.equal(declared(body, '--border-strong'), '#cbd5e1', sel);
+    assert.equal(declared(body, '--border-line'), '#e2e8f0', sel);
+    assert.equal(declared(body, '--btn-secondary-hover-border'), 'var(--ink-secondary)', sel);
+  }
+});
+
+test('shared rules read --border-line, so no rule that reaches a client page picked up the dark value', () => {
+  // These shared rules drew #e2e8f0 on published pages before SC-1189.
+  const shared = {
+    '_tables.css': /border-bottom: 1px solid var\(--border-line\)/,
+    '_builder-react-overrides.css': /border: 1px solid var\(--border-line\)/,
+  };
+  for (const [file, re] of Object.entries(shared)) assert.match(read(file), re, file);
+  // A straight swap to the dark name is what repainted client pages.
+  const tables = read('_tables.css');
+  assert.doesNotMatch(tables, /border-bottom: 1px solid var\(--border-strong\)/);
 });

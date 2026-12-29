@@ -30,14 +30,19 @@ const ADMIN = path.join(CSS_DIR, '_alphire-admin.css');
 const ADMIN_SELECTOR = 'body.alphire-admin';
 const PUBLIC_SELECTOR = '.builder-public-site';
 const ADMIN_CLASS = 'alphire-admin';
+// The admin's previews of a client's page, form or email show what a visitor
+// will see, so they put the border names back too (SC-1189). Only these two
+// selectors may, and only with the published value.
+const PREVIEW_SELECTORS = ['body.alphire-admin .client-page-preview', 'body.alphire-admin .crm-form-preview-form'];
 
 // What `main` served published pages before this ticket, for each name an
 // admin screen now reads differently. The bare :root must keep saying this.
 const PUBLISHED_ROOT = {
   '--border-strong': '#cbd5e1',
+  '--border-line': '#e2e8f0',
   '--btn-secondary-border': 'var(--border-strong)',
   '--btn-secondary-hover-border': 'var(--ink-secondary)',
-  '--btn-secondary-disabled-border': 'var(--border-public)',
+  '--btn-secondary-disabled-border': 'var(--border-line)',
   '--ink-muted': '#94a3b8',
   '--btn-height': '2rem',
   '--btn-height-sm': '1.5rem',
@@ -155,7 +160,11 @@ function check() {
         const inAdmin = file === '_alphire-admin.css' && r.selector === ADMIN_SELECTOR;
         const inPreviewReset = r.selector.split(',').map((s) => s.trim()).includes(PUBLIC_SELECTOR);
         const inRoot = file === '_variables.css' && r.selector === ':root';
-        if (inAdmin || inPreviewReset) continue;
+        const sel = r.selector.split(',').map((x) => x.trim());
+        const inClientPreview = file === '_alphire-admin.css' && sel.every((x) => PREVIEW_SELECTORS.includes(x))
+          && name in PUBLISHED_ROOT && value === PUBLISHED_ROOT[name];
+        // These hold var(): the same text as the bare :root, resolved on the preview itself.
+        if (inAdmin || inPreviewReset || inClientPreview) continue;
         if (inRoot) continue; // the bare :root is compared in step 3 and, for published names, above
         problems.push(`${name} (${value}) is set in ${where}, where a published page can read it. An Alphire value goes under ${ADMIN_SELECTOR} only.`);
       }

@@ -86,7 +86,7 @@
   width: 100%;
   min-width: 0;
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   border-radius: 6px;
   background: var(--bg-card);
   color: inherit;
@@ -112,7 +112,7 @@
   margin-top: var(--space-1);
   padding: var(--space-2) var(--space-3);
   overflow-y: auto;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   border-radius: 6px;
   background: var(--bg-card);
 }

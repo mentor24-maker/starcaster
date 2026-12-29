@@ -2,7 +2,7 @@
 
 .crm-field-config-table {
   margin-bottom: 1rem;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   border-radius: 10px;
   overflow: hidden;
   background: #fff;
@@ -30,7 +30,7 @@
 }
 
 .crm-field-config-row {
-  border-top: 1px solid var(--border-strong);
+  border-top: 1px solid var(--border-line);
 }
 
 .crm-field-config-row.is-dragging {
@@ -82,7 +82,7 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   border-radius: 6px;
   background: var(--bg-page, #f7f9fc);
   color: #44627e;
@@ -238,7 +238,7 @@
 .crm-form-editor-style-section {
   margin: 0 0 1.1rem;
   padding: 0 0 1rem;
-  border-bottom: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-line);
 }
 
 .crm-form-editor-style-section:last-of-type {
@@ -333,7 +333,7 @@
   width: 28px;
   height: 28px;
   padding: 0;
-  border: 2px solid var(--border-strong);
+  border: 2px solid var(--border-line);
   border-radius: 8px;
   cursor: pointer;
   flex-shrink: 0;
@@ -473,7 +473,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   border-radius: 10px;
   background: #fff;
   padding: 0.5rem;
@@ -486,7 +486,7 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.45rem 0.5rem;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   border-radius: 8px;
   background: var(--bg-page, #f7f9fc);
 }
@@ -524,7 +524,7 @@
 }
 
 .crm-form-editor-preview {
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   border-radius: 12px;
   background: #fff;
   padding: 1rem;
@@ -608,7 +608,7 @@
   min-width: 0;
   min-height: 42px;
   padding: 0.65rem 0.85rem;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   border-radius: 8px;
   background: var(--bg-input, #fff);
   color: var(--ink-primary, #18324a);
@@ -699,7 +699,7 @@
   flex: 1;
   padding: 0.45rem 0.6rem;
   background: var(--bg-input, #f7f9fc);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   border-radius: 6px;
   font-size: 0.85rem;
   word-break: break-all;

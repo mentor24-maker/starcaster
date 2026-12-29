@@ -370,7 +370,7 @@
   margin: 0;
   background: var(--bg-input);
   color: var(--ink-primary);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   padding: 0.8rem 1rem;
   font-size: 1.1rem;
 }

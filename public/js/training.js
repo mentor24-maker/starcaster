@@ -167,7 +167,7 @@ App.training = {
       
       data.forEach(item => {
         const tr = document.createElement('tr');
-        tr.style.borderBottom = '1px solid var(--border-strong)';
+        tr.style.borderBottom = '1px solid var(--border-line)';
         
         const tdTitle = document.createElement('td');
         tdTitle.style.cssText = 'font-weight: 500;';
@@ -295,7 +295,7 @@ App.training = {
 
       data.forEach(item => {
         const tr = document.createElement('tr');
-        tr.style.borderBottom = '1px solid var(--border-strong)';
+        tr.style.borderBottom = '1px solid var(--border-line)';
         
         const dateObj = new Date(item.updated_at);
         const dateStr = dateObj.toLocaleDateString() + ' ' + dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -470,7 +470,7 @@ App.training = {
     wrapper.style.transition = 'all 0.2s';
     wrapper.addEventListener('mouseover', () => {
       wrapper.style.background = 'var(--bg-hover)';
-      wrapper.style.borderColor = 'var(--border-strong)';
+      wrapper.style.borderColor = 'var(--border-line)';
     });
     wrapper.addEventListener('mouseout', () => {
       wrapper.style.background = 'var(--bg-input)';
@@ -486,7 +486,7 @@ App.training = {
 
     const infoBtn = document.createElement('span');
     infoBtn.textContent = '+';
-    infoBtn.style.cssText = 'font-size: 0.75rem; font-weight: bold; color: var(--text-color-secondary); border: 1px solid var(--border-strong); padding: 0 5px; border-radius: 4px; cursor: pointer; background: transparent; transition: all 0.2s;';
+    infoBtn.style.cssText = 'font-size: 0.75rem; font-weight: bold; color: var(--text-color-secondary); border: 1px solid var(--border-line); padding: 0 5px; border-radius: 4px; cursor: pointer; background: transparent; transition: all 0.2s;';
     infoBtn.addEventListener('mouseover', () => { infoBtn.style.background = 'var(--bg-input)'; infoBtn.style.color = 'var(--text-color)'; });
     infoBtn.addEventListener('mouseout', () => { infoBtn.style.background = 'transparent'; infoBtn.style.color = 'var(--text-color-secondary)'; });
     

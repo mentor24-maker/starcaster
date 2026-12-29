@@ -64,7 +64,7 @@
 
 .substack-miner-empty {
   padding: var(--space-5);
-  border: 1px dashed var(--border-strong);
+  border: 1px dashed var(--border-line);
   border-radius: 10px;
 }
 
@@ -173,7 +173,7 @@ table.substack-miner-table:not(.builder-module-preview-table):not(.builder-previ
 
 .substack-miner-chip {
   padding: 0 var(--space-3);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   border-radius: 999px;
   white-space: nowrap;
 }
@@ -367,7 +367,7 @@ table.substack-miner-table:not(.builder-module-preview-table):not(.builder-previ
   min-width: 0;
   margin: 0;
   padding: var(--space-5);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
   border-radius: 10px;
 }
 
@@ -537,7 +537,7 @@ table.substack-miner-table:not(.builder-module-preview-table):not(.builder-previ
   height: 72px;
   object-fit: cover;
   border-radius: 8px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
 }
 
 .substack-writer-photo {
@@ -607,7 +607,7 @@ table.substack-miner-table:not(.builder-module-preview-table):not(.builder-previ
   height: 96px;
   object-fit: cover;
   border-radius: 6px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border-line);
 }
 
 .substack-writer-article-text {
