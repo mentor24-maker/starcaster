@@ -473,7 +473,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
 /* Each column is a pod card */
 .builder-react-root .builder-themes-col {
   background: #fff;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: 10px;
   padding: 1.25rem;
   min-width: 0;
@@ -484,7 +484,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
 .builder-react-root .builder-themes-col-heading {
   margin: 0 0 12px;
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--border-light);
+  border-bottom: 1px solid var(--border-strong);
   font-size: var(--editor-title-size);
   font-weight: 800;
   line-height: var(--leading-tight);
@@ -1007,7 +1007,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   font-weight: 600;
   color: var(--ink-secondary, #475569);
   background: var(--bg-hover, #f1f5f9);
-  border: 1px solid var(--border-light, #e2e8f0);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-btn, 10px);
   padding: 2px var(--space-3, 8px);
   white-space: nowrap;
@@ -1472,7 +1472,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   background: rgba(255, 255, 255, 0.92);
   color: var(--ink-primary);
   font-size: var(--text-xl);
@@ -1504,7 +1504,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   height: 8px;
   padding: 0;
   border-radius: 50%;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   background: rgba(255, 255, 255, 0.75);
   cursor: pointer;
 }
@@ -1723,7 +1723,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
 .builder-react-root .builder-preview-feature-cards-empty {
   display: block;
   padding: 18px;
-  border: 1px dashed var(--border-light, #d1d5db);
+  border: 1px dashed var(--border-strong);
   border-radius: 12px;
   color: var(--ink-secondary, #5b6b7d);
   font-size: 14px;
@@ -2077,7 +2077,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   gap: 4px;
   min-width: 0;
   padding: 6px;
-  border: 1px solid var(--border-light, #d1d5db);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   background: #ffffff;
   font-size: 11px;
@@ -2754,7 +2754,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   width: 220px;
   height: 32px;
   padding: 0 26px 0 30px;
-  border: 1px solid var(--border-light, #d1d5db);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   background: #ffffff;
   color: var(--ink-primary, #18324a);
@@ -2852,7 +2852,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
 }
 
 .tw-panel {
-  border: 1px solid var(--border-light, rgba(9, 16, 24, 0.16));
+  border: 1px solid var(--border-strong, rgba(9, 16, 24, 0.16));
   border-radius: 10px;
   background: var(--bg-page, #ffffff);
   padding: 16px;
@@ -2876,7 +2876,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
 .tw-field textarea,
 .tw-field input[type="text"] {
   width: 100%;
-  border: 1px solid var(--border-light, rgba(9, 16, 24, 0.16));
+  border: 1px solid var(--border-strong, rgba(9, 16, 24, 0.16));
   border-radius: 10px;
   padding: 8px;
   font: inherit;
@@ -2918,7 +2918,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   gap: 12px;
   flex-wrap: wrap;
   padding: 10px 0;
-  border-top: 1px solid var(--border-light, rgba(9, 16, 24, 0.16));
+  border-top: 1px solid var(--border-strong, rgba(9, 16, 24, 0.16));
 }
 .tw-run-row:first-child { border-top: 0; }
 .tw-run-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -2945,7 +2945,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
 }
 
 .tw-candidate {
-  border: 1px solid var(--border-light, rgba(9, 16, 24, 0.16));
+  border: 1px solid var(--border-strong, rgba(9, 16, 24, 0.16));
   border-radius: 10px;
   padding: 12px;
   background: #fbfcfd;
@@ -3004,7 +3004,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   line-height: 1.4;
 }
 .builder-themes-role-pair {
-  border-bottom: 1px solid var(--border-light, rgba(9, 16, 24, 0.16));
+  border-bottom: 1px solid var(--border-strong, rgba(9, 16, 24, 0.16));
   padding-bottom: 4px;
   margin-bottom: 4px;
 }
@@ -3014,7 +3014,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
 
 /* Hero banner slots on the start screen. */
 .tw-hero-panel {
-  border: 1px solid var(--border-light, rgba(9, 16, 24, 0.16));
+  border: 1px solid var(--border-strong, rgba(9, 16, 24, 0.16));
   border-radius: 8px;
   padding: 10px 12px 12px;
   margin: 4px 0 10px;
@@ -3050,7 +3050,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
 .tw-seed-text {
   margin: 6px 0;
   padding: 8px 12px;
-  border-left: 3px solid var(--border-light, rgba(9, 16, 24, 0.16));
+  border-left: 3px solid var(--border-strong, rgba(9, 16, 24, 0.16));
   background: var(--bg-hover);
   border-radius: 0 6px 6px 0;
   line-height: 1.5;
@@ -3069,7 +3069,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   height: 320px;
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--border-light, rgba(9, 16, 24, 0.12));
+  border: 1px solid var(--border-strong, rgba(9, 16, 24, 0.12));
   border-radius: 10px;
   background: var(--bg-page, #ffffff);
   cursor: zoom-in;
@@ -3140,7 +3140,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border: 1px solid var(--border-light, rgba(9, 16, 24, 0.16));
+  border: 1px solid var(--border-strong, rgba(9, 16, 24, 0.16));
   border-radius: 5px;
   background: var(--bg-page, #ffffff);
   color: var(--ink-primary);
@@ -3158,11 +3158,11 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   width: 12px;
   height: 12px;
   border-radius: 5px;
-  border: 1px solid var(--border-light, rgba(9, 16, 24, 0.16));
+  border: 1px solid var(--border-strong, rgba(9, 16, 24, 0.16));
 }
 
 .tw-locked-summary {
-  border: 1px solid var(--border-light, rgba(9, 16, 24, 0.16));
+  border: 1px solid var(--border-strong, rgba(9, 16, 24, 0.16));
   border-radius: 10px;
   padding: 8px 12px;
   margin: 8px 0;
@@ -3218,7 +3218,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
 
 .tw-inline-field { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .tw-inline-field select {
-  border: 1px solid var(--border-light, rgba(9, 16, 24, 0.16));
+  border: 1px solid var(--border-strong, rgba(9, 16, 24, 0.16));
   border-radius: 10px;
   padding: 5px 8px;
   font: inherit;
@@ -3754,7 +3754,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   min-width: 0;
   margin-top: 40px;
   padding-top: 40px;
-  border-top: 1px solid var(--border-light, rgba(9, 16, 24, 0.16));
+  border-top: 1px solid var(--border-strong, rgba(9, 16, 24, 0.16));
 }
 /* The first card has the panel heading above it, not another card. */
 .builder-react-root .builder-cards-panel-fields .builder-card-editor-head:first-child {
@@ -3812,7 +3812,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   appearance: none;
   display: block;
   padding: 0;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
   background: var(--bg-surface);
   cursor: zoom-in;
@@ -4044,7 +4044,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
 .builder-react-root .builder-item-grid-sub {
   grid-column: 1 / -1;
   padding-bottom: var(--space-2, 6px);
-  border-bottom: 1px solid var(--border-light, rgba(9, 16, 24, 0.16));
+  border-bottom: 1px solid var(--border-strong, rgba(9, 16, 24, 0.16));
 }
 .builder-react-root .builder-item-grid-sub:last-child {
   padding-bottom: 0;
@@ -5683,7 +5683,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   margin: 6px 0 0;
   padding: 0 0 0 12px;
   list-style: none;
-  border-left: 2px solid var(--border-light);
+  border-left: 2px solid var(--border-strong);
 }
 
 .builder-react-root .builder-site-search-result-more li {
@@ -6245,11 +6245,11 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   gap: var(--space-3, 12px);
   align-items: center;
   padding: var(--space-2, 8px) 0;
-  border-bottom: 1px solid var(--border-light, #e3e8e6);
+  border-bottom: 1px solid var(--border-strong);
 }
 
 .builder-react-root .builder-page-history-row:first-child {
-  border-top: 1px solid var(--border-light, #e3e8e6);
+  border-top: 1px solid var(--border-strong);
 }
 
 .builder-react-root .builder-page-history-when {
@@ -7036,11 +7036,11 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   gap: var(--space-3, 12px);
   align-items: baseline;
   padding: var(--space-2, 8px) 0;
-  border-bottom: 1px solid var(--border-light, #e3e8e6);
+  border-bottom: 1px solid var(--border-strong);
 }
 
 .builder-react-root .builder-publish-row:first-child {
-  border-top: 1px solid var(--border-light, #e3e8e6);
+  border-top: 1px solid var(--border-strong);
 }
 
 .builder-react-root .builder-publish-page-name {
@@ -7568,7 +7568,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   justify-content: space-between;
   gap: 12px;
   padding: 14px 16px;
-  border-bottom: 1px solid var(--border-light);
+  border-bottom: 1px solid var(--border-strong);
 }
 .builder-bug-report-dialog-title {
   margin: 0;
@@ -8089,7 +8089,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   flex-direction: column;
   min-width: 150px;
   padding: 4px;
-  border: 1px solid var(--border-light, rgba(0, 0, 0, 0.15));
+  border: 1px solid var(--border-strong, rgba(0, 0, 0, 0.15));
   border-radius: 8px;
   background: var(--bg-surface, #fff);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
@@ -8172,7 +8172,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   align-self: center;
   position: relative;
   overflow: hidden;
-  border: 1px solid var(--border-light, rgba(0, 0, 0, 0.15));
+  border: 1px solid var(--border-strong, rgba(0, 0, 0, 0.15));
   border-radius: 6px;
   background: var(--bg-surface);
 }
@@ -8551,7 +8551,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
 .builder-react-root .builder-event-manager-form {
   margin-top: var(--space-5);
   padding: var(--space-5);
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-container);
   background: var(--bg-surface);
 }
@@ -8643,7 +8643,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   margin: 0 0 var(--space-4);
   padding: var(--space-4);
   min-width: 0;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-container);
 }
 
@@ -8699,13 +8699,13 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   padding: 0;
   max-height: 22rem;
   overflow-y: auto;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-input);
 }
 
 .builder-react-root .builder-event-manager-date {
   padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--border-light);
+  border-bottom: 1px solid var(--border-strong);
 }
 
 .builder-react-root .builder-event-manager-date:last-child {
@@ -9055,7 +9055,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
 .builder-react-root .builder-event-harvest {
   margin: var(--space-4) 0;
   padding: var(--space-5);
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-container);
   background: var(--bg-surface);
 }
@@ -9150,7 +9150,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
 .builder-react-root .builder-event-manager-categories {
   margin: var(--space-4) 0;
   padding: var(--space-5);
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-container);
   background: var(--bg-surface);
 }
@@ -9326,9 +9326,9 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 1px;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-container);
-  background: var(--border-light);
+  background: var(--border-strong);
   overflow: hidden;
 }
 
@@ -9440,7 +9440,7 @@ body.alphire-admin .builder-react-root .builder-themes-name-input {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-container);
   background: var(--bg-surface);
   overflow: hidden;
@@ -9730,7 +9730,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
 .builder-react-root .builder-event-calendar-week {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-container);
   overflow: hidden;
 }
@@ -9738,7 +9738,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
 .builder-react-root .builder-event-calendar-weekday-row {
   display: grid;
   grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
-  border-top: 1px solid var(--border-light);
+  border-top: 1px solid var(--border-strong);
 }
 
 .builder-react-root .builder-event-calendar-weekday-row:first-child {
@@ -9751,7 +9751,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   align-items: center;
   justify-content: center;
   padding: var(--space-4) var(--space-3);
-  border-right: 1px solid var(--border-light);
+  border-right: 1px solid var(--border-strong);
   color: var(--bx-heading, var(--ink-primary));
   text-align: center;
 }
@@ -9876,7 +9876,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
     gap: var(--space-2);
     padding: var(--space-2) var(--space-3);
     border-right: 0;
-    border-bottom: 1px solid var(--border-light);
+    border-bottom: 1px solid var(--border-strong);
   }
 
   .builder-react-root .builder-event-calendar-program {
@@ -10063,7 +10063,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   margin: 0;
   padding: var(--space-1) 0;
   list-style: none;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-btn);
   background: var(--bg-surface);
   box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
@@ -10098,7 +10098,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   gap: var(--space-2);
   margin: 0;
   padding-top: var(--space-4);
-  border-top: 1px solid var(--border-light);
+  border-top: 1px solid var(--border-strong);
   color: var(--ink-secondary);
   font-size: var(--text-sm);
 }
@@ -10204,7 +10204,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
 
 .builder-react-root .builder-media-manager-card {
   margin: 0;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   overflow: hidden;
   background: var(--bg-surface);
@@ -10273,7 +10273,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
 }
 
 .builder-react-root .builder-media-manager-confirm {
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   padding: 0.75rem;
   background: var(--bg-surface);
@@ -10320,7 +10320,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
 
 .builder-react-root .builder-media-manager-tag {
   padding: 0.05rem 0.4rem;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: 999px;
   font-size: var(--text-xs);
   color: var(--ink-secondary);
@@ -10348,7 +10348,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   padding: 1rem;
   border-radius: 10px;
   background: var(--bg-surface);
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
 }
 
 .builder-react-root .builder-media-manager-tag-modal-title {
@@ -10366,7 +10366,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
 
 .builder-react-root .builder-media-manager-tag-choice {
   padding: 0.2rem 0.55rem;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: 999px;
   background: var(--bg-surface);
   color: var(--ink-secondary);
@@ -10398,7 +10398,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   min-width: 0;
   font-size: var(--text-sm);
   padding: 0.3rem 0.45rem;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: 5px;
 }
 
@@ -10457,7 +10457,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   align-items: flex-end;
   gap: 0.5rem 0.75rem;
   padding: 0.65rem 0.75rem;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
   background: var(--bg-input);
 }
@@ -10480,7 +10480,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
 .builder-react-root .builder-media-manager-filter-select {
   font-size: var(--text-sm);
   padding: 0.28rem 0.4rem;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: 5px;
   background: var(--bg-surface);
   color: var(--ink-primary);
@@ -10524,7 +10524,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   min-width: 0;
   margin: 0;
   padding: 8px 12px 10px;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
   background: var(--bg-surface);
 }
@@ -10829,7 +10829,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   align-items: flex-start;
   gap: 10px;
   padding: 8px 12px;
-  border-bottom: 1px solid var(--border-light);
+  border-bottom: 1px solid var(--border-strong);
 }
 
 .builder-react-root .builder-blog-import-row:last-child,
@@ -11030,7 +11030,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   justify-content: space-between;
   gap: 12px;
   padding: 14px 18px;
-  border-bottom: 1px solid var(--border-light);
+  border-bottom: 1px solid var(--border-strong);
   font-size: var(--text-md);
   color: var(--ink-primary);
 }
@@ -11062,7 +11062,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   gap: 0 12px;
   align-items: center;
   padding: 9px 18px;
-  border-bottom: 1px solid var(--border-light);
+  border-bottom: 1px solid var(--border-strong);
 }
 
 .builder-react-root .admin-blog-links-posts-row:last-child { border-bottom: none; }
@@ -11080,7 +11080,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   padding: 1px 6px;
   border-radius: 999px;
   background: var(--bg-input);
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   font-size: var(--text-xs);
   font-weight: 500;
   text-transform: capitalize;
@@ -11109,7 +11109,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   display: flex;
   justify-content: flex-end;
   padding: 12px 18px;
-  border-top: 1px solid var(--border-light);
+  border-top: 1px solid var(--border-strong);
 }
 
 .builder-react-root .admin-blog-links-posts-btn {
@@ -12073,7 +12073,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
 .builder-latest-posts-picklist {
   max-height: 220px;
   overflow-y: auto;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
   padding: 6px 8px;
   display: flex;
@@ -14135,7 +14135,7 @@ a.builder-react-root .builder-event-calendar-item-title:hover,
   gap: 8px 16px;
   margin: 12px 0 16px;
   padding: 12px 16px;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-left: 4px solid var(--btn-blue);
   border-radius: 8px;
   background: var(--bg-surface);

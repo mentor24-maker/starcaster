@@ -52,7 +52,7 @@
 .messaging-tweet-edit-assoc-list {
   max-height: min(52vh, 520px);
   overflow-y: auto;
-  border: 1px solid var(--border-light, #ddd);
+  border: 1px solid var(--border-strong, #ddd);
   border-radius: var(--radius, 6px);
   background: var(--bg-page, #fafafa);
   padding: 0.5rem 0.65rem;

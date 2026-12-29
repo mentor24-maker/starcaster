@@ -34,6 +34,10 @@ const ADMIN_CLASS = 'alphire-admin';
 // What `main` served published pages before this ticket, for each name an
 // admin screen now reads differently. The bare :root must keep saying this.
 const PUBLISHED_ROOT = {
+  '--border-strong': '#cbd5e1',
+  '--btn-secondary-border': 'var(--border-strong)',
+  '--btn-secondary-hover-border': 'var(--ink-secondary)',
+  '--btn-secondary-disabled-border': 'var(--border-public)',
   '--ink-muted': '#94a3b8',
   '--btn-height': '2rem',
   '--btn-height-sm': '1.5rem',

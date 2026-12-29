@@ -101,7 +101,7 @@
 .asset-field-import-progress-dock-inner {
   pointer-events: auto;
   background: #fff;
-  border: 1px solid var(--border-light, #d9dee7);
+  border: 1px solid var(--border-strong, #d9dee7);
   border-radius: 10px;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
   padding: 0.85rem 1rem;

@@ -31,7 +31,7 @@
   min-width: 0;
   margin: 0;
   padding: var(--space-4);
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: 10px;
   background: transparent;
   color: inherit;
@@ -80,7 +80,7 @@
   justify-content: center;
   width: 1.5em;
   height: 1.5em;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: 4px;
   font-size: var(--text-sm, 0.85em);
 }

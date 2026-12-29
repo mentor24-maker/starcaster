@@ -31,6 +31,16 @@ body.alphire-admin {
   --link-ink: #0066cc;
   --tab-selected: #0a74bd;
 
+  /* Alphire UX: Borders (2.7, 6.5, 8.3, 9.3). One dark slate for every
+     ordinary border and dividing line. The names below that read it are
+     written out again because a name that holds var() is worked out where it
+     is declared (:root), not where it is used, so changing --border-strong
+     here alone would leave them pale. */
+  --border-strong: #475569;
+  --btn-secondary-border: var(--border-strong);
+  --btn-secondary-hover-border: var(--ink-primary);
+  --btn-secondary-disabled-border: var(--border-strong);
+
   /* Alphire UX: Buttons (disabled secondary text kept pale on purpose) */
   --btn-secondary-disabled-ink: #94a3b8;
 
@@ -71,6 +81,10 @@ body.alphire-admin {
  * did not exist before are set to `initial`, which reads as "never defined".
  */
 .builder-public-site {
+  --border-strong: #cbd5e1;
+  --btn-secondary-border: var(--border-strong);
+  --btn-secondary-hover-border: var(--ink-secondary);
+  --btn-secondary-disabled-border: var(--border-public);
   --ink-muted: #94a3b8;
   --btn-secondary-disabled-ink: #94a3b8;
   --font-sans: initial;

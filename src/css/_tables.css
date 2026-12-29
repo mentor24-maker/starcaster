@@ -21,7 +21,7 @@
   max-height: max(20rem, calc(100vh - 10rem));
   width: 100%;
   margin-top: 1rem;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-radius: 10px;
 }
 
@@ -60,7 +60,7 @@ table:not(.builder-module-preview-table):not(.builder-preview-table) {
 table:not(.builder-module-preview-table):not(.builder-preview-table) th,
 table:not(.builder-module-preview-table):not(.builder-preview-table) td {
   text-align: left;
-  border-bottom: 1px solid var(--border-light);
+  border-bottom: 1px solid var(--border-strong);
   padding: 0.65rem 0.85rem;
   font-size: 0.95rem;
   color: var(--ink-primary);
@@ -157,7 +157,7 @@ body.alphire-admin table:not(.builder-module-preview-table):not(.builder-preview
 .table-filter-row th,
 .contacts-filter-row th {
   background: #b8e0ff;
-  border-bottom: 1px solid var(--border-light);
+  border-bottom: 1px solid var(--border-strong);
   cursor: default;
 }
 

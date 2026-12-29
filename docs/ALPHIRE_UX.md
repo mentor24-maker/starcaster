@@ -474,7 +474,7 @@ fixes the base values; **`check:titles`** walks every screen's heading sizes;
 | 2.2, 2.3, 0.x Base values | Met | `check:alphire-ux`: 91 values match the lock; none is readable by a published page. |
 | 2.4 Readable text | Met | The values are the rulebook's (`check:alphire-ux`). Individual screens' own colours were not measured. |
 | 2.5, 2.6 Font, own tokens | Met | `check:alphire-ux`. |
-| 2.7 No light grey borders | Exception | Base value is dark (`check:alphire-ux`); `legacy.css` still carries `--border` `#0f4f8f` and `--muted` (see "Settled later"). |
+| 2.7 No light grey borders | Followed on the admin screens (SC-1189) | `--border-strong` is `#475569` under `body.alphire-admin` (the lock records alphire-ux `645b647`); `--border-light` is gone and every use reads `--border-strong`. `scripts/builder/alphireBorders.test.js` fails if the admin border drops under 4.5 to 1 or `--border-light` returns. Published pages, About, Explore and the Builder's page preview keep today's pale values. `legacy.css` still carries `--border` `#0f4f8f` and `--muted` (see "Settled later"). |
 | 3.1, 3.2, 3.4, 3.5 Button kinds, shape, disabled | Met | `check:ui` [B1], [B2] (all admin files and panels; named exceptions listed in the script). |
 | 3.3 Two heights, 3.8 icon buttons | Met | [B2], plus the rules at the end of the button system in `legacy.css`. |
 | 3.6 Visible focus | Met by the stylesheet, not measured on each screen | `legacy.css` button focus ring. |

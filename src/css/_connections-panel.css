@@ -22,7 +22,7 @@
 }
 
 .connections-card {
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   border-left: var(--space-1) solid var(--border-strong);
   border-radius: var(--radius-input);
   background: var(--bg-surface);
@@ -32,7 +32,7 @@
 .connections-card-connected { border-left-color: var(--status-ok); }
 .connections-card-needs_attention { border-left-color: var(--status-warn); }
 .connections-card-coming_soon {
-  border-left-color: var(--border-light);
+  border-left-color: var(--border-strong);
   background: var(--bg-input);
   color: var(--ink-secondary);
 }
@@ -56,7 +56,7 @@
   height: 36px;
   border-radius: var(--radius-input);
   flex-shrink: 0;
-  background: var(--border-light);
+  background: var(--border-strong);
   object-fit: cover;
   display: inline-block;
 }
@@ -167,7 +167,7 @@
   gap: var(--space-3);
   margin-top: var(--space-4);
   padding-top: var(--space-4);
-  border-top: 1px solid var(--border-light);
+  border-top: 1px solid var(--border-strong);
   font-size: var(--text-sm);
 }
 
@@ -183,7 +183,7 @@
 .connections-card-form {
   margin-top: var(--space-4);
   padding-top: var(--space-4);
-  border-top: 1px solid var(--border-light);
+  border-top: 1px solid var(--border-strong);
 }
 
 .connections-card-form-lead {

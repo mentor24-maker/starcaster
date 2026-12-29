@@ -40,7 +40,7 @@ main {
 }
 
 .channels-page-panel {
-  border: 1px solid var(--border-light, #c8ddef);
+  border: 1px solid var(--border-strong, #c8ddef);
   border-radius: var(--radius-container, 10px);
   background: var(--bg-surface, #fff);
   padding: 1.25rem 1.5rem;

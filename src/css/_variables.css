@@ -10,8 +10,8 @@
   --ink-muted: #94a3b8;
   --ink-warning: #b45309; /* advisory flags — amber; --error stays for actual failures */
   
-  --border-light: #e2e8f0;
   --border-strong: #cbd5e1;
+  --border-public: #e2e8f0; /* About, Explore and legal pages: they never carry body.alphire-admin, so they keep the pale line they always had (SC-1189) */
   --border-black: #000000;
   
   --btn-bg: #000000;
@@ -94,7 +94,7 @@
   --btn-secondary-hover-bg: var(--bg-hover);
   --btn-secondary-hover-border: var(--ink-secondary);
   --btn-secondary-disabled-ink: var(--ink-muted);
-  --btn-secondary-disabled-border: var(--border-light);
+  --btn-secondary-disabled-border: var(--border-public); /* published pages keep today's pale value; admin screens take var(--border-strong), see _alphire-admin.css */
 
   /*
    * Type that sits on top of a photograph, and the scrim under it.

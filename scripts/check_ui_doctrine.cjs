@@ -241,7 +241,7 @@ function checkHexLiterals(files) {
       failures.push(
         `[R3] Hardcoded colour ${hits.join(', ')} added in ${file}:\n` +
           `        ${raw.trim().slice(0, 100)}\n` +
-          `      Use a token from src/css/_variables.css (var(--ink-primary), var(--border-light),\n` +
+          `      Use a token from src/css/_variables.css (var(--ink-primary), var(--border-strong),\n` +
           `      var(--btn-bg), var(--accent), var(--bg-page)). A hex literal is a module that\n` +
           `      will not follow a tenant's theme.`
       );

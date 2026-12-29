@@ -68,7 +68,7 @@
 #acquireYoutubePage .yt-acquire-result {
   width: min(100%, 720px);
   padding: 0.85rem 1rem;
-  border: 1px solid var(--border, #d1d5db);
+  border: 1px solid var(--border-strong);
   border-radius: 12px;
   display: flex;
   flex-direction: column;

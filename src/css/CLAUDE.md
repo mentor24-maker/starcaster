@@ -53,7 +53,7 @@ together. Worked example: `docs/IMAGE_EFFECTS.md`.
 
 - `main.css` imports every partial; new partials must be added there
 - `_variables.css` — design tokens; always prefer `var(--ink-primary)`,
-  `var(--border-light)`, `var(--btn-bg)`, `var(--accent)`, `var(--bg-page)`
+  `var(--border-strong)`, `var(--btn-bg)`, `var(--accent)`, `var(--bg-page)`
   over hardcoded colors
 - `legacy.css` — old rules, including the real nav/menu styles (Top Menu
   hamburger collapse lives here, NOT in `_builder-react.css`)
