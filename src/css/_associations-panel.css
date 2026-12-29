@@ -23,7 +23,7 @@
 .assoc-panel-linked {
   max-height: min(38vh, 380px);
   overflow-y: auto;
-  border: 1px solid var(--border-light, #ddd);
+  border: 1px solid var(--border-line, #ddd);
   border-radius: var(--radius, 6px);
   background: var(--bg-page, #fafafa);
   padding: 0.5rem 0.65rem;
@@ -95,7 +95,7 @@
   padding: 0.35rem 0.5rem;
   max-height: min(30vh, 280px);
   overflow-y: auto;
-  border: 1px solid var(--border-light, #ddd);
+  border: 1px solid var(--border-line, #ddd);
   border-radius: var(--radius, 6px);
 }
 

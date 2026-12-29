@@ -507,7 +507,7 @@ tests CSS, so a deletion is completely silent. (PR #61 added a drop guard.)
 
 #### R3. Colour comes from tokens, not hex literals `[auto]`
 
-`var(--ink-primary)`, `var(--border-light)`, `var(--btn-bg)`, `var(--accent)`,
+`var(--ink-primary)`, `var(--border-strong)`, `var(--btn-bg)`, `var(--accent)`,
 `var(--bg-page)` — see `src/css/_variables.css`. A hardcoded `#333` is a
 module that will not follow a tenant's theme.
 

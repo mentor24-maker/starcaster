@@ -43,7 +43,7 @@
   grid-template-columns: 1fr 1fr;
   gap: 3.5rem;
   padding: 4rem 0;
-  border-bottom: 1px solid var(--border-light, #e2e8f0);
+  border-bottom: 1px solid var(--border-line);
   align-items: center;
 }
 .about-feature-row:last-child { border-bottom: none; }
@@ -86,7 +86,7 @@
   border-radius: 0.75rem;
   overflow: hidden;
   aspect-ratio: 16 / 10;
-  border: 1px solid var(--border-light, #e2e8f0);
+  border: 1px solid var(--border-line);
 }
 .about-feature-img img {
   width: 100%;

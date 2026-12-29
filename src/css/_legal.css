@@ -9,7 +9,7 @@
 
 .legal-standalone-header {
   padding: 0.45rem 1rem;
-  border-bottom: 1px solid var(--border-light, #d1d5db);
+  border-bottom: 1px solid var(--border-line);
   background: #000;
 }
 

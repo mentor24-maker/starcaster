@@ -126,7 +126,7 @@
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   gap: 3.5rem;
   padding: 4.5rem 0;
-  border-bottom: 1px solid var(--border-light, #e2e8f0);
+  border-bottom: 1px solid var(--border-line);
   align-items: center;
   scroll-margin-top: 1.5rem;
 }
@@ -170,7 +170,7 @@
   font-weight: 600;
   color: var(--ink-secondary, #475569);
   background: var(--bg-hover, #f1f5f9);
-  border: 1px solid var(--border-light, #e2e8f0);
+  border: 1px solid var(--border-line);
   border-radius: 999px;
   padding: 0.25rem 0.7rem;
 }
@@ -181,7 +181,7 @@
 }
 .explore-shot-frame {
   background: var(--surface-night, #0f172a);
-  border: 1px solid var(--border-light, #e2e8f0);
+  border: 1px solid var(--border-line);
   border-radius: 0.85rem;
   overflow: hidden;
   box-shadow: 0 18px 44px rgba(15, 23, 42, 0.16);

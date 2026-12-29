@@ -36,7 +36,7 @@
 
 .wp-export-howto {
   margin-top: var(--space-4);
-  border-top: 1px solid var(--border-light);
+  border-top: 1px solid var(--border-line);
   padding-top: var(--space-3);
 }
 
@@ -57,7 +57,7 @@
    does, then its controls. */
 .import-export-part + .import-export-part {
   margin-top: var(--space-4);
-  border-top: 1px solid var(--border-light);
+  border-top: 1px solid var(--border-line);
   padding-top: var(--space-4);
 }
 

@@ -17,7 +17,7 @@
   flex: 1;
   max-width: 520px;
   padding: 8px 10px;
-  border: 1px solid var(--border-color, #d1d5db);
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
   font-size: 14px;
 }
@@ -81,7 +81,7 @@
 }
 
 .site-import-job-link.is-active {
-  border-color: var(--border-color, #d1d5db);
+  border-color: var(--border-strong);
   background: var(--hover-bg, #f3f4f6);
 }
 
@@ -205,7 +205,7 @@
 .site-import-stage {
   padding: 4px 10px;
   border-radius: 6px;
-  border: 1px dashed var(--border-color, #d1d5db);
+  border: 1px dashed var(--border-strong);
   color: #6b7280;
 }
 
@@ -239,7 +239,7 @@
 .site-import-coverage th,
 .site-import-coverage td {
   padding: 4px 12px;
-  border: 1px solid var(--border-color, #e5e7eb);
+  border: 1px solid var(--border-strong);
   text-align: right;
 }
 
@@ -271,7 +271,7 @@
   max-height: 260px;
   object-fit: cover;
   object-position: top;
-  border: 1px solid var(--border-color, #e5e7eb);
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
 }
 
@@ -306,7 +306,7 @@
   width: 72px;
   height: 72px;
   object-fit: cover;
-  border: 1px solid var(--border-color, #e5e7eb);
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
 }
 
@@ -334,7 +334,7 @@
 .site-import-build-pages th,
 .site-import-build-pages td {
   padding: 4px 10px;
-  border: 1px solid var(--border-color, #e5e7eb);
+  border: 1px solid var(--border-strong);
   text-align: left;
   vertical-align: top;
 }
@@ -416,7 +416,7 @@
 .site-import-build-preview {
   margin: 8px 0;
   padding: 8px 12px;
-  border: 1px solid var(--border-light, #e5e7eb);
+  border: 1px solid var(--border-line);
   border-radius: 6px;
 }
 .site-import-build-preview.is-stale { opacity: 0.6; }

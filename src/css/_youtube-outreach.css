@@ -68,7 +68,7 @@
 
 .yt-outreach-empty {
   padding: var(--space-5);
-  border: 1px dashed var(--border-light);
+  border: 1px dashed var(--border-line);
   border-radius: 10px;
 }
 
@@ -81,7 +81,7 @@
   min-width: 0;
   margin: 0;
   padding: var(--space-5);
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-line);
   border-radius: 10px;
 }
 
@@ -213,7 +213,7 @@
   height: 68px;
   object-fit: cover;
   border-radius: 6px;
-  background: var(--border-light);
+  background: var(--fill-pale);
 }
 
 .yt-outreach-video-text {
@@ -397,7 +397,7 @@
   flex-direction: column;
   gap: var(--space-1, 4px);
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-line);
   border-radius: 10px;
 }
 

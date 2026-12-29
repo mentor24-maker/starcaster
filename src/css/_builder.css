@@ -15,7 +15,7 @@
   flex-direction: column;
   gap: 1rem;
   min-height: 520px;
-  border: 1px solid var(--border-light, #d9e4ef);
+  border: 1px solid var(--border-line, #d9e4ef);
   border-radius: 16px;
   background: var(--bg-page, #f8fbff);
   overflow: hidden;
@@ -27,7 +27,7 @@
   justify-content: space-between;
   gap: 1rem;
   padding: 0.85rem 1rem;
-  border-bottom: 1px solid var(--border-light, #d9e4ef);
+  border-bottom: 1px solid var(--border-line, #d9e4ef);
   background: #fff;
   flex-wrap: wrap;
 }
@@ -39,7 +39,7 @@
 }
 
 .builder-workspace__menu-btn {
-  border: 1px solid var(--border-light, #d9e4ef);
+  border: 1px solid var(--border-line, #d9e4ef);
   background: #fff;
   color: var(--ink-primary, #18324a);
   border-radius: 999px;
@@ -85,7 +85,7 @@
 .builder-workspace__preview,
 .builder-workspace__canvas {
   background: #fff;
-  border: 1px solid var(--border-light, #d9e4ef);
+  border: 1px solid var(--border-line, #d9e4ef);
   border-radius: 14px;
   padding: 0.9rem;
   min-height: 360px;
@@ -113,7 +113,7 @@
   gap: 0.15rem;
   width: 100%;
   text-align: left;
-  border: 1px solid var(--border-light, #d9e4ef);
+  border: 1px solid var(--border-line, #d9e4ef);
   border-radius: 10px;
   background: #fff;
   padding: 0.55rem 0.7rem;
@@ -169,7 +169,7 @@
 }
 
 .builder-workspace__stats div {
-  border: 1px solid var(--border-light, #d9e4ef);
+  border: 1px solid var(--border-line, #d9e4ef);
   border-radius: 10px;
   padding: 0.55rem 0.7rem;
 }
@@ -192,7 +192,7 @@
 }
 
 .builder-section-summary {
-  border: 1px solid var(--border-light, #d9e4ef);
+  border: 1px solid var(--border-line, #d9e4ef);
   border-radius: 12px;
   padding: 0.75rem 0.85rem;
   background: #f9fcff;
@@ -219,7 +219,7 @@
 
 .builder-preview-frame {
   height: 100%;
-  border: 1px solid var(--border-light, #d9e4ef);
+  border: 1px solid var(--border-line, #d9e4ef);
   border-radius: 12px;
   overflow: hidden;
   background: #eef6ff;
@@ -316,7 +316,7 @@
 .source-inspector-tabs {
   display: flex;
   gap: 4px;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid var(--border-line);
   margin-bottom: 12px;
 }
 
@@ -339,7 +339,7 @@
 
 .source-inspector-pre {
   background: #f7f9fb;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-line);
   border-radius: 4px;
   font-size: 12px;
   line-height: 1.5;
@@ -383,7 +383,7 @@
 }
 
 .source-inspector-block {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-line);
   border-radius: 4px;
   margin-bottom: 10px;
   padding: 10px 12px;
@@ -410,7 +410,7 @@
 
 .source-inspector-block-html {
   background: #f7f9fb;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-line);
   border-radius: 3px;
   font-size: 11px;
   max-height: 120px;
@@ -433,7 +433,7 @@
 }
 
 .pi-card {
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-line);
   border-radius: 6px;
   margin-bottom: 10px;
   padding: 12px 14px;
@@ -485,7 +485,7 @@
 .pi-ex-before,
 .pi-ex-after {
   background: #f7f9fb;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-line);
   border-radius: 3px;
   font-size: 11px;
   max-width: 100%;
@@ -521,7 +521,7 @@
 
 /* Handler editor form */
 .pi-editor-slot {
-  border-top: 1px dashed #e2e8f0;
+  border-top: 1px dashed var(--border-line);
   margin-top: 10px;
   padding-top: 10px;
 }
@@ -589,7 +589,7 @@
 
 .pi-handler-row {
   align-items: flex-start;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--border-line);
   border-radius: 5px;
   display: flex;
   gap: 10px;
@@ -677,7 +677,7 @@
 }
 
 .pi-ai-divider {
-  border-top: 1px dashed #e2e8f0;
+  border-top: 1px dashed var(--border-line);
   color: #4a5568;
   font-size: 12px;
   font-weight: 600;

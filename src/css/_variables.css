@@ -10,8 +10,9 @@
   --ink-muted: #94a3b8;
   --ink-warning: #b45309; /* advisory flags — amber; --error stays for actual failures */
   
-  --border-light: #e2e8f0;
   --border-strong: #cbd5e1;
+  --fill-pale: #e2e8f0; /* a pale FILL (logo tiles, thumbnail placeholders, the swatch checkerboard). Never redefined, so it stays pale on the admin screens where --border-line turns dark (SC-1189) */
+  --border-line: #e2e8f0; /* the old pale line name. Pale here, for published pages and the Builder's previews of them; the admin screens redraw it dark in _alphire-admin.css (SC-1189) */
   --border-black: #000000;
   
   --btn-bg: #000000;
@@ -94,7 +95,7 @@
   --btn-secondary-hover-bg: var(--bg-hover);
   --btn-secondary-hover-border: var(--ink-secondary);
   --btn-secondary-disabled-ink: var(--ink-muted);
-  --btn-secondary-disabled-border: var(--border-light);
+  --btn-secondary-disabled-border: var(--border-line); /* published pages keep today's pale value; admin screens take var(--border-line), see _alphire-admin.css */
 
   /*
    * Type that sits on top of a photograph, and the scrim under it.
